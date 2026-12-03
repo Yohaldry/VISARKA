@@ -12,6 +12,8 @@ import LoginProfesionales from './pages/profesionales/LoginProfesionales.jsx';
 import CalendarioBarberos from './pages/calendariobarberos/CalendarioBarberos.jsx';
 import BarberBookingView from './pages/profesionales/BarberBookingView.jsx'
 import ProfesionalesActivos from './pages/profesionales/vistaclientes/ProfesionalesActivos.jsx';
+import AdminPanel from './pages/admin/AdminPanel.jsx';
+
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -88,6 +90,9 @@ export default function App() {
 
           {/* Ruta para el Panel de Profesionales */}
           <Route path="/panelprofesionales" element={<Panelprfesionales />} />
+
+          {/* Ruta del Panel Admin */}
+          <Route path="/admin" element={<AdminPanel />} />
 
           {/* Otras rutas */}
           <Route path="/catalog" element={<Catalogo />} />

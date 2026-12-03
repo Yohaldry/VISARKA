@@ -1,11 +1,167 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
 import { db, auth } from '../../components/firebase'; 
 import { collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
 
-const MesCarruselItem = ({ mesData, setQuincenaActivaModal, anioActual, mesActual, diaActual }) => {
+const esEstadoDomicilioFinalizado = (estado) => {
+  const est = (estado || '').toLowerCase().trim();
+  return est === 'finalizada' || est === 'finalizado';
+};
+
+const MesCarruselItem = ({
+  mesData,
+  setQuincenaActivaModal,
+  anioActual,
+  mesActual,
+  diaActual,
+  onMesVisible,
+  generarPathYCoordenadas,
+  ingresosMesActual,
+  citasMesActual,
+  cacheMesesQuincenas
+}) => {
   const [verMontoQ1, setVerMontoQ1] = useState(false);
   const [verMontoQ2, setVerMontoQ2] = useState(false);
+  const itemRef = useRef(null);
+
+  useEffect(() => {
+    if (mesData.esMesActual || !itemRef.current || !onMesVisible) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            onMesVisible(mesData.anioQ, mesData.mesQ);
+          }
+        });
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(itemRef.current);
+    return () => observer.disconnect();
+  }, [mesData.esMesActual, mesData.anioQ, mesData.mesQ, onMesVisible]);
+
+  const claveMes = `${mesData.anioQ}-${mesData.mesQ}`;
+  const datosExtraMes = cacheMesesQuincenas[claveMes];
+
+  const obtenerDatosMes = (diaInicio, diaFin) => {
+    const origenIngresos = mesData.esMesActual
+      ? ingresosMesActual
+      : (datosExtraMes?.ingresos || []);
+    const origenCitas = mesData.esMesActual
+      ? citasMesActual
+      : (datosExtraMes?.citas || []);
+
+    const dias = [];
+    for (let d = diaInicio; d <= diaFin; d++) {
+      const serviciosDia = (origenIngresos || []).filter(s => {
+        const rawFecha = s.fecha || s.date || s.createdAt || s.created_at;
+        if (!rawFecha) return false;
+        let dS = 0, mS = -1, aS = 0;
+        if (typeof rawFecha === 'string') {
+          const limpia = rawFecha.split('T')[0];
+          if (limpia.includes('-')) {
+            const partes = limpia.split('-');
+            aS = parseInt(partes[0], 10);
+            mS = parseInt(partes[1], 10) - 1;
+            dS = parseInt(partes[2], 10);
+          }
+        }
+        if (dS === 0) {
+          const fechaObj = new Date(rawFecha);
+          if (!isNaN(fechaObj.getTime())) {
+            aS = fechaObj.getFullYear();
+            mS = fechaObj.getMonth();
+            dS = fechaObj.getDate();
+          }
+        }
+        return dS === d && mS === mesData.mesQ && aS === mesData.anioQ;
+      });
+
+      const totalManualDia = serviciosDia
+        .filter(curr => !curr.esDomicilio)
+        .reduce((acc, curr) => {
+          const val = (curr.ganancias !== undefined && !isNaN(Number(curr.ganancias)))
+            ? Number(curr.ganancias)
+            : (Number(curr.total) || Number(curr.precio) || Number(curr.valor) || 0);
+          return acc + val;
+        }, 0);
+
+      const domicilioDia = serviciosDia
+        .filter(curr => curr.esDomicilio && esEstadoDomicilioFinalizado(curr.estado))
+        .reduce((acc, curr) => {
+          const val = (curr.ganancias !== undefined && !isNaN(Number(curr.ganancias)))
+            ? Number(curr.ganancias)
+            : (Number(curr.total) || Number(curr.precio) || Number(curr.valor) || 0);
+          return acc + val;
+        }, 0);
+
+      const tieneDomicilioFinalizado = (origenCitas || []).some(c => {
+        if (!esEstadoDomicilioFinalizado(c.estado)) return false;
+        const rawFecha = c.fecha || c.date || c.createdAt || c.created_at;
+        if (!rawFecha) return false;
+        let dC = 0, mC = -1, aC = 0;
+        if (typeof rawFecha === 'string') {
+          const limpia = rawFecha.split('T')[0];
+          if (limpia.includes('-')) {
+            const partes = limpia.split('-');
+            aC = parseInt(partes[0], 10);
+            mC = parseInt(partes[1], 10) - 1;
+            dC = parseInt(partes[2], 10);
+          }
+        }
+        if (dC === 0) {
+          const fechaObj = new Date(rawFecha);
+          if (!isNaN(fechaObj.getTime())) {
+            aC = fechaObj.getFullYear();
+            mC = fechaObj.getMonth();
+            dC = fechaObj.getDate();
+          }
+        }
+        return dC === d && mC === mesData.mesQ && aC === mesData.anioQ;
+      });
+
+      dias.push({
+        dia: d,
+        monto: totalManualDia,
+        domicilioMonto: domicilioDia,
+        serviciosCount: serviciosDia.length,
+        tieneDomicilioFinalizado
+      });
+    }
+    return dias;
+  };
+
+  const datosQ1Mes = obtenerDatosMes(1, 15);
+  const totalQ1Mes = datosQ1Mes.reduce((acc, curr) => acc + curr.monto, 0);
+  const servQ1Mes = datosQ1Mes.reduce((acc, curr) => acc + curr.serviciosCount, 0);
+  const esQ1EnCurso = (mesData.anioQ === anioActual && mesData.mesQ === mesActual && diaActual <= 15);
+
+  const datosQ2Mes = obtenerDatosMes(16, mesData.ultimoDia);
+  const totalQ2Mes = datosQ2Mes.reduce((acc, curr) => acc + curr.monto, 0);
+  const servQ2Mes = datosQ2Mes.reduce((acc, curr) => acc + curr.serviciosCount, 0);
+  const esQ2EnCurso = (mesData.anioQ === anioActual && mesData.mesQ === mesActual && diaActual > 15);
+
+  const q1 = {
+    id: `q1-${mesData.anioQ}-${mesData.mesQ}`,
+    titulo: `1ra Q • ${mesData.nombreMesMayus}`,
+    datos: datosQ1Mes,
+    total: totalQ1Mes,
+    serv: servQ1Mes,
+    grafico: generarPathYCoordenadas(datosQ1Mes),
+    enCurso: esQ1EnCurso,
+    sinMovimiento: totalQ1Mes === 0 && !esQ1EnCurso
+  };
+
+  const q2 = {
+    id: `q2-${mesData.anioQ}-${mesData.mesQ}`,
+    titulo: `2da Q • ${mesData.nombreMesMayus}`,
+    datos: datosQ2Mes,
+    total: totalQ2Mes,
+    serv: servQ2Mes,
+    grafico: generarPathYCoordenadas(datosQ2Mes),
+    enCurso: esQ2EnCurso,
+    sinMovimiento: totalQ2Mes === 0 && !esQ2EnCurso
+  };
 
   const getColorClases = (q) => {
     if (q.enCurso) return 'bg-amber-400/20 border-amber-300 ring-1 ring-amber-400/30';
@@ -26,7 +182,8 @@ const MesCarruselItem = ({ mesData, setQuincenaActivaModal, anioActual, mesActua
   };
 
   return (
-    <div 
+    <div
+      ref={itemRef}
       key={mesData.mesId}
       id={mesData.esMesActual ? 'mes-actual-carrusel' : undefined}
       dir="ltr"
@@ -34,51 +191,60 @@ const MesCarruselItem = ({ mesData, setQuincenaActivaModal, anioActual, mesActua
     >
       {/* 1RA QUINCENA (IZQUIERDA) */}
       <div 
-        onClick={() => setQuincenaActivaModal({ titulo: mesData.q1.titulo, datos: mesData.q1.datos, total: mesData.q1.total, serv: mesData.q1.serv, grafico: mesData.q1.grafico })}
-        className={`p-2.5 rounded-2xl border transition-all relative overflow-hidden cursor-pointer backdrop-blur-md shadow-2xs hover:shadow-xs ${getColorClases(mesData.q1)}`}
+        onClick={() => setQuincenaActivaModal({
+          titulo: q1.titulo,
+          datos: q1.datos,
+          total: q1.total,
+          serv: q1.serv,
+          grafico: q1.grafico,
+          anioRef: mesData.anioQ,
+          mesRef: mesData.mesQ,
+          ingresosRef: mesData.esMesActual ? ingresosMesActual : (datosExtraMes?.ingresos || [])
+        })}
+        className={`p-2.5 rounded-2xl border transition-all relative overflow-hidden cursor-pointer backdrop-blur-md shadow-2xs hover:shadow-xs ${getColorClases(q1)}`}
       >
         <div className="flex justify-between items-center mb-1 relative z-10">
-          <span className={`text-[10px] font-bold tracking-tight uppercase flex items-center gap-1 truncate ${getTextoColor(mesData.q1)}`}>
-            <Layers size={11} className={mesData.q1.enCurso ? 'text-amber-600' : mesData.q1.sinMovimiento ? 'text-rose-600' : 'text-emerald-600'} /> {mesData.q1.titulo}
+          <span className={`text-[10px] font-bold tracking-tight uppercase flex items-center gap-1 truncate ${getTextoColor(q1)}`}>
+            <Layers size={11} className={q1.enCurso ? 'text-amber-600' : q1.sinMovimiento ? 'text-rose-600' : 'text-emerald-600'} /> {q1.titulo}
           </span>
-          {mesData.q1.enCurso && <span className="inline-block w-2 h-2 bg-amber-500 rounded-full animate-ping shadow-xs shrink-0"></span>}
+          {q1.enCurso && <span className="inline-block w-2 h-2 bg-amber-500 rounded-full animate-ping shadow-xs shrink-0"></span>}
         </div>
         
         <div className="h-6 w-full my-1 relative z-10 flex items-center">
           <svg viewBox="0 0 120 26" className="w-full h-full overflow-visible">
             <defs>
-              <linearGradient id={`grad-${mesData.q1.id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={mesData.q1.enCurso ? '#d97706' : mesData.q1.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.4" />
-                <stop offset="100%" stopColor={mesData.q1.enCurso ? '#d97706' : mesData.q1.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.0" />
+              <linearGradient id={`grad-${q1.id}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={q1.enCurso ? '#d97706' : q1.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.4" />
+                <stop offset="100%" stopColor={q1.enCurso ? '#d97706' : q1.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.0" />
               </linearGradient>
-              <linearGradient id={`dom-line-${mesData.q1.id}`} x1="0" y1="0" x2="100%" y2="0">
+              <linearGradient id={`dom-line-${q1.id}`} x1="0" y1="0" x2="100%" y2="0">
                 <stop offset="0%" stopColor="#0f172a" />
                 <stop offset="100%" stopColor="#ffffff" />
               </linearGradient>
             </defs>
-            {mesData.q1.grafico?.areaD && <path d={mesData.q1.grafico.areaD} fill={`url(#grad-${mesData.q1.id})`} />}
-            {mesData.q1.grafico?.domicilioPathD && (
-              <path d={mesData.q1.grafico.domicilioPathD} fill="none" stroke={`url(#dom-line-${mesData.q1.id})`} strokeWidth="1.6" strokeDasharray="2.5,2" strokeLinecap="round" strokeLinejoin="round" />
+            {q1.grafico?.areaD && <path d={q1.grafico.areaD} fill={`url(#grad-${q1.id})`} />}
+            {q1.grafico?.domicilioPathD && (
+              <path d={q1.grafico.domicilioPathD} fill="none" stroke={`url(#dom-line-${q1.id})`} strokeWidth="1.6" strokeDasharray="2.5,2" strokeLinecap="round" strokeLinejoin="round" />
             )}
-            {mesData.q1.grafico?.pathD && <path d={mesData.q1.grafico.pathD} fill="none" stroke={mesData.q1.enCurso ? '#d97706' : mesData.q1.sinMovimiento ? '#e11d48' : '#059669'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
-            {mesData.q1.grafico?.puntos?.map((pt, i) => (
-              <circle key={i} cx={pt.x} cy={pt.y} r={pt.monto > 0 ? 3 : 1} className={pt.monto > 0 ? (mesData.q1.enCurso ? 'fill-amber-600 ring-1 ring-amber-200' : 'fill-emerald-600 ring-1 ring-emerald-200') : 'fill-slate-400/30'} />
+            {q1.grafico?.pathD && <path d={q1.grafico.pathD} fill="none" stroke={q1.enCurso ? '#d97706' : q1.sinMovimiento ? '#e11d48' : '#059669'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+            {q1.grafico?.puntos?.map((pt, i) => (
+              <circle key={i} cx={pt.x} cy={pt.y} r={pt.monto > 0 ? 3 : 1} className={pt.monto > 0 ? (q1.enCurso ? 'fill-amber-600 ring-1 ring-amber-200' : 'fill-emerald-600 ring-1 ring-emerald-200') : 'fill-slate-400/30'} />
             ))}
           </svg>
         </div>
 
         <div className="flex items-center justify-between relative z-10 pt-1 border-t border-slate-200/50">
-          <span className="text-[9px] text-slate-500 font-semibold">{mesData.q1.serv} serv.</span>
+          <span className="text-[9px] text-slate-500 font-semibold">{q1.serv} serv.</span>
           <div className="flex items-center gap-1">
-            <span className={`text-[11px] font-black ${getMontoColor(mesData.q1)}`}>
-              {verMontoQ1 ? `$${mesData.q1.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '••••'}
+            <span className={`text-[11px] font-black ${getMontoColor(q1)}`}>
+              {verMontoQ1 ? `$${q1.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '••••'}
             </span>
             <button 
               onClick={(e) => {
                 e.stopPropagation();
                 setVerMontoQ1(!verMontoQ1);
               }}
-              className={`p-0.5 rounded transition cursor-pointer ${mesData.q1.enCurso ? 'text-amber-700 hover:bg-amber-200/50' : mesData.q1.sinMovimiento ? 'text-rose-700 hover:bg-rose-200/50' : 'text-emerald-700 hover:bg-emerald-200/50'}`}
+              className={`p-0.5 rounded transition cursor-pointer ${q1.enCurso ? 'text-amber-700 hover:bg-amber-200/50' : q1.sinMovimiento ? 'text-rose-700 hover:bg-rose-200/50' : 'text-emerald-700 hover:bg-emerald-200/50'}`}
               title={verMontoQ1 ? "Ocultar monto" : "Ver monto"}
             >
               {verMontoQ1 ? <EyeOff size={12} /> : <Eye size={12} />}
@@ -89,51 +255,60 @@ const MesCarruselItem = ({ mesData, setQuincenaActivaModal, anioActual, mesActua
 
       {/* 2DA QUINCENA (DERECHA) */}
       <div 
-        onClick={() => setQuincenaActivaModal({ titulo: mesData.q2.titulo, datos: mesData.q2.datos, total: mesData.q2.total, serv: mesData.q2.serv, grafico: mesData.q2.grafico })}
-        className={`p-2.5 rounded-2xl border transition-all relative overflow-hidden cursor-pointer backdrop-blur-md shadow-2xs hover:shadow-xs ${getColorClases(mesData.q2)}`}
+        onClick={() => setQuincenaActivaModal({
+          titulo: q2.titulo,
+          datos: q2.datos,
+          total: q2.total,
+          serv: q2.serv,
+          grafico: q2.grafico,
+          anioRef: mesData.anioQ,
+          mesRef: mesData.mesQ,
+          ingresosRef: mesData.esMesActual ? ingresosMesActual : (datosExtraMes?.ingresos || [])
+        })}
+        className={`p-2.5 rounded-2xl border transition-all relative overflow-hidden cursor-pointer backdrop-blur-md shadow-2xs hover:shadow-xs ${getColorClases(q2)}`}
       >
         <div className="flex justify-between items-center mb-1 relative z-10">
-          <span className={`text-[10px] font-bold tracking-tight uppercase flex items-center gap-1 truncate ${getTextoColor(mesData.q2)}`}>
-            <Layers size={11} className={mesData.q2.enCurso ? 'text-amber-600' : mesData.q2.sinMovimiento ? 'text-rose-600' : 'text-emerald-600'} /> {mesData.q2.titulo}
+          <span className={`text-[10px] font-bold tracking-tight uppercase flex items-center gap-1 truncate ${getTextoColor(q2)}`}>
+            <Layers size={11} className={q2.enCurso ? 'text-amber-600' : q2.sinMovimiento ? 'text-rose-600' : 'text-emerald-600'} /> {q2.titulo}
           </span>
-          {mesData.q2.enCurso && <span className="inline-block w-2 h-2 bg-amber-500 rounded-full animate-ping shadow-xs shrink-0"></span>}
+          {q2.enCurso && <span className="inline-block w-2 h-2 bg-amber-500 rounded-full animate-ping shadow-xs shrink-0"></span>}
         </div>
         
         <div className="h-6 w-full my-1 relative z-10 flex items-center">
           <svg viewBox="0 0 120 26" className="w-full h-full overflow-visible">
             <defs>
-              <linearGradient id={`grad-${mesData.q2.id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={mesData.q2.enCurso ? '#d97706' : mesData.q2.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.4" />
-                <stop offset="100%" stopColor={mesData.q2.enCurso ? '#d97706' : mesData.q2.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.0" />
+              <linearGradient id={`grad-${q2.id}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={q2.enCurso ? '#d97706' : q2.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.4" />
+                <stop offset="100%" stopColor={q2.enCurso ? '#d97706' : q2.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.0" />
               </linearGradient>
-              <linearGradient id={`dom-line-${mesData.q2.id}`} x1="0" y1="0" x2="100%" y2="0">
+              <linearGradient id={`dom-line-${q2.id}`} x1="0" y1="0" x2="100%" y2="0">
                 <stop offset="0%" stopColor="#0f172a" />
                 <stop offset="100%" stopColor="#ffffff" />
               </linearGradient>
             </defs>
-            {mesData.q2.grafico?.areaD && <path d={mesData.q2.grafico.areaD} fill={`url(#grad-${mesData.q2.id})`} />}
-            {mesData.q2.grafico?.domicilioPathD && (
-              <path d={mesData.q2.grafico.domicilioPathD} fill="none" stroke={`url(#dom-line-${mesData.q2.id})`} strokeWidth="1.6" strokeDasharray="2.5,2" strokeLinecap="round" strokeLinejoin="round" />
+            {q2.grafico?.areaD && <path d={q2.grafico.areaD} fill={`url(#grad-${q2.id})`} />}
+            {q2.grafico?.domicilioPathD && (
+              <path d={q2.grafico.domicilioPathD} fill="none" stroke={`url(#dom-line-${q2.id})`} strokeWidth="1.6" strokeDasharray="2.5,2" strokeLinecap="round" strokeLinejoin="round" />
             )}
-            {mesData.q2.grafico?.pathD && <path d={mesData.q2.grafico.pathD} fill="none" stroke={mesData.q2.enCurso ? '#d97706' : mesData.q2.sinMovimiento ? '#e11d48' : '#059669'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
-            {mesData.q2.grafico?.puntos?.map((pt, i) => (
-              <circle key={i} cx={pt.x} cy={pt.y} r={pt.monto > 0 ? 3 : 1} className={pt.monto > 0 ? (mesData.q2.enCurso ? 'fill-amber-600 ring-1 ring-amber-200' : 'fill-emerald-600 ring-1 ring-emerald-200') : 'fill-slate-400/30'} />
+            {q2.grafico?.pathD && <path d={q2.grafico.pathD} fill="none" stroke={q2.enCurso ? '#d97706' : q2.sinMovimiento ? '#e11d48' : '#059669'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+            {q2.grafico?.puntos?.map((pt, i) => (
+              <circle key={i} cx={pt.x} cy={pt.y} r={pt.monto > 0 ? 3 : 1} className={pt.monto > 0 ? (q2.enCurso ? 'fill-amber-600 ring-1 ring-amber-200' : 'fill-emerald-600 ring-1 ring-emerald-200') : 'fill-slate-400/30'} />
             ))}
           </svg>
         </div>
 
         <div className="flex items-center justify-between relative z-10 pt-1 border-t border-slate-200/50">
-          <span className="text-[9px] text-slate-500 font-semibold">{mesData.q2.serv} serv.</span>
+          <span className="text-[9px] text-slate-500 font-semibold">{q2.serv} serv.</span>
           <div className="flex items-center gap-1">
-            <span className={`text-[11px] font-black ${getMontoColor(mesData.q2)}`}>
-              {verMontoQ2 ? `$${mesData.q2.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '••••'}
+            <span className={`text-[11px] font-black ${getMontoColor(q2)}`}>
+              {verMontoQ2 ? `$${q2.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '••••'}
             </span>
             <button 
               onClick={(e) => {
                 e.stopPropagation();
                 setVerMontoQ2(!verMontoQ2);
               }}
-              className={`p-0.5 rounded transition cursor-pointer ${mesData.q2.enCurso ? 'text-amber-700 hover:bg-amber-200/50' : mesData.q2.sinMovimiento ? 'text-rose-700 hover:bg-rose-200/50' : 'text-emerald-700 hover:bg-emerald-200/50'}`}
+              className={`p-0.5 rounded transition cursor-pointer ${q2.enCurso ? 'text-amber-700 hover:bg-amber-200/50' : q2.sinMovimiento ? 'text-rose-700 hover:bg-rose-200/50' : 'text-emerald-700 hover:bg-emerald-200/50'}`}
               title={verMontoQ2 ? "Ocultar monto" : "Ver monto"}
             >
               {verMontoQ2 ? <EyeOff size={12} /> : <Eye size={12} />}
@@ -149,7 +324,7 @@ const Wallet = () => {
   const vistaTab = 'manual';
 
   const [filtroTiempo, setFiltroTiempo] = useState('dia');
-  const [modoMontoGrafico, setModoMontoGrafico] = useState('producido');
+  const [modoMontoGrafico, setModoMontoGrafico] = useState('manual');
   
   const obtenerFechaLocal = () => {
     const d = new Date();
@@ -165,7 +340,7 @@ const Wallet = () => {
   const [fechaInicio, setFechaInicio] = useState(hoyStr);
   const [fechaFin, setFechaFin] = useState(hoyStr);
   const [quincenaActivaModal, setQuincenaActivaModal] = useState(null);
-  const [serviciosFirebase, setServiciosFirebase] = useState([]); // Catálogo de servicios internos
+  const [serviciosFirebase, setServiciosFirebase] = useState([]);
   const [citasFinalizadas, setCitasFinalizadas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingCitas, setLoadingCitas] = useState(false);
@@ -189,6 +364,7 @@ const Wallet = () => {
   const [modalEliminarOpen, setModalEliminarOpen] = useState(false);
   const [servicioAEliminar, setServicioAEliminar] = useState(null);
   const [barberData, setBarberData] = useState(null);
+  const [rankingBarberos, setRankingBarberos] = useState([]);
 
   const [modalEgresosAbierto, setModalEgresosAbierto] = useState(false);
   const [modalPropinasAbierto, setModalPropinasAbierto] = useState(false);
@@ -197,6 +373,8 @@ const Wallet = () => {
   const [citasEstablecimiento, setCitasEstablecimiento] = useState([]);
   const [listaEgresos, setListaEgresos] = useState([]);
   const [listaPropinas, setListaPropinas] = useState([]);
+  const [cacheMesesQuincenas, setCacheMesesQuincenas] = useState({});
+  const mesesCargadosRef = useRef(new Set());
   const [modalConfirmarEstadoOpen, setModalConfirmarEstadoOpen] = useState(false);
   const [servicioAConfirmar, setServicioAConfirmar] = useState(null);
   const [nuevoEgresoNombre, setNuevoEgresoNombre] = useState('');
@@ -236,6 +414,110 @@ const Wallet = () => {
   const [modalConfirmarDomicilioOpen, setModalConfirmarDomicilioOpen] = useState(false);
 
   const carruselRef = useRef(null);
+
+  const hoyObj = new Date();
+  const anioActual = hoyObj.getFullYear();
+  const mesActual = hoyObj.getMonth();
+  const diaActual = hoyObj.getDate();
+  const ultimoDiaMes = new Date(anioActual, mesActual + 1, 0).getDate();
+
+  const esBarberoActual = (item, uid) => {
+    if (!uid) return true;
+    const idItem = item.barberId || item.barberoId || item.barberoid;
+    return !idItem || String(idItem) === String(uid);
+  };
+
+  const perteneceAMes = (item, anioObj, mesObj) => {
+    const rawFecha = item.fecha || item.date || item.createdAt || item.created_at;
+    if (!rawFecha) return false;
+    if (typeof rawFecha === 'string') {
+      const limpia = rawFecha.split('T')[0];
+      if (limpia.includes('-')) {
+        const partes = limpia.split('-');
+        const a = parseInt(partes[0], 10);
+        const m = parseInt(partes[1], 10) - 1;
+        return a === anioObj && m === mesObj;
+      }
+    }
+    const fObj = new Date(rawFecha);
+    if (!isNaN(fObj.getTime())) {
+      return fObj.getFullYear() === anioObj && fObj.getMonth() === mesObj;
+    }
+    return false;
+  };
+
+  const perteneceAQuincenaActual = (item) => {
+    const rawFecha = item.fecha || item.date || item.createdAt || item.created_at;
+    if (!rawFecha) return false;
+    let d = 0, m = -1, a = 0;
+    if (typeof rawFecha === 'string') {
+      const limpia = rawFecha.split('T')[0];
+      if (limpia.includes('-')) {
+        const partes = limpia.split('-');
+        a = parseInt(partes[0], 10);
+        m = parseInt(partes[1], 10) - 1;
+        d = parseInt(partes[2], 10);
+      }
+    }
+    if (d === 0) {
+      const fObj = new Date(rawFecha);
+      if (!isNaN(fObj.getTime())) {
+        a = fObj.getFullYear();
+        m = fObj.getMonth();
+        d = fObj.getDate();
+      }
+    }
+    if (a !== anioActual || m !== mesActual || d < 1) return false;
+    return diaActual <= 15 ? d <= 15 : d >= 16;
+  };
+
+  const formatearNombreInicial = (nombreCompleto) => {
+    const limpio = String(nombreCompleto || 'Barbero').trim();
+    if (!limpio) return 'Barbero';
+    const partes = limpio.split(/\s+/);
+    const nombre = partes[0];
+    const inicialApellido = partes.length > 1 ? ` ${partes[1].charAt(0).toUpperCase()}.` : '';
+    return `${nombre}${inicialApellido}`;
+  };
+
+  const parsearPrecioCita = (cita) => {
+    const valorBruto = cita.precioTotal || cita.precio || cita.total || cita.costo || cita.valor;
+    if (typeof valorBruto === 'number') return valorBruto;
+    if (!valorBruto) return 0;
+    const limpio = String(valorBruto).replace(/[^0-9]/g, '');
+    return parseFloat(limpio) || 0;
+  };
+
+  const formatearNombresServicios = (srv) => {
+    if (Array.isArray(srv)) {
+      return srv.map(item => (typeof item === 'object' ? (item.nombre || item.name || 'Servicio') : String(item))).join(', ');
+    }
+    return srv || 'Servicio a Domicilio';
+  };
+
+  const construirIngresosDesdeCitas = (listaCitas) => {
+    return (listaCitas || [])
+      .filter(c => {
+        const est = (c.estado || '').toLowerCase().trim();
+        return est !== 'cancelada' && est !== 'cancelado';
+      })
+      .map(c => {
+        const finalizada = esEstadoDomicilioFinalizado(c.estado);
+        const montoCobrado = finalizada ? parsearPrecioCita(c) : 0;
+        return {
+          id: c.id,
+          cliente: c.clienteNombre || c.nombreCliente || 'Cliente Domicilio',
+          servicio: formatearNombresServicios(c.servicio || c.servicios),
+          total: montoCobrado,
+          ganancias: montoCobrado,
+          porcentajeValor: 100,
+          fecha: c.fecha,
+          hora: c.hora || '00:00',
+          estado: c.estado,
+          esDomicilio: true
+        };
+      });
+  };
 
   const serviciosEnLinea = domicilioToggleManual !== null
     ? domicilioToggleManual
@@ -345,160 +627,300 @@ const Wallet = () => {
   const porcentajeEditNum = parseFloat(formEdicion.porcentajeBarberForm) || 0;
   const gananciaEditCalculadaEnVivo = (valorEditTotalNum * porcentajeEditNum) / 100;
 
-  const obtenerServicios = async () => {
+  const cargarDatosIniciales = async (uid) => {
     try {
       setLoading(true);
-      const user = auth.currentUser;
-      const querySnapshot = await getDocs(collection(db, 'wallet'));
-      const data = querySnapshot.docs.map(docSnapshot => ({
-        id: docSnapshot.id,
-        ...docSnapshot.data()
-      }));
-      
-      const serviciosValidos = data.filter(item => {
-        const esDelBarbero = user ? (item.barberId === user.uid || item.barberoId === user.uid) : true;
-        return esDelBarbero && item.cliente && item.total !== undefined;
-      });
+      setLoadingCitas(true);
 
-      setServicios(serviciosValidos);
+      const [snapWallet, snapCitas] = await Promise.all([
+        getDocs(collection(db, 'wallet')),
+        getDocs(collection(db, 'citas'))
+      ]);
+
+      const walletMesActual = snapWallet.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && perteneceAMes(item, anioActual, mesActual));
+
+      const citasRawMesActual = snapCitas.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(item => esBarberoActual(item, uid) && perteneceAMes(item, anioActual, mesActual));
+
+      const citasFinalMesActual = citasRawMesActual.filter(item => esEstadoDomicilioFinalizado(item.estado));
+
+      setServicios(walletMesActual);
+      setCitasEstablecimiento(citasRawMesActual);
+      setCitasFinalizadas(citasFinalMesActual);
     } catch (error) {
-      console.error("Error al conectar con la colección wallet:", error);
+      console.error("Error al cargar datos iniciales:", error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const obtenerServiciosDisponibles = async () => {
-    try {
-      const querySnapshot = await getDocs(collection(db, 'servicios'));
-      const data = querySnapshot.docs.map(docSnap => ({
-        id: docSnap.id,
-        ...docSnap.data()
-      }));
-      setServiciosFirebase(data);
-    } catch (error) {
-      console.error("Error al obtener servicios de Firebase:", error);
-    }
-  };
-  
-  const obtenerCitasFinalizadas = async () => {
-    try {
-      setLoadingCitas(true);
-      const user = auth.currentUser;
-      const querySnapshot = await getDocs(collection(db, 'citas'));
-      const data = querySnapshot.docs.map(docSnapshot => ({
-        id: docSnapshot.id,
-        ...docSnapshot.data()
-      }));
-
-      const citasValidas = data.filter(item => {
-        const esDelBarbero = user ? (item.barberoId === user.uid || item.barberId === user.uid || item.barberoid === user.uid) : true;
-        const estadoCita = item.estado ? item.estado.toLowerCase().trim() : '';
-        return esDelBarbero && (estadoCita === 'finalizado' || estadoCita === 'finalizada');
-      });
-
-      setCitasFinalizadas(citasValidas);
-    } catch (error) {
-      console.error("Error al conectar con la colección citas:", error);
-    } finally {
       setLoadingCitas(false);
     }
   };
 
-  useEffect(() => {
+  const cargarQuincenasMesAnterior = useCallback(async (anioQ, mesQ) => {
+    const uid = auth.currentUser?.uid;
+    const clave = `${anioQ}-${mesQ}`;
+    if (mesesCargadosRef.current.has(clave)) return;
+    mesesCargadosRef.current.add(clave);
+
+    try {
+      const [snapWallet, snapCitas] = await Promise.all([
+        getDocs(collection(db, 'wallet')),
+        getDocs(collection(db, 'citas'))
+      ]);
+
+      const walletMes = snapWallet.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && perteneceAMes(item, anioQ, mesQ));
+
+      const citasRawMes = snapCitas.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(item => esBarberoActual(item, uid) && perteneceAMes(item, anioQ, mesQ));
+
+      const citasFinalMes = citasRawMes.filter(item => esEstadoDomicilioFinalizado(item.estado));
+
+      const ingresosMes = [...walletMes, ...construirIngresosDesdeCitas(citasRawMes)];
+
+      setCacheMesesQuincenas(prev => ({
+        ...prev,
+        [clave]: {
+          ingresos: ingresosMes,
+          citas: citasFinalMes
+        }
+      }));
+    } catch (error) {
+      console.error("Error al cargar quincenas del mes anterior:", error);
+      mesesCargadosRef.current.delete(clave);
+    }
+  }, [anioActual, mesActual]);
+
+useEffect(() => {
     let unsubscribeServicios = null;
     let unsubscribeProfesional = null;
     let unsubscribeEgresos = null;
     let unsubscribePropinas = null;
-    let unsubscribeCitasEstablecimiento = null;
+    let unsubscribeRankingWallet = null;
+    let unsubscribeRankingCitas = null;
+
+    const normClave = (t = '') =>
+      String(t)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
 
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
       if (user) {
-        obtenerServicios();
-        obtenerCitasFinalizadas();
-        obtenerServiciosDisponibles();
+        cargarDatosIniciales(user.uid);
 
-        const qCitas = query(
-          collection(db, "citas"), 
-          where("barberoId", "==", user.uid)
-        );
+        let profesionalesList = [];
+        let walletDocsCache = [];
+        let citasDocsCache = [];
 
-        unsubscribeCitasEstablecimiento = onSnapshot(qCitas, (snapshot) => {
-          const listaCitas = snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-          }));
-          setCitasEstablecimiento(listaCitas);
+        const cargarProfesionalesRanking = async () => {
+          try {
+            const profSnap = await getDocs(collection(db, 'profesionales'));
+            profesionalesList = profSnap.docs.map((d) => {
+              const raw = d.data();
+              return {
+                id: d.id,
+                ...raw,
+                nombre: raw.nombre || raw.nombreCompleto || raw.displayName || 'Barbero',
+              };
+            });
+            recalcularTop4();
+          } catch (err) {
+            console.error('Error al cargar profesionales para el ranking:', err);
+          }
+        };
+
+    const recalcularTop4 = () => {
+          const aliasMap = new Map();
+          const nombrePorId = new Map();
+
+          profesionalesList.forEach((p) => {
+            nombrePorId.set(String(p.id), p.nombre);
+            [p.id, p.uid, p.userId, p.barberId, p.barberoId, p.nombre, p.nombreCompleto]
+              .filter(Boolean)
+              .forEach((k) => aliasMap.set(normClave(k), String(p.id)));
+          });
+
+          const resolverIdProf = (item) => {
+            const candidatos = [
+              item.barberId,
+              item.barberoId,
+              item.barberoid,
+              item.profesionalId,
+              item.uid,
+              item.barberNombre,
+              item.barberoNombre,
+              item.nombreBarbero,
+              item.profesionalNombre,
+            ];
+            for (const c of candidatos) {
+              if (!c) continue;
+              const match = aliasMap.get(normClave(c));
+              if (match) return match;
+            }
+            const fallbackId =
+              item.barberId || item.barberoId || item.barberoid || item.profesionalId || item.uid;
+            return fallbackId ? String(fallbackId) : '';
+          };
+
+          const acumulador = new Map();
+          const asegurarEntrada = (idProf, nombreCandidato) => {
+            const clave = idProf || `nombre:${normClave(nombreCandidato || 'barbero')}`;
+            if (!acumulador.has(clave)) {
+              const nombreReal =
+                (idProf && nombrePorId.get(String(idProf))) ||
+                nombreCandidato ||
+                'Barbero';
+              acumulador.set(clave, {
+                id: clave,
+                nombre: formatearNombreInicial(nombreReal),
+                manual: 0,
+                domicilio: 0,
+                producido: 0,
+              });
+            }
+            return acumulador.get(clave);
+          };
+
+          // 1. Facturación manual (colección wallet) en la quincena actual
+          walletDocsCache.forEach((item) => {
+            if (item.total === undefined || !perteneceAQuincenaActual(item)) return;
+            const totalItem = Number(item.total) || 0;
+            const pctItem = Number(item.porcentajeValor ?? item.comisionPorcentaje ?? 35);
+            const gananciaItem =
+              item.ganancias !== undefined && !Number.isNaN(Number(item.ganancias))
+                ? Number(item.ganancias)
+                : (totalItem * pctItem) / 100;
+
+            const idProf = resolverIdProf(item);
+            const bNombre =
+              item.barberNombre || item.barberoNombre || item.nombreBarbero || item.profesionalNombre;
+            const entry = asegurarEntrada(idProf, bNombre);
+            entry.manual += gananciaItem;
+            entry.producido += gananciaItem;
+          });
+
+          // 2. Domicilios (colección citas) en la quincena actual, excluyendo canceladas
+          citasDocsCache.forEach((cita) => {
+            const est = (cita.estado || '').toLowerCase().trim();
+            if (est === 'cancelada' || est === 'cancelado' || !perteneceAQuincenaActual(cita)) return;
+            const montoCita = parsearPrecioCita(cita);
+            const idProf = resolverIdProf(cita);
+            const bNombre =
+              cita.barberNombre ||
+              cita.barberoNombre ||
+              cita.nombreBarbero ||
+              cita.profesionalNombre;
+            const entry = asegurarEntrada(idProf, bNombre);
+            entry.domicilio += montoCita;
+            entry.producido += montoCita;
+          });
+
+          const ordenados = Array.from(acumulador.values())
+            .filter((b) => b.producido > 0)
+            .sort((a, b) => b.producido - a.producido);
+
+          console.table(
+            ordenados.map((x, i) => ({
+              puesto: i + 1,
+              nombre: x.nombre,
+              manual: x.manual,
+              domicilio: x.domicilio,
+              total: x.producido,
+              id: x.id,
+            }))
+          );
+
+          setRankingBarberos(ordenados);
+        };
+
+        await cargarProfesionalesRanking();
+
+        unsubscribeRankingWallet = onSnapshot(collection(db, 'wallet'), (snap) => {
+          walletDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          recalcularTop4();
+        });
+
+        unsubscribeRankingCitas = onSnapshot(collection(db, 'citas'), (snap) => {
+          citasDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          recalcularTop4();
         });
 
         const qServicios = query(
-          collection(db, "servicios"), 
-          where("barberoId", "==", user.uid)
+          collection(db, 'servicios'),
+          where('barberoId', '==', user.uid)
         );
 
         unsubscribeServicios = onSnapshot(qServicios, (snapshot) => {
-          const listaServicios = snapshot.docs.map(doc => ({
+          const listaServicios = snapshot.docs.map((doc) => ({
             id: doc.id,
-            ...doc.data()
+            ...doc.data(),
           }));
           setServiciosFirebase(listaServicios);
         });
 
         const qEgresos = query(
-          collection(db, "egresos"),
-          where("barberoId", "==", user.uid)
+          collection(db, 'egresos'),
+          where('barberoId', '==', user.uid)
         );
         unsubscribeEgresos = onSnapshot(qEgresos, (snapshot) => {
-          const lista = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          const lista = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
           setListaEgresos(lista);
         });
 
         const qPropinas = query(
-          collection(db, "propinas"),
-          where("barberoId", "==", user.uid)
+          collection(db, 'propinas'),
+          where('barberoId', '==', user.uid)
         );
         unsubscribePropinas = onSnapshot(qPropinas, (snapshot) => {
-          const lista = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          const lista = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
           setListaPropinas(lista);
         });
 
-        const docRef = doc(db, "profesionales", user.uid);
+        const docRef = doc(db, 'profesionales', user.uid);
         unsubscribeProfesional = onSnapshot(docRef, async (docSnap) => {
           if (docSnap.exists()) {
             const dataBarbero = docSnap.data();
             let infoBarbero = { ...dataBarbero };
-            
+
             if (dataBarbero.establecimientoId) {
               try {
-                const estabDocRef = doc(db, "establecimientos", dataBarbero.establecimientoId);
+                const estabDocRef = doc(db, 'establecimientos', dataBarbero.establecimientoId);
                 const estabSnap = await getDoc(estabDocRef);
                 if (estabSnap.exists()) {
                   const estabData = estabSnap.data();
-                  infoBarbero.establecimientoNombre = estabData.nombre || estabData.nombreEstablecimiento || "Establecimiento Socio";
+                  infoBarbero.establecimientoNombre =
+                    estabData.nombre || estabData.nombreEstablecimiento || 'Establecimiento Socio';
                 }
               } catch (err) {
-                console.error("Error al obtener nombre del establecimiento:", err);
+                console.error('Error al obtener nombre del establecimiento:', err);
               }
             }
             setBarberData(infoBarbero);
             setDomicilioToggleManual(null);
-            
+
             const porcentajeFirestore = dataBarbero.porcentaje;
             if (porcentajeFirestore !== undefined && porcentajeFirestore !== null) {
-              setNuevoServicio(prev => ({
+              setNuevoServicio((prev) => ({
                 ...prev,
-                porcentajeBarberForm: porcentajeFirestore
+                porcentajeBarberForm: porcentajeFirestore,
               }));
             }
           }
         });
-
       } else {
         if (unsubscribeServicios) unsubscribeServicios();
         if (unsubscribeProfesional) unsubscribeProfesional();
         if (unsubscribeEgresos) unsubscribeEgresos();
         if (unsubscribePropinas) unsubscribePropinas();
-        if (unsubscribeCitasEstablecimiento) unsubscribeCitasEstablecimiento();
+        if (unsubscribeRankingWallet) unsubscribeRankingWallet();
+        if (unsubscribeRankingCitas) unsubscribeRankingCitas();
+        setRankingBarberos([]);
         setLoading(false);
         setLoadingCitas(false);
       }
@@ -510,7 +932,8 @@ const Wallet = () => {
       if (unsubscribeProfesional) unsubscribeProfesional();
       if (unsubscribeEgresos) unsubscribeEgresos();
       if (unsubscribePropinas) unsubscribePropinas();
-      if (unsubscribeCitasEstablecimiento) unsubscribeCitasEstablecimiento();
+      if (unsubscribeRankingWallet) unsubscribeRankingWallet();
+      if (unsubscribeRankingCitas) unsubscribeRankingCitas();
     };
   }, []);
 
@@ -546,21 +969,6 @@ const Wallet = () => {
       if (tRegreso) clearTimeout(tRegreso);
     };
   }, []);
-
-  const parsearPrecioCita = (cita) => {
-    const valorBruto = cita.precioTotal || cita.precio || cita.total || cita.costo || cita.valor;
-    if (typeof valorBruto === 'number') return valorBruto;
-    if (!valorBruto) return 0;
-    const limpio = String(valorBruto).replace(/[^0-9]/g, '');
-    return parseFloat(limpio) || 0;
-  };
-
-  const formatearNombresServicios = (srv) => {
-    if (Array.isArray(srv)) {
-      return srv.map(item => (typeof item === 'object' ? (item.nombre || item.name || 'Servicio') : String(item))).join(', ');
-    }
-    return srv || 'Servicio a Domicilio';
-  };
 
   const handleGuardarServicio = async (e) => {
     e.preventDefault();
@@ -686,12 +1094,6 @@ const Wallet = () => {
     }
   };
 
-  const hoyObj = new Date();
-  const anioActual = hoyObj.getFullYear();
-  const mesActual = hoyObj.getMonth();
-  const diaActual = hoyObj.getDate();
-  const ultimoDiaMes = new Date(anioActual, mesActual + 1, 0).getDate();
-
   const esPrimeraQuincenaActiva = diaActual <= 15;
 
   const filtrarServiciosPorTiempo = (lista) => {
@@ -718,28 +1120,13 @@ const Wallet = () => {
     });
   };
 
-  const citasComoServicios = (citasEstablecimiento || [])
-    .filter(c => {
-      const est = (c.estado || '').toLowerCase().trim();
-      return est !== 'cancelada' && est !== 'cancelado';
-    })
-    .map(c => {
-      const montoCobrado = parsearPrecioCita(c);
-      return {
-        id: c.id,
-        cliente: c.clienteNombre || c.nombreCliente || 'Cliente Domicilio',
-        servicio: formatearNombresServicios(c.servicio || c.servicios),
-        total: montoCobrado,
-        ganancias: montoCobrado,
-        porcentajeValor: 100,
-        fecha: c.fecha,
-        hora: c.hora || '00:00',
-        estado: c.estado,
-        esDomicilio: true
-      };
-    });
+  const citasComoServicios = construirIngresosDesdeCitas(citasEstablecimiento);
+  const ingresosMesActual = [...servicios, ...citasComoServicios];
 
-  const todosLosIngresos = [...servicios, ...citasComoServicios];
+  const todosLosIngresos = filtroTiempo === 'dia'
+    ? ingresosMesActual.filter(s => String(s.fecha || '').split('T')[0] === hoyStr)
+    : ingresosMesActual;
+
   const serviciosFiltrados = filtrarServiciosPorTiempo(todosLosIngresos);
   const totalWallet = serviciosFiltrados.reduce((acc, item) => acc + (Number(item.total) || 0), 0);
   
@@ -781,8 +1168,29 @@ const Wallet = () => {
     }
   };
 
+  const top4Barberos = rankingBarberos.slice(0, 4);
+
   return (
     <div className="p-3 sm:p-5 bg-gradient-to-br from-slate-50 via-sky-50/25 to-indigo-100/30 text-slate-800 min-h-screen max-w-4xl mx-auto relative font-sans overflow-hidden select-none">
+
+      {/* Efecto de carga de toda la vista al recargar */}
+      {loading && (
+        <div className="fixed inset-0 z-[99990] bg-slate-50/85 backdrop-blur-xs flex items-center justify-center p-4 transition-opacity duration-200 pointer-events-none">
+          <div className="w-full max-w-4xl space-y-4 animate-pulse">
+            <div className="h-7 w-36 bg-slate-200/80 rounded-full"></div>
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="h-10 w-52 bg-slate-200/80 rounded-2xl"></div>
+              <div className="h-9 w-24 bg-sky-200/70 rounded-xl"></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="h-24 bg-white/80 border border-slate-200/70 rounded-2xl"></div>
+              <div className="h-24 bg-white/80 border border-slate-200/70 rounded-2xl"></div>
+            </div>
+            <div className="h-36 bg-white/80 border border-slate-200/70 rounded-2xl"></div>
+            <div className="h-52 bg-white/80 border border-slate-200/70 rounded-3xl"></div>
+          </div>
+        </div>
+      )}
 
       {/* Recuadro de estado de servicios a domicilio con bordes redondeados y botón deslizante */}
       <div
@@ -896,92 +1304,6 @@ const Wallet = () => {
 </div>
 
       {vistaTab === 'manual' && (() => {
-        const obtenerDatosDiario = (diaInicio, diaFin, anioRef = anioActual, mesRef = mesActual) => {
-          const dias = [];
-          for (let d = diaInicio; d <= diaFin; d++) {
-            const serviciosDia = todosLosIngresos.filter(s => {
-              const rawFecha = s.fecha || s.date || s.createdAt || s.created_at;
-              if (!rawFecha) return false;
-              
-              let dS = 0, mS = -1, aS = 0;
-              if (typeof rawFecha === 'string') {
-                const limpia = rawFecha.split('T')[0];
-                if (limpia.includes('-')) {
-                  const partes = limpia.split('-');
-                  aS = parseInt(partes[0], 10);
-                  mS = parseInt(partes[1], 10) - 1;
-                  dS = parseInt(partes[2], 10);
-                }
-              }
-
-              if (dS === 0) {
-                const fechaObj = new Date(rawFecha);
-                if (!isNaN(fechaObj.getTime())) {
-                  aS = fechaObj.getFullYear();
-                  mS = fechaObj.getMonth();
-                  dS = fechaObj.getDate();
-                }
-              }
-
-              return dS === d && mS === mesRef && aS === anioRef;
-            });
-
-            const totalDia = serviciosDia.reduce((acc, curr) => {
-              const val = (curr.ganancias !== undefined && !isNaN(Number(curr.ganancias))) 
-                ? Number(curr.ganancias) 
-                : (Number(curr.total) || Number(curr.precio) || Number(curr.valor) || 0);
-              return acc + val;
-            }, 0);
-
-            const domicilioDia = serviciosDia
-              .filter(curr => curr.esDomicilio)
-              .reduce((acc, curr) => {
-                const val = (curr.ganancias !== undefined && !isNaN(Number(curr.ganancias))) 
-                  ? Number(curr.ganancias) 
-                  : (Number(curr.total) || Number(curr.precio) || Number(curr.valor) || 0);
-                return acc + val;
-              }, 0);
-
-            const tieneDomicilioFinalizado = (citasFinalizadas || []).some(c => {
-              const rawFecha = c.fecha || c.date || c.createdAt || c.created_at;
-              if (!rawFecha) return false;
-
-              let dC = 0, mC = -1, aC = 0;
-              if (typeof rawFecha === 'string') {
-                const limpia = rawFecha.split('T')[0];
-                if (limpia.includes('-')) {
-                  const partes = limpia.split('-');
-                  aC = parseInt(partes[0], 10);
-                  mC = parseInt(partes[1], 10) - 1;
-                  dC = parseInt(partes[2], 10);
-                }
-              }
-              if (dC === 0) {
-                const fechaObj = new Date(rawFecha);
-                if (!isNaN(fechaObj.getTime())) {
-                  aC = fechaObj.getFullYear();
-                  mC = fechaObj.getMonth();
-                  dC = fechaObj.getDate();
-                }
-              }
-
-              return dC === d && mC === mesRef && aC === anioRef;
-            });
-
-            dias.push({ dia: d, monto: totalDia, domicilioMonto: domicilioDia, serviciosCount: serviciosDia.length, tieneDomicilioFinalizado });
-          }
-          return dias;
-        };
-
-        const datosQ1 = obtenerDatosDiario(1, 15);
-        const datosQ2 = obtenerDatosDiario(16, ultimoDiaMes);
-
-        const totalRealQ1 = datosQ1.reduce((acc, curr) => acc + curr.monto, 0);
-        const totalServiciosQ1 = datosQ1.reduce((acc, curr) => acc + curr.serviciosCount, 0);
-
-        const totalRealQ2 = datosQ2.reduce((acc, curr) => acc + curr.monto, 0);
-        const totalServiciosQ2 = datosQ2.reduce((acc, curr) => acc + curr.serviciosCount, 0);
-
         const generarPathYCoordenadas = (datos, width = 120, height = 26, maxExterno = null) => {
           const max = maxExterno || Math.max(...datos.map(d => Math.max(d.monto, d.domicilioMonto || 0)), 1);
           
@@ -1004,9 +1326,6 @@ const Wallet = () => {
           
           return { puntos, pathD, areaD, domicilioPuntos, domicilioPathD, max };
         };
-
-        const q1Grafico = generarPathYCoordenadas(datosQ1);
-        const q2Grafico = generarPathYCoordenadas(datosQ2);
 
         return (
           <>
@@ -1049,41 +1368,13 @@ const Wallet = () => {
         const nombreMesMayus = nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1);
         const ultimoDia = new Date(anioQ, mesQ + 1, 0).getDate();
 
-        // 1ra Quincena (Izquierda)
-        const datosQ1Mes = obtenerDatosDiario(1, 15, anioQ, mesQ);
-        const totalQ1Mes = datosQ1Mes.reduce((acc, curr) => acc + curr.monto, 0);
-        const servQ1Mes = datosQ1Mes.reduce((acc, curr) => acc + curr.serviciosCount, 0);
-        const esQ1EnCurso = (anioQ === anioActual && mesQ === mesActual && diaActual <= 15);
-
-        // 2da Quincena (Derecha)
-        const datosQ2Mes = obtenerDatosDiario(16, ultimoDia, anioQ, mesQ);
-        const totalQ2Mes = datosQ2Mes.reduce((acc, curr) => acc + curr.monto, 0);
-        const servQ2Mes = datosQ2Mes.reduce((acc, curr) => acc + curr.serviciosCount, 0);
-        const esQ2EnCurso = (anioQ === anioActual && mesQ === mesActual && diaActual > 15);
-
         listaMeses.push({
           mesId: `mes-${anioQ}-${mesQ}`,
-          esMesActual: anioQ === anioActual && mesQ === mesActual,
-          q1: {
-            id: `q1-${anioQ}-${mesQ}`,
-            titulo: `1ra Q • ${nombreMesMayus}`,
-            datos: datosQ1Mes,
-            total: totalQ1Mes,
-            serv: servQ1Mes,
-            grafico: generarPathYCoordenadas(datosQ1Mes),
-            enCurso: esQ1EnCurso,
-            sinMovimiento: totalQ1Mes === 0 && !esQ1EnCurso
-          },
-          q2: {
-            id: `q2-${anioQ}-${mesQ}`,
-            titulo: `2da Q • ${nombreMesMayus}`,
-            datos: datosQ2Mes,
-            total: totalQ2Mes,
-            serv: servQ2Mes,
-            grafico: generarPathYCoordenadas(datosQ2Mes),
-            enCurso: esQ2EnCurso,
-            sinMovimiento: totalQ2Mes === 0 && !esQ2EnCurso
-          }
+          anioQ,
+          mesQ,
+          nombreMesMayus,
+          ultimoDia,
+          esMesActual: anioQ === anioActual && mesQ === mesActual
         });
       }
 
@@ -1091,10 +1382,18 @@ const Wallet = () => {
         <MesCarruselItem
           key={mesData.mesId}
           mesData={mesData}
-          setQuincenaActivaModal={setQuincenaActivaModal}
+          setQuincenaActivaModal={(modalData) => {
+            setModoMontoGrafico('manual');
+            setQuincenaActivaModal(modalData);
+          }}
           anioActual={anioActual}
           mesActual={mesActual}
           diaActual={diaActual}
+          onMesVisible={cargarQuincenasMesAnterior}
+          generarPathYCoordenadas={generarPathYCoordenadas}
+          ingresosMesActual={ingresosMesActual}
+          citasMesActual={citasFinalizadas}
+          cacheMesesQuincenas={cacheMesesQuincenas}
         />
       ));
     })()}
@@ -1103,33 +1402,58 @@ const Wallet = () => {
 
             {quincenaActivaModal && (() => {
               const hoy = new Date();
-              const diaActual = hoy.getDate();
+              const diaActualSys = hoy.getDate();
               const mesActualSistema = hoy.getMonth();
               const anioActualSistema = hoy.getFullYear();
+              const anioModal = quincenaActivaModal.anioRef ?? anioActual;
+              const mesModal = quincenaActivaModal.mesRef ?? mesActual;
+              const ingresosModal = quincenaActivaModal.ingresosRef ?? ingresosMesActual;
 
               const valorMeta = Number(
                 typeof metaDiaria !== 'undefined' ? metaDiaria : 
                 (typeof barberData !== 'undefined' && barberData?.metaDiaria !== undefined ? barberData.metaDiaria : 0)
               ) || 0;
 
+              const modoActivo =
+                modoMontoGrafico === 'domicilios' || modoMontoGrafico === 'domicilio'
+                  ? 'domicilios'
+                  : modoMontoGrafico === 'manual_domicilios' || modoMontoGrafico === 'ambos'
+                    ? 'manual_domicilios'
+                    : 'manual';
+
               const totalProducidoQ = quincenaActivaModal.datos.reduce((acc, d) => acc + (Number(d.monto) || 0), 0);
               const totalDomicilioQ = quincenaActivaModal.datos.reduce((acc, d) => acc + (Number(d.domicilioMonto) || 0), 0);
               const totalAmbosQ = totalProducidoQ + totalDomicilioQ;
 
               const montoSeleccionado =
-                modoMontoGrafico === 'domicilio'
+                modoActivo === 'domicilios'
                   ? totalDomicilioQ
-                  : modoMontoGrafico === 'ambos'
+                  : modoActivo === 'manual_domicilios'
                     ? totalAmbosQ
                     : totalProducidoQ;
 
+              const datosParaGrafico = quincenaActivaModal.datos.map((d) => {
+                const manualVal = Number(d.monto) || 0;
+                const domVal = Number(d.domicilioMonto) || 0;
+                return {
+                  ...d,
+                  monto:
+                    modoActivo === 'domicilios'
+                      ? domVal
+                      : modoActivo === 'manual_domicilios'
+                        ? manualVal + domVal
+                        : manualVal,
+                  domicilioMonto: modoActivo === 'manual_domicilios' ? domVal : 0
+                };
+              });
+
               const maxMontoGrafico = Math.max(
-                ...quincenaActivaModal.datos.map(p => Math.max(p.monto, p.domicilioMonto || 0)),
+                ...datosParaGrafico.map(p => Math.max(p.monto, p.domicilioMonto || 0)),
                 valorMeta,
                 10000
               );
-              const modalGrafico = generarPathYCoordenadas(quincenaActivaModal.datos, 300, 100, maxMontoGrafico);
-              const totalDomicilioQuincena = quincenaActivaModal.datos.reduce((acc, d) => acc + (d.domicilioMonto || 0), 0);
+              const modalGrafico = generarPathYCoordenadas(datosParaGrafico, 300, 100, maxMontoGrafico);
+              const totalDomicilioQuincena = modoActivo === 'manual' ? 0 : totalDomicilioQ;
 
               return (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4 animate-fadeIn">
@@ -1156,14 +1480,14 @@ const Wallet = () => {
                       <div className="flex justify-between items-center gap-2 bg-gradient-to-r from-sky-50 to-blue-50 p-4 rounded-2xl border border-sky-100 shadow-inner">
                         <div className="space-y-1">
                           <select
-                            aria-label="Seleccionar tipo de monto de la quincena"
-                            value={modoMontoGrafico}
+                            aria-label="Seleccionar tipo de facturación de la quincena"
+                            value={modoActivo}
                             onChange={(e) => setModoMontoGrafico(e.target.value)}
                             className="bg-white border border-sky-200 text-slate-700 text-xs font-bold rounded-xl px-2.5 py-1 focus:outline-none focus:border-blue-500 cursor-pointer shadow-2xs"
                           >
-                            <option value="producido">Total Producido</option>
-                            <option value="domicilio">Total Domicilio</option>
-                            <option value="ambos">Total Producido + Domicilio</option>
+                            <option value="manual">Facturación Manual</option>
+                            <option value="domicilios">Domicilios</option>
+                            <option value="manual_domicilios">Facturación Manual + Domicilios</option>
                           </select>
                           <p className="text-xl font-extrabold text-blue-600">${montoSeleccionado.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
                         </div>
@@ -1182,8 +1506,8 @@ const Wallet = () => {
                           if (isNaN(fechaObj.getTime())) return false;
                           return (
                             diasQuincena.includes(fechaObj.getDate()) &&
-                            fechaObj.getMonth() === mesActual &&
-                            fechaObj.getFullYear() === anioActual
+                            fechaObj.getMonth() === mesModal &&
+                            fechaObj.getFullYear() === anioModal
                           );
                         });
 
@@ -1194,8 +1518,8 @@ const Wallet = () => {
                           if (isNaN(fechaObj.getTime())) return false;
                           return (
                             diasQuincena.includes(fechaObj.getDate()) &&
-                            fechaObj.getMonth() === mesActual &&
-                            fechaObj.getFullYear() === anioActual
+                            fechaObj.getMonth() === mesModal &&
+                            fechaObj.getFullYear() === anioModal
                           );
                         });
 
@@ -1219,7 +1543,12 @@ const Wallet = () => {
                       <div className="bg-slate-50/60 p-3 rounded-2xl border border-slate-100 space-y-2">
                         <div className="flex items-center justify-between text-[10px] font-bold px-1">
                           <span className="flex items-center gap-1.5 text-sky-700">
-                            <span className="w-3 h-0.5 bg-sky-400 inline-block rounded-full"></span> Ingresos Wallet
+                            <span className="w-3 h-0.5 bg-sky-400 inline-block rounded-full"></span>
+                            {modoActivo === 'domicilios'
+                              ? 'Domicilios'
+                              : modoActivo === 'manual_domicilios'
+                                ? 'Facturación Manual + Domicilios'
+                                : 'Facturación Manual'}
                           </span>
                           <span className="flex items-center gap-1.5 text-slate-700">
                             <span className="w-3 h-0.5 border-t-2 border-dashed border-slate-700 inline-block"></span> Domicilios: ${totalDomicilioQuincena.toLocaleString()}
@@ -1265,18 +1594,20 @@ const Wallet = () => {
 
                                 <path d={modalGrafico.areaD} fill="url(#modalGrad)" />
                                 <path d={modalGrafico.pathD} fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                                <path d={modalGrafico.domicilioPathD} fill="none" stroke="url(#domicilioLineaGrad)" strokeWidth="2.2" strokeDasharray="4,3" strokeLinecap="round" strokeLinejoin="round" />
+                                {modoActivo === 'manual_domicilios' && (
+                                  <path d={modalGrafico.domicilioPathD} fill="none" stroke="url(#domicilioLineaGrad)" strokeWidth="2.2" strokeDasharray="4,3" strokeLinecap="round" strokeLinejoin="round" />
+                                )}
                                 
-                                {modalGrafico.domicilioPuntos?.map((dpt, i) => dpt.monto > 0 && (
+                                {modoActivo === 'manual_domicilios' && modalGrafico.domicilioPuntos?.map((dpt, i) => dpt.monto > 0 && (
                                   <circle key={`dom-${i}`} cx={dpt.x} cy={dpt.y} r="3.5" className="fill-slate-800 ring-2 ring-slate-300" />
                                 ))}
 
                                 {modalGrafico.puntos.map((pt, i) => {
-                                  const itemDia = quincenaActivaModal.datos[i];
+                                  const itemDia = datosParaGrafico[i];
                                   const esDiaPasado = itemDia && (
-                                    anioActual < anioActualSistema || 
-                                    (anioActual === anioActualSistema && mesActual < mesActualSistema) || 
-                                    (anioActual === anioActualSistema && mesActual === mesActualSistema && itemDia.dia < diaActual)
+                                    anioModal < anioActualSistema || 
+                                    (anioModal === anioActualSistema && mesModal < mesActualSistema) || 
+                                    (anioModal === anioActualSistema && mesModal === mesActualSistema && itemDia.dia < diaActualSys)
                                   );
                                   const esDescansoPt = itemDia && itemDia.monto === 0 && esDiaPasado;
                                   const superaMeta = tieneMeta && itemDia && itemDia.monto >= valorMeta;
@@ -1312,11 +1643,11 @@ const Wallet = () => {
                           <span className="text-[10px] text-blue-600 font-medium">Haz clic en un día para ver detalles</span>
                         </div>
                         <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                          {quincenaActivaModal.datos.map((item, idx) => {
+                          {datosParaGrafico.map((item, idx) => {
                             const esDiaPasado = (
-                              anioActual < anioActualSistema || 
-                              (anioActual === anioActualSistema && mesActual < mesActualSistema) || 
-                              (anioActual === anioActualSistema && mesActual === mesActualSistema && item.dia < diaActual)
+                              anioModal < anioActualSistema || 
+                              (anioModal === anioActualSistema && mesModal < mesActualSistema) || 
+                              (anioModal === anioActualSistema && mesModal === mesActualSistema && item.dia < diaActualSys)
                             );
                             const esDescanso = item.monto === 0 && esDiaPasado;
                             const cumpleMeta = valorMeta > 0 && item.monto >= valorMeta;
@@ -1388,7 +1719,7 @@ const Wallet = () => {
                   </div>
 
                   {diaSeleccionadoModal !== null && (() => {
-                    const serviciosDelDia = diaSeleccionadoModal !== null ? todosLosIngresos.filter(s => {
+                    const serviciosDelDia = diaSeleccionadoModal !== null ? (ingresosModal || []).filter(s => {
                       const rawFecha = s.fecha || s.date || s.createdAt || s.created_at;
                       if (!rawFecha) return false;
                       
@@ -1410,7 +1741,7 @@ const Wallet = () => {
                           dS = fechaObj.getDate();
                         }
                       }
-                      return dS === diaSeleccionadoModal && mS === mesActual && aS === anioActual;
+                      return dS === diaSeleccionadoModal && mS === mesModal && aS === anioModal;
                     }) : [];
 
                     const totalGananciasDia = serviciosDelDia.reduce((acc, curr) => {
@@ -1923,6 +2254,34 @@ const Wallet = () => {
         </div>
       )}
 
+  {/* Top 4 Facturación */}
+      <div className="mb-3 relative z-10">
+        <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5 px-1">
+          Top 4 Facturación
+        </p>
+        <div className="grid grid-cols-4 gap-1.5">
+          {top4Barberos.map((b, idx) => {
+            const estilosPuesto = [
+              'bg-emerald-100/90 border-emerald-400 text-emerald-950',
+              'bg-green-50/90 border-green-300 text-green-900',
+              'bg-sky-100/90 border-sky-300 text-sky-950',
+              'bg-amber-100/90 border-amber-300 text-amber-950'
+            ];
+            return (
+              <div
+                key={b.id}
+                className={`backdrop-blur-xl border rounded-xl px-2 py-1.5 shadow-2xs flex items-center gap-1 min-w-0 ${
+                  estilosPuesto[idx] || 'bg-white/85 border-white text-slate-800'
+                }`}
+              >
+                <span className="text-[11px] shrink-0">{idx === 0 ? '🏆' : '🏅'}</span>
+                <span className="text-[9px] font-extrabold truncate">{b.nombre}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Historial o Listados */}
       {vistaTab === 'manual' ? (
         <div className="bg-white/80 backdrop-blur-xl border border-white rounded-3xl overflow-hidden shadow-xl text-slate-800 relative z-10">
@@ -1948,12 +2307,13 @@ const Wallet = () => {
                 .map((srv, index) => {
                   const esDomicilio = Boolean(srv.esDomicilio);
                   const estadoActual = (srv.estado || srv.estadoPago || 'pagado').toLowerCase().trim();
+                  const domicilioNoFinalizado = esDomicilio && !esEstadoDomicilioFinalizado(estadoActual);
                   const esPendiente = !esDomicilio && estadoActual === 'pendiente';
                   const esPagado = !esDomicilio && estadoActual === 'pagado';
                   const esConfirmado = !esDomicilio && estadoActual === 'confirmado';
 
-                  const totalServicio = esPendiente ? 0 : (Number(srv.precioTotal) || Number(srv.total) || 0);
-                  const gananciaServicio = esPendiente ? 0 : (Number(srv.valorComision) || Number(srv.ganancias) || (totalServicio * Number(srv.porcentajeValor || srv.comisionPorcentaje || 35)) / 100);
+                  const totalServicio = (esPendiente || domicilioNoFinalizado) ? 0 : (Number(srv.precioTotal) || Number(srv.total) || 0);
+                  const gananciaServicio = (esPendiente || domicilioNoFinalizado) ? 0 : (Number(srv.valorComision) || Number(srv.ganancias) || (totalServicio * Number(srv.porcentajeValor || srv.comisionPorcentaje || 35)) / 100);
 
                   return (
                     <div 
@@ -2022,7 +2382,7 @@ const Wallet = () => {
                       <div className="flex items-center gap-3">
                         <div className="text-right flex-shrink-0">
                           <p className={`text-xs font-black ${esDomicilio ? 'text-white' : esPendiente ? 'text-amber-600' : esConfirmado ? 'text-emerald-700' : 'text-blue-700'}`}>
-                            {esPendiente ? '$0 COP' : `+${gananciaServicio.toLocaleString()} COP`}
+                            {(esPendiente || domicilioNoFinalizado) ? '$0 COP' : `+${gananciaServicio.toLocaleString()} COP`}
                           </p>
                           <p className={`text-[10px] font-medium ${esDomicilio ? 'text-slate-300' : 'text-slate-400'}`}>
                             Cobrado: ${totalServicio.toLocaleString()}
