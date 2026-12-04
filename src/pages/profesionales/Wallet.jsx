@@ -1176,7 +1176,7 @@ useEffect(() => {
   return (
     <div className="p-3 sm:p-5 bg-gradient-to-br from-slate-50 via-sky-50/25 to-indigo-100/30 text-slate-800 min-h-screen max-w-4xl mx-auto relative font-sans overflow-hidden select-none">
 
-      {/* Efecto de carga estilo Visarka claro con logo y barra de progreso */}
+   {/* Efecto de carga estilo Visarka claro con logo y barra de progreso */}
       {loading && (
         <div className="fixed inset-0 z-[99990] bg-gradient-to-br from-slate-50/95 via-sky-50/95 to-indigo-100/95 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-150">
           <div className="w-full max-w-xs bg-white/95 border border-sky-200 rounded-3xl p-6 shadow-2xl shadow-sky-500/15 text-center space-y-4">
@@ -1184,7 +1184,7 @@ useEffect(() => {
               <img
                 src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1796354833/Visarka/iuyl7bhvgaqtls22mm2s.jpg"
                 alt="Logo Visarka"
-                className="w-28 h-28 object-contain"
+                className="w-16 h-16 rounded-2xl object-cover shadow-md shadow-sky-500/20 border border-sky-200"
               />
             </div>
 
