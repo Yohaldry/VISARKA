@@ -367,7 +367,7 @@ const Wallet = () => {
   const [servicioAEliminar, setServicioAEliminar] = useState(null);
   const [barberData, setBarberData] = useState(null);
   const [rankingBarberos, setRankingBarberos] = useState([]);
-
+const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
   const [modalEgresosAbierto, setModalEgresosAbierto] = useState(false);
   const [modalPropinasAbierto, setModalPropinasAbierto] = useState(false);
   const [modalComisionesAbierto, setModalComisionesAbierto] = useState(false);
@@ -2235,265 +2235,306 @@ useEffect(() => {
 
 </div>
 
-      {/* Modal Comisiones por Venta de Productos */}
-      {modalComisionesAbierto && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-100 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-xs font-black text-indigo-700 uppercase flex items-center gap-2">
-                  🏷️ Comisiones por Productos
-                </h3>
-                <p className="text-[10px] text-slate-500 font-medium capitalize">{obtenerTextoFechaRecuadro()}</p>
-              </div>
-              <button
-                onClick={() => {
-                  setModalComisionesAbierto(false);
-                  setEditandoComisionId(null);
-                  setNuevoProductoNombre('');
-                  setNuevoProductoMonto('');
-                }}
-                className="text-slate-400 hover:text-slate-600 font-bold text-xs cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
+    {/* Modal Comisiones por Venta de Productos */}
+      {modalComisionesAbierto && (() => {
+        const formularioVisible = abiertoAgregarProducto || Boolean(editandoComisionId);
 
-            {/* Configuración del porcentaje de comisión y total del período */}
-            <div className="bg-indigo-50/70 border border-indigo-200 p-3.5 rounded-2xl space-y-3">
-              <div className="flex items-center justify-between gap-2">
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-100 max-h-[90vh] overflow-y-auto">
+              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                 <div>
-                  <span className="text-[10px] font-black text-indigo-900 uppercase block">
-                    Comisión Ganada ({obtenerTextoFechaRecuadro()})
-                  </span>
-                  <span className="text-lg font-black text-indigo-700">
-                    +${Math.round(totalComisionesPeriodo).toLocaleString()} COP
-                  </span>
+                  <h3 className="text-xs font-black text-indigo-700 uppercase flex items-center gap-2">
+                    🏷️ Comisiones por Productos
+                  </h3>
+                  <p className="text-[10px] text-slate-500 font-medium capitalize">{obtenerTextoFechaRecuadro()}</p>
                 </div>
-                <div className="w-28">
-                  <label className="text-[9px] font-black text-indigo-900 uppercase block mb-1">
-                    % Comisión Prod.
-                  </label>
-                  <div className="flex gap-1">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.1"
-                      value={porcentajeComisionProducto}
-                      onChange={(e) => setPorcentajeComisionProducto(e.target.value)}
-                      className="w-full bg-white border border-indigo-200 rounded-xl px-2 py-1.5 text-xs font-black text-indigo-900 outline-none shadow-inner"
-                    />
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const pctVal = parseFloat(porcentajeComisionProducto);
-                        if (isNaN(pctVal) || pctVal < 0 || pctVal > 100) {
-                          alert('Ingresa un porcentaje válido entre 0 y 100.');
-                          return;
-                        }
-                        const idProf = auth.currentUser?.uid || barberData?.id || barberData?.uid;
-                        if (!idProf) {
-                          alert('No hay una sesión activa.');
-                          return;
-                        }
-                        try {
-                          await updateDoc(doc(db, 'profesionales', idProf), {
-                            porcentajeComisionProducto: pctVal
-                          });
-                          alert('¡Porcentaje de comisión guardado!');
-                        } catch (err) {
-                          console.error(err);
-                          alert('Error al guardar el porcentaje.');
-                        }
-                      }}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-2 rounded-xl text-[10px] font-black cursor-pointer shadow-xs"
-                      title="Guardar porcentaje por defecto"
-                    >
-                      OK
-                    </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalComisionesAbierto(false);
+                    setAbiertoAgregarProducto(false);
+                    setEditandoComisionId(null);
+                    setNuevoProductoNombre('');
+                    setNuevoProductoMonto('');
+                  }}
+                  className="text-slate-400 hover:text-slate-600 font-bold text-xs cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Parte superior: Configuración del porcentaje de comisión y total del período */}
+              <div className="bg-indigo-50/70 border border-indigo-200 p-3.5 rounded-2xl space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-black text-indigo-900 uppercase block">
+                      Comisión Ganada ({obtenerTextoFechaRecuadro()})
+                    </span>
+                    <span className="text-lg font-black text-indigo-700">
+                      +${Math.round(totalComisionesPeriodo).toLocaleString()} COP
+                    </span>
+                  </div>
+                  <div className="w-28">
+                    <label className="text-[9px] font-black text-indigo-900 uppercase block mb-1">
+                      % Comisión Prod.
+                    </label>
+                    <div className="flex gap-1">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        value={porcentajeComisionProducto}
+                        onChange={(e) => setPorcentajeComisionProducto(e.target.value)}
+                        className="w-full bg-white border border-indigo-200 rounded-xl px-2 py-1.5 text-xs font-black text-indigo-900 outline-none shadow-inner"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const pctVal = parseFloat(porcentajeComisionProducto);
+                          if (isNaN(pctVal) || pctVal < 0 || pctVal > 100) {
+                            alert('Ingresa un porcentaje válido entre 0 y 100.');
+                            return;
+                          }
+                          const idProf = auth.currentUser?.uid || barberData?.id || barberData?.uid;
+                          if (!idProf) {
+                            alert('No hay una sesión activa.');
+                            return;
+                          }
+                          try {
+                            await updateDoc(doc(db, 'profesionales', idProf), {
+                              porcentajeComisionProducto: pctVal
+                            });
+                            alert('¡Porcentaje de comisión guardado!');
+                          } catch (err) {
+                            console.error(err);
+                            alert('Error al guardar el porcentaje.');
+                          }
+                        }}
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white px-2 rounded-xl text-[10px] font-black cursor-pointer shadow-xs"
+                        title="Guardar porcentaje por defecto"
+                      >
+                        OK
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cabecera con botón + para desglosar o recoger el formulario */}
+                <div className="border-t border-indigo-200/70 pt-3 flex items-center justify-between">
+                  <h4 className="text-[10px] font-black text-indigo-950 uppercase">
+                    {editandoComisionId ? '✏️ Editar Venta de Producto' : 'Agregar Producto Vendido'}
+                  </h4>
+                  <button
+                    type="button"
+                    aria-expanded={formularioVisible}
+                    aria-label={formularioVisible ? 'Recoger formulario de producto' : 'Agregar producto vendido nuevo'}
+                    onClick={() => {
+                      if (formularioVisible) {
+                        setAbiertoAgregarProducto(false);
+                        setEditandoComisionId(null);
+                        setNuevoProductoNombre('');
+                        setNuevoProductoMonto('');
+                      } else {
+                        setAbiertoAgregarProducto(true);
+                      }
+                    }}
+                    className={`w-7 h-7 rounded-xl flex items-center justify-center font-black text-sm transition-all duration-200 cursor-pointer shadow-xs ${
+                      formularioVisible
+                        ? 'bg-slate-200 hover:bg-slate-300 text-slate-700 rotate-45'
+                        : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    }`}
+                    title={formularioVisible ? 'Cerrar formulario' : 'Agregar producto vendido'}
+                  >
+                    +
+                  </button>
+                </div>
+
+                {/* Contenedor desplegable con transición suave */}
+                <div
+                  className={`grid transition-all duration-300 ease-in-out ${
+                    formularioVisible ? 'grid-rows-[1fr] opacity-100 pt-1' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <div className="overflow-hidden space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        placeholder="Producto (Ej: Cera mate)"
+                        value={nuevoProductoNombre || ''}
+                        onChange={(e) => setNuevoProductoNombre(e.target.value)}
+                        className="bg-white border border-indigo-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-medium shadow-inner"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Monto COP"
+                        value={nuevoProductoMonto || ''}
+                        onChange={(e) => setNuevoProductoMonto(e.target.value)}
+                        className="bg-white border border-indigo-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-bold text-indigo-700 shadow-inner"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] bg-white/80 border border-indigo-100 px-3 py-2 rounded-xl">
+                      <span className="text-slate-600 font-bold">Tu comisión ({pctComisionNum}%):</span>
+                      <span className="font-black text-indigo-700">
+                        +${Math.round(gananciaComisionEnVivo).toLocaleString()} COP
+                      </span>
+                    </div>
+                    <div className="flex gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAbiertoAgregarProducto(false);
+                          setEditandoComisionId(null);
+                          setNuevoProductoNombre('');
+                          setNuevoProductoMonto('');
+                        }}
+                        className="w-1/3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl text-[10px] uppercase transition cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!nuevoProductoNombre.trim() || !nuevoProductoMonto || Number(nuevoProductoMonto) <= 0) {
+                            alert('Ingresa el nombre del producto y un monto válido.');
+                            return;
+                          }
+                          const montoVal = Number(nuevoProductoMonto);
+                          const pctVal = Number(porcentajeComisionProducto) || 0;
+                          const gananciaVal = Number(((montoVal * pctVal) / 100).toFixed(2));
+
+                          try {
+                            if (editandoComisionId) {
+                              await updateDoc(doc(db, 'comisiones', editandoComisionId), {
+                                producto: nuevoProductoNombre.trim(),
+                                monto: montoVal,
+                                porcentaje: pctVal,
+                                gananciaComision: gananciaVal
+                              });
+                              alert('¡Comisión actualizada con éxito!');
+                              setEditandoComisionId(null);
+                            } else {
+                              const currentUser = auth.currentUser;
+                              if (!currentUser) {
+                                alert('No hay una sesión activa.');
+                                return;
+                              }
+                              await addDoc(collection(db, 'comisiones'), {
+                                barberoId: currentUser.uid,
+                                producto: nuevoProductoNombre.trim(),
+                                monto: montoVal,
+                                porcentaje: pctVal,
+                                gananciaComision: gananciaVal,
+                                fecha: hoyStr,
+                                fechaHora: new Date().toISOString()
+                              });
+                              alert('¡Comisión registrada con éxito!');
+                            }
+                            setNuevoProductoNombre('');
+                            setNuevoProductoMonto('');
+                            setAbiertoAgregarProducto(false);
+                          } catch (err) {
+                            console.error(err);
+                            alert('Error al guardar la comisión.');
+                          }
+                        }}
+                        className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-[10px] uppercase shadow-md shadow-indigo-500/20 transition cursor-pointer"
+                      >
+                        {editandoComisionId ? 'Actualizar Comisión' : 'Guardar Comisión'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="border-t border-indigo-200/70 pt-3 space-y-2.5">
-                <h4 className="text-[10px] font-black text-indigo-950 uppercase">
-                  {editandoComisionId ? '✏️ Editar Venta de Producto' : 'Registrar Venta de Producto'}
+              <div className="space-y-2">
+                <h4 className="text-[10px] font-black text-slate-700 uppercase">
+                  Historial de Comisiones ({comisionesFiltradasPeriodo.length})
                 </h4>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <input
-                    type="text"
-                    placeholder="Producto (Ej: Cera mate)"
-                    value={nuevoProductoNombre || ''}
-                    onChange={(e) => setNuevoProductoNombre(e.target.value)}
-                    className="bg-white border border-indigo-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-medium shadow-inner"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Monto COP"
-                    value={nuevoProductoMonto || ''}
-                    onChange={(e) => setNuevoProductoMonto(e.target.value)}
-                    className="bg-white border border-indigo-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-bold text-indigo-700 shadow-inner"
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] bg-white/80 border border-indigo-100 px-3 py-2 rounded-xl">
-                  <span className="text-slate-600 font-bold">Tu comisión ({pctComisionNum}%):</span>
-                  <span className="font-black text-indigo-700">
-                    +${Math.round(gananciaComisionEnVivo).toLocaleString()} COP
-                  </span>
-                </div>
-                <div className="flex gap-2 pt-0.5">
-                  {editandoComisionId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditandoComisionId(null);
-                        setNuevoProductoNombre('');
-                        setNuevoProductoMonto('');
-                      }}
-                      className="w-1/3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl text-[10px] uppercase transition cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!nuevoProductoNombre.trim() || !nuevoProductoMonto || Number(nuevoProductoMonto) <= 0) {
-                        alert('Ingresa el nombre del producto y un monto válido.');
-                        return;
-                      }
-                      const montoVal = Number(nuevoProductoMonto);
-                      const pctVal = Number(porcentajeComisionProducto) || 0;
-                      const gananciaVal = Number(((montoVal * pctVal) / 100).toFixed(2));
-
-                      try {
-                        if (editandoComisionId) {
-                          await updateDoc(doc(db, 'comisiones', editandoComisionId), {
-                            producto: nuevoProductoNombre.trim(),
-                            monto: montoVal,
-                            porcentaje: pctVal,
-                            gananciaComision: gananciaVal
-                          });
-                          alert('¡Comisión actualizada con éxito!');
-                          setEditandoComisionId(null);
-                        } else {
-                          const currentUser = auth.currentUser;
-                          if (!currentUser) {
-                            alert('No hay una sesión activa.');
-                            return;
-                          }
-                          await addDoc(collection(db, 'comisiones'), {
-                            barberoId: currentUser.uid,
-                            producto: nuevoProductoNombre.trim(),
-                            monto: montoVal,
-                            porcentaje: pctVal,
-                            gananciaComision: gananciaVal,
-                            fecha: hoyStr,
-                            fechaHora: new Date().toISOString()
-                          });
-                          alert('¡Comisión registrada con éxito!');
-                        }
-                        setNuevoProductoNombre('');
-                        setNuevoProductoMonto('');
-                      } catch (err) {
-                        console.error(err);
-                        alert('Error al guardar la comisión.');
-                      }
-                    }}
-                    className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-[10px] uppercase shadow-md shadow-indigo-500/20 transition cursor-pointer"
-                  >
-                    {editandoComisionId ? 'Actualizar Comisión' : 'Guardar Comisión'}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="text-[10px] font-black text-slate-700 uppercase">
-                Historial de Comisiones ({comisionesFiltradasPeriodo.length})
-              </h4>
-              <div className="max-h-48 overflow-y-auto border border-slate-100 rounded-2xl shadow-inner">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="bg-slate-50 text-slate-500 uppercase sticky top-0 text-[10px]">
-                    <tr>
-                      <th className="p-2.5">Producto</th>
-                      <th className="p-2.5">Venta / Comis.</th>
-                      <th className="p-2.5">Fecha</th>
-                      <th className="p-2.5 text-center">Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {comisionesFiltradasPeriodo && comisionesFiltradasPeriodo.length > 0 ? (
-                      comisionesFiltradasPeriodo.map((item) => {
-                        const comGanada = Number(item.gananciaComision ?? item.montoComision ?? item.monto) || 0;
-                        return (
-                          <tr key={item.id} className="hover:bg-slate-50">
-                            <td className="p-2.5 font-bold text-slate-900">
-                              <div>{item.producto || item.nombre || 'Producto'}</div>
-                              <div className="text-[9px] text-slate-400 font-semibold">{item.porcentaje || 0}%</div>
-                            </td>
-                            <td className="p-2.5">
-                              <div className="text-indigo-700 font-black">+${Math.round(comGanada).toLocaleString()}</div>
-                              <div className="text-[9px] text-slate-400 font-semibold">
-                                Venta: ${Number(item.monto || 0).toLocaleString()}
-                              </div>
-                            </td>
-                            <td className="p-2.5 text-slate-400 text-[9px]">
-                              {item.fecha || (item.fechaHora ? new Date(item.fechaHora).toLocaleDateString() : 'N/A')}
-                            </td>
-                            <td className="p-2.5 flex items-center justify-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditandoComisionId(item.id);
-                                  setNuevoProductoNombre(item.producto || item.nombre || '');
-                                  setNuevoProductoMonto(item.monto || '');
-                                  if (item.porcentaje !== undefined) {
-                                    setPorcentajeComisionProducto(String(item.porcentaje));
-                                  }
-                                }}
-                                className="bg-amber-100 hover:bg-amber-200 text-amber-900 px-2.5 py-1 rounded-xl font-bold cursor-pointer text-[10px]"
-                                title="Editar"
-                              >
-                                ✏️
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (window.confirm('¿Estás seguro de eliminar esta comisión?')) {
-                                    try {
-                                      await deleteDoc(doc(db, 'comisiones', item.id));
-                                      alert('Comisión eliminada');
-                                    } catch (err) {
-                                      console.error(err);
-                                      alert('Error al eliminar');
-                                    }
-                                  }
-                                }}
-                                className="bg-rose-100 hover:bg-rose-200 text-rose-900 px-2.5 py-1 rounded-xl font-bold cursor-pointer text-[10px]"
-                                title="Eliminar"
-                              >
-                                🗑️
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    ) : (
+                <div className="max-h-48 overflow-y-auto border border-slate-100 rounded-2xl shadow-inner">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-slate-50 text-slate-500 uppercase sticky top-0 text-[10px]">
                       <tr>
-                        <td colSpan="4" className="p-6 text-center text-slate-400 italic text-[11px]">
-                          No hay comisiones registradas en este período.
-                        </td>
+                        <th className="p-2.5">Producto</th>
+                        <th className="p-2.5">Venta / Comis.</th>
+                        <th className="p-2.5">Fecha</th>
+                        <th className="p-2.5 text-center">Acciones</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {comisionesFiltradasPeriodo && comisionesFiltradasPeriodo.length > 0 ? (
+                        comisionesFiltradasPeriodo.map((item) => {
+                          const comGanada = Number(item.gananciaComision ?? item.montoComision ?? item.monto) || 0;
+                          return (
+                            <tr key={item.id} className="hover:bg-slate-50">
+                              <td className="p-2.5 font-bold text-slate-900">
+                                <div>{item.producto || item.nombre || 'Producto'}</div>
+                                <div className="text-[9px] text-slate-400 font-semibold">{item.porcentaje || 0}%</div>
+                              </td>
+                              <td className="p-2.5">
+                                <div className="text-indigo-700 font-black">+${Math.round(comGanada).toLocaleString()}</div>
+                                <div className="text-[9px] text-slate-400 font-semibold">
+                                  Venta: ${Number(item.monto || 0).toLocaleString()}
+                                </div>
+                              </td>
+                              <td className="p-2.5 text-slate-400 text-[9px]">
+                                {item.fecha || (item.fechaHora ? new Date(item.fechaHora).toLocaleDateString() : 'N/A')}
+                              </td>
+                              <td className="p-2.5 flex items-center justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditandoComisionId(item.id);
+                                    setAbiertoAgregarProducto(true);
+                                    setNuevoProductoNombre(item.producto || item.nombre || '');
+                                    setNuevoProductoMonto(item.monto || '');
+                                    if (item.porcentaje !== undefined) {
+                                      setPorcentajeComisionProducto(String(item.porcentaje));
+                                    }
+                                  }}
+                                  className="bg-amber-100 hover:bg-amber-200 text-amber-900 px-2.5 py-1 rounded-xl font-bold cursor-pointer text-[10px]"
+                                  title="Editar"
+                                >
+                                  ✏️
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (window.confirm('¿Estás seguro de eliminar esta comisión?')) {
+                                      try {
+                                        await deleteDoc(doc(db, 'comisiones', item.id));
+                                        alert('Comisión eliminada');
+                                      } catch (err) {
+                                        console.error(err);
+                                        alert('Error al eliminar');
+                                      }
+                                    }
+                                  }}
+                                  className="bg-rose-100 hover:bg-rose-200 text-rose-900 px-2.5 py-1 rounded-xl font-bold cursor-pointer text-[10px]"
+                                  title="Eliminar"
+                                >
+                                  🗑️
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      ) : (
+                        <tr>
+                          <td colSpan="4" className="p-6 text-center text-slate-400 italic text-[11px]">
+                            No hay comisiones registradas en este período.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
             
 
             {modalMetaAbierto && (
