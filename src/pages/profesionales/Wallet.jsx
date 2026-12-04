@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
 import { db, auth } from '../../components/firebase'; 
 import { collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
@@ -8,7 +8,7 @@ const esEstadoDomicilioFinalizado = (estado) => {
   return est === 'finalizada' || est === 'finalizado';
 };
 
-const MesCarruselItem = ({
+const MesCarruselItem = React.memo(({
   mesData,
   setQuincenaActivaModal,
   anioActual,
@@ -43,7 +43,7 @@ const MesCarruselItem = ({
   const claveMes = `${mesData.anioQ}-${mesData.mesQ}`;
   const datosExtraMes = cacheMesesQuincenas[claveMes];
 
-  const obtenerDatosMes = (diaInicio, diaFin) => {
+  const obtenerDatosMes = useCallback((diaInicio, diaFin) => {
     const origenIngresos = mesData.esMesActual
       ? ingresosMesActual
       : (datosExtraMes?.ingresos || []);
@@ -129,16 +129,16 @@ const MesCarruselItem = ({
       });
     }
     return dias;
-  };
+  }, [mesData.esMesActual, mesData.mesQ, mesData.anioQ, ingresosMesActual, citasMesActual, datosExtraMes]);
 
-  const datosQ1Mes = obtenerDatosMes(1, 15);
-  const totalQ1Mes = datosQ1Mes.reduce((acc, curr) => acc + curr.monto, 0);
-  const servQ1Mes = datosQ1Mes.reduce((acc, curr) => acc + curr.serviciosCount, 0);
+  const datosQ1Mes = useMemo(() => obtenerDatosMes(1, 15), [obtenerDatosMes]);
+  const totalQ1Mes = useMemo(() => datosQ1Mes.reduce((acc, curr) => acc + curr.monto, 0), [datosQ1Mes]);
+  const servQ1Mes = useMemo(() => datosQ1Mes.reduce((acc, curr) => acc + curr.serviciosCount, 0), [datosQ1Mes]);
   const esQ1EnCurso = (mesData.anioQ === anioActual && mesData.mesQ === mesActual && diaActual <= 15);
 
-  const datosQ2Mes = obtenerDatosMes(16, mesData.ultimoDia);
-  const totalQ2Mes = datosQ2Mes.reduce((acc, curr) => acc + curr.monto, 0);
-  const servQ2Mes = datosQ2Mes.reduce((acc, curr) => acc + curr.serviciosCount, 0);
+  const datosQ2Mes = useMemo(() => obtenerDatosMes(16, mesData.ultimoDia), [obtenerDatosMes, mesData.ultimoDia]);
+  const totalQ2Mes = useMemo(() => datosQ2Mes.reduce((acc, curr) => acc + curr.monto, 0), [datosQ2Mes]);
+  const servQ2Mes = useMemo(() => datosQ2Mes.reduce((acc, curr) => acc + curr.serviciosCount, 0), [datosQ2Mes]);
   const esQ2EnCurso = (mesData.anioQ === anioActual && mesData.mesQ === mesActual && diaActual > 15);
 
   const q1 = {
@@ -318,7 +318,7 @@ const MesCarruselItem = ({
       </div>
     </div>
   );
-};
+});
 
 const Wallet = () => {
   const vistaTab = 'manual';
@@ -343,6 +343,8 @@ const Wallet = () => {
   const [serviciosFirebase, setServiciosFirebase] = useState([]);
   const [citasFinalizadas, setCitasFinalizadas] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [progresoCarga, setProgresoCarga] = useState(10);
+  const [modalTop4VerMasOpen, setModalTop4VerMasOpen] = useState(false);
   const [loadingCitas, setLoadingCitas] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [isOpenServicios, setIsOpenServicios] = useState(false);
@@ -368,11 +370,13 @@ const Wallet = () => {
 
   const [modalEgresosAbierto, setModalEgresosAbierto] = useState(false);
   const [modalPropinasAbierto, setModalPropinasAbierto] = useState(false);
+  const [modalComisionesAbierto, setModalComisionesAbierto] = useState(false);
 
   const [servicios, setServicios] = useState([]);
   const [citasEstablecimiento, setCitasEstablecimiento] = useState([]);
   const [listaEgresos, setListaEgresos] = useState([]);
   const [listaPropinas, setListaPropinas] = useState([]);
+  const [listaComisiones, setListaComisiones] = useState([]);
   const [cacheMesesQuincenas, setCacheMesesQuincenas] = useState({});
   const mesesCargadosRef = useRef(new Set());
   const [modalConfirmarEstadoOpen, setModalConfirmarEstadoOpen] = useState(false);
@@ -381,8 +385,12 @@ const Wallet = () => {
   const [nuevoEgresoMonto, setNuevoEgresoMonto] = useState('');
   const [nuevaPropinaNota, setNuevaPropinaNota] = useState('');
   const [nuevaPropinaMonto, setNuevaPropinaMonto] = useState('');
+  const [porcentajeComisionProducto, setPorcentajeComisionProducto] = useState('15');
+  const [nuevoProductoNombre, setNuevoProductoNombre] = useState('');
+  const [nuevoProductoMonto, setNuevoProductoMonto] = useState('');
   const [editandoEgresoId, setEditandoEgresoId] = useState(null);
   const [editandoPropinaId, setEditandoPropinaId] = useState(null);
+  const [editandoComisionId, setEditandoComisionId] = useState(null);
   const [modalEditarOpen, setModalEditarOpen] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -627,15 +635,18 @@ const Wallet = () => {
   const porcentajeEditNum = parseFloat(formEdicion.porcentajeBarberForm) || 0;
   const gananciaEditCalculadaEnVivo = (valorEditTotalNum * porcentajeEditNum) / 100;
 
-  const cargarDatosIniciales = async (uid) => {
+  const cargarDatosIniciales = useCallback(async (uid) => {
     try {
       setLoading(true);
       setLoadingCitas(true);
+      setProgresoCarga(25);
 
       const [snapWallet, snapCitas] = await Promise.all([
         getDocs(collection(db, 'wallet')),
         getDocs(collection(db, 'citas'))
       ]);
+
+      setProgresoCarga(75);
 
       const walletMesActual = snapWallet.docs
         .map(d => ({ id: d.id, ...d.data() }))
@@ -650,13 +661,15 @@ const Wallet = () => {
       setServicios(walletMesActual);
       setCitasEstablecimiento(citasRawMesActual);
       setCitasFinalizadas(citasFinalMesActual);
+      setProgresoCarga(100);
     } catch (error) {
       console.error("Error al cargar datos iniciales:", error);
+      setProgresoCarga(100);
     } finally {
       setLoading(false);
       setLoadingCitas(false);
     }
-  };
+  }, [anioActual, mesActual]);
 
   const cargarQuincenasMesAnterior = useCallback(async (anioQ, mesQ) => {
     const uid = auth.currentUser?.uid;
@@ -700,6 +713,7 @@ useEffect(() => {
     let unsubscribeProfesional = null;
     let unsubscribeEgresos = null;
     let unsubscribePropinas = null;
+    let unsubscribeComisiones = null;
     let unsubscribeRankingWallet = null;
     let unsubscribeRankingCitas = null;
 
@@ -712,6 +726,7 @@ useEffect(() => {
 
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
       if (user) {
+        setProgresoCarga(15);
         cargarDatosIniciales(user.uid);
 
         let profesionalesList = [];
@@ -787,7 +802,6 @@ useEffect(() => {
             return acumulador.get(clave);
           };
 
-          // 1. Facturación manual (colección wallet) en la quincena actual
           walletDocsCache.forEach((item) => {
             if (item.total === undefined || !perteneceAQuincenaActual(item)) return;
             const totalItem = Number(item.total) || 0;
@@ -805,7 +819,6 @@ useEffect(() => {
             entry.producido += gananciaItem;
           });
 
-          // 2. Domicilios (colección citas) en la quincena actual, excluyendo canceladas
           citasDocsCache.forEach((cita) => {
             const est = (cita.estado || '').toLowerCase().trim();
             if (est === 'cancelada' || est === 'cancelado' || !perteneceAQuincenaActual(cita)) return;
@@ -825,21 +838,10 @@ useEffect(() => {
             .filter((b) => b.producido > 0)
             .sort((a, b) => b.producido - a.producido);
 
-          console.table(
-            ordenados.map((x, i) => ({
-              puesto: i + 1,
-              nombre: x.nombre,
-              manual: x.manual,
-              domicilio: x.domicilio,
-              total: x.producido,
-              id: x.id,
-            }))
-          );
-
           setRankingBarberos(ordenados);
         };
 
-        await cargarProfesionalesRanking();
+        cargarProfesionalesRanking();
 
         unsubscribeRankingWallet = onSnapshot(collection(db, 'wallet'), (snap) => {
           walletDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -882,6 +884,15 @@ useEffect(() => {
           setListaPropinas(lista);
         });
 
+        const qComisiones = query(
+          collection(db, 'comisiones'),
+          where('barberoId', '==', user.uid)
+        );
+        unsubscribeComisiones = onSnapshot(qComisiones, (snapshot) => {
+          const lista = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+          setListaComisiones(lista);
+        });
+
         const docRef = doc(db, 'profesionales', user.uid);
         unsubscribeProfesional = onSnapshot(docRef, async (docSnap) => {
           if (docSnap.exists()) {
@@ -911,6 +922,10 @@ useEffect(() => {
                 porcentajeBarberForm: porcentajeFirestore,
               }));
             }
+
+            if (dataBarbero.porcentajeComisionProducto !== undefined && dataBarbero.porcentajeComisionProducto !== null) {
+              setPorcentajeComisionProducto(String(dataBarbero.porcentajeComisionProducto));
+            }
           }
         });
       } else {
@@ -918,9 +933,11 @@ useEffect(() => {
         if (unsubscribeProfesional) unsubscribeProfesional();
         if (unsubscribeEgresos) unsubscribeEgresos();
         if (unsubscribePropinas) unsubscribePropinas();
+        if (unsubscribeComisiones) unsubscribeComisiones();
         if (unsubscribeRankingWallet) unsubscribeRankingWallet();
         if (unsubscribeRankingCitas) unsubscribeRankingCitas();
         setRankingBarberos([]);
+        setProgresoCarga(100);
         setLoading(false);
         setLoadingCitas(false);
       }
@@ -932,42 +949,21 @@ useEffect(() => {
       if (unsubscribeProfesional) unsubscribeProfesional();
       if (unsubscribeEgresos) unsubscribeEgresos();
       if (unsubscribePropinas) unsubscribePropinas();
+      if (unsubscribeComisiones) unsubscribeComisiones();
       if (unsubscribeRankingWallet) unsubscribeRankingWallet();
       if (unsubscribeRankingCitas) unsubscribeRankingCitas();
     };
-  }, []);
+  }, [cargarDatosIniciales]);
 
   useEffect(() => {
-    let tRegreso = null;
-
-    const t1 = setTimeout(() => {
-      const elActual = document.getElementById('mes-actual-carrusel');
-      const cont = carruselRef.current;
-      if (elActual && cont) {
-        elActual.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
-        const paso = elActual.offsetWidth || 300;
-        cont.scrollBy({ left: paso, behavior: 'smooth' });
-        tRegreso = setTimeout(() => {
-          const actualRef = document.getElementById('mes-actual-carrusel');
-          if (actualRef) {
-            actualRef.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }
-        }, 550);
-      }
-    }, 120);
-
-    const t2 = setTimeout(() => {
+    const t = setTimeout(() => {
       const elActual = document.getElementById('mes-actual-carrusel');
       if (elActual) {
-        elActual.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        elActual.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
       }
-    }, 950);
+    }, 80);
 
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      if (tRegreso) clearTimeout(tRegreso);
-    };
+    return () => clearTimeout(t);
   }, []);
 
   const handleGuardarServicio = async (e) => {
@@ -1096,7 +1092,7 @@ useEffect(() => {
 
   const esPrimeraQuincenaActiva = diaActual <= 15;
 
-  const filtrarServiciosPorTiempo = (lista) => {
+  const filtrarServiciosPorTiempo = useCallback((lista) => {
     return lista.filter(item => {
       if (!item.fecha) return false;
       const fechaItem = new Date(item.fecha + 'T00:00:00');
@@ -1118,27 +1114,29 @@ useEffect(() => {
       if (filtroTiempo === 'anio') return fechaItem.getFullYear() === anioActual;
       return true;
     });
-  };
+  }, [filtroTiempo, hoyStr, fechaEspecifica, fechaInicio, fechaFin, hoyObj, anioActual, mesActual, esPrimeraQuincenaActiva]);
 
-  const citasComoServicios = construirIngresosDesdeCitas(citasEstablecimiento);
-  const ingresosMesActual = [...servicios, ...citasComoServicios];
+  const citasComoServicios = useMemo(() => construirIngresosDesdeCitas(citasEstablecimiento), [citasEstablecimiento]);
+  const ingresosMesActual = useMemo(() => [...servicios, ...citasComoServicios], [servicios, citasComoServicios]);
 
-  const todosLosIngresos = filtroTiempo === 'dia'
-    ? ingresosMesActual.filter(s => String(s.fecha || '').split('T')[0] === hoyStr)
-    : ingresosMesActual;
+  const todosLosIngresos = useMemo(() => (
+    filtroTiempo === 'dia'
+      ? ingresosMesActual.filter(s => String(s.fecha || '').split('T')[0] === hoyStr)
+      : ingresosMesActual
+  ), [filtroTiempo, ingresosMesActual, hoyStr]);
 
-  const serviciosFiltrados = filtrarServiciosPorTiempo(todosLosIngresos);
-  const totalWallet = serviciosFiltrados.reduce((acc, item) => acc + (Number(item.total) || 0), 0);
+  const serviciosFiltrados = useMemo(() => filtrarServiciosPorTiempo(todosLosIngresos), [filtrarServiciosPorTiempo, todosLosIngresos]);
+  const totalWallet = useMemo(() => serviciosFiltrados.reduce((acc, item) => acc + (Number(item.total) || 0), 0), [serviciosFiltrados]);
   
-  const gananciaBarbero = serviciosFiltrados.reduce((acc, item) => {
+  const gananciaBarbero = useMemo(() => serviciosFiltrados.reduce((acc, item) => {
     const gananciaItem = item.ganancias !== undefined ? Number(item.ganancias) : ((Number(item.total) || 0) * (Number(porcentajeBarbero) || 0) / 100);
     return acc + gananciaItem;
-  }, 0);
+  }, 0), [serviciosFiltrados, porcentajeBarbero]);
 
-  const citasFiltradas = filtrarServiciosPorTiempo(citasFinalizadas);
-  const totalDomicilios100 = citasFiltradas.reduce((acc, item) => acc + parsearPrecioCita(item), 0);
+  const citasFiltradas = useMemo(() => filtrarServiciosPorTiempo(citasFinalizadas), [filtrarServiciosPorTiempo, citasFinalizadas]);
+  const totalDomicilios100 = useMemo(() => citasFiltradas.reduce((acc, item) => acc + parsearPrecioCita(item), 0), [citasFiltradas]);
 
-  const obtenerDiasAgrupadosDomicilios = () => {
+  const diasAgrupadosDomicilios = useMemo(() => {
     const diasMap = {};
     citasFiltradas.forEach(item => {
       const fecha = item.fecha || hoyStr;
@@ -1151,9 +1149,7 @@ useEffect(() => {
     });
 
     return Object.values(diasMap).sort((a, b) => b.fecha.localeCompare(a.fecha));
-  };
-
-  const diasAgrupadosDomicilios = obtenerDiasAgrupadosDomicilios();
+  }, [citasFiltradas, hoyStr]);
 
   const obtenerTextoFechaRecuadro = () => {
     switch (filtroTiempo) {
@@ -1168,26 +1164,42 @@ useEffect(() => {
     }
   };
 
-  const top4Barberos = rankingBarberos.slice(0, 4);
+  const rankingQuincenaActiva = useMemo(
+    () => [...rankingBarberos]
+      .filter((b) => Number(b.producido) > 0)
+      .sort((a, b) => Number(b.producido) - Number(a.producido)),
+    [rankingBarberos]
+  );
+  const top4Barberos = useMemo(() => rankingQuincenaActiva.slice(0, 4), [rankingQuincenaActiva]);
+  const restanteCarga = Math.max(0, 100 - Math.round(progresoCarga));
 
   return (
     <div className="p-3 sm:p-5 bg-gradient-to-br from-slate-50 via-sky-50/25 to-indigo-100/30 text-slate-800 min-h-screen max-w-4xl mx-auto relative font-sans overflow-hidden select-none">
 
-      {/* Efecto de carga de toda la vista al recargar */}
+      {/* Efecto de carga estilo Visarka claro con logo y barra de progreso */}
       {loading && (
-        <div className="fixed inset-0 z-[99990] bg-slate-50/85 backdrop-blur-xs flex items-center justify-center p-4 transition-opacity duration-200 pointer-events-none">
-          <div className="w-full max-w-4xl space-y-4 animate-pulse">
-            <div className="h-7 w-36 bg-slate-200/80 rounded-full"></div>
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <div className="h-10 w-52 bg-slate-200/80 rounded-2xl"></div>
-              <div className="h-9 w-24 bg-sky-200/70 rounded-xl"></div>
+        <div className="fixed inset-0 z-[99990] bg-gradient-to-br from-slate-50/95 via-sky-50/95 to-indigo-100/95 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-150">
+          <div className="w-full max-w-xs bg-white/95 border border-sky-200 rounded-3xl p-6 shadow-2xl shadow-sky-500/15 text-center space-y-4">
+            <div className="flex flex-col items-center justify-center">
+              <img
+                src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1796354833/Visarka/iuyl7bhvgaqtls22mm2s.jpg"
+                alt="Logo Visarka"
+                className="w-28 h-28 object-contain"
+              />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="h-24 bg-white/80 border border-slate-200/70 rounded-2xl"></div>
-              <div className="h-24 bg-white/80 border border-slate-200/70 rounded-2xl"></div>
+
+            <div className="space-y-1.5">
+              <div className="w-full h-2.5 bg-sky-100 rounded-full overflow-hidden border border-sky-200/80">
+                <div
+                  className="h-full bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400 transition-all duration-150 ease-out rounded-full"
+                  style={{ width: `${progresoCarga}%` }}
+                />
+              </div>
+              <div className="flex justify-between items-center text-[10px] font-bold">
+                <span className="text-blue-700">{Math.round(progresoCarga)}% cargado</span>
+                <span className="text-slate-500">Falta {restanteCarga}%</span>
+              </div>
             </div>
-            <div className="h-36 bg-white/80 border border-slate-200/70 rounded-2xl"></div>
-            <div className="h-52 bg-white/80 border border-slate-200/70 rounded-3xl"></div>
           </div>
         </div>
       )}
@@ -1902,6 +1914,14 @@ useEffect(() => {
 
         const totalEgresosPeriodo = filtrarPorTiempoActual(listaEgresos).reduce((acc, item) => acc + (Number(item.monto) || 0), 0);
         const totalPropinasPeriodo = filtrarPorTiempoActual(listaPropinas).reduce((acc, item) => acc + (Number(item.monto) || 0), 0);
+        const comisionesFiltradasPeriodo = filtrarPorTiempoActual(listaComisiones);
+        const totalComisionesPeriodo = comisionesFiltradasPeriodo.reduce(
+          (acc, item) => acc + (Number(item.gananciaComision ?? item.montoComision ?? item.monto) || 0),
+          0
+        );
+        const montoProductoNum = parseFloat(nuevoProductoMonto) || 0;
+        const pctComisionNum = parseFloat(porcentajeComisionProducto) || 0;
+        const gananciaComisionEnVivo = (montoProductoNum * pctComisionNum) / 100;
 
         const obtenerMensajeDinamico = (porc, definida) => {
           if (!definida) return "⚠️ Establece tu meta";
@@ -1991,19 +2011,19 @@ useEffect(() => {
       </div>
     </div>
 
-    {/* Derecha: Mini Círculos Indicadores */}
-    <div className="flex items-center gap-1.5 shrink-0">
+    {/* Derecha: Mini Círculos Indicadores (Meta, Egresos, Propinas, Comisiones) */}
+    <div className="flex items-center gap-1 shrink-0">
       
       {/* Círculo 1: Meta */}
       <div 
-        className="flex flex-col items-center cursor-pointer group bg-sky-50 hover:bg-sky-100 px-1.5 py-1 rounded-xl border border-sky-100 transition-all" 
+        className="flex flex-col items-center cursor-pointer group bg-sky-50 hover:bg-sky-100 px-1 py-1 rounded-xl border border-sky-100 transition-all" 
         onClick={() => {
           setInputMetaValor(tieneMetaDefinida ? metaActual.toString() : '');
           setModalMetaAbierto(true);
         }} 
         title="Haz clic para cambiar tu meta diaria"
       >
-        <span className={`mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap border text-center w-[50px] truncate ${
+        <span className={`mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap border text-center w-[46px] truncate ${
           !tieneMetaDefinida ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-blue-600 text-white border-sky-300'
         }`}>
           {obtenerMensajeDinamico(porcentajeProgreso, tieneMetaDefinida)}
@@ -2038,11 +2058,11 @@ useEffect(() => {
 
       {/* Círculo 2: Egresos */}
       <div 
-        className="flex flex-col items-center cursor-pointer group bg-rose-50 hover:bg-rose-100 px-1.5 py-1 rounded-xl border border-rose-100 transition-all" 
+        className="flex flex-col items-center cursor-pointer group bg-rose-50 hover:bg-rose-100 px-1 py-1 rounded-xl border border-rose-100 transition-all" 
         onClick={() => setModalEgresosAbierto(true)}
         title="Gestionar Egresos"
       >
-        <span className="mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap bg-rose-600 text-white border border-rose-300 text-center w-[50px] truncate">
+        <span className="mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap bg-rose-600 text-white border border-rose-300 text-center w-[46px] truncate">
           💸 Egresos
         </span>
 
@@ -2075,11 +2095,11 @@ useEffect(() => {
 
       {/* Círculo 3: Propinas */}
       <div 
-        className="flex flex-col items-center cursor-pointer group bg-emerald-50 hover:bg-emerald-100 px-1.5 py-1 rounded-xl border border-emerald-100 transition-all" 
+        className="flex flex-col items-center cursor-pointer group bg-emerald-50 hover:bg-emerald-100 px-1 py-1 rounded-xl border border-emerald-100 transition-all" 
         onClick={() => setModalPropinasAbierto(true)}
         title="Gestionar Propinas"
       >
-        <span className="mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap bg-emerald-600 text-white border border-emerald-300 text-center w-[50px] truncate">
+        <span className="mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap bg-emerald-600 text-white border border-emerald-300 text-center w-[46px] truncate">
           ✨ Propinas
         </span>
 
@@ -2106,6 +2126,43 @@ useEffect(() => {
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-[7px] font-black text-emerald-950">+${totalPropinasPeriodo || 0}</span>
             <span className="text-[5px] font-bold text-slate-400 uppercase tracking-tighter">Propinas</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Círculo 4: Comisiones */}
+      <div 
+        className="flex flex-col items-center cursor-pointer group bg-indigo-50 hover:bg-indigo-100 px-1 py-1 rounded-xl border border-indigo-100 transition-all" 
+        onClick={() => setModalComisionesAbierto(true)}
+        title="Gestionar Comisiones de Productos"
+      >
+        <span className="mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap bg-indigo-600 text-white border border-indigo-300 text-center w-[46px] truncate">
+          🏷️ Comis.
+        </span>
+
+        <div className="relative w-9 h-9 flex items-center justify-center">
+          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r={radio} stroke="currentColor" strokeWidth="6" className="text-indigo-200/60" fill="transparent" />
+            <circle
+              cx="40" cy="40" r={radio}
+              stroke="url(#gradientIndigo)"
+              strokeWidth="6"
+              strokeDasharray={circunferencia}
+              strokeDashoffset="15"
+              strokeLinecap="round"
+              fill="transparent"
+              className="transition-all duration-700 ease-out group-hover:scale-105"
+            />
+            <defs>
+              <linearGradient id="gradientIndigo" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#818cf8" />
+                <stop offset="100%" stopColor="#4f46e5" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="text-[7px] font-black text-indigo-950">+${Math.round(totalComisionesPeriodo || 0).toLocaleString()}</span>
+            <span className="text-[5px] font-bold text-slate-400 uppercase tracking-tighter">Comis.</span>
           </div>
         </div>
       </div>
@@ -2177,6 +2234,266 @@ useEffect(() => {
   )}
 
 </div>
+
+      {/* Modal Comisiones por Venta de Productos */}
+      {modalComisionesAbierto && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-100 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-xs font-black text-indigo-700 uppercase flex items-center gap-2">
+                  🏷️ Comisiones por Productos
+                </h3>
+                <p className="text-[10px] text-slate-500 font-medium capitalize">{obtenerTextoFechaRecuadro()}</p>
+              </div>
+              <button
+                onClick={() => {
+                  setModalComisionesAbierto(false);
+                  setEditandoComisionId(null);
+                  setNuevoProductoNombre('');
+                  setNuevoProductoMonto('');
+                }}
+                className="text-slate-400 hover:text-slate-600 font-bold text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Configuración del porcentaje de comisión y total del período */}
+            <div className="bg-indigo-50/70 border border-indigo-200 p-3.5 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-black text-indigo-900 uppercase block">
+                    Comisión Ganada ({obtenerTextoFechaRecuadro()})
+                  </span>
+                  <span className="text-lg font-black text-indigo-700">
+                    +${Math.round(totalComisionesPeriodo).toLocaleString()} COP
+                  </span>
+                </div>
+                <div className="w-28">
+                  <label className="text-[9px] font-black text-indigo-900 uppercase block mb-1">
+                    % Comisión Prod.
+                  </label>
+                  <div className="flex gap-1">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      value={porcentajeComisionProducto}
+                      onChange={(e) => setPorcentajeComisionProducto(e.target.value)}
+                      className="w-full bg-white border border-indigo-200 rounded-xl px-2 py-1.5 text-xs font-black text-indigo-900 outline-none shadow-inner"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const pctVal = parseFloat(porcentajeComisionProducto);
+                        if (isNaN(pctVal) || pctVal < 0 || pctVal > 100) {
+                          alert('Ingresa un porcentaje válido entre 0 y 100.');
+                          return;
+                        }
+                        const idProf = auth.currentUser?.uid || barberData?.id || barberData?.uid;
+                        if (!idProf) {
+                          alert('No hay una sesión activa.');
+                          return;
+                        }
+                        try {
+                          await updateDoc(doc(db, 'profesionales', idProf), {
+                            porcentajeComisionProducto: pctVal
+                          });
+                          alert('¡Porcentaje de comisión guardado!');
+                        } catch (err) {
+                          console.error(err);
+                          alert('Error al guardar el porcentaje.');
+                        }
+                      }}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-2 rounded-xl text-[10px] font-black cursor-pointer shadow-xs"
+                      title="Guardar porcentaje por defecto"
+                    >
+                      OK
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-indigo-200/70 pt-3 space-y-2.5">
+                <h4 className="text-[10px] font-black text-indigo-950 uppercase">
+                  {editandoComisionId ? '✏️ Editar Venta de Producto' : 'Registrar Venta de Producto'}
+                </h4>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    placeholder="Producto (Ej: Cera mate)"
+                    value={nuevoProductoNombre || ''}
+                    onChange={(e) => setNuevoProductoNombre(e.target.value)}
+                    className="bg-white border border-indigo-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-medium shadow-inner"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Monto COP"
+                    value={nuevoProductoMonto || ''}
+                    onChange={(e) => setNuevoProductoMonto(e.target.value)}
+                    className="bg-white border border-indigo-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-bold text-indigo-700 shadow-inner"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] bg-white/80 border border-indigo-100 px-3 py-2 rounded-xl">
+                  <span className="text-slate-600 font-bold">Tu comisión ({pctComisionNum}%):</span>
+                  <span className="font-black text-indigo-700">
+                    +${Math.round(gananciaComisionEnVivo).toLocaleString()} COP
+                  </span>
+                </div>
+                <div className="flex gap-2 pt-0.5">
+                  {editandoComisionId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditandoComisionId(null);
+                        setNuevoProductoNombre('');
+                        setNuevoProductoMonto('');
+                      }}
+                      className="w-1/3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl text-[10px] uppercase transition cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!nuevoProductoNombre.trim() || !nuevoProductoMonto || Number(nuevoProductoMonto) <= 0) {
+                        alert('Ingresa el nombre del producto y un monto válido.');
+                        return;
+                      }
+                      const montoVal = Number(nuevoProductoMonto);
+                      const pctVal = Number(porcentajeComisionProducto) || 0;
+                      const gananciaVal = Number(((montoVal * pctVal) / 100).toFixed(2));
+
+                      try {
+                        if (editandoComisionId) {
+                          await updateDoc(doc(db, 'comisiones', editandoComisionId), {
+                            producto: nuevoProductoNombre.trim(),
+                            monto: montoVal,
+                            porcentaje: pctVal,
+                            gananciaComision: gananciaVal
+                          });
+                          alert('¡Comisión actualizada con éxito!');
+                          setEditandoComisionId(null);
+                        } else {
+                          const currentUser = auth.currentUser;
+                          if (!currentUser) {
+                            alert('No hay una sesión activa.');
+                            return;
+                          }
+                          await addDoc(collection(db, 'comisiones'), {
+                            barberoId: currentUser.uid,
+                            producto: nuevoProductoNombre.trim(),
+                            monto: montoVal,
+                            porcentaje: pctVal,
+                            gananciaComision: gananciaVal,
+                            fecha: hoyStr,
+                            fechaHora: new Date().toISOString()
+                          });
+                          alert('¡Comisión registrada con éxito!');
+                        }
+                        setNuevoProductoNombre('');
+                        setNuevoProductoMonto('');
+                      } catch (err) {
+                        console.error(err);
+                        alert('Error al guardar la comisión.');
+                      }
+                    }}
+                    className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-[10px] uppercase shadow-md shadow-indigo-500/20 transition cursor-pointer"
+                  >
+                    {editandoComisionId ? 'Actualizar Comisión' : 'Guardar Comisión'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="text-[10px] font-black text-slate-700 uppercase">
+                Historial de Comisiones ({comisionesFiltradasPeriodo.length})
+              </h4>
+              <div className="max-h-48 overflow-y-auto border border-slate-100 rounded-2xl shadow-inner">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="bg-slate-50 text-slate-500 uppercase sticky top-0 text-[10px]">
+                    <tr>
+                      <th className="p-2.5">Producto</th>
+                      <th className="p-2.5">Venta / Comis.</th>
+                      <th className="p-2.5">Fecha</th>
+                      <th className="p-2.5 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {comisionesFiltradasPeriodo && comisionesFiltradasPeriodo.length > 0 ? (
+                      comisionesFiltradasPeriodo.map((item) => {
+                        const comGanada = Number(item.gananciaComision ?? item.montoComision ?? item.monto) || 0;
+                        return (
+                          <tr key={item.id} className="hover:bg-slate-50">
+                            <td className="p-2.5 font-bold text-slate-900">
+                              <div>{item.producto || item.nombre || 'Producto'}</div>
+                              <div className="text-[9px] text-slate-400 font-semibold">{item.porcentaje || 0}%</div>
+                            </td>
+                            <td className="p-2.5">
+                              <div className="text-indigo-700 font-black">+${Math.round(comGanada).toLocaleString()}</div>
+                              <div className="text-[9px] text-slate-400 font-semibold">
+                                Venta: ${Number(item.monto || 0).toLocaleString()}
+                              </div>
+                            </td>
+                            <td className="p-2.5 text-slate-400 text-[9px]">
+                              {item.fecha || (item.fechaHora ? new Date(item.fechaHora).toLocaleDateString() : 'N/A')}
+                            </td>
+                            <td className="p-2.5 flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditandoComisionId(item.id);
+                                  setNuevoProductoNombre(item.producto || item.nombre || '');
+                                  setNuevoProductoMonto(item.monto || '');
+                                  if (item.porcentaje !== undefined) {
+                                    setPorcentajeComisionProducto(String(item.porcentaje));
+                                  }
+                                }}
+                                className="bg-amber-100 hover:bg-amber-200 text-amber-900 px-2.5 py-1 rounded-xl font-bold cursor-pointer text-[10px]"
+                                title="Editar"
+                              >
+                                ✏️
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (window.confirm('¿Estás seguro de eliminar esta comisión?')) {
+                                    try {
+                                      await deleteDoc(doc(db, 'comisiones', item.id));
+                                      alert('Comisión eliminada');
+                                    } catch (err) {
+                                      console.error(err);
+                                      alert('Error al eliminar');
+                                    }
+                                  }
+                                }}
+                                className="bg-rose-100 hover:bg-rose-200 text-rose-900 px-2.5 py-1 rounded-xl font-bold cursor-pointer text-[10px]"
+                                title="Eliminar"
+                              >
+                                🗑️
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan="4" className="p-6 text-center text-slate-400 italic text-[11px]">
+                          No hay comisiones registradas en este período.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
             
 
             {modalMetaAbierto && (
@@ -2256,9 +2573,18 @@ useEffect(() => {
 
   {/* Top 4 Facturación */}
       <div className="mb-3 relative z-10">
-        <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5 px-1">
-          Top 4 Facturación
-        </p>
+        <div className="flex items-center justify-between mb-1.5 px-1">
+          <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+            Top 4 Facturación
+          </p>
+          <button
+            type="button"
+            onClick={() => setModalTop4VerMasOpen(true)}
+            className="text-[9px] font-black uppercase tracking-wider text-blue-600 hover:text-blue-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-lg transition cursor-pointer flex items-center gap-0.5 shadow-2xs"
+          >
+            Ver más <ChevronRight size={11} />
+          </button>
+        </div>
         <div className="grid grid-cols-4 gap-1.5">
           {top4Barberos.map((b, idx) => {
             const estilosPuesto = [
@@ -2281,6 +2607,66 @@ useEffect(() => {
           })}
         </div>
       </div>
+
+      {/* Modal Ver más del Ranking Quincenal con estilos Visarka */}
+      {modalTop4VerMasOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md bg-white/95 backdrop-blur-xl border border-sky-200 rounded-3xl shadow-2xl overflow-hidden text-slate-900 flex flex-col max-h-[85vh]">
+            <div className="px-5 py-4 border-b border-sky-100 bg-gradient-to-r from-sky-50 via-blue-50/80 to-indigo-50/60 flex items-center justify-between">
+              <div>
+                <span className="text-[9px] font-black uppercase tracking-widest text-blue-600 flex items-center gap-1">
+                  <Scissors size={11} /> VISARKA • QUINCENA ACTUAL
+                </span>
+                <h3 className="text-sm font-black text-blue-950 uppercase">
+                  Facturación por Profesional
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalTop4VerMasOpen(false)}
+                className="w-8 h-8 rounded-full bg-white hover:bg-sky-100 border border-sky-200 flex items-center justify-center text-slate-700 font-bold text-xs transition cursor-pointer shadow-2xs"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-2.5 flex-grow">
+              {rankingQuincenaActiva.length > 0 ? (
+                rankingQuincenaActiva.map((prof, idx) => (
+                  <div
+                    key={prof.id}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-sky-50/80 to-white border border-sky-200/80 shadow-2xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-6 h-6 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white text-[10px] font-black flex items-center justify-center shrink-0 shadow-xs">
+                        #{idx + 1}
+                      </span>
+                      <span className="text-xs font-extrabold text-blue-950 truncate">
+                        {prof.nombre}
+                      </span>
+                    </div>
+                     
+                  </div>
+                ))
+              ) : (
+                <div className="py-10 text-center text-xs font-bold text-slate-400">
+                  No hay profesionales con movimientos en la quincena actual.
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3 border-t border-sky-100 bg-sky-50/50 text-right">
+              <button
+                type="button"
+                onClick={() => setModalTop4VerMasOpen(false)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:opacity-95 text-white font-black text-[11px] uppercase shadow-md transition cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Historial o Listados */}
       {vistaTab === 'manual' ? (
