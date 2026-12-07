@@ -642,8 +642,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   // ---------------- Vistas ----------------
 
   const tarjetaEstado = (
-    <section className="relative overflow-hidden rounded-[28px] bg-slate-950 text-white p-5 shadow-xl">
-      <div className={`absolute -top-16 -right-10 w-48 h-48 rounded-full blur-3xl transition-colors duration-500 ${enLinea ? 'bg-emerald-500/35' : 'bg-slate-600/25'}`} />
+    <section className={`relative overflow-hidden rounded-[28px] text-white p-5 shadow-xl transition-colors duration-500 ${enLinea ? 'bg-vk-intenso shadow-blue-800/25' : 'bg-slate-900'}`}>
+      <div className={`absolute -top-16 -right-10 w-48 h-48 rounded-full blur-3xl transition-colors duration-500 ${enLinea ? 'bg-cyan-300/30' : 'bg-slate-600/25'}`} />
       <div className="relative flex items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -710,13 +710,13 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   ];
 
   const barraPestanas = (
-    <nav className="sticky top-[52px] z-20 -mx-2 px-2 py-2 bg-slate-50/90 backdrop-blur-md" aria-label="Secciones de la agenda">
+    <nav className="sticky top-[61px] z-20 -mx-3 px-3 py-2 bg-slate-50/90 backdrop-blur-md" aria-label="Secciones de la agenda">
       <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-2xl ring-1 ring-slate-200 shadow-sm">
         {pestanas.map(([id, lbl, Ico, badge]) => {
           const activa = tab === id;
           return (
             <button key={id} type="button" onClick={() => setTab(id)} aria-current={activa ? 'page' : undefined}
-              className={`relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer ${activa ? 'bg-slate-900 text-white shadow' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'}`}>
+              className={`relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-[11px] font-bold transition cursor-pointer ${activa ? 'bg-vk text-white shadow-md shadow-sky-500/25' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'}`}>
               <Ico className="w-[18px] h-[18px]" />
               <span>{lbl}</span>
               {badge > 0 && (
@@ -888,7 +888,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       ) : servicioPrincipal ? tarjetaServicioActivo(servicioPrincipal) : (
         <div className="bg-white rounded-3xl ring-1 ring-slate-200">
           <EstadoVacio icono="✂️" titulo="No tienes servicios para hoy" texto={enLinea ? 'Acepta una solicitud y aquí verás la ruta, el contacto del cliente y el progreso del servicio.' : 'Conéctate para empezar a recibir solicitudes a domicilio.'}
-            accion={<button type="button" onClick={() => setTab('solicitudes')} className="px-5 py-2.5 rounded-2xl bg-slate-900 text-white text-sm font-bold cursor-pointer">Ver solicitudes</button>} />
+            accion={<button type="button" onClick={() => setTab('solicitudes')} className="px-5 py-2.5 rounded-2xl bg-vk vk-presion shadow-md shadow-sky-500/25 text-white text-sm font-bold cursor-pointer">Ver solicitudes</button>} />
         </div>
       )}
       {siguientesHoy.length > 0 && (
@@ -925,7 +925,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setGestionModalOpen(true)} aria-label="Gestionar horarios" className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer"><Icono.ajustes className="w-4 h-4" /></button>
-            <button type="button" onClick={() => { setModalIni(selectedDate || hoyStr); setHorasModal([]); setModoRango(false); setIsModalOpen(true); }} className="h-9 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">+ Horarios</button>
+            <button type="button" onClick={() => { setModalIni(selectedDate || hoyStr); setHorasModal([]); setModoRango(false); setIsModalOpen(true); }} className="h-9 px-3 rounded-xl bg-vk vk-presion text-white text-xs font-bold cursor-pointer">+ Horarios</button>
           </div>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-2">
@@ -947,7 +947,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
                   setSelectedDate(item.fechaStr);
                   setTimeout(() => horariosBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
                 }}
-                className={`aspect-square rounded-2xl flex flex-col items-center justify-center text-sm transition cursor-pointer relative ${isSel ? 'bg-slate-900 text-white font-extrabold shadow-md' : hasCitaPendiente ? 'bg-emerald-50 text-emerald-900 font-extrabold ring-1 ring-emerald-200' : hasCitaFinalizada ? 'bg-slate-100 text-slate-700 font-bold' : hasDisp ? 'bg-amber-50 text-amber-900 font-bold ring-1 ring-amber-200' : 'text-slate-400 hover:bg-slate-50'} ${isToday && !isSel ? 'ring-2 ring-slate-900' : ''}`}
+                className={`aspect-square rounded-2xl flex flex-col items-center justify-center text-sm transition cursor-pointer relative ${isSel ? 'bg-blue-600 text-white font-extrabold shadow-md shadow-blue-600/25' : hasCitaPendiente ? 'bg-emerald-50 text-emerald-900 font-extrabold ring-1 ring-emerald-200' : hasCitaFinalizada ? 'bg-slate-100 text-slate-700 font-bold' : hasDisp ? 'bg-amber-50 text-amber-900 font-bold ring-1 ring-amber-200' : 'text-slate-400 hover:bg-slate-50'} ${isToday && !isSel ? 'ring-2 ring-slate-900' : ''}`}
               >
                 <span>{item.diaMes}</span>
                 <span className="flex gap-0.5 mt-0.5 h-1.5">
@@ -1008,7 +1008,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-2xl ring-1 ring-slate-200">
         {[['pendientes', 'Pendientes'], ['finalizadas', 'Finalizadas']].map(([id, lbl]) => (
-          <button key={id} type="button" onClick={() => setSubTabCitas(id)} className={`py-2.5 text-sm font-bold rounded-xl transition cursor-pointer ${subTabCitas === id ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900'}`}>{lbl}</button>
+          <button key={id} type="button" onClick={() => setSubTabCitas(id)} className={`py-2.5 text-sm font-bold rounded-xl transition cursor-pointer ${subTabCitas === id ? 'bg-vk text-white shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}>{lbl}</button>
         ))}
       </div>
       <div className="flex flex-wrap gap-2 items-center">
@@ -1110,7 +1110,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
           <p className="text-xs font-bold text-slate-500 uppercase mb-2">¿En cuánto tiempo llegas?</p>
           <div className="grid grid-cols-4 gap-2">
             {OPCIONES_LLEGADA.map(m => (
-              <button key={m} type="button" onClick={() => setMinutosLlegada(m)} className={`py-3 rounded-2xl text-sm font-extrabold transition cursor-pointer ${minutosLlegada === m ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{m} min</button>
+              <button key={m} type="button" onClick={() => setMinutosLlegada(m)} className={`py-3 rounded-2xl text-sm font-extrabold transition cursor-pointer ${minutosLlegada === m ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{m} min</button>
             ))}
           </div>
         </div>
@@ -1210,7 +1210,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setEditandoFechaHora(false)} className="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancelar</button>
-                <button type="submit" disabled={guardandoFechaHora} className="py-2.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">{guardandoFechaHora ? 'Guardando…' : 'Guardar'}</button>
+                <button type="submit" disabled={guardandoFechaHora} className="py-2.5 rounded-xl bg-vk vk-presion shadow-md shadow-sky-500/25 text-white font-bold cursor-pointer">{guardandoFechaHora ? 'Guardando…' : 'Guardar'}</button>
               </div>
             </form>
           )}
@@ -1253,14 +1253,14 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
                 const sel = serviciosSeleccionadosCita.some(item => item.nombre === s.nombre);
                 return (
                   <button key={s.id} type="button" onClick={() => setServiciosSeleccionadosCita(sel ? serviciosSeleccionadosCita.filter(item => item.nombre !== s.nombre) : [...serviciosSeleccionadosCita, { nombre: s.nombre, precio: s.precioFormatted, precioNum: s.precioNum }])}
-                    className={`w-full p-3 rounded-2xl flex justify-between items-center cursor-pointer transition ${sel ? 'bg-slate-900 text-white' : 'bg-slate-50 ring-1 ring-slate-200 text-slate-800'}`}>
+                    className={`w-full p-3 rounded-2xl flex justify-between items-center cursor-pointer transition ${sel ? 'bg-blue-600 text-white' : 'bg-slate-50 ring-1 ring-slate-200 text-slate-800'}`}>
                     <span className="font-semibold flex items-center gap-2">{sel && <Icono.check className="w-4 h-4" />}{s.nombre}</span><span className="font-bold">{s.precioFormatted}</span>
                   </button>
                 );
               })}
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button type="button" onClick={() => setEditandoServicios(false)} className="py-3 rounded-2xl bg-slate-100 font-bold cursor-pointer">Cancelar</button>
-                <button type="button" onClick={handleGuardarServicios} className="py-3 rounded-2xl bg-slate-900 text-white font-bold cursor-pointer">Guardar cambios</button>
+                <button type="button" onClick={handleGuardarServicios} className="py-3 rounded-2xl bg-vk vk-presion shadow-md shadow-sky-500/25 text-white font-bold cursor-pointer">Guardar cambios</button>
               </div>
             </div>
           )}
@@ -1320,7 +1320,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       pie={
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setIsModalOpen(false)} className="py-3 rounded-2xl bg-slate-100 text-slate-800 text-sm font-bold cursor-pointer">Cancelar</button>
-          <button type="submit" form="form-agregar-horas" disabled={loading} className="py-3 rounded-2xl bg-slate-900 text-white text-sm font-bold cursor-pointer disabled:opacity-60">{loading ? 'Guardando…' : `Guardar (${horasModal.length})`}</button>
+          <button type="submit" form="form-agregar-horas" disabled={loading} className="py-3 rounded-2xl bg-vk vk-presion shadow-md shadow-sky-500/25 text-white text-sm font-bold cursor-pointer disabled:opacity-60">{loading ? 'Guardando…' : `Guardar (${horasModal.length})`}</button>
         </div>
       }>
       <form id="form-agregar-horas" onSubmit={handleSaveModal} className="space-y-4">
@@ -1346,7 +1346,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
           <div className="grid grid-cols-3 gap-2">
             {HORAS.map(h => {
               const sel = horasModal.includes(h);
-              return <button key={h} type="button" onClick={() => setHorasModal(sel ? horasModal.filter(i => i !== h) : [...horasModal, h])} className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${sel ? 'bg-slate-900 text-white' : 'bg-slate-50 ring-1 ring-slate-200 text-slate-700'}`}>{h}</button>;
+              return <button key={h} type="button" onClick={() => setHorasModal(sel ? horasModal.filter(i => i !== h) : [...horasModal, h])} className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${sel ? 'bg-blue-600 text-white' : 'bg-slate-50 ring-1 ring-slate-200 text-slate-700'}`}>{h}</button>;
             })}
           </div>
         </div>
@@ -1359,7 +1359,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       pie={
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => handleDelete(editarHoraModal.id)} className="py-3 rounded-2xl bg-rose-50 text-rose-700 text-sm font-bold cursor-pointer">Eliminar</button>
-          <button type="submit" form="form-editar-hora" className="py-3 rounded-2xl bg-slate-900 text-white text-sm font-bold cursor-pointer">Guardar</button>
+          <button type="submit" form="form-editar-hora" className="py-3 rounded-2xl bg-vk vk-presion shadow-md shadow-sky-500/25 text-white text-sm font-bold cursor-pointer">Guardar</button>
         </div>
       }>
       <form id="form-editar-hora" onSubmit={handleUpdateHora}>

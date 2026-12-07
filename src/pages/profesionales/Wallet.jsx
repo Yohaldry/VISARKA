@@ -1,11 +1,181 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
-import { db, auth } from '../../components/firebase'; 
-import { collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
+import { Target, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
+import { db, auth } from '../../components/firebase';
+import NumeroAnimado from '../../components/NumeroAnimado';
+import { collection, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
 
 const esEstadoDomicilioFinalizado = (estado) => {
   const est = (estado || '').toLowerCase().trim();
   return est === 'finalizada' || est === 'finalizado';
+};
+
+// Centra una tarjeta dentro del carrusel moviendo solo el carrusel. scrollIntoView
+// desplazaba también los contenedores padres y en PC dejaba la vista cortada.
+const centrarEnCarrusel = (contenedor, elemento, behavior = 'smooth') => {
+  if (!contenedor || !elemento) return;
+  const c = contenedor.getBoundingClientRect();
+  const e = elemento.getBoundingClientRect();
+  contenedor.scrollBy({ left: (e.left + e.width / 2) - (c.left + c.width / 2), behavior });
+};
+
+// Curva suave que pasa por todos los puntos sin pasarse por encima ni por debajo.
+const curvaSuave = (pts) => {
+  if (!pts.length) return '';
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const minY = Math.min(p1.y, p2.y);
+    const maxY = Math.max(p1.y, p2.y);
+    const c1y = Math.min(maxY, Math.max(minY, p1.y + (p2.y - p0.y) / 6));
+    const c2y = Math.min(maxY, Math.max(minY, p2.y - (p3.y - p1.y) / 6));
+    d += ` C ${p1.x + (p2.x - p0.x) / 6} ${c1y}, ${p2.x - (p3.x - p1.x) / 6} ${c2y}, ${p2.x} ${p2.y}`;
+  }
+  return d;
+};
+
+const TEMAS_QUINCENA = {
+  curso: {
+    tarjeta: 'bg-vk-intenso text-white shadow-lg shadow-blue-700/25',
+    etiqueta: 'bg-white/20 text-white', chip: 'En curso',
+    texto: 'text-white', sub: 'text-sky-100/90', linea: '#ffffff', area: '#ffffff', dom: '#a5f3fc',
+    ojo: 'text-white/90 hover:bg-white/15',
+  },
+  cerrada: {
+    tarjeta: 'bg-white ring-1 ring-slate-200/80 shadow-sm hover:shadow-md',
+    etiqueta: 'bg-emerald-50 text-emerald-700', chip: 'Cerrada',
+    texto: 'text-slate-900', sub: 'text-slate-500', linea: '#2563eb', area: '#0ea5e9', dom: '#0f172a',
+    ojo: 'text-slate-500 hover:bg-slate-100',
+  },
+  vacia: {
+    tarjeta: 'bg-white/70 ring-1 ring-slate-200/70',
+    etiqueta: 'bg-slate-100 text-slate-500', chip: 'Sin movimiento',
+    texto: 'text-slate-500', sub: 'text-slate-400', linea: '#cbd5e1', area: '#cbd5e1', dom: '#94a3b8',
+    ojo: 'text-slate-400 hover:bg-slate-100',
+  },
+};
+
+const TarjetaQuincena = ({ q, titulo, rango, verMonto, onToggleMonto, onAbrir }) => {
+  const tema = TEMAS_QUINCENA[q.enCurso ? 'curso' : q.sinMovimiento ? 'vacia' : 'cerrada'];
+  const idGrad = `grad-${q.id}`;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onAbrir}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAbrir(); } }}
+      className={`vk-presion text-left p-3 rounded-2xl relative overflow-hidden cursor-pointer ${tema.tarjeta}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className={`text-xs font-extrabold ${tema.texto}`}>{titulo}</span>
+        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 inline-flex items-center gap-1 ${tema.etiqueta}`}>
+          {q.enCurso && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
+          {tema.chip}
+        </span>
+      </div>
+      <p className={`text-[10px] font-semibold mt-0.5 ${tema.sub}`}>{rango}</p>
+
+      <svg viewBox="0 0 120 26" preserveAspectRatio="none" className="w-full h-9 mt-1.5 overflow-visible" aria-hidden="true">
+        <defs>
+          <linearGradient id={idGrad} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={tema.area} stopOpacity={q.enCurso ? 0.45 : 0.35} />
+            <stop offset="100%" stopColor={tema.area} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {q.grafico?.areaD && <path d={q.grafico.areaD} fill={`url(#${idGrad})`} />}
+        {q.grafico?.domicilioPathD && q.datos.some(d => d.domicilioMonto > 0) && (
+          <path d={q.grafico.domicilioPathD} fill="none" stroke={tema.dom} strokeWidth="1.4" strokeDasharray="3,2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        )}
+        {q.grafico?.pathD && <path d={q.grafico.pathD} fill="none" stroke={tema.linea} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+      </svg>
+
+      <div className="flex items-end justify-between gap-1 mt-1.5">
+        <span className={`text-[10px] font-semibold ${tema.sub}`}>{q.serv} serv.</span>
+        <span className="flex items-center gap-1 min-w-0">
+          <span className={`text-sm font-black truncate ${tema.texto}`}>
+            {verMonto ? <NumeroAnimado valor={q.total} /> : '••••'}
+          </span>
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label={verMonto ? 'Ocultar monto' : 'Ver monto'}
+            onClick={(e) => { e.stopPropagation(); onToggleMonto(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onToggleMonto(); } }}
+            className={`p-1 rounded-lg transition cursor-pointer shrink-0 ${tema.ojo}`}
+          >
+            {verMonto ? <EyeOff size={13} /> : <Eye size={13} />}
+          </span>
+        </span>
+      </div>
+    </div>
+  );
+};
+
+// Barras por día de la quincena (manual y domicilios apilados) con la meta diaria.
+const GraficoBarrasQuincena = ({ datos, maximo, meta, apilarDomicilios, diaSeleccionado, onDia, esDescanso }) => {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const tope = Math.max(maximo || 0, 1);
+  const pct = (v) => Math.min(100, (Number(v) || 0) / tope * 100);
+  return (
+    <div>
+      <div className="relative h-40">
+        {[0.25, 0.5, 0.75].map(f => (
+          <div key={f} className="absolute left-0 right-0 border-t border-slate-100" style={{ bottom: `${f * 100}%` }} />
+        ))}
+        {meta > 0 && (
+          <div className="absolute left-0 right-0 z-10 border-t-2 border-dashed border-emerald-400 pointer-events-none" style={{ bottom: `${pct(meta)}%` }}>
+            <span className="absolute right-0 -top-6 text-[10px] font-extrabold bg-emerald-500 text-white px-2 py-0.5 rounded-full shadow-sm">
+              Meta ${Number(meta).toLocaleString('es-CO')}
+            </span>
+          </div>
+        )}
+        <div className="absolute inset-0 flex items-end gap-[3px] sm:gap-1.5">
+          {datos.map((d, i) => {
+            const total = Number(d.monto) || 0;
+            const dom = apilarDomicilios ? Number(d.domicilioMonto) || 0 : 0;
+            const cumple = meta > 0 && total >= meta;
+            const descanso = total === 0 && esDescanso?.(d.dia);
+            const activo = diaSeleccionado === d.dia;
+            const alto = total > 0 ? Math.max(pct(total), 4) : 3;
+            return (
+              <button
+                key={d.dia}
+                type="button"
+                onClick={() => onDia?.(d.dia)}
+                aria-label={`Día ${d.dia}: $${total.toLocaleString('es-CO')}`}
+                className="flex-1 h-full flex flex-col justify-end cursor-pointer group"
+              >
+                <div
+                  className={`w-full rounded-t-lg rounded-b-sm overflow-hidden flex flex-col justify-end transition-[height,opacity] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:opacity-90 ${activo ? 'ring-2 ring-offset-1 ring-blue-500' : ''}`}
+                  style={{ height: visible ? `${alto}%` : '0%', transitionDelay: `${i * 22}ms` }}
+                >
+                  {total > 0 ? (
+                    <>
+                      <div className={`w-full flex-1 ${cumple ? 'bg-gradient-to-t from-emerald-500 to-emerald-300' : 'bg-gradient-to-t from-blue-600 via-sky-500 to-cyan-300'}`} />
+                      {dom > 0 && <div className="w-full bg-indigo-900" style={{ height: `${(dom / total) * 100}%` }} />}
+                    </>
+                  ) : (
+                    <div className={`w-full h-full ${descanso ? 'bg-amber-300' : 'bg-slate-200'}`} />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex gap-[3px] sm:gap-1.5 mt-1.5">
+        {datos.map(d => (
+          <span key={d.dia} className={`flex-1 text-center text-[9px] font-bold tabular-nums ${diaSeleccionado === d.dia ? 'text-blue-700' : 'text-slate-400'}`}>{d.dia}</span>
+        ))}
+      </div>
+    </div>
+  );
 };
 
 const MesCarruselItem = React.memo(({
@@ -163,23 +333,17 @@ const MesCarruselItem = React.memo(({
     sinMovimiento: totalQ2Mes === 0 && !esQ2EnCurso
   };
 
-  const getColorClases = (q) => {
-    if (q.enCurso) return 'bg-amber-400/20 border-amber-300 ring-1 ring-amber-400/30';
-    if (q.sinMovimiento) return 'bg-rose-500/15 border-rose-300 hover:border-rose-400';
-    return 'bg-emerald-500/15 border-emerald-300 hover:border-emerald-400';
-  };
-
-  const getTextoColor = (q) => {
-    if (q.enCurso) return 'text-amber-900';
-    if (q.sinMovimiento) return 'text-rose-900';
-    return 'text-emerald-900';
-  };
-
-  const getMontoColor = (q) => {
-    if (q.enCurso) return 'text-amber-950';
-    if (q.sinMovimiento) return 'text-rose-950';
-    return 'text-emerald-950';
-  };
+  const mesCorto = mesData.nombreMesMayus.slice(0, 3).toLowerCase();
+  const abrir = (q) => setQuincenaActivaModal({
+    titulo: q.titulo,
+    datos: q.datos,
+    total: q.total,
+    serv: q.serv,
+    grafico: q.grafico,
+    anioRef: mesData.anioQ,
+    mesRef: mesData.mesQ,
+    ingresosRef: mesData.esMesActual ? ingresosMesActual : (datosExtraMes?.ingresos || [])
+  });
 
   return (
     <div
@@ -187,135 +351,24 @@ const MesCarruselItem = React.memo(({
       key={mesData.mesId}
       id={mesData.esMesActual ? 'mes-actual-carrusel' : undefined}
       dir="ltr"
-      className="min-w-[calc(100%-12px)] sm:min-w-[calc(50%-6px)] flex-1 grid grid-cols-2 gap-2 snap-start"
+      className="min-w-[calc(100%-12px)] sm:min-w-[calc(50%-6px)] flex-1 grid grid-cols-2 gap-2.5 snap-start"
     >
-      {/* 1RA QUINCENA (IZQUIERDA) */}
-      <div 
-        onClick={() => setQuincenaActivaModal({
-          titulo: q1.titulo,
-          datos: q1.datos,
-          total: q1.total,
-          serv: q1.serv,
-          grafico: q1.grafico,
-          anioRef: mesData.anioQ,
-          mesRef: mesData.mesQ,
-          ingresosRef: mesData.esMesActual ? ingresosMesActual : (datosExtraMes?.ingresos || [])
-        })}
-        className={`p-2.5 rounded-2xl border transition-all relative overflow-hidden cursor-pointer backdrop-blur-md shadow-2xs hover:shadow-xs ${getColorClases(q1)}`}
-      >
-        <div className="flex justify-between items-center mb-1 relative z-10">
-          <span className={`text-[10px] font-bold tracking-tight uppercase flex items-center gap-1 truncate ${getTextoColor(q1)}`}>
-            <Layers size={11} className={q1.enCurso ? 'text-amber-600' : q1.sinMovimiento ? 'text-rose-600' : 'text-emerald-600'} /> {q1.titulo}
-          </span>
-          {q1.enCurso && <span className="inline-block w-2 h-2 bg-amber-500 rounded-full animate-ping shadow-xs shrink-0"></span>}
-        </div>
-        
-        <div className="h-6 w-full my-1 relative z-10 flex items-center">
-          <svg viewBox="0 0 120 26" className="w-full h-full overflow-visible">
-            <defs>
-              <linearGradient id={`grad-${q1.id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={q1.enCurso ? '#d97706' : q1.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.4" />
-                <stop offset="100%" stopColor={q1.enCurso ? '#d97706' : q1.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.0" />
-              </linearGradient>
-              <linearGradient id={`dom-line-${q1.id}`} x1="0" y1="0" x2="100%" y2="0">
-                <stop offset="0%" stopColor="#0f172a" />
-                <stop offset="100%" stopColor="#ffffff" />
-              </linearGradient>
-            </defs>
-            {q1.grafico?.areaD && <path d={q1.grafico.areaD} fill={`url(#grad-${q1.id})`} />}
-            {q1.grafico?.domicilioPathD && (
-              <path d={q1.grafico.domicilioPathD} fill="none" stroke={`url(#dom-line-${q1.id})`} strokeWidth="1.6" strokeDasharray="2.5,2" strokeLinecap="round" strokeLinejoin="round" />
-            )}
-            {q1.grafico?.pathD && <path d={q1.grafico.pathD} fill="none" stroke={q1.enCurso ? '#d97706' : q1.sinMovimiento ? '#e11d48' : '#059669'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
-            {q1.grafico?.puntos?.map((pt, i) => (
-              <circle key={i} cx={pt.x} cy={pt.y} r={pt.monto > 0 ? 3 : 1} className={pt.monto > 0 ? (q1.enCurso ? 'fill-amber-600 ring-1 ring-amber-200' : 'fill-emerald-600 ring-1 ring-emerald-200') : 'fill-slate-400/30'} />
-            ))}
-          </svg>
-        </div>
-
-        <div className="flex items-center justify-between relative z-10 pt-1 border-t border-slate-200/50">
-          <span className="text-[9px] text-slate-500 font-semibold">{q1.serv} serv.</span>
-          <div className="flex items-center gap-1">
-            <span className={`text-[11px] font-black ${getMontoColor(q1)}`}>
-              {verMontoQ1 ? `$${q1.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '••••'}
-            </span>
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                setVerMontoQ1(!verMontoQ1);
-              }}
-              className={`p-0.5 rounded transition cursor-pointer ${q1.enCurso ? 'text-amber-700 hover:bg-amber-200/50' : q1.sinMovimiento ? 'text-rose-700 hover:bg-rose-200/50' : 'text-emerald-700 hover:bg-emerald-200/50'}`}
-              title={verMontoQ1 ? "Ocultar monto" : "Ver monto"}
-            >
-              {verMontoQ1 ? <EyeOff size={12} /> : <Eye size={12} />}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 2DA QUINCENA (DERECHA) */}
-      <div 
-        onClick={() => setQuincenaActivaModal({
-          titulo: q2.titulo,
-          datos: q2.datos,
-          total: q2.total,
-          serv: q2.serv,
-          grafico: q2.grafico,
-          anioRef: mesData.anioQ,
-          mesRef: mesData.mesQ,
-          ingresosRef: mesData.esMesActual ? ingresosMesActual : (datosExtraMes?.ingresos || [])
-        })}
-        className={`p-2.5 rounded-2xl border transition-all relative overflow-hidden cursor-pointer backdrop-blur-md shadow-2xs hover:shadow-xs ${getColorClases(q2)}`}
-      >
-        <div className="flex justify-between items-center mb-1 relative z-10">
-          <span className={`text-[10px] font-bold tracking-tight uppercase flex items-center gap-1 truncate ${getTextoColor(q2)}`}>
-            <Layers size={11} className={q2.enCurso ? 'text-amber-600' : q2.sinMovimiento ? 'text-rose-600' : 'text-emerald-600'} /> {q2.titulo}
-          </span>
-          {q2.enCurso && <span className="inline-block w-2 h-2 bg-amber-500 rounded-full animate-ping shadow-xs shrink-0"></span>}
-        </div>
-        
-        <div className="h-6 w-full my-1 relative z-10 flex items-center">
-          <svg viewBox="0 0 120 26" className="w-full h-full overflow-visible">
-            <defs>
-              <linearGradient id={`grad-${q2.id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={q2.enCurso ? '#d97706' : q2.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.4" />
-                <stop offset="100%" stopColor={q2.enCurso ? '#d97706' : q2.sinMovimiento ? '#e11d48' : '#059669'} stopOpacity="0.0" />
-              </linearGradient>
-              <linearGradient id={`dom-line-${q2.id}`} x1="0" y1="0" x2="100%" y2="0">
-                <stop offset="0%" stopColor="#0f172a" />
-                <stop offset="100%" stopColor="#ffffff" />
-              </linearGradient>
-            </defs>
-            {q2.grafico?.areaD && <path d={q2.grafico.areaD} fill={`url(#grad-${q2.id})`} />}
-            {q2.grafico?.domicilioPathD && (
-              <path d={q2.grafico.domicilioPathD} fill="none" stroke={`url(#dom-line-${q2.id})`} strokeWidth="1.6" strokeDasharray="2.5,2" strokeLinecap="round" strokeLinejoin="round" />
-            )}
-            {q2.grafico?.pathD && <path d={q2.grafico.pathD} fill="none" stroke={q2.enCurso ? '#d97706' : q2.sinMovimiento ? '#e11d48' : '#059669'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
-            {q2.grafico?.puntos?.map((pt, i) => (
-              <circle key={i} cx={pt.x} cy={pt.y} r={pt.monto > 0 ? 3 : 1} className={pt.monto > 0 ? (q2.enCurso ? 'fill-amber-600 ring-1 ring-amber-200' : 'fill-emerald-600 ring-1 ring-emerald-200') : 'fill-slate-400/30'} />
-            ))}
-          </svg>
-        </div>
-
-        <div className="flex items-center justify-between relative z-10 pt-1 border-t border-slate-200/50">
-          <span className="text-[9px] text-slate-500 font-semibold">{q2.serv} serv.</span>
-          <div className="flex items-center gap-1">
-            <span className={`text-[11px] font-black ${getMontoColor(q2)}`}>
-              {verMontoQ2 ? `$${q2.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '••••'}
-            </span>
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                setVerMontoQ2(!verMontoQ2);
-              }}
-              className={`p-0.5 rounded transition cursor-pointer ${q2.enCurso ? 'text-amber-700 hover:bg-amber-200/50' : q2.sinMovimiento ? 'text-rose-700 hover:bg-rose-200/50' : 'text-emerald-700 hover:bg-emerald-200/50'}`}
-              title={verMontoQ2 ? "Ocultar monto" : "Ver monto"}
-            >
-              {verMontoQ2 ? <EyeOff size={12} /> : <Eye size={12} />}
-            </button>
-          </div>
-        </div>
-      </div>
+      <TarjetaQuincena
+        q={q1}
+        titulo="1ra quincena"
+        rango={`1 – 15 ${mesCorto}`}
+        verMonto={verMontoQ1}
+        onToggleMonto={() => setVerMontoQ1(v => !v)}
+        onAbrir={() => abrir(q1)}
+      />
+      <TarjetaQuincena
+        q={q2}
+        titulo="2da quincena"
+        rango={`16 – ${mesData.ultimoDia} ${mesCorto}`}
+        verMonto={verMontoQ2}
+        onToggleMonto={() => setVerMontoQ2(v => !v)}
+        onAbrir={() => abrir(q2)}
+      />
     </div>
   );
 });
@@ -343,7 +396,6 @@ const Wallet = () => {
   const [serviciosFirebase, setServiciosFirebase] = useState([]);
   const [citasFinalizadas, setCitasFinalizadas] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [progresoCarga, setProgresoCarga] = useState(10);
   const [modalTop4VerMasOpen, setModalTop4VerMasOpen] = useState(false);
   const [loadingCitas, setLoadingCitas] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -367,6 +419,7 @@ const Wallet = () => {
   const [servicioAEliminar, setServicioAEliminar] = useState(null);
   const [barberData, setBarberData] = useState(null);
   const [rankingBarberos, setRankingBarberos] = useState([]);
+  const [rankingCargado, setRankingCargado] = useState(false);
 const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
   const [modalEgresosAbierto, setModalEgresosAbierto] = useState(false);
   const [modalPropinasAbierto, setModalPropinasAbierto] = useState(false);
@@ -678,7 +731,6 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
       setCacheMesesQuincenas(prev => ({ ...prev, ...cacheNuevo }));
     }
 
-    setProgresoCarga(100);
     setLoading(false);
     setLoadingCitas(false);
   };
@@ -701,6 +753,12 @@ useEffect(() => {
     let unsubscribeComisiones = null;
     let unsubscribeRankingWallet = null;
     let unsubscribeRankingCitas = null;
+    let temporizadorRanking = null;
+    const unsubsPropios = [];
+    const cerrarPropios = () => {
+      unsubsPropios.splice(0).forEach((u) => u());
+      clearTimeout(temporizadorRanking);
+    };
 
     const normClave = (t = '') =>
       String(t)
@@ -714,26 +772,32 @@ useEffect(() => {
         uidDatosRef.current = user.uid;
         setLoading(true);
         setLoadingCitas(true);
-        setProgresoCarga(25);
 
         let profesionalesList = [];
         let walletDocsCache = [];
         let citasDocsCache = [];
+        const nombresPedidos = new Set();
 
-        const cargarProfesionalesRanking = async () => {
-          try {
-            const profSnap = await getDocs(collection(db, 'profesionales'));
-            profesionalesList = profSnap.docs.map((d) => {
-              const raw = d.data();
-              return {
-                id: d.id,
-                ...raw,
-                nombre: raw.nombre || raw.nombreCompleto || raw.displayName || 'Barbero',
-              };
-            });
+        // Nombres del ranking: solo se leen los perfiles de quienes aparecen en él
+        // (antes se descargaba la colección completa de profesionales).
+        const completarNombresRanking = async (ids) => {
+          const faltantes = ids.filter((id) => id && !id.startsWith('nombre:') && !nombresPedidos.has(id));
+          if (!faltantes.length) return;
+          faltantes.forEach((id) => nombresPedidos.add(id));
+          const perfiles = await Promise.all(faltantes.map(async (id) => {
+            try {
+              const snapProf = await getDoc(doc(db, 'profesionales', id));
+              if (!snapProf.exists()) return null;
+              const raw = snapProf.data();
+              return { id: snapProf.id, ...raw, nombre: raw.nombre || raw.nombreCompleto || raw.displayName || 'Barbero' };
+            } catch {
+              return null;
+            }
+          }));
+          const nuevos = perfiles.filter(Boolean);
+          if (nuevos.length) {
+            profesionalesList = [...profesionalesList, ...nuevos];
             recalcularTop4();
-          } catch (err) {
-            console.error('Error al cargar profesionales para el ranking:', err);
           }
         };
 
@@ -826,31 +890,68 @@ useEffect(() => {
             .sort((a, b) => b.producido - a.producido);
 
           setRankingBarberos(ordenados);
+          setRankingCargado(true);
+          completarNombresRanking(ordenados.map((b) => b.id));
         };
 
-        cargarProfesionalesRanking();
+        // 1) Datos propios del profesional: solo sus documentos (el id del barbero
+        //    aparece con tres nombres de campo distintos según quién creó el registro).
+        const CAMPOS_BARBERO = ['barberId', 'barberoId', 'barberoid'];
+        const escucharPropios = (coleccion, alListo) => {
+          const fuentes = {};
+          CAMPOS_BARBERO.forEach((campo) => {
+            const publicar = () => {
+              if (Object.keys(fuentes).length < CAMPOS_BARBERO.length) return;
+              const unidos = new Map();
+              Object.values(fuentes).forEach((lista) => lista.forEach((d) => unidos.set(d.id, d)));
+              alListo([...unidos.values()]);
+            };
+            unsubsPropios.push(onSnapshot(
+              query(collection(db, coleccion), where(campo, '==', user.uid)),
+              (snap) => {
+                fuentes[campo] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                publicar();
+              },
+              (err) => {
+                console.error(`Error al escuchar ${coleccion} (${campo}):`, err);
+                fuentes[campo] = fuentes[campo] || [];
+                publicar();
+              }
+            ));
+          });
+        };
 
-        unsubscribeRankingWallet = onSnapshot(collection(db, 'wallet'), (snap) => {
-          walletDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          walletDocsRef.current = walletDocsCache;
-          recalcularTop4();
+        escucharPropios('wallet', (docs) => {
+          walletDocsRef.current = docs;
           aplicarDatosBase();
-        }, (err) => {
-          console.error('Error al escuchar wallet:', err);
-          if (!walletDocsRef.current) walletDocsRef.current = [];
+        });
+        escucharPropios('citas', (docs) => {
+          citasDocsRef.current = docs;
           aplicarDatosBase();
         });
 
-        unsubscribeRankingCitas = onSnapshot(collection(db, 'citas'), (snap) => {
-          citasDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          citasDocsRef.current = citasDocsCache;
-          recalcularTop4();
-          aplicarDatosBase();
-        }, (err) => {
-          console.error('Error al escuchar citas:', err);
-          if (!citasDocsRef.current) citasDocsRef.current = [];
-          aplicarDatosBase();
-        });
+        // 2) Ranking (Top 4): solo la quincena actual y después de mostrar lo propio,
+        //    para no competir con la carga inicial.
+        const inicioQ = `${anioActual}-${String(mesActual + 1).padStart(2, '0')}-${diaActual <= 15 ? '01' : '16'}`;
+        const finQ = `${anioActual}-${String(mesActual + 1).padStart(2, '0')}-${diaActual <= 15 ? '15' : '31'}`;
+        temporizadorRanking = setTimeout(() => {
+          unsubscribeRankingWallet = onSnapshot(
+            query(collection(db, 'wallet'), where('fecha', '>=', inicioQ), where('fecha', '<=', finQ)),
+            (snap) => {
+              walletDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+              recalcularTop4();
+            },
+            (err) => console.error('Error al escuchar wallet (ranking):', err)
+          );
+          unsubscribeRankingCitas = onSnapshot(
+            query(collection(db, 'citas'), where('fecha', '>=', inicioQ), where('fecha', '<=', finQ)),
+            (snap) => {
+              citasDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+              recalcularTop4();
+            },
+            (err) => console.error('Error al escuchar citas (ranking):', err)
+          );
+        }, 300);
 
         const qServicios = query(
           collection(db, 'servicios'),
@@ -935,12 +1036,12 @@ useEffect(() => {
         if (unsubscribeComisiones) unsubscribeComisiones();
         if (unsubscribeRankingWallet) unsubscribeRankingWallet();
         if (unsubscribeRankingCitas) unsubscribeRankingCitas();
+        cerrarPropios();
         walletDocsRef.current = null;
         citasDocsRef.current = null;
         uidDatosRef.current = null;
         setRankingBarberos([]);
-        setProgresoCarga(100);
-        setLoading(false);
+            setLoading(false);
         setLoadingCitas(false);
       }
     });
@@ -954,6 +1055,7 @@ useEffect(() => {
       if (unsubscribeComisiones) unsubscribeComisiones();
       if (unsubscribeRankingWallet) unsubscribeRankingWallet();
       if (unsubscribeRankingCitas) unsubscribeRankingCitas();
+      cerrarPropios();
     };
   }, []);
 
@@ -961,12 +1063,12 @@ useEffect(() => {
     const t = setTimeout(() => {
       const elActual = document.getElementById('mes-actual-carrusel');
       if (elActual) {
-        elActual.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+        centrarEnCarrusel(carruselRef.current, elActual, 'auto');
       }
     }, 80);
 
     return () => clearTimeout(t);
-  }, []);
+  }, [loading]);
 
   const handleGuardarServicio = async (e) => {
     e.preventDefault();
@@ -1173,69 +1275,12 @@ useEffect(() => {
     [rankingBarberos]
   );
   const top4Barberos = useMemo(() => rankingQuincenaActiva.slice(0, 4), [rankingQuincenaActiva]);
-  const restanteCarga = Math.max(0, 100 - Math.round(progresoCarga));
 
   return (
-    <div className="p-3 sm:p-5 bg-gradient-to-br from-slate-50 via-sky-50/25 to-indigo-100/30 text-slate-800 min-h-screen max-w-4xl mx-auto relative font-sans overflow-hidden select-none">
-
-   {/* Efecto de carga estilo Visarka claro con logo y barra de progreso */}
-      {loading && (
-        <div className="fixed inset-0 z-[99990] bg-gradient-to-br from-slate-50/95 via-sky-50/95 to-indigo-100/95 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-150">
-          <div className="w-full max-w-xs bg-white/95 border border-sky-200 rounded-3xl p-6 shadow-2xl shadow-sky-500/15 text-center space-y-4">
-            <div className="flex flex-col items-center justify-center">
-              <img
-                src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1796354833/Visarka/iuyl7bhvgaqtls22mm2s.jpg"
-                alt="Logo Visarka"
-                className="w-16 h-16 rounded-2xl object-cover shadow-md shadow-sky-500/20 border border-sky-200"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="w-full h-2.5 bg-sky-100 rounded-full overflow-hidden border border-sky-200/80">
-                <div
-                  className="h-full bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400 transition-all duration-150 ease-out rounded-full"
-                  style={{ width: `${progresoCarga}%` }}
-                />
-              </div>
-              <div className="flex justify-between items-center text-[10px] font-bold">
-                <span className="text-blue-700">{Math.round(progresoCarga)}% cargado</span>
-                <span className="text-slate-500">Falta {restanteCarga}%</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Recuadro de estado de servicios a domicilio con bordes redondeados y botón deslizante */}
-      <div
-        role="status"
-        className={`w-full px-3.5 py-1.5 rounded-full flex items-center justify-between gap-2 text-[9px] font-black uppercase tracking-wider select-none transition-colors shadow-2xs ${
-          serviciosEnLinea
-            ? 'bg-emerald-600 text-white'
-            : 'bg-slate-200 text-slate-700'
-        }`}
-      >
-        <span>{serviciosEnLinea ? 'recibiendo servicios' : 'Fuera de servicios a domicilio'}</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={serviciosEnLinea}
-          aria-label="Encender o apagar servicios a domicilio"
-          onClick={handleToggleDomicilio}
-          className={`w-8 h-4 rounded-full p-0.5 transition-colors duration-200 flex items-center cursor-pointer shrink-0 ${
-            serviciosEnLinea ? 'bg-emerald-900/40' : 'bg-slate-400/60'
-          }`}
-        >
-          <span
-            className={`w-3 h-3 rounded-full bg-white shadow-xs transform transition-transform duration-200 ease-out ${
-              serviciosEnLinea ? 'translate-x-4' : 'translate-x-0'
-            }`}
-          />
-        </button>
-      </div>
+    <div className="px-1 pb-3 sm:px-2 text-slate-800 min-h-screen w-full max-w-4xl mx-auto relative font-sans overflow-x-clip select-none">
 
       {modalConfirmarDomicilioOpen && (
-        <div className="fixed inset-0 z-[99999] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3">
+        <div className="vk-capa fixed inset-0 z-[99999] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3">
           <div className="bg-white border border-emerald-200 rounded-3xl w-full max-w-xs p-6 space-y-4 shadow-2xl text-slate-900 text-center">
             <div className="space-y-1">
               <h3 className="text-sm font-black text-emerald-700 uppercase">Activar servicios a domicilio</h3>
@@ -1263,43 +1308,28 @@ useEffect(() => {
         </div>
       )}
       
-      {/* Manchas de colores degradadas y fluidas de fondo */}
-      <div className="absolute top-[-5%] left-[-5%] w-[45vw] h-[45vw] bg-gradient-to-tr from-sky-400/20 to-teal-300/20 rounded-full blur-[90px] pointer-events-none animate-pulse"></div>
-      <div className="absolute bottom-[-5%] right-[-5%] w-[45vw] h-[45vw] bg-gradient-to-br from-indigo-400/20 to-pink-400/15 rounded-full blur-[90px] pointer-events-none"></div>
-
       {alertaExito && (
-        <div className="fixed top-4 right-4 z-50 animate-bounce">
-          <div className="bg-white/90 backdrop-blur-md border border-sky-300 text-slate-800 px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs">
-            <CheckCircle2 size={18} className="text-sky-600" />
-            <p className="font-bold text-sky-900 text-xs">{mensajeExito}</p>
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[70] vk-aparecer">
+          <div className="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm">
+            <CheckCircle2 size={18} className="text-emerald-400" />
+            <p className="font-bold">{mensajeExito}</p>
           </div>
         </div>
       )}
 
-      {/* Cabecera Pro corregida contra recortes */}
-     <div 
-  id="inicio-billetera"
-  className="flex flex-row items-center justify-between gap-3 mb-4 px-1 pt-4 sm:pt-6 relative z-10"
->
-  <div className="min-w-0 flex-1 ">
-    <h1 className="text-base sm:text-2xl font-black tracking-tight text-slate-900 flex items-center gap-2 truncate">
-      <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-md shadow-sky-500/20 shrink-0">
-        <WalletIcon size={18} />
-      </div>
-      <span className="truncate">Billetera y Gestión</span>
-    </h1>
-    <p className="text-slate-500 text-[11px] sm:text-xs font-medium ml-1 truncate">Control financiero y comisiones en tiempo real.</p>
-  </div>
-
-  {vistaTab === 'manual' && (
-    barberData?.establecimientoId ? (
-      <div className="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 px-2.5 py-1.5 rounded-xl text-xs font-bold shadow-xs backdrop-blur-xs shrink-0">
-        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-        <span className="truncate max-w-[140px] sm:max-w-[220px]">
-          Admin: <strong className="text-emerald-950">{barberData.establecimientoNombre || 'Establecimiento Socio'}</strong>
-        </span>
-      </div>
-    ) : (
+      {/* Cabecera */}
+      <div id="inicio-billetera" className="flex items-end justify-between gap-3 mb-4 px-1 pt-3 relative z-10">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-vk">Billetera</p>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 truncate">Finanzas</h1>
+        </div>
+        {vistaTab === 'manual' && (
+          barberData?.establecimientoId ? (
+            <div className="inline-flex items-center gap-1.5 bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 px-3 py-2 rounded-full text-xs font-bold shrink-0 max-w-[60%]">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="truncate">{barberData.establecimientoNombre || 'Establecimiento socio'}</span>
+            </div>
+          ) : (
       <button
         onClick={() => {
           setNuevoServicio(prev => ({
@@ -1309,13 +1339,52 @@ useEffect(() => {
           }));
           setModalAgregarOpen(true);
         }}
-        className="bg-gradient-to-r from-blue-600 to-sky-600 hover:opacity-95 text-white font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-lg shadow-sky-500/25 text-xs cursor-pointer active:scale-95 shrink-0"
+        className="vk-presion bg-vk text-white font-extrabold pl-3.5 pr-4 py-2.5 rounded-full flex items-center gap-1.5 shadow-lg shadow-sky-500/30 text-sm cursor-pointer shrink-0"
       >
-        <Plus size={15} /> Registrar
+        <Plus size={17} strokeWidth={3} /> Registrar
       </button>
-    )
-  )}
-</div>
+          )
+        )}
+      </div>
+
+      {/* Estado de domicilios (mismo interruptor que en la Agenda) */}
+      <div
+        role="status"
+        className={`relative z-10 mb-4 w-full px-4 py-3 rounded-2xl flex items-center justify-between gap-3 transition-colors duration-300 ${
+          serviciosEnLinea ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'bg-white ring-1 ring-slate-200/80'
+        }`}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <span className={`relative flex w-2.5 h-2.5 shrink-0`}>
+            {serviciosEnLinea && <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-60" />}
+            <span className={`relative w-2.5 h-2.5 rounded-full ${serviciosEnLinea ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+          </span>
+          <span className="min-w-0">
+            <span className={`block text-sm font-extrabold truncate ${serviciosEnLinea ? 'text-emerald-800' : 'text-slate-700'}`}>
+              {serviciosEnLinea ? 'Recibiendo servicios a domicilio' : 'Domicilios desactivados'}
+            </span>
+            <span className="block text-[11px] font-medium text-slate-500 truncate">
+              {serviciosEnLinea ? 'Los clientes pueden pedirte ahora' : 'Actívalos para recibir solicitudes'}
+            </span>
+          </span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={serviciosEnLinea}
+          aria-label="Encender o apagar servicios a domicilio"
+          onClick={handleToggleDomicilio}
+          className={`w-12 h-7 rounded-full p-1 transition-colors duration-300 flex items-center cursor-pointer shrink-0 ${
+            serviciosEnLinea ? 'bg-emerald-500' : 'bg-slate-300'
+          }`}
+        >
+          <span
+            className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+              serviciosEnLinea ? 'translate-x-5' : 'translate-x-0'
+            }`}
+          />
+        </button>
+      </div>
 
       {vistaTab === 'manual' && (() => {
         const generarPathYCoordenadas = (datos, width = 120, height = 26, maxExterno = null) => {
@@ -1334,9 +1403,9 @@ useEffect(() => {
             return { x, y, monto: domVal, dia: item.dia };
           });
 
-          const pathD = puntos.reduce((acc, pt, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`, '');
+          const pathD = curvaSuave(puntos);
           const areaD = `${pathD} L ${width} ${height} L 0 ${height} Z`;
-          const domicilioPathD = domicilioPuntos.reduce((acc, pt, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`, '');
+          const domicilioPathD = curvaSuave(domicilioPuntos);
           
           return { puntos, pathD, areaD, domicilioPuntos, domicilioPathD, max };
         };
@@ -1345,23 +1414,18 @@ useEffect(() => {
           <>
           {/* Sección de Carrusel de Quincenas con dirección hacia la derecha (dir="rtl") */}
 <div className="relative mb-4 z-10">
-  <div className="flex items-center justify-between mb-1.5 px-1">
-    <span className="text-[10px] font-black tracking-wider uppercase text-slate-500 flex items-center gap-1">
-      <Layers size={12} className="text-blue-600" /> Historial de Quincenas
-    </span>
-    
-    <div className="flex items-center gap-2">
-      <button
-        onClick={() => {
-          const elActual = document.getElementById('mes-actual-carrusel');
-          if (elActual) elActual.scrollIntoView({ behavior: 'smooth', inline: 'center' });
-        }}
-        className="text-[9px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-lg border border-blue-200 transition cursor-pointer shadow-xs flex items-center gap-1"
-      >
-        📅 Mes actual
-      </button>
-      <span className="text-[9px] text-slate-400 font-medium hidden sm:inline">Desliza hacia la derecha →</span>
-    </div>
+  <div className="flex items-center justify-between mb-2 px-1">
+    <h2 className="text-base font-black text-slate-900">Tus quincenas</h2>
+    <button
+      type="button"
+      onClick={() => {
+        const elActual = document.getElementById('mes-actual-carrusel');
+        if (elActual) centrarEnCarrusel(carruselRef.current, elActual, 'smooth');
+      }}
+      className="vk-presion text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full cursor-pointer"
+    >
+      Mes actual
+    </button>
   </div>
 
   {/* Contenedor con dir="rtl" para invertir el comportamiento y deslizar hacia la derecha */}
@@ -1370,7 +1434,18 @@ useEffect(() => {
     dir="rtl"
     className="flex gap-3 overflow-x-auto pb-2 scrollbar-none snap-x snap-mandatory scroll-smooth"
   >
-    {(() => {
+    {loading ? (
+      <div dir="ltr" className="min-w-full grid grid-cols-2 gap-2.5" aria-label="Cargando quincenas">
+        {[0, 1].map(i => (
+          <div key={i} className="bg-white ring-1 ring-slate-200/70 rounded-2xl p-3 space-y-2">
+            <div className="vk-esqueleto h-3 w-2/3" />
+            <div className="vk-esqueleto h-2.5 w-1/3" />
+            <div className="vk-esqueleto h-9 w-full" />
+            <div className="vk-esqueleto h-3 w-1/2 ml-auto" />
+          </div>
+        ))}
+      </div>
+    ) : (() => {
       const listaMeses = [];
       const fechaBase = new Date();
 
@@ -1466,11 +1541,10 @@ useEffect(() => {
                 valorMeta,
                 10000
               );
-              const modalGrafico = generarPathYCoordenadas(datosParaGrafico, 300, 100, maxMontoGrafico);
               const totalDomicilioQuincena = modoActivo === 'manual' ? 0 : totalDomicilioQ;
 
               return (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4 animate-fadeIn">
+                <div className="vk-capa fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
                   <div className="bg-white/95 backdrop-blur-xl border border-sky-200 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl text-slate-900 flex flex-col max-h-[90vh]">
                     <div className="flex justify-between items-center px-6 py-4 border-b border-sky-100 bg-gradient-to-r from-sky-50 to-blue-50 flex-shrink-0">
                       <div>
@@ -1503,7 +1577,7 @@ useEffect(() => {
                             <option value="domicilios">Domicilios</option>
                             <option value="manual_domicilios">Facturación Manual + Domicilios</option>
                           </select>
-                          <p className="text-xl font-extrabold text-blue-600">${montoSeleccionado.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
+                          <p className="text-2xl font-black text-vk"><NumeroAnimado valor={montoSeleccionado} /></p>
                         </div>
                         <div className="text-right">
                           <p className="text-xs text-slate-500 font-medium">Total Servicios</p>
@@ -1554,101 +1628,36 @@ useEffect(() => {
                         );
                       })()}
 
-                      <div className="bg-slate-50/60 p-3 rounded-2xl border border-slate-100 space-y-2">
-                        <div className="flex items-center justify-between text-[10px] font-bold px-1">
-                          <span className="flex items-center gap-1.5 text-sky-700">
-                            <span className="w-3 h-0.5 bg-sky-400 inline-block rounded-full"></span>
-                            {modoActivo === 'domicilios'
-                              ? 'Domicilios'
-                              : modoActivo === 'manual_domicilios'
-                                ? 'Facturación Manual + Domicilios'
-                                : 'Facturación Manual'}
-                          </span>
+                      <div className="bg-white ring-1 ring-slate-200/80 p-4 rounded-2xl space-y-3">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold">
                           <span className="flex items-center gap-1.5 text-slate-700">
-                            <span className="w-3 h-0.5 border-t-2 border-dashed border-slate-700 inline-block"></span> Domicilios: ${totalDomicilioQuincena.toLocaleString()}
+                            <span className="w-2.5 h-2.5 rounded-sm bg-vk inline-block"></span>
+                            {modoActivo === 'domicilios' ? 'Domicilios' : 'Manual'}
                           </span>
+                          {modoActivo === 'manual_domicilios' && (
+                            <span className="flex items-center gap-1.5 text-slate-700">
+                              <span className="w-2.5 h-2.5 rounded-sm bg-indigo-900 inline-block"></span> Domicilios: ${totalDomicilioQuincena.toLocaleString('es-CO')}
+                            </span>
+                          )}
+                          {valorMeta > 0 && (
+                            <span className="flex items-center gap-1.5 text-emerald-700">
+                              <span className="w-3 border-t-2 border-dashed border-emerald-500 inline-block"></span> Meta diaria
+                            </span>
+                          )}
                         </div>
-                        <div className="h-28 w-full pt-2 relative">
-                          {(() => {
-                            const tieneMeta = valorMeta > 0;
-                            const svgHeight = 100;
-                            const yMeta = svgHeight - (valorMeta / maxMontoGrafico) * (svgHeight - 15) - 10;
-
-                            return (
-                              <svg viewBox="0 0 300 100" className="w-full h-full overflow-visible">
-                                <defs>
-                                  <linearGradient id="modalGrad" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.4" />
-                                    <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.0" />
-                                  </linearGradient>
-                                  <linearGradient id="domicilioLineaGrad" x1="0" y1="0" x2="100%" y2="0">
-                                    <stop offset="0%" stopColor="#0f172a" />
-                                    <stop offset="100%" stopColor="#ffffff" />
-                                  </linearGradient>
-                                </defs>
-
-                                {tieneMeta && (
-                                  <g>
-                                    <line 
-                                      x1="0" 
-                                      y1={yMeta} 
-                                      x2="300" 
-                                      y2={yMeta} 
-                                      stroke="#10b981" 
-                                      strokeWidth="1.5" 
-                                      strokeDasharray="3,3" 
-                                    />
-                                    <foreignObject x="210" y={yMeta - 40} width="100" height="18" className="overflow-visible">
-                                      <div className="bg-black text-white text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-xs text-center border border-emerald-400 whitespace-nowrap">
-                                        🎯 Meta: ${valorMeta.toLocaleString()}
-                                      </div>
-                                    </foreignObject>
-                                  </g>
-                                )}
-
-                                <path d={modalGrafico.areaD} fill="url(#modalGrad)" />
-                                <path d={modalGrafico.pathD} fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                                {modoActivo === 'manual_domicilios' && (
-                                  <path d={modalGrafico.domicilioPathD} fill="none" stroke="url(#domicilioLineaGrad)" strokeWidth="2.2" strokeDasharray="4,3" strokeLinecap="round" strokeLinejoin="round" />
-                                )}
-                                
-                                {modoActivo === 'manual_domicilios' && modalGrafico.domicilioPuntos?.map((dpt, i) => dpt.monto > 0 && (
-                                  <circle key={`dom-${i}`} cx={dpt.x} cy={dpt.y} r="3.5" className="fill-slate-800 ring-2 ring-slate-300" />
-                                ))}
-
-                                {modalGrafico.puntos.map((pt, i) => {
-                                  const itemDia = datosParaGrafico[i];
-                                  const esDiaPasado = itemDia && (
-                                    anioModal < anioActualSistema || 
-                                    (anioModal === anioActualSistema && mesModal < mesActualSistema) || 
-                                    (anioModal === anioActualSistema && mesModal === mesActualSistema && itemDia.dia < diaActualSys)
-                                  );
-                                  const esDescansoPt = itemDia && itemDia.monto === 0 && esDiaPasado;
-                                  const superaMeta = tieneMeta && itemDia && itemDia.monto >= valorMeta;
-
-                                  return (
-                                    <g key={i}>
-                                      <circle 
-                                        cx={pt.x} 
-                                        cy={pt.y} 
-                                        r={pt.monto > 0 ? 5 : (esDescansoPt ? 4 : 2)} 
-                                        className={
-                                          superaMeta 
-                                            ? 'fill-emerald-500 ring-4 ring-emerald-500/20' 
-                                            : pt.monto > 0 
-                                              ? 'fill-cyan-400 ring-4 ring-cyan-500/20' 
-                                              : esDescansoPt 
-                                                ? 'fill-amber-500 ring-4 ring-amber-500/20' 
-                                                : 'fill-slate-600'
-                                        } 
-                                      />
-                                    </g>
-                                  );
-                                })}
-                              </svg>
-                            );
-                          })()}
-                        </div>
+                        <GraficoBarrasQuincena
+                          datos={datosParaGrafico}
+                          maximo={maxMontoGrafico}
+                          meta={valorMeta}
+                          apilarDomicilios={modoActivo === 'manual_domicilios'}
+                          diaSeleccionado={diaSeleccionadoModal}
+                          onDia={setDiaSeleccionadoModal}
+                          esDescanso={(dia) => (
+                            anioModal < anioActualSistema ||
+                            (anioModal === anioActualSistema && mesModal < mesActualSistema) ||
+                            (anioModal === anioActualSistema && mesModal === mesActualSistema && dia < diaActualSys)
+                          )}
+                        />
                       </div>
 
                       <div>
@@ -1766,7 +1775,7 @@ useEffect(() => {
                     }, 0);
 
                     return (
-                      <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-fadeIn">
+                      <div className="vk-capa fixed inset-0 z-60 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
                         <div className="bg-white border border-sky-300 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl text-slate-900 flex flex-col max-h-[85vh]">
                           <div className="flex justify-between items-center px-6 py-4 border-b border-sky-100 bg-gradient-to-r from-blue-600 to-sky-600 text-white">
                             <div>
@@ -1958,222 +1967,91 @@ useEffect(() => {
 
         return (
           <>
-     <div className="bg-white/90 backdrop-blur-xl border border-white/85 shadow-lg rounded-2xl p-2.5 mb-3 relative z-10 space-y-2">
-  
-  {/* Cabecera Principal */}
-  <div className="flex justify-between items-center gap-2 pb-1.5 border-b border-slate-100">
-    <span className="text-slate-500 text-[9px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
-      <Calendar size={12} className="text-blue-600 shrink-0" /> Ganancia Manual • <span className="text-slate-900 capitalize truncate">{obtenerTextoFechaRecuadro()}</span>
-    </span>
-    <button 
-      type="button"
-      onClick={() => {
-        setInputMetaValor(tieneMetaDefinida ? metaActual.toString() : '');
-        setModalMetaAbierto(true);
-      }}
-      className={`text-[8px] px-2 py-0.5 rounded-lg font-bold uppercase transition cursor-pointer shadow-xs flex items-center gap-1 shrink-0 ${
-        tieneMetaDefinida ? 'bg-blue-100 hover:bg-blue-200 text-blue-900' : 'bg-amber-100 hover:bg-amber-200 text-amber-900 animate-pulse'
-      }`}
-    >
-      🎯 {tieneMetaDefinida ? `Meta: $${metaActual.toLocaleString()}` : 'Configurar Meta'}
-    </button>
-  </div>
+     <div className="relative z-10 mb-5 space-y-3">
 
-  {/* Contenido Ultra Compacto (Monto e Indicadores) */}
-  <div className="flex items-center justify-between gap-2">
-    
-    {/* Izquierda: Monto y Estado */}
-    <div className="space-y-0.5 flex-1 min-w-0">
-      <div className="flex items-baseline gap-1">
-        <h2 className="text-lg sm:text-xl font-black text-blue-950 truncate">
-          ${gananciaBarbero.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-        </h2>
-        <span className="text-blue-600 font-extrabold text-[9px] shrink-0">COP</span>
-      </div>
+  <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[1.6fr_1fr] lg:gap-3">
+  {/* Tarjeta principal de ganancia */}
+  <div className="bg-vk-intenso rounded-3xl p-5 text-white shadow-xl shadow-blue-800/20 relative overflow-hidden">
+    <div className="absolute -right-10 -top-12 w-44 h-44 rounded-full bg-white/10 pointer-events-none" />
+    <div className="absolute -left-8 -bottom-16 w-40 h-40 rounded-full bg-cyan-300/15 pointer-events-none" />
 
-      <div className="text-[8px] font-bold">
-        {!tieneMetaDefinida ? (
-          <span className="text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200 inline-block shadow-2xs">
-            ⚠️ Sin meta
-          </span>
-        ) : diferenciaMetaDiaActual >= 0 ? (
-          <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 inline-block truncate shadow-2xs">
-            🎉 +${diferenciaMetaDiaActual.toLocaleString()} sobre meta
-          </span>
+    <div className="relative flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-sky-100/90 truncate">
+          Tu ganancia · <span className="capitalize">{obtenerTextoFechaRecuadro()}</span>
+        </p>
+        {loading ? (
+          <span className="block mt-2 vk-esqueleto bg-white/20! h-9 w-44" />
         ) : (
-          <span className="text-blue-700 bg-sky-50 px-1.5 py-0.2 rounded border border-sky-100 inline-block truncate shadow-2xs">
-            ⏳ Faltan ${Math.abs(diferenciaMetaDiaActual).toLocaleString()}
-          </span>
+          <p className="text-[2.1rem] leading-tight font-black tracking-tight mt-1 truncate">
+            <NumeroAnimado valor={Math.round(gananciaBarbero)} />
+            <span className="text-sm font-bold text-sky-100 ml-1.5">COP</span>
+          </p>
         )}
       </div>
-
-      <div className="text-[8px] text-slate-500 flex items-center gap-1 font-medium">
-        <span>Caja:</span>
-        <span className="text-slate-900 font-bold">${totalWallet.toLocaleString()} COP</span>
-      </div>
-    </div>
-
-    {/* Derecha: Mini Círculos Indicadores (Meta, Egresos, Propinas, Comisiones) */}
-    <div className="flex items-center gap-1 shrink-0">
-      
-      {/* Círculo 1: Meta */}
-      <div 
-        className="flex flex-col items-center cursor-pointer group bg-sky-50 hover:bg-sky-100 px-1 py-1 rounded-xl border border-sky-100 transition-all" 
+      <button
+        type="button"
         onClick={() => {
           setInputMetaValor(tieneMetaDefinida ? metaActual.toString() : '');
           setModalMetaAbierto(true);
-        }} 
-        title="Haz clic para cambiar tu meta diaria"
+        }}
+        className="vk-presion shrink-0 bg-white/15 hover:bg-white/25 ring-1 ring-white/25 text-white text-xs font-bold px-3 py-1.5 rounded-full cursor-pointer flex items-center gap-1.5"
       >
-        <span className={`mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap border text-center w-[46px] truncate ${
-          !tieneMetaDefinida ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-blue-600 text-white border-sky-300'
-        }`}>
-          {obtenerMensajeDinamico(porcentajeProgreso, tieneMetaDefinida)}
-        </span>
+        <Target size={14} /> {tieneMetaDefinida ? 'Meta' : 'Fijar meta'}
+      </button>
+    </div>
 
-        <div className="relative w-9 h-9 flex items-center justify-center">
-          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
-            <circle cx="40" cy="40" r={radio} stroke="currentColor" strokeWidth="6" className="text-blue-200/60" fill="transparent" />
-            <circle
-              cx="40" cy="40" r={radio}
-              stroke="url(#gradientAzul)"
-              strokeWidth="6"
-              strokeDasharray={circunferencia}
-              strokeDashoffset={desplazamientoStroke}
-              strokeLinecap="round"
-              fill="transparent"
-              className="transition-all duration-700 ease-out"
-            />
-            <defs>
-              <linearGradient id="gradientAzul" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#0ea5e9" />
-                <stop offset="100%" stopColor="#2563eb" />
-              </linearGradient>
-            </defs>
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[8px] font-black text-blue-950">{tieneMetaDefinida ? `${Math.round(porcentajeProgreso)}%` : '0%'}</span>
-            <span className="text-[5px] font-bold text-slate-400 uppercase tracking-tighter">Meta</span>
-          </div>
-        </div>
+    <div className="relative mt-4">
+      <div className="flex justify-between items-center text-[11px] font-semibold text-sky-100 mb-1.5 gap-2">
+        <span className="truncate">{obtenerMensajeDinamico(porcentajeProgreso, tieneMetaDefinida)}</span>
+        {tieneMetaDefinida && <span className="shrink-0 tabular-nums">{Math.round(porcentajeProgreso)}% de ${metaActual.toLocaleString('es-CO')}</span>}
       </div>
-
-      {/* Círculo 2: Egresos */}
-      <div 
-        className="flex flex-col items-center cursor-pointer group bg-rose-50 hover:bg-rose-100 px-1 py-1 rounded-xl border border-rose-100 transition-all" 
-        onClick={() => setModalEgresosAbierto(true)}
-        title="Gestionar Egresos"
-      >
-        <span className="mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap bg-rose-600 text-white border border-rose-300 text-center w-[46px] truncate">
-          💸 Egresos
-        </span>
-
-        <div className="relative w-9 h-9 flex items-center justify-center">
-          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
-            <circle cx="40" cy="40" r={radio} stroke="currentColor" strokeWidth="6" className="text-rose-200/60" fill="transparent" />
-            <circle
-              cx="40" cy="40" r={radio}
-              stroke="url(#gradientRojo)"
-              strokeWidth="6"
-              strokeDasharray={circunferencia}
-              strokeDashoffset="15"
-              strokeLinecap="round"
-              fill="transparent"
-              className="transition-all duration-700 ease-out group-hover:scale-105"
-            />
-            <defs>
-              <linearGradient id="gradientRojo" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#f43f5e" />
-                <stop offset="100%" stopColor="#e11d48" />
-              </linearGradient>
-            </defs>
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[7px] font-black text-rose-950">-${totalEgresosPeriodo || 0}</span>
-            <span className="text-[5px] font-bold text-slate-400 uppercase tracking-tighter">Gastos</span>
-          </div>
-        </div>
+      <div className="h-2 rounded-full bg-white/20 overflow-hidden">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-white to-cyan-200 transition-[width] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+          style={{ width: `${porcentajeProgreso}%` }}
+        />
       </div>
+      <p className="text-[11px] mt-1.5 text-sky-100/90 font-medium">
+        {!tieneMetaDefinida
+          ? 'Fija una meta diaria para seguir tu avance de hoy.'
+          : diferenciaMetaDiaActual >= 0
+            ? `Superaste la meta de hoy por $${diferenciaMetaDiaActual.toLocaleString('es-CO')}`
+            : `Te faltan $${Math.abs(diferenciaMetaDiaActual).toLocaleString('es-CO')} para la meta de hoy`}
+      </p>
+    </div>
 
-      {/* Círculo 3: Propinas */}
-      <div 
-        className="flex flex-col items-center cursor-pointer group bg-emerald-50 hover:bg-emerald-100 px-1 py-1 rounded-xl border border-emerald-100 transition-all" 
-        onClick={() => setModalPropinasAbierto(true)}
-        title="Gestionar Propinas"
-      >
-        <span className="mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap bg-emerald-600 text-white border border-emerald-300 text-center w-[46px] truncate">
-          ✨ Propinas
-        </span>
-
-        <div className="relative w-9 h-9 flex items-center justify-center">
-          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
-            <circle cx="40" cy="40" r={radio} stroke="currentColor" strokeWidth="6" className="text-emerald-200/60" fill="transparent" />
-            <circle
-              cx="40" cy="40" r={radio}
-              stroke="url(#gradientVerde)"
-              strokeWidth="6"
-              strokeDasharray={circunferencia}
-              strokeDashoffset="15"
-              strokeLinecap="round"
-              fill="transparent"
-              className="transition-all duration-700 ease-out group-hover:scale-105"
-            />
-            <defs>
-              <linearGradient id="gradientVerde" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#34d399" />
-                <stop offset="100%" stopColor="#059669" />
-              </linearGradient>
-            </defs>
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[7px] font-black text-emerald-950">+${totalPropinasPeriodo || 0}</span>
-            <span className="text-[5px] font-bold text-slate-400 uppercase tracking-tighter">Propinas</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Círculo 4: Comisiones */}
-      <div 
-        className="flex flex-col items-center cursor-pointer group bg-indigo-50 hover:bg-indigo-100 px-1 py-1 rounded-xl border border-indigo-100 transition-all" 
-        onClick={() => setModalComisionesAbierto(true)}
-        title="Gestionar Comisiones de Productos"
-      >
-        <span className="mb-0.5 text-[6px] font-black px-1 rounded-full shadow-2xs whitespace-nowrap bg-indigo-600 text-white border border-indigo-300 text-center w-[46px] truncate">
-          🏷️ Comis.
-        </span>
-
-        <div className="relative w-9 h-9 flex items-center justify-center">
-          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
-            <circle cx="40" cy="40" r={radio} stroke="currentColor" strokeWidth="6" className="text-indigo-200/60" fill="transparent" />
-            <circle
-              cx="40" cy="40" r={radio}
-              stroke="url(#gradientIndigo)"
-              strokeWidth="6"
-              strokeDasharray={circunferencia}
-              strokeDashoffset="15"
-              strokeLinecap="round"
-              fill="transparent"
-              className="transition-all duration-700 ease-out group-hover:scale-105"
-            />
-            <defs>
-              <linearGradient id="gradientIndigo" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#818cf8" />
-                <stop offset="100%" stopColor="#4f46e5" />
-              </linearGradient>
-            </defs>
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[7px] font-black text-indigo-950">+${Math.round(totalComisionesPeriodo || 0).toLocaleString()}</span>
-            <span className="text-[5px] font-bold text-slate-400 uppercase tracking-tighter">Comis.</span>
-          </div>
-        </div>
-      </div>
-
+    <div className="relative mt-4 pt-3 border-t border-white/15 flex justify-between items-center text-xs gap-2">
+      <span className="text-sky-100/90 font-medium">Caja del período</span>
+      <span className="font-extrabold">{loading ? '—' : <><NumeroAnimado valor={totalWallet} /> COP</>}</span>
     </div>
   </div>
 
+  {/* Accesos rápidos */}
+  <div className="grid grid-cols-4 lg:grid-cols-2 gap-2">
+    {[
+      { id: 'meta', etiqueta: 'Meta', valor: tieneMetaDefinida ? `${Math.round(porcentajeProgreso)}%` : '—', Icono: Target, color: 'bg-blue-50 text-blue-600', al: () => { setInputMetaValor(tieneMetaDefinida ? metaActual.toString() : ''); setModalMetaAbierto(true); } },
+      { id: 'egresos', etiqueta: 'Egresos', valor: `-$${(totalEgresosPeriodo || 0).toLocaleString('es-CO')}`, Icono: TrendingDown, color: 'bg-rose-50 text-rose-600', al: () => setModalEgresosAbierto(true) },
+      { id: 'propinas', etiqueta: 'Propinas', valor: `+$${(totalPropinasPeriodo || 0).toLocaleString('es-CO')}`, Icono: HandCoins, color: 'bg-emerald-50 text-emerald-600', al: () => setModalPropinasAbierto(true) },
+      { id: 'comisiones', etiqueta: 'Comisiones', valor: `+$${Math.round(totalComisionesPeriodo || 0).toLocaleString('es-CO')}`, Icono: Tag, color: 'bg-indigo-50 text-indigo-600', al: () => setModalComisionesAbierto(true) },
+    ].map(({ id, etiqueta, valor, Icono, color, al }) => (
+      <button
+        key={id}
+        type="button"
+        onClick={al}
+        className="vk-presion bg-white ring-1 ring-slate-200/80 hover:ring-slate-300 rounded-2xl px-1.5 py-3 flex flex-col items-center gap-1.5 cursor-pointer shadow-sm min-w-0"
+      >
+        <span className={`w-10 h-10 rounded-full flex items-center justify-center ${color}`}><Icono size={18} /></span>
+        <span className="text-[11px] font-bold text-slate-600 truncate max-w-full">{etiqueta}</span>
+        <span className="text-xs font-black text-slate-900 truncate max-w-full tabular-nums">{valor}</span>
+      </button>
+    ))}
+  </div>
+
+  </div>
+
   {/* Selector de Filtros de Tiempo Pro (Integrado) */}
-  <div className="flex items-center gap-1 overflow-x-auto pt-1.5 border-t border-slate-100 scrollbar-none">
+  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none -mx-1 px-1 py-0.5">
     {[
       { id: 'dia', label: 'Hoy' },
       { id: 'especifico', label: 'Día' },
@@ -2186,10 +2064,10 @@ useEffect(() => {
       <button
         key={tab.id}
         onClick={() => setFiltroTiempo(tab.id)}
-        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all whitespace-nowrap cursor-pointer shadow-2xs ${
+        className={`vk-presion px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
           filtroTiempo === tab.id
-            ? 'bg-blue-600 text-white shadow-sm ring-1 ring-blue-400/20'
-            : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'
+            ? 'bg-slate-900 text-white shadow-md'
+            : 'bg-white text-slate-600 hover:bg-slate-50 ring-1 ring-slate-200/80'
         }`}
       >
         {tab.label}
@@ -2199,9 +2077,9 @@ useEffect(() => {
 
   {/* Inputs Condicionales Compactos */}
   {filtroTiempo === 'especifico' && (
-    <div className="flex items-center justify-between gap-2 text-[11px] bg-sky-50/90 p-2 rounded-xl border border-sky-200 text-blue-950">
-      <span className="font-semibold flex items-center gap-1">
-        <Calendar size={13} className="text-blue-600" /> Día:
+    <div className="vk-aparecer flex items-center justify-between gap-2 text-xs bg-white p-3 rounded-2xl ring-1 ring-slate-200/80 text-slate-800">
+      <span className="font-semibold flex items-center gap-1.5">
+        <Calendar size={14} className="text-blue-600" /> Día:
       </span>
       <input
         type="date"
@@ -2213,7 +2091,7 @@ useEffect(() => {
   )}
 
   {filtroTiempo === 'rango' && (
-    <div className="grid grid-cols-2 gap-2 text-[11px] bg-sky-50/90 p-2 rounded-xl border border-sky-200 text-blue-950">
+    <div className="vk-aparecer grid grid-cols-2 gap-2 text-xs bg-white p-3 rounded-2xl ring-1 ring-slate-200/80 text-slate-800">
       <div>
         <label className="block font-bold mb-0.5 text-slate-600 text-[9px]">Desde:</label>
         <input
@@ -2242,7 +2120,7 @@ useEffect(() => {
         const formularioVisible = abiertoAgregarProducto || Boolean(editandoComisionId);
 
         return (
-          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="vk-capa fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-100 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                 <div>
@@ -2540,7 +2418,7 @@ useEffect(() => {
             
 
             {modalMetaAbierto && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+            <div className="vk-capa fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
                 <div className="w-full max-w-sm bg-white rounded-3xl p-6 space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150 text-slate-800 font-sans border border-slate-100">
                   
                   <div className="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -2614,46 +2492,49 @@ useEffect(() => {
         </div>
       )}
 
-  {/* Top 4 Facturación */}
-      <div className="mb-3 relative z-10">
-        <div className="flex items-center justify-between mb-1.5 px-1">
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-            Top 4 Facturación
-          </p>
+  {/* Top 4 de la quincena */}
+      <div className="mb-5 relative z-10">
+        <div className="flex items-center justify-between mb-2 px-1">
+          <h2 className="text-base font-black text-slate-900">Top de la quincena</h2>
           <button
             type="button"
             onClick={() => setModalTop4VerMasOpen(true)}
-            className="text-[9px] font-black uppercase tracking-wider text-blue-600 hover:text-blue-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-lg transition cursor-pointer flex items-center gap-0.5 shadow-2xs"
+            className="vk-presion text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full cursor-pointer flex items-center gap-0.5"
           >
-            Ver más <ChevronRight size={11} />
+            Ver ranking <ChevronRight size={14} />
           </button>
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
-          {top4Barberos.map((b, idx) => {
-            const estilosPuesto = [
-              'bg-emerald-100/90 border-emerald-400 text-emerald-950',
-              'bg-green-50/90 border-green-300 text-green-900',
-              'bg-sky-100/90 border-sky-300 text-sky-950',
-              'bg-amber-100/90 border-amber-300 text-amber-950'
-            ];
-            return (
-              <div
-                key={b.id}
-                className={`backdrop-blur-xl border rounded-xl px-2 py-1.5 shadow-2xs flex items-center gap-1 min-w-0 ${
-                  estilosPuesto[idx] || 'bg-white/85 border-white text-slate-800'
-                }`}
-              >
-                <span className="text-[11px] shrink-0">{idx === 0 ? '🏆' : '🏅'}</span>
-                <span className="text-[9px] font-extrabold truncate">{b.nombre}</span>
-              </div>
-            );
-          })}
-        </div>
+        {!rankingCargado ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[0, 1, 2, 3].map(i => <div key={i} className="vk-esqueleto h-14 rounded-2xl" />)}
+          </div>
+        ) : top4Barberos.length === 0 ? (
+          <div className="bg-white ring-1 ring-slate-200/80 rounded-2xl p-4 text-center text-sm text-slate-500 font-medium">
+            Aún no hay movimientos en esta quincena.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {top4Barberos.map((b, idx) => {
+              const medallas = [
+                'bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950',
+                'bg-gradient-to-br from-slate-200 to-slate-400 text-slate-800',
+                'bg-gradient-to-br from-orange-300 to-orange-500 text-orange-950',
+                'bg-vk text-white',
+              ];
+              return (
+                <div key={b.id} className="vk-aparecer bg-white ring-1 ring-slate-200/80 rounded-2xl p-2.5 flex items-center gap-2.5 min-w-0 shadow-sm" style={{ animationDelay: `${idx * 60}ms` }}>
+                  <span className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-black shrink-0 ${medallas[idx] || 'bg-slate-100 text-slate-600'}`}>{idx + 1}</span>
+                  <span className="text-sm font-extrabold text-slate-900 truncate">{b.nombre}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Modal Ver más del Ranking Quincenal con estilos Visarka */}
       {modalTop4VerMasOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="vk-capa fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-md bg-white/95 backdrop-blur-xl border border-sky-200 rounded-3xl shadow-2xl overflow-hidden text-slate-900 flex flex-col max-h-[85vh]">
             <div className="px-5 py-4 border-b border-sky-100 bg-gradient-to-r from-sky-50 via-blue-50/80 to-indigo-50/60 flex items-center justify-between">
               <div>
@@ -2713,19 +2594,26 @@ useEffect(() => {
 
       {/* Historial o Listados */}
       {vistaTab === 'manual' ? (
-        <div className="bg-white/80 backdrop-blur-xl border border-white rounded-3xl overflow-hidden shadow-xl text-slate-800 relative z-10">
-          <div className="p-4 border-b border-sky-100 flex justify-between items-center bg-gradient-to-r from-sky-50/80 to-blue-50/80">
-            <h3 className="text-xs font-black text-blue-950 uppercase flex items-center gap-2">
-              <Calendar size={15} className="text-blue-600" /> Historial de Servicios Manuales
-            </h3>
-            <span className="text-[10px] bg-blue-100 text-blue-950 px-3 py-1 rounded-full font-black border border-blue-200 shadow-2xs">
-              {serviciosFiltrados.length} servicios registrados
+        <div className="relative z-10">
+          <div className="flex justify-between items-center mb-2 px-1">
+            <h2 className="text-base font-black text-slate-900">Movimientos</h2>
+            <span className="text-xs bg-white ring-1 ring-slate-200/80 text-slate-600 px-3 py-1 rounded-full font-bold">
+              {loading ? '…' : `${serviciosFiltrados.length} servicios`}
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-[60vh] overflow-y-auto">
+          <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden shadow-sm divide-y divide-slate-100 text-slate-800">
             {loading ? (
-              <div className="py-8 text-center text-blue-500 text-xs font-bold animate-pulse">Cargando datos...</div>
+              [0, 1, 2, 3].map(i => (
+                <div key={i} className="p-4 flex items-center gap-3">
+                  <div className="vk-esqueleto w-11 h-11 rounded-2xl shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="vk-esqueleto h-3.5 w-1/2" />
+                    <div className="vk-esqueleto h-3 w-2/3" />
+                  </div>
+                  <div className="vk-esqueleto h-4 w-16" />
+                </div>
+              ))
             ) : serviciosFiltrados && serviciosFiltrados.length > 0 ? (
               [...serviciosFiltrados]
                 .sort((a, b) => {
@@ -2745,95 +2633,65 @@ useEffect(() => {
                   const gananciaServicio = (esPendiente || domicilioNoFinalizado) ? 0 : (Number(srv.valorComision) || Number(srv.ganancias) || (totalServicio * Number(srv.porcentajeValor || srv.comisionPorcentaje || 35)) / 100);
 
                   return (
-                    <div 
+                    <div
                       key={srv.id || index}
-                      className={`p-3.5 flex items-center justify-between transition-colors group ${
-                        esDomicilio
-                          ? 'bg-slate-800 text-white border-l-4 border-l-slate-500 hover:bg-slate-700/90'
-                          : esPendiente 
-                            ? 'bg-amber-50/60 border-l-4 border-l-amber-400' 
-                            : esConfirmado
-                              ? 'bg-emerald-50/70 border-l-4 border-l-emerald-500'
-                              : esPagado
-                                ? 'bg-sky-50/60 border-l-4 border-l-sky-500'
-                                : 'hover:bg-slate-50'
-                      }`}
+                      className="vk-aparecer px-4 py-3.5 flex items-center gap-3 hover:bg-slate-50/80 transition-colors"
+                      style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className={`p-2.5 rounded-2xl flex-shrink-0 border shadow-xs ${
-                          esDomicilio
-                            ? 'bg-slate-700 text-slate-100 border-slate-600'
-                            : esPendiente
-                              ? 'bg-amber-100 text-amber-700 border-amber-300'
-                              : esConfirmado
-                                ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
-                                : 'bg-sky-100 text-sky-700 border-sky-300'
-                        }`}>
-                          {esDomicilio ? <Home size={16} /> : <Calendar size={16} />}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className={`text-xs font-extrabold ${esDomicilio ? 'text-white' : 'text-slate-900'}`}>
-                              {srv.clienteNombre || srv.cliente || 'General'}
-                            </p>
-                            
-                            {esDomicilio ? (
-                              <span className="bg-slate-600 text-slate-100 text-[8px] font-black px-2 py-0.5 rounded-full uppercase shadow-2xs">
-                                Domicilio • {estadoActual || 'activo'}
-                              </span>
-                            ) : esPendiente ? (
-                              <span className="bg-amber-500 text-white text-[8px] font-black px-2 py-0.5 rounded-full uppercase shadow-2xs">
-                                Pendiente 🟡
-                              </span>
-                            ) : esConfirmado ? (
-                              <span className="bg-emerald-600 text-white text-[8px] font-black px-2 py-0.5 rounded-full uppercase shadow-2xs">
-                                Confirmado 🟢
-                              </span>
-                            ) : (
-                              <span className="bg-blue-600 text-white text-[8px] font-black px-2 py-0.5 rounded-full uppercase shadow-2xs">
-                                Pagado 🔵
-                              </span>
-                            )}
-                          </div>
-
-                          <p className={`text-[10px] font-medium mt-0.5 ${esDomicilio ? 'text-slate-300' : 'text-slate-600'}`}>
-                            Servicio: <span className={`font-bold ${esDomicilio ? 'text-slate-100' : esPendiente ? 'text-amber-800' : esConfirmado ? 'text-emerald-800' : 'text-blue-800'}`}>
-                              {srv.servicio || 'Servicio sin nombre'}
-                            </span>
-                          </p>
-
-                          <p className={`text-[10px] font-mono mt-0.5 ${esDomicilio ? 'text-slate-400' : 'text-slate-400'}`}>
-                            {srv.fecha || 'Fecha N/A'} • {srv.hora || 'Hora N/A'}
-                          </p>
-                        </div>
+                      <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                        esDomicilio
+                          ? 'bg-indigo-50 text-indigo-600'
+                          : esPendiente
+                            ? 'bg-amber-50 text-amber-600'
+                            : esConfirmado
+                              ? 'bg-emerald-50 text-emerald-600'
+                              : 'bg-blue-50 text-blue-600'
+                      }`}>
+                        {esDomicilio ? <Home size={18} /> : <Scissors size={18} />}
                       </div>
 
-                      <div className="flex items-center gap-3">
-                        <div className="text-right flex-shrink-0">
-                          <p className={`text-xs font-black ${esDomicilio ? 'text-white' : esPendiente ? 'text-amber-600' : esConfirmado ? 'text-emerald-700' : 'text-blue-700'}`}>
-                            {(esPendiente || domicilioNoFinalizado) ? '$0 COP' : `+${gananciaServicio.toLocaleString()} COP`}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p className="text-sm font-extrabold text-slate-900 truncate">
+                            {srv.clienteNombre || srv.cliente || 'General'}
                           </p>
-                          <p className={`text-[10px] font-medium ${esDomicilio ? 'text-slate-300' : 'text-slate-400'}`}>
-                            Cobrado: ${totalServicio.toLocaleString()}
-                          </p>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                            esDomicilio
+                              ? (domicilioNoFinalizado ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700')
+                              : esPendiente
+                                ? 'bg-amber-50 text-amber-700'
+                                : esConfirmado
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-blue-50 text-blue-700'
+                          }`}>
+                            {esDomicilio ? (domicilioNoFinalizado ? 'Domicilio en curso' : 'Domicilio') : esPendiente ? 'Pendiente' : esConfirmado ? 'Confirmado' : 'Pagado'}
+                          </span>
                         </div>
+                        <p className="text-xs text-slate-500 truncate mt-0.5">{srv.servicio || 'Servicio sin nombre'}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">{srv.fecha || 'Sin fecha'} · {srv.hora || '--:--'}</p>
+                      </div>
 
+                      <div className="text-right shrink-0">
+                        <p className={`text-sm font-black tabular-nums ${(esPendiente || domicilioNoFinalizado) ? 'text-slate-400' : 'text-emerald-600'}`}>
+                          {(esPendiente || domicilioNoFinalizado) ? '$0' : `+$${Math.round(gananciaServicio).toLocaleString('es-CO')}`}
+                        </p>
+                        <p className="text-[11px] text-slate-400 tabular-nums">de ${totalServicio.toLocaleString('es-CO')}</p>
                         {!esDomicilio && (
-                          <div className="flex items-center gap-1.5 border-l border-slate-200 pl-3">
-                            <button 
+                          <div className="flex items-center justify-end gap-1 mt-1.5">
+                            <button
                               onClick={() => abrirModalEditar(srv)}
-                              title="Editar servicio"
-                              className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 transition-colors border border-sky-200 cursor-pointer shadow-2xs"
+                              aria-label="Editar servicio"
+                              className="vk-presion w-8 h-8 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 flex items-center justify-center cursor-pointer"
                             >
                               <Edit2 size={13} />
                             </button>
-                            <button 
+                            <button
                               onClick={() => {
                                 setServicioAEliminar(srv);
                                 setModalEliminarOpen(true);
                               }}
-                              title="Eliminar servicio"
-                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors border border-rose-200 cursor-pointer shadow-2xs"
+                              aria-label="Eliminar servicio"
+                              className="vk-presion w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"
                             >
                               <Trash2 size={13} />
                             </button>
@@ -2844,14 +2702,14 @@ useEffect(() => {
                   );
                 })
             ) : (
-              <div className="py-12 text-center text-slate-400 text-xs font-medium">
-                No hay servicios manuales registrados en este período.
+              <div className="py-12 text-center text-slate-400 text-sm font-medium">
+                No hay movimientos en este período.
               </div>
             )}
           </div>
 
           {modalConfirmarEstadoOpen && servicioAConfirmar && (
-            <div className="fixed inset-0 z-[99999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 animate-fadeIn">
+            <div className="vk-capa fixed inset-0 z-[99999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
               <div className="bg-white border border-blue-200 rounded-3xl w-full max-w-xs p-6 space-y-4 shadow-2xl text-slate-900 text-center">
                 <div className="w-14 h-14 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto text-xl font-bold shadow-inner">
                   ✓
@@ -2958,7 +2816,7 @@ useEffect(() => {
       )}
 
       {modalCitaDetalleOpen && citaSeleccionadaDetalle && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
+        <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
           <div className="bg-white border border-sky-200 rounded-3xl p-5 max-w-sm w-full shadow-2xl">
             <h3 className="text-sm font-bold text-blue-950 mb-3 flex items-center gap-2">
               <Home size={16} className="text-blue-700" /> Detalle Cita Domicilio (100%)
@@ -2984,7 +2842,7 @@ useEffect(() => {
       )}
 
       {modalEliminarOpen && servicioAEliminar && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex justify-center items-center p-3 z-50">
+        <div className="vk-capa fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex justify-center items-center p-3 z-50">
           <div className="bg-white border border-rose-200 rounded-3xl p-6 max-w-xs w-full shadow-2xl text-center">
             <div className="w-14 h-14 bg-rose-100 border border-rose-200 rounded-full flex items-center justify-center mx-auto mb-3 text-rose-600 shadow-inner">
               <AlertTriangle size={26} />
@@ -3014,7 +2872,7 @@ useEffect(() => {
 
       {/* Modal de Registro */}
       {modalAgregarOpen && (
-       <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
+       <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
           <div className="bg-white border border-sky-200 rounded-3xl p-5 max-w-sm w-full shadow-2xl">
             <div className="flex justify-between items-center mb-3 border-b border-slate-100 pb-2">
               <h3 className="text-sm font-black text-slate-900 uppercase">Registrar Nuevo Servicio</h3>
@@ -3234,7 +3092,7 @@ useEffect(() => {
       )}
 
       {modalEditarOpen && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
+        <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
           <div className="bg-white border border-sky-200 rounded-3xl p-5 max-w-sm w-full shadow-2xl">
             <h3 className="text-sm font-black text-slate-900 mb-3 uppercase">Editar Servicio</h3>
             <form onSubmit={handleActualizarServicio} className="space-y-3 text-xs">
@@ -3337,7 +3195,7 @@ useEffect(() => {
       )}
 
       {modalServicioInternoOpen && (
-        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[9999] flex flex-col justify-end animate-in fade-in duration-200">
+        <div className="vk-capa fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[9999] flex flex-col justify-end">
           <div className="bg-white border-t border-sky-100 rounded-t-3xl p-6 w-full max-w-lg mx-auto shadow-2xl animate-in slide-in-from-bottom duration-300 max-h-[85vh] overflow-y-auto">
             
             <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto mb-4"></div>
@@ -3431,7 +3289,7 @@ useEffect(() => {
 
       {/* Modal Egresos */}
       {modalEgresosAbierto && (
-       <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+       <div className="vk-capa fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-100 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="text-xs font-black text-rose-600 uppercase flex items-center gap-2">
@@ -3595,7 +3453,7 @@ useEffect(() => {
 
       {/* Modal Propinas */}
       {modalPropinasAbierto && (
-       <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+       <div className="vk-capa fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-100 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="text-sm font-black text-emerald-600 uppercase flex items-center gap-2">

@@ -55,6 +55,17 @@ export default function PanelProfesionales() {
   const [nuevoServicioCita, setNuevoServicioCita] = useState('');
   const [pestanaActiva, setPestanaActiva] = useState('externos');
   const [menuHamburguesaAbierto, setMenuHamburguesaAbierto] = useState(false);
+  const menuRef = useRef(null);
+
+  // Cierra el menú de hamburguesa al tocar fuera de él.
+  useEffect(() => {
+    if (!menuHamburguesaAbierto) return undefined;
+    const alTocar = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuHamburguesaAbierto(false);
+    };
+    document.addEventListener('pointerdown', alTocar);
+    return () => document.removeEventListener('pointerdown', alTocar);
+  }, [menuHamburguesaAbierto]);
   const [modalBloqueoAbierto, setModalBloqueoAbierto] = useState(false);
   const [modalNuevaCitaAbierto, setModalNuevaCitaAbierto] = useState(false);
   const [datosBloqueo, setDatosBloqueo] = useState({ 
@@ -492,10 +503,10 @@ export default function PanelProfesionales() {
   const linkReserva = `${window.location.origin}/reservar/${authUser?.uid}`;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-mono flex flex-col justify-between pb-36 relative select-none">
-      <header className="fixed top-0 left-0 right-0 w-full bg-white border-b border-slate-200 px-3 py-2.5 flex items-center justify-between z-40 shadow-xs">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg overflow-hidden bg-white border border-blue-200 flex items-center justify-center shadow-sm p-1">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 font-sans flex flex-col justify-between pb-36 relative select-none">
+      <header className="fixed top-0 left-0 right-0 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/70 px-3 sm:px-5 py-2.5 flex items-center justify-between z-40">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-2xl overflow-hidden bg-vk-suave ring-1 ring-sky-200 flex items-center justify-center p-1.5 shrink-0">
             <img 
               src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png" 
               alt="Logo ARKANAVISION" 
@@ -504,13 +515,13 @@ export default function PanelProfesionales() {
           </div>
           {perfilCargando && !barberData ? (
             <div className="flex flex-col gap-1 animate-pulse">
-              <div className="h-3 w-20 bg-slate-200 rounded" />
-              <div className="h-2 w-28 bg-slate-100 rounded" />
+              <div className="vk-esqueleto h-4 w-24" />
+              <div className="vk-esqueleto h-3 w-32" />
             </div>
           ) : (
-            <div className="flex flex-col">
-              <span className="text-[11px] font-black uppercase text-slate-900">Hola, {nombre ? nombre.split(' ')[0] : 'Profesional'}</span>
-              <span className="text-[8px] text-slate-400 font-bold">VISARKA • {ciudad} • {especialidad}</span>
+            <div className="flex flex-col min-w-0">
+              <span className="text-base font-black text-slate-900 leading-tight truncate">Hola, {nombre ? nombre.split(' ')[0] : 'Profesional'} 👋</span>
+              <span className="text-[11px] text-slate-500 font-semibold truncate"><span className="text-vk font-extrabold">VISARKA</span> · {ciudad} · {especialidad}</span>
             </div>
           )}
         </div>
@@ -522,21 +533,22 @@ export default function PanelProfesionales() {
                 setNotificacionesAbiertas(!notificacionesAbiertas);
                 setMenuHamburguesaAbierto(false);
               }}
-              className="p-2 rounded-xl bg-blue-50/80 hover:bg-blue-100 border border-blue-200 text-blue-600 cursor-pointer relative transition-all shadow-2xs flex items-center justify-center active:scale-95"
+              className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer relative flex items-center justify-center"
               title="Notificaciones"
+              aria-label="Notificaciones"
             >
-              <Bell className="w-4 h-4" />
+              <Bell className="w-[18px] h-[18px]" />
               {notificaciones.length > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-gradient-to-r from-blue-600 to-sky-500 text-white rounded-full text-[8px] font-black flex items-center justify-center shadow-xs animate-pulse">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-vk text-white rounded-full text-[10px] font-black flex items-center justify-center ring-2 ring-white">
                   {notificaciones.length}
                 </span>
               )}
             </button>
 
             {notificacionesAbiertas && (
-              <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 z-50 animate-in fade-in zoom-in-95 duration-150 text-slate-800">
+              <div className="vk-aparecer absolute right-0 mt-2 w-[min(20rem,calc(100vw-1.5rem))] bg-white ring-1 ring-slate-200 rounded-3xl shadow-2xl p-3 z-50 text-slate-800">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 mb-2">
-                  <span className="text-[10px] font-black uppercase text-slate-900">Notificaciones de Actividad</span>
+                  <span className="text-sm font-black text-slate-900">Notificaciones</span>
                   <button 
                     onClick={() => setNotificacionesAbiertas(false)}
                     className="text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
@@ -600,91 +612,66 @@ export default function PanelProfesionales() {
             )}
           </div>
 
-          <div className="relative">
+          <div className="relative" ref={menuRef}>
             <button
               type="button"
               onClick={() => {
                 setMenuHamburguesaAbierto(!menuHamburguesaAbierto);
                 setNotificacionesAbiertas(false);
               }}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 cursor-pointer transition-all shadow-2xs flex items-center justify-center active:scale-95"
+              className={`vk-presion relative z-50 w-10 h-10 rounded-full cursor-pointer flex items-center justify-center ${menuHamburguesaAbierto ? 'bg-slate-900 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}
               title="Menú"
+              aria-label="Menú"
+              aria-expanded={menuHamburguesaAbierto}
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="w-[18px] h-[18px]" />
             </button>
 
             {menuHamburguesaAbierto && (
-              <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-2xl shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 text-slate-800 text-[10px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('perfil');
-                    setMenuHamburguesaAbierto(false);
-                  }}
-                  className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Perfil</span>
-                </button>
+              <>
+                <div className="vk-aparecer absolute right-0 mt-2 w-60 bg-white ring-1 ring-slate-200 rounded-3xl shadow-2xl p-2 z-50 text-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('comunidad');
+                      setMenuHamburguesaAbierto(false);
+                    }}
+                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-slate-50 flex items-center gap-3 cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                      <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-extrabold text-slate-900">Comunidad</span>
+                      <span className="block text-[11px] text-slate-500 font-medium">Otros profesionales VISARKA</span>
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('comunidad');
-                    setMenuHamburguesaAbierto(false);
-                  }}
-                  className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
-                >
-                  <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                  </svg>
-                  <span>Comunidad</span>
-                </button>
+                  <div className="border-t border-slate-100 my-1.5 mx-2" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('servicios');
-                    setMenuHamburguesaAbierto(false);
-                  }}
-                  className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
-                >
-                  <Tag className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Servicios</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('facturacion');
-                    setMenuHamburguesaAbierto(false);
-                  }}
-                  className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Finanzas</span>
-                </button>
-
-                <div className="border-t border-slate-100 my-1" />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuHamburguesaAbierto(false);
-                    handleCerrarSesion();
-                  }}
-                  className="w-full px-3.5 py-2 text-left hover:bg-rose-50 flex items-center gap-2 text-red-600 font-black cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5 text-red-600" />
-                  <span>Cerrar sesión</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuHamburguesaAbierto(false);
+                      handleCerrarSesion();
+                    }}
+                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-rose-50 flex items-center gap-3 text-rose-600 cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
+                      <LogOut className="w-[18px] h-[18px]" />
+                    </span>
+                    <span className="text-sm font-extrabold">Cerrar sesión</span>
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
       </header>
 
-      <main className="flex-1 p-2 w-full max-w-lg mx-auto overflow-x-hidden mt-12">
+      <main className="flex-1 px-3 pt-3 sm:px-5 w-full max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto overflow-x-clip mt-16">
         {successMsg && <div className="mb-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />{successMsg}</div>}
         {errorMsg && <div className="mb-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[10px] flex gap-1.5"><AlertCircle className="w-3.5 h-3.5 text-red-600" />{errorMsg}</div>}
 
@@ -694,7 +681,7 @@ export default function PanelProfesionales() {
         </div>
 
         {modalBloqueoAbierto && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="vk-capa fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
             <div className="w-full max-w-sm bg-white rounded-2xl p-5 space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
               <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                 <div>
@@ -903,7 +890,7 @@ export default function PanelProfesionales() {
                     }
                   }}
                   disabled={loading}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-[10px] uppercase shadow-xs flex items-center justify-center gap-1 cursor-pointer transition"
+                  className="flex-1 bg-vk vk-presion hover:opacity-95 text-white font-bold py-2.5 rounded-xl text-[10px] uppercase shadow-xs flex items-center justify-center gap-1 cursor-pointer transition"
                 >
                   {loading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -917,7 +904,7 @@ export default function PanelProfesionales() {
         )}
 
         {modalNuevaCitaAbierto && (
-          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="vk-capa fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-slate-100 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h3 className="text-xs font-black text-slate-800 uppercase flex items-center gap-1.5">
@@ -1030,7 +1017,7 @@ export default function PanelProfesionales() {
                           selectEl.value = '';
                         }
                       }}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-2 rounded-xl text-[10px] uppercase cursor-pointer shadow-xs transition"
+                      className="bg-vk vk-presion hover:opacity-95 text-white shadow-md shadow-sky-500/25 font-bold px-3 py-2 rounded-xl text-[10px] uppercase cursor-pointer shadow-xs transition"
                     >
                       Añadir
                     </button>
@@ -1126,7 +1113,7 @@ export default function PanelProfesionales() {
                       setTimeout(() => setErrorMsg(''), 3000);
                     }
                   }}
-                  className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl transition text-[10px] shadow-sm cursor-pointer uppercase"
+                  className="flex-1 bg-vk vk-presion hover:opacity-95 text-white shadow-md shadow-sky-500/25 font-bold py-2.5 rounded-xl transition text-[10px] shadow-sm cursor-pointer uppercase"
                 >
                   Crear Cita
                 </button>
@@ -1292,7 +1279,7 @@ export default function PanelProfesionales() {
             </div>
 
             {showServicioModal && (
-              <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="vk-capa fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 w-full max-w-sm space-y-4 shadow-2xl animate-in fade-in zoom-in-95 text-slate-800">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 className="text-xs font-black uppercase text-slate-900 flex items-center gap-1.5">
@@ -1469,7 +1456,7 @@ export default function PanelProfesionales() {
               <p className="text-[9px] text-indigo-800">Comparte este enlace para que tus clientes reserven directamente contigo:</p>
               <div className="flex items-center gap-2 bg-white border border-indigo-200 rounded-xl p-2">
                 <input type="text" readOnly value={linkReserva} className="w-full bg-transparent text-[10px] text-slate-700 outline-none truncate" />
-                <button onClick={() => { navigator.clipboard.writeText(linkReserva); setSuccessMsg('¡Enlace copiado al portapapeles!'); setTimeout(() => setSuccessMsg(''), 3000); }} className="bg-indigo-600 text-white p-2 rounded-lg cursor-pointer hover:bg-indigo-700 shrink-0"><Copy className="w-3.5 h-3.5" /></button>
+                <button onClick={() => { navigator.clipboard.writeText(linkReserva); setSuccessMsg('¡Enlace copiado al portapapeles!'); setTimeout(() => setSuccessMsg(''), 3000); }} className="bg-vk vk-presion text-white p-2 rounded-xl cursor-pointer shrink-0"><Copy className="w-3.5 h-3.5" /></button>
               </div>
             </div>
 
@@ -1482,7 +1469,7 @@ export default function PanelProfesionales() {
                   <button onClick={() => setModalHorarioSemanalAbierto(true)} className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 px-3 py-1.5 rounded-xl font-bold text-[10px] flex items-center gap-1.5 cursor-pointer transition">
                     🕒 Horarios
                   </button>
-                  <button onClick={() => setIsModalOpen(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl font-bold text-[10px] flex items-center gap-1.5 cursor-pointer transition">
+                  <button onClick={() => setIsModalOpen(true)} className="bg-vk vk-presion hover:opacity-95 text-white shadow-md shadow-sky-500/25 px-3 py-1.5 rounded-xl font-bold text-[10px] flex items-center gap-1.5 cursor-pointer transition">
                     <Edit3 className="w-3 h-3" /> Editar
                   </button>
                 </div>
@@ -1531,7 +1518,7 @@ export default function PanelProfesionales() {
             </div>
 
             {modalHorarioSemanalAbierto && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+              <div className="vk-capa fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
                 <div className="w-full max-w-sm bg-white rounded-2xl p-5 space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
                   <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                     <h3 className="text-xs font-black text-slate-900 uppercase">🕒 Horario Semanal</h3>
@@ -1592,7 +1579,7 @@ export default function PanelProfesionales() {
                           setErrorMsg('Error al guardar el horario.');
                         }
                       }}
-                      className="flex-1 bg-indigo-600 text-white font-bold py-2 rounded-xl text-[10px] uppercase shadow-xs"
+                      className="flex-1 bg-vk vk-presion text-white shadow-md shadow-sky-500/25 font-bold py-2 rounded-xl text-[10px] uppercase shadow-xs"
                     >
                       Guardar
                     </button>
@@ -1602,7 +1589,7 @@ export default function PanelProfesionales() {
             )}
 
             {isModalOpen && (
-              <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
+              <div className="vk-capa fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
                 <div className="w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                   <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/50">
                     <h3 className="text-[11px] font-black uppercase text-slate-900 flex items-center gap-1.5">
@@ -2088,7 +2075,7 @@ export default function PanelProfesionales() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full bg-indigo-600 text-white font-bold py-2 rounded-xl text-[11px] uppercase flex items-center justify-center gap-1.5 cursor-pointer hover:bg-indigo-700 transition mt-2"
+                      className="w-full bg-vk vk-presion text-white shadow-md shadow-sky-500/25 font-bold py-2 rounded-xl text-[11px] uppercase flex items-center justify-center gap-1.5 cursor-pointer hover:bg-indigo-700 transition mt-2"
                     >
                       {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Save className="w-3.5 h-3.5" /> Guardar Cambios</>}
                     </button>
@@ -2100,8 +2087,8 @@ export default function PanelProfesionales() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] font-sans" aria-label="Navegación principal">
-        <div className="max-w-lg mx-auto grid grid-cols-4">
+      <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_24px_rgba(15,23,42,0.07)] font-sans" aria-label="Navegación principal">
+        <div className="max-w-lg md:max-w-xl mx-auto grid grid-cols-4">
           {[
             ['agenda', 'Agenda', Calendar, pendientesDomicilio],
             ['facturacion', 'Finanzas', FileText, 0],
@@ -2115,9 +2102,9 @@ export default function PanelProfesionales() {
                 type="button"
                 onClick={() => setActiveTab(id)}
                 aria-current={activa ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-2xl transition-colors cursor-pointer ${activa ? 'text-slate-900' : 'text-slate-400 hover:text-slate-700'}`}
+                className={`vk-presion relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-2xl cursor-pointer ${activa ? 'text-blue-700' : 'text-slate-400 hover:text-slate-700'}`}
               >
-                <span className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors ${activa ? 'bg-slate-900 text-white' : ''}`}>
+                <span className={`flex items-center justify-center w-14 h-8 rounded-full transition-all duration-300 ${activa ? 'bg-vk text-white shadow-md shadow-sky-500/30' : ''}`}>
                   <Icono className="w-[18px] h-[18px]" />
                 </span>
                 <span className={`text-[11px] ${activa ? 'font-extrabold' : 'font-semibold'}`}>{etiqueta}</span>
@@ -2149,7 +2136,7 @@ export default function PanelProfesionales() {
         };
 
         return (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="vk-capa fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 rounded-2xl p-5 w-full max-w-md space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
@@ -2270,7 +2257,7 @@ export default function PanelProfesionales() {
                                 selectEl.value = '';
                               }
                             }}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-2 rounded-xl text-[10px] uppercase cursor-pointer shadow-xs transition"
+                            className="bg-vk vk-presion hover:opacity-95 text-white shadow-md shadow-sky-500/25 font-bold px-3 py-2 rounded-xl text-[10px] uppercase cursor-pointer shadow-xs transition"
                           >
                             Añadir
                           </button>
@@ -2380,7 +2367,7 @@ export default function PanelProfesionales() {
                         }
                       }}
                       disabled={loading}
-                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-[10px] uppercase shadow-xs flex items-center justify-center gap-1 cursor-pointer transition"
+                      className="flex-1 bg-vk vk-presion hover:opacity-95 text-white font-bold py-2.5 rounded-xl text-[10px] uppercase shadow-xs flex items-center justify-center gap-1 cursor-pointer transition"
                     >
                       {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : (citaSeleccionada?.id ? '✓ GUARDAR CAMBIOS' : '✓ GUARDAR')}
                     </button>
