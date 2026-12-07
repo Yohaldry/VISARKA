@@ -213,7 +213,7 @@ const [dropdownServiciosOpen, setDropdownServiciosOpen] = useState(false);
           const docSnap = await getDoc(docRef);
           
           if (!docSnap.exists()) {
-            window.location.href = '/loginestablecimientos';
+            window.location.href = '/login';
             return;
           }
 
@@ -345,14 +345,105 @@ const handleAbrirModalCita = (prof, horaLabel, e, bloqueoEspecifico = null) => {
     }
   };
 
+  // Citas y bloqueos: la agenda solo muestra el día seleccionado, así que solo se escucha
+  // ese día (antes se escuchaban TODAS las citas y bloqueos de la plataforma).
+  const fechaStrListener = fechaSeleccionada.toISOString().split('T')[0];
+  const uidEstablecimiento = authUser?.uid;
+
+  useEffect(() => {
+    if (!uidEstablecimiento) return undefined;
+    const uid = uidEstablecimiento;
+
+    const procesarCitas = (snapshot) => {
+      const listaCitas = [];
+      snapshot.forEach(docSnap => {
+        const data = docSnap.data();
+        let horaBD = (data.hora || '').trim();
+    
+        if (horaBD.includes(':') && !horaBD.toLowerCase().includes('m') && !horaBD.toLowerCase().includes('a')) {
+          const partes = horaBD.split(':');
+          let hNum = parseInt(partes[0], 10);
+          const mNum = partes[1] || '00';
+          if (!isNaN(hNum)) {
+            const ampm = hNum >= 12 ? 'p. m.' : 'a. m.';
+            const h12 = hNum % 12 || 12;
+            horaBD = `${h12}:${mNum.substring(0, 2)} ${ampm}`;
+          }
+        }
+    
+        const matchHora = horasCalendario.find(h => 
+          h.val24 === data.hora || 
+          h.label.toLowerCase() === horaBD.toLowerCase() ||
+          horaBD.toLowerCase().includes(h.val24)
+        );
+    
+        const horaNormalizada = matchHora ? matchHora.label : (horaBD || '12:00 a. m.');
+        const estado = (data.estado || 'pendiente').toLowerCase();
+    
+        listaCitas.push({
+          ...data,
+          id: docSnap.id,
+          cliente: data.clienteNombre || data.cliente || 'BLOQUEADO',
+          servicio: data.servicio || 'Servicio General',
+          hora: horaNormalizada,
+          fechaStr: data.fecha || data.fechaStr || '',
+          estado,
+          esBloqueo: estado === 'bloqueado',
+          motivo: data.motivo || ''
+        });
+      });
+      setCitas(listaCitas);
+    };
+
+    // La fecha puede estar guardada en 'fecha' o en 'fechaStr': se escuchan ambas y se combinan.
+    const docsPorFecha = new Map();
+    const docsPorFechaStr = new Map();
+    const emitirCitas = () => {
+      const combinados = new Map([...docsPorFechaStr, ...docsPorFecha]);
+      procesarCitas(Array.from(combinados.values()));
+    };
+    const unsubCitasFecha = onSnapshot(query(collection(db, 'citas'), where('fecha', '==', fechaStrListener)), (snap) => {
+      docsPorFecha.clear();
+      snap.forEach((d) => docsPorFecha.set(d.id, d));
+      emitirCitas();
+    });
+    const unsubCitasFechaStr = onSnapshot(query(collection(db, 'citas'), where('fechaStr', '==', fechaStrListener)), (snap) => {
+      docsPorFechaStr.clear();
+      snap.forEach((d) => docsPorFechaStr.set(d.id, d));
+      emitirCitas();
+    });
+
+    const unsubBloqueos = onSnapshot(query(collection(db, 'bloqueos'), where('fechaStr', '==', fechaStrListener)), (snapshot) => {
+      const listaBloqueos = [];
+      snapshot.forEach(docSnap => {
+        const data = docSnap.data();
+        if (!data.establecimientoId || data.establecimientoId === uid) {
+          listaBloqueos.push({
+            ...data,
+            id: docSnap.id,
+            cliente: 'BLOQUEADO',
+            servicio: 'Bloqueo de Horario',
+            estado: 'bloqueado',
+            esBloqueo: true
+          });
+        }
+      });
+      setBloqueos(listaBloqueos);
+    });
+
+    return () => {
+      unsubCitasFecha();
+      unsubCitasFechaStr();
+      unsubBloqueos();
+    };
+  }, [uidEstablecimiento, fechaStrListener]);
+
   const [zoomLevel, setZoomLevel] = useState(1);
   const agendaContainerRef = useRef(null);
 
   useEffect(() => {
     let unsubVinculados = () => {};
-    let unsubCitas = () => {};
     let unsubServicios = () => {};
-    let unsubBloqueos = () => {};
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (user) {
@@ -363,7 +454,7 @@ const handleAbrirModalCita = (prof, horaLabel, e, bloqueoEspecifico = null) => {
           
           if (!docSnap.exists()) {
             // Si no es dueño de establecimiento, expulsamos o redirigimos (por ejemplo al login o dashboard profesional)
-            window.location.href = '/loginestablecimientos';
+            window.location.href = '/login';
             return;
           }
 
@@ -382,47 +473,6 @@ const handleAbrirModalCita = (prof, horaLabel, e, bloqueoEspecifico = null) => {
             setProfesionales(lista);
           });
 
-          unsubCitas = onSnapshot(collection(db, 'citas'), (snapshot) => {
-            const listaCitas = [];
-            snapshot.forEach(docSnap => {
-              const data = docSnap.data();
-              let horaBD = (data.hora || '').trim();
-              
-              if (horaBD.includes(':') && !horaBD.toLowerCase().includes('m') && !horaBD.toLowerCase().includes('a')) {
-                const partes = horaBD.split(':');
-                let hNum = parseInt(partes[0], 10);
-                const mNum = partes[1] || '00';
-                if (!isNaN(hNum)) {
-                  const ampm = hNum >= 12 ? 'p. m.' : 'a. m.';
-                  const h12 = hNum % 12 || 12;
-                  horaBD = `${h12}:${mNum.substring(0, 2)} ${ampm}`;
-                }
-              }
-
-              const matchHora = horasCalendario.find(h => 
-                h.val24 === data.hora || 
-                h.label.toLowerCase() === horaBD.toLowerCase() ||
-                horaBD.toLowerCase().includes(h.val24)
-              );
-
-              const horaNormalizada = matchHora ? matchHora.label : (horaBD || '12:00 a. m.');
-              const estado = (data.estado || 'pendiente').toLowerCase();
-
-              listaCitas.push({
-                ...data,
-                id: docSnap.id,
-                cliente: data.clienteNombre || data.cliente || 'BLOQUEADO',
-                servicio: data.servicio || 'Servicio General',
-                hora: horaNormalizada,
-                fechaStr: data.fecha || data.fechaStr || '',
-                estado,
-                esBloqueo: estado === 'bloqueado',
-                motivo: data.motivo || ''
-              });
-            });
-            setCitas(listaCitas);
-          });
-
           const qServicios = query(collection(db, 'servicios'), where('establecimientoId', '==', user.uid));
          // Escuchar cambios en tiempo real del establecimiento (incluyendo sus servicios)
           unsubServicios = onSnapshot(docRef, (docDoc) => {
@@ -433,30 +483,12 @@ const handleAbrirModalCita = (prof, horaLabel, e, bloqueoEspecifico = null) => {
             }
           });
 
-          unsubBloqueos = onSnapshot(collection(db, 'bloqueos'), (snapshot) => {
-            const listaBloqueos = [];
-            snapshot.forEach(docSnap => {
-              const data = docSnap.data();
-              if (!data.establecimientoId || data.establecimientoId === user.uid) {
-                listaBloqueos.push({
-                  ...data,
-                  id: docSnap.id,
-                  cliente: 'BLOQUEADO',
-                  servicio: 'Bloqueo de Horario',
-                  estado: 'bloqueado',
-                  esBloqueo: true
-                });
-              }
-            });
-            setBloqueos(listaBloqueos);
-          });
-
         } catch (err) {
           console.error("Error al cargar datos del establecimiento:", err);
         }
       } else {
         setAuthUser(null);
-        window.location.href = '/loginestablecimientos';
+        window.location.href = '/login';
       }
       setAuthLoading(false);
     });
@@ -464,9 +496,7 @@ const handleAbrirModalCita = (prof, horaLabel, e, bloqueoEspecifico = null) => {
     return () => {
       unsubscribeAuth();
       unsubVinculados();
-      unsubCitas();
       unsubServicios();
-      unsubBloqueos();
     };
   }, []);
 
@@ -538,7 +568,7 @@ const handleAbrirModalCita = (prof, horaLabel, e, bloqueoEspecifico = null) => {
   const handleCerrarSesion = async () => {
     try {
       await signOut(auth);
-      window.location.href = '/loginestablecimientos';
+      window.location.href = '/login';
     } catch (error) {
       console.error("Error al cerrar sesión:", error);
     }

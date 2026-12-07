@@ -1,0 +1,2 @@
+/* Solo se escanea src/ para generar las clases de Tailwind. */
+@import "tailwindcss" source(".");

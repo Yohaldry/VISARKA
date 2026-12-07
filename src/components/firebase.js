@@ -1,7 +1,11 @@
-// src/firebase.js
+// src/components/firebase.js
 import { initializeApp, getApps } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { getDatabase } from "firebase/database";
+import {
+  initializeFirestore,
+  getFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
@@ -14,10 +18,23 @@ const firebaseConfig = {
   appId: "1:940551831496:web:a46fa19dd7c6125054cafd"
 };
 
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApps()[0];
+const yaInicializada = getApps().length > 0;
+const app = yaInicializada ? getApps()[0] : initializeApp(firebaseConfig);
 
-export const db = getFirestore(app);        // <--- Volvemos a exportar db para Proyectos.jsx
-export const rtdb = getDatabase(app);      // <--- Para AgendaPro.jsx
+// Caché local persistente (IndexedDB), compartida entre pestañas: las vistas muestran
+// al instante los últimos datos conocidos y luego solo se descargan los cambios.
+// Si el navegador no permite IndexedDB, Firestore sigue funcionando con caché en memoria.
+const crearFirestore = () => {
+  if (yaInicializada) return getFirestore(app);
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    });
+  } catch (err) {
+    console.warn("Caché persistente de Firestore no disponible:", err);
+    return getFirestore(app);
+  }
+};
+
+export const db = crearFirestore();
 export const auth = getAuth(app);
-
-console.log("🔗 Conectado correctamente a:", rtdb.app.options.databaseURL);

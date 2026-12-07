@@ -364,7 +364,7 @@ export default function PanelProfesionales() {
       } else { 
         setAuthUser(null); 
         setPerfilCargando(false);
-        window.location.href = '/loginprofesionales';
+        window.location.href = '/login';
       }
     });
 

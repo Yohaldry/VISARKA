@@ -118,7 +118,8 @@ export default function Calendarioprofesionales({ barberoId: propId }) {
 
   useEffect(() => {
     const uidActual = barberoId || authUid || '';
-    const unsub = onSnapshot(collection(db, 'serviciosenlinea'), (snap) => {
+    // Solo las solicitudes pendientes (las aceptadas o canceladas se acumulan en la colección).
+    const unsub = onSnapshot(query(collection(db, 'serviciosenlinea'), where('estado', '==', 'pendiente')), (snap) => {
       const lista = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
         .filter(s => (s.estado || 'pendiente').toLowerCase() === 'pendiente')
