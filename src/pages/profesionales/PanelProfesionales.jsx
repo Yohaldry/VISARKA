@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Calendar, Sparkles, CheckCircle2, Edit3, Save, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, LogOut, X, Share2, Copy, Image as ImageIcon, Trash2, ChevronDown, FileText, Check, Bell, Menu
+  Loader2, Eye, EyeOff, LogOut, X, Share2, Copy, Image as ImageIcon, Trash2, ChevronDown, FileText, Check, Bell, Menu, User
 } from 'lucide-react';
 import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc } from 'firebase/firestore';
@@ -31,7 +31,10 @@ export default function PanelProfesionales() {
   const [authUser, setAuthUser] = useState(auth.currentUser || null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
-  const [activeTab, setActiveTab] = useState('facturacion');
+  const [activeTab, setActiveTab] = useState('agenda');
+  // Solicitudes a domicilio pendientes (las reporta la agenda) para el contador de la barra inferior.
+  const [pendientesDomicilio, setPendientesDomicilio] = useState(0);
+  const irAAgenda = useCallback(() => setActiveTab('agenda'), []);
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -653,13 +656,13 @@ export default function PanelProfesionales() {
                 <button
                   type="button"
                   onClick={() => {
+                    setActiveTab('facturacion');
                     setMenuHamburguesaAbierto(false);
-                    alert('Próximamente');
                   }}
                   className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Wallet</span>
+                  <span>Finanzas</span>
                 </button>
 
                 <div className="border-t border-slate-100 my-1" />
@@ -685,9 +688,10 @@ export default function PanelProfesionales() {
         {successMsg && <div className="mb-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />{successMsg}</div>}
         {errorMsg && <div className="mb-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[10px] flex gap-1.5"><AlertCircle className="w-3.5 h-3.5 text-red-600" />{errorMsg}</div>}
 
-        {activeTab === 'agenda' && (
-          <CalendarioProfesionales />
-        )}
+        {/* La agenda queda montada aunque se vea otra pestaña, para avisar de solicitudes nuevas. */}
+        <div className={activeTab === 'agenda' ? '' : 'hidden'}>
+          <CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} />
+        </div>
 
         {modalBloqueoAbierto && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
@@ -2096,22 +2100,34 @@ export default function PanelProfesionales() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 py-2 px-1 flex items-center justify-around z-40 shadow-lg">
-        <button 
-          onClick={() => setActiveTab('agenda')}
-          className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors cursor-pointer ${activeTab === 'agenda' ? 'text-indigo-600 font-bold' : 'text-slate-500 hover:text-slate-800'}`}
-        >
-          <Calendar className="w-4 h-4 mb-1" />
-          <span className="text-[9px] uppercase">Agenda</span>
-        </button>
-
-        <button 
-          onClick={() => setActiveTab('facturacion')}
-          className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors cursor-pointer ${activeTab === 'facturacion' ? 'text-indigo-600 font-bold' : 'text-slate-500 hover:text-slate-800'}`}
-        >
-          <FileText className="w-4 h-4 mb-1" />
-          <span className="text-[9px] uppercase">Finanzas</span>
-        </button>
+      <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] font-sans" aria-label="Navegación principal">
+        <div className="max-w-lg mx-auto grid grid-cols-4">
+          {[
+            ['agenda', 'Agenda', Calendar, pendientesDomicilio],
+            ['facturacion', 'Finanzas', FileText, 0],
+            ['servicios', 'Servicios', Tag, 0],
+            ['perfil', 'Perfil', User, 0],
+          ].map(([id, etiqueta, Icono, contador]) => {
+            const activa = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                aria-current={activa ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-2xl transition-colors cursor-pointer ${activa ? 'text-slate-900' : 'text-slate-400 hover:text-slate-700'}`}
+              >
+                <span className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors ${activa ? 'bg-slate-900 text-white' : ''}`}>
+                  <Icono className="w-[18px] h-[18px]" />
+                </span>
+                <span className={`text-[11px] ${activa ? 'font-extrabold' : 'font-semibold'}`}>{etiqueta}</span>
+                {contador > 0 && (
+                  <span className="absolute top-0.5 left-1/2 ml-2 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{contador}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       {citaSeleccionada && (() => {

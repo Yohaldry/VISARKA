@@ -3,10 +3,11 @@ import { initializeApp, getApps } from "firebase/app";
 import {
   initializeFirestore,
   getFirestore,
+  connectFirestoreEmulator,
   persistentLocalCache,
   persistentMultipleTabManager,
 } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { getAuth, connectAuthEmulator } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBIJ14VkfBMYwDDlSWxAAGRj08AVEipFP4",
@@ -38,3 +39,10 @@ const crearFirestore = () => {
 
 export const db = crearFirestore();
 export const auth = getAuth(app);
+
+// Desarrollo local: con VITE_FIREBASE_EMULADOR=true la app usa los emuladores de
+// Firebase (Firestore en :8080 y Auth en :9099) en lugar de la base de datos real.
+if (import.meta.env.VITE_FIREBASE_EMULADOR === "true" && !yaInicializada) {
+  connectFirestoreEmulator(db, "localhost", 8080);
+  connectAuthEmulator(auth, "http://localhost:9099", { disableWarnings: true });
+}
