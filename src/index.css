@@ -81,6 +81,30 @@
 @media (prefers-reduced-motion: reduce) {
   .vk-radar-onda, .vk-radar-barrido { animation: none; }
 }
+/* Mapa de localidades: la zona elegida "late" y suelta una onda */
+@keyframes vk-zona-pop {
+  0% { transform: scale(0.86); opacity: 0; }
+  60% { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes vk-zona-onda {
+  0% { transform: scale(0.3); opacity: 0.9; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.vk-zona-on {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vk-zona-pop 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.vk-zona-onda {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vk-zona-onda 900ms ease-out 1 both;
+}
+.vk-zona:focus-visible path:first-child { stroke: #2563eb; stroke-width: 2.4; }
+@media (prefers-reduced-motion: reduce) {
+  .vk-zona-on, .vk-zona-onda { animation: none; }
+}
 @keyframes vk-hoja {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
