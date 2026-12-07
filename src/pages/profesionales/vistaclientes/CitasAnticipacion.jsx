@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
 import { Calendar, Clock, Scissors, CheckCircle2, Loader2, RotateCcw, Sparkles, MapPin, X } from 'lucide-react';
 import { db } from '../../../components/firebase';
+import { datosClienteParaCita, nombreCompleto } from '../../../clientes/cuentaCliente';
 
 const VISARKA_LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -63,7 +64,7 @@ const coincideConZona = (prof, filtroZona) => {
   });
 };
 
-export default function CitasAnticipacion() {
+export default function CitasAnticipacion({ cliente }) {
   const [profesionales, setProfesionales] = useState([]);
   const [todosLosServicios, setTodosLosServicios] = useState([]);
   const [todosLosSlots, setTodosLosSlots] = useState([]);
@@ -92,10 +93,10 @@ export default function CitasAnticipacion() {
   const [fechaSel, setFechaSel] = useState('');
   const [horaSel, setHoraSel] = useState('');
 
-  const [nombreCliente, setNombreCliente] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [direccion, setDireccion] = useState('');
-  const [zona, setZona] = useState('');
+  const [nombreCliente, setNombreCliente] = useState(cliente ? nombreCompleto(cliente.perfil) : '');
+  const [telefono, setTelefono] = useState(cliente?.perfil.telefono || '');
+  const [direccion, setDireccion] = useState(cliente?.perfil.direccion || '');
+  const [zona, setZona] = useState(cliente?.perfil.zona || '');
   const [descripcion, setDescripcion] = useState('');
 
   const [agendando, setAgendando] = useState(false);
@@ -395,6 +396,7 @@ export default function CitasAnticipacion() {
       const precioTotal = `$${totalServiciosNum.toLocaleString('es-CO')} COP`;
 
       const citaPayload = {
+        ...(cliente ? datosClienteParaCita(cliente.uid, cliente.perfil) : {}),
         barberoId: pid,
         profesionalId: pid,
         profesionalNombre: pNombre,
@@ -769,6 +771,17 @@ export default function CitasAnticipacion() {
                     <label className="text-[11px] font-black uppercase tracking-wider text-slate-700 block">
                       4. Tus datos para confirmar la cita
                     </label>
+                    {cliente ? (
+                      <div className="flex items-center gap-3 bg-sky-50 ring-1 ring-sky-200 rounded-2xl p-3">
+                        <span className="w-9 h-9 rounded-full bg-white text-blue-600 flex items-center justify-center shrink-0">📍</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-extrabold text-slate-900 truncate">{nombreCliente} · {telefono}</p>
+                          <p className="text-xs text-slate-500 truncate">{cliente.perfil.direccion} · {cliente.perfil.torreApto} · {cliente.perfil.zona}</p>
+                        </div>
+                        <a href="/cliente?seccion=perfil" className="text-xs font-bold text-blue-700 shrink-0">Cambiar</a>
+                      </div>
+                    ) : (
+                      <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <input
                         type="text"
@@ -801,6 +814,8 @@ export default function CitasAnticipacion() {
                         className="w-full bg-slate-50 border border-slate-200 focus:border-blue-600 focus:bg-white rounded-2xl px-3.5 py-2.5 text-sm outline-none"
                       />
                     </div>
+                      </>
+                    )}
                     <textarea
                       rows="2"
                       value={descripcion}

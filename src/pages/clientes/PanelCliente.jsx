@@ -1,0 +1,486 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { collection, doc, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
+import {
+  Home, CalendarClock, UserRound, Zap, CalendarDays, Star, LogOut, MapPin, ChevronRight,
+  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation,
+} from 'lucide-react';
+import { db } from '../../components/firebase';
+import {
+  LOGO_VISARKA, PERFIL_VACIO, useClienteSesion, perfilCompleto, camposFaltantes, porcentajePerfil,
+  guardarPerfilCliente, cerrarSesionCliente, nombreCompleto, buscarClientePorTelefono,
+} from '../../clientes/cuentaCliente';
+import FormularioDatosCliente from '../../clientes/FormularioDatosCliente';
+import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
+import { useProfesionales, nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
+
+const ETAPAS_CLIENTE = [
+  { id: 'aceptada', texto: 'Aceptado' },
+  { id: 'en_camino', texto: 'En camino' },
+  { id: 'llegue', texto: 'Llegó' },
+  { id: 'en_servicio', texto: 'En servicio' },
+];
+
+const fechaBonita = (f) => {
+  if (!f) return '';
+  const [y, m, d] = String(f).split('-').map(Number);
+  if (!y || !m || !d) return String(f);
+  return new Date(y, m - 1, d).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
+};
+
+const textoServicios = (x) => {
+  if (Array.isArray(x.servicios) && x.servicios.length) return x.servicios.map((s) => (typeof s === 'string' ? s : s.nombre)).filter(Boolean).join(', ');
+  return x.servicio || 'Servicio VISARKA';
+};
+
+// Agrupa citas y solicitudes del cliente en: en curso, pendientes e historial.
+const clasificar = (citas, solicitudes) => {
+  const conCita = new Set(citas.map((c) => c.solicitudId).filter(Boolean));
+  const items = [
+    ...citas.map((c) => ({ ...c, tipo: 'cita' })),
+    ...solicitudes.filter((s) => !conCita.has(s.id)).map((s) => ({ ...s, tipo: 'solicitud' })),
+  ];
+  const grupos = { curso: [], pendientes: [], historial: [] };
+  items.forEach((x) => {
+    const estado = String(x.estado || '').toLowerCase();
+    const etapa = String(x.etapa || '').toLowerCase();
+    if (['finalizada', 'completada'].includes(estado) || etapa === 'finalizada' || ['cancelada', 'rechazada', 'expirada'].includes(estado)) grupos.historial.push(x);
+    else if (['en_camino', 'llegue', 'en_servicio'].includes(etapa) || (etapa === 'aceptada' && x.origen === 'serviciosenlinea') || (x.tipo === 'solicitud' && estado === 'aceptada')) grupos.curso.push(x);
+    else grupos.pendientes.push(x);
+  });
+  const clave = (x) => `${x.fecha || ''} ${x.hora || ''}`;
+  grupos.pendientes.sort((a, b) => clave(a).localeCompare(clave(b)));
+  grupos.historial.sort((a, b) => clave(b).localeCompare(clave(a)));
+  return grupos;
+};
+
+const Estrellas = ({ valor = 0, tam = 16, onElegir }) => (
+  <div className="flex items-center gap-0.5">
+    {[1, 2, 3, 4, 5].map((n) => (
+      <button
+        key={n}
+        type="button"
+        disabled={!onElegir}
+        onClick={() => onElegir?.(n)}
+        aria-label={`${n} estrellas`}
+        className={onElegir ? 'vk-presion cursor-pointer p-0.5' : 'cursor-default'}
+      >
+        <Star size={tam} className={n <= valor ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />
+      </button>
+    ))}
+  </div>
+);
+
+function ModalCalificar({ item, profesional, perfil, uid, onCerrar }) {
+  const [estrellas, setEstrellas] = useState(0);
+  const [comentario, setComentario] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const barberoId = item.barberoId || item.profesionalId;
+
+  const enviar = async () => {
+    if (!estrellas) return setError('Elige de 1 a 5 estrellas.');
+    setGuardando(true);
+    try {
+      await setDoc(doc(db, 'calificaciones', item.id), {
+        barberoId, clienteId: uid, clienteNombre: nombreCompleto(perfil), citaId: item.id,
+        estrellas, comentario: comentario.trim(), servicio: textoServicios(item), creadoEn: serverTimestamp(),
+      });
+      await updateDoc(doc(db, item.tipo === 'cita' ? 'citas' : 'serviciosenlinea', item.id), { calificacion: estrellas, comentarioCalificacion: comentario.trim() });
+      onCerrar(true);
+    } catch (e) {
+      console.error(e);
+      setError('No se pudo guardar tu calificación.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const textos = ['', 'Muy malo', 'Malo', 'Bueno', 'Muy bueno', '¡Excelente!'];
+  return (
+    <div className="vk-capa fixed inset-0 z-[80] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onCerrar()}>
+      <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-5 text-center">
+        <div className="flex justify-end"><button type="button" onClick={() => onCerrar()} aria-label="Cerrar" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"><X size={16} /></button></div>
+        <Avatar foto={fotoProfesional(profesional)} nombre={nombreProfesional(profesional || { nombre: item.profesionalNombre })} tam="w-20 h-20 text-2xl" anillo />
+        <h3 className="text-lg font-black text-slate-900 mt-3">¿Cómo te atendió {nombreProfesional(profesional || { nombre: item.profesionalNombre }).split(' ')[0]}?</h3>
+        <p className="text-xs text-slate-500">{textoServicios(item)}</p>
+        <div className="flex justify-center mt-4"><Estrellas valor={estrellas} tam={34} onElegir={setEstrellas} /></div>
+        <p className="text-sm font-bold text-amber-600 h-5 mt-1">{textos[estrellas]}</p>
+        <textarea rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} maxLength={280} placeholder="Cuéntanos lo que más te gustó (opcional)" className="w-full mt-3 bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-2xl px-3.5 py-2.5 text-sm outline-none resize-none" />
+        {error && <p className="text-sm text-rose-600 font-semibold mt-2">{error}</p>}
+        <button type="button" onClick={enviar} disabled={guardando} className="vk-presion w-full mt-3 bg-vk text-white font-extrabold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-500/25 disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2">
+          {guardando && <Loader2 size={16} className="animate-spin" />} Enviar calificación
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const Avatar = ({ foto, nombre, tam = 'w-12 h-12 text-base', anillo = false }) => (
+  <span className={`${tam} rounded-full overflow-hidden shrink-0 inline-flex items-center justify-center font-black text-white bg-vk mx-auto ${anillo ? 'ring-4 ring-sky-100' : ''}`}>
+    {foto ? <img src={foto} alt={nombre} className="w-full h-full object-cover" loading="lazy" /> : iniciales(nombre)}
+  </span>
+);
+
+function TarjetaServicio({ item, profesional, onCalificar, retraso = 0 }) {
+  const nombre = profesional ? nombreProfesional(profesional) : (item.profesionalNombre || (item.tipo === 'solicitud' ? 'Buscando profesional…' : 'Profesional VISARKA'));
+  const estado = String(item.estado || '').toLowerCase();
+  const etapa = String(item.etapa || '').toLowerCase();
+  const finalizado = ['finalizada', 'completada'].includes(estado) || etapa === 'finalizada';
+  const cancelado = ['cancelada', 'rechazada', 'expirada'].includes(estado);
+  const buscando = item.tipo === 'solicitud' && estado === 'pendiente';
+  const iEtapa = ETAPAS_CLIENTE.findIndex((e) => e.id === etapa);
+  const enCurso = !finalizado && !cancelado && iEtapa >= 0 && (iEtapa > 0 || item.origen === 'serviciosenlinea');
+
+  const chip = finalizado ? ['Finalizado', 'bg-emerald-50 text-emerald-700']
+    : cancelado ? ['Cancelado', 'bg-rose-50 text-rose-700']
+      : buscando ? ['Buscando', 'bg-amber-50 text-amber-700']
+        : enCurso ? [ETAPAS_CLIENTE[iEtapa].texto, 'bg-blue-50 text-blue-700']
+          : ['Confirmada', 'bg-sky-50 text-sky-700'];
+
+  return (
+    <div className="vk-aparecer bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 shadow-sm" style={{ animationDelay: `${retraso}ms` }}>
+      <div className="flex items-center gap-3">
+        {buscando ? (
+          <span className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><Loader2 size={20} className="animate-spin" /></span>
+        ) : (
+          <Avatar foto={fotoProfesional(profesional)} nombre={nombre} />
+        )}
+        <div className="flex-1 min-w-0">
+          <p className="font-extrabold text-slate-900 truncate">{nombre}</p>
+          <p className="text-xs text-slate-500 truncate">{textoServicios(item)}</p>
+        </div>
+        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${chip[1]}`}>{chip[0]}</span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-xs text-slate-600">
+        {(item.fecha || item.tipo === 'solicitud') && (
+          <span className="flex items-center gap-1.5"><CalendarDays size={13} className="text-blue-600" /> {item.fecha ? fechaBonita(item.fecha) : 'Lo antes posible'}</span>
+        )}
+        {item.hora && <span className="flex items-center gap-1.5"><Clock size={13} className="text-blue-600" /> {item.hora}</span>}
+        {item.precioTotal && <span className="flex items-center gap-1.5 font-bold text-slate-800"><Scissors size={13} className="text-blue-600" /> {item.precioTotal}</span>}
+      </div>
+
+      {enCurso && (
+        <div className="mt-3">
+          <div className="flex gap-1">
+            {ETAPAS_CLIENTE.map((e, i) => (
+              <span key={e.id} className={`h-1.5 flex-1 rounded-full ${i <= iEtapa ? 'bg-vk' : 'bg-slate-200'}`} />
+            ))}
+          </div>
+          <p className="text-xs font-bold text-blue-700 mt-1.5 flex items-center gap-1.5">
+            <Navigation size={12} /> {etapa === 'en_camino' ? 'Tu profesional va en camino' : etapa === 'llegue' ? 'Tu profesional llegó' : etapa === 'en_servicio' ? 'Servicio en curso' : `Llega aprox. a las ${item.hora || '—'}`}
+          </p>
+        </div>
+      )}
+
+      {finalizado && (
+        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          {item.calificacion ? (
+            <>
+              <Estrellas valor={item.calificacion} tam={15} />
+              <span className="text-xs text-slate-500 truncate">{item.comentarioCalificacion ? `“${item.comentarioCalificacion}”` : 'Gracias por calificar'}</span>
+            </>
+          ) : (
+            <button type="button" onClick={() => onCalificar(item)} className="vk-presion w-full bg-amber-50 hover:bg-amber-100 text-amber-800 font-extrabold text-sm py-2.5 rounded-2xl cursor-pointer flex items-center justify-center gap-1.5">
+              <Star size={15} className="fill-amber-400 text-amber-400" /> Calificar a tu profesional
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function PanelCliente() {
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { usuario, perfil, cargando } = useClienteSesion();
+  const tab = params.get('seccion') || 'inicio';
+  const setTab = (t) => setParams(t === 'inicio' ? {} : { seccion: t }, { replace: true });
+
+  const [citas, setCitas] = useState([]);
+  const [solicitudes, setSolicitudes] = useState([]);
+  const [cargandoServicios, setCargandoServicios] = useState(true);
+  const [grupoElegido, setGrupo] = useState(null);
+  const [calificando, setCalificando] = useState(null);
+  const [acceso, setAcceso] = useState(null);
+  const [formEditado, setForm] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const [mostrarErrores, setMostrarErrores] = useState(false);
+
+  const form = formEditado ?? { ...PERFIL_VACIO, ...(perfil || {}) };
+
+  useEffect(() => {
+    if (!usuario) return undefined;
+    const c1 = onSnapshot(query(collection(db, 'citas'), where('clienteId', '==', usuario.uid)), (s) => {
+      setCitas(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setCargandoServicios(false);
+    }, () => setCargandoServicios(false));
+    const c2 = onSnapshot(query(collection(db, 'serviciosenlinea'), where('clienteId', '==', usuario.uid)), (s) => {
+      setSolicitudes(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
+    return () => { c1(); c2(); };
+  }, [usuario]);
+
+  const grupos = useMemo(() => clasificar(citas, solicitudes), [citas, solicitudes]);
+  const profesionales = useProfesionales([...citas, ...solicitudes].map((x) => x.barberoId || x.profesionalId));
+  const completo = perfilCompleto(perfil);
+  const faltan = camposFaltantes(perfil || PERFIL_VACIO);
+
+  const grupo = grupoElegido ?? (grupos.curso.length || !grupos.pendientes.length ? 'curso' : 'pendientes');
+
+  const mostrarAviso = (t) => { setAviso(t); setTimeout(() => setAviso(''), 2600); };
+
+  const guardarPerfil = async (e) => {
+    e.preventDefault();
+    setMostrarErrores(true);
+    if (!perfilCompleto(form)) return mostrarAviso(`Falta: ${camposFaltantes(form).map((c) => c.etiqueta).join(', ')}`);
+    setGuardando(true);
+    try {
+      const otro = await buscarClientePorTelefono(form.telefono).catch(() => null);
+      if (otro && otro.uid !== usuario.uid) { mostrarAviso('Ese celular ya pertenece a otra cuenta.'); return; }
+      await guardarPerfilCliente(usuario.uid, { ...form, email: perfil?.email || usuario.email || form.email });
+      mostrarAviso('¡Datos guardados!');
+      setMostrarErrores(false);
+    } catch (err) {
+      console.error(err);
+      mostrarAviso('No se pudieron guardar tus datos.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const solicitar = (modo) => {
+    if (!completo) { setTab('perfil'); setMostrarErrores(true); return; }
+    try { sessionStorage.setItem('visarka_modo_reserva', modo); } catch { /* sin almacenamiento */ }
+    navigate(`/profesionalesactivos?modo=${modo}`);
+  };
+
+  // ---------- Sin sesión ----------
+  if (!cargando && !usuario) {
+    return (
+      <div className="min-h-dvh bg-gradient-to-b from-slate-50 to-sky-50 flex flex-col">
+        <div className="bg-vk-intenso text-white px-6 pt-10 pb-16 rounded-b-[2.5rem] relative overflow-hidden">
+          <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/10" />
+          <button type="button" onClick={() => navigate('/')} className="relative flex items-center gap-2 cursor-pointer">
+            <span className="w-10 h-10 rounded-2xl bg-white p-1.5"><img src={LOGO_VISARKA} alt="" className="w-full h-full object-contain" /></span>
+            <span className="font-black tracking-widest">VISARKA</span>
+          </button>
+          <h1 className="relative text-3xl font-black mt-8 leading-tight max-w-sm">Tu barbero, cuando y donde lo necesites.</h1>
+          <p className="relative text-sky-100 mt-2 max-w-sm">Entra para pedir a domicilio, agendar y seguir tus servicios en tiempo real.</p>
+        </div>
+        <div className="max-w-sm w-full mx-auto px-6 -mt-8 space-y-3 relative">
+          <button type="button" onClick={() => setAcceso('entrar')} className="vk-presion w-full bg-white ring-1 ring-slate-200 shadow-xl rounded-2xl py-4 font-extrabold text-slate-900 cursor-pointer">Iniciar sesión</button>
+          <button type="button" onClick={() => setAcceso('registro')} className="vk-presion w-full bg-vk text-white shadow-lg shadow-sky-500/25 rounded-2xl py-4 font-extrabold cursor-pointer">Crear mi cuenta</button>
+          <button type="button" onClick={() => navigate('/')} className="w-full text-sm font-bold text-slate-500 py-2 cursor-pointer">Volver al inicio</button>
+        </div>
+        <ModalAccesoCliente abierto={!!acceso} modoInicial={acceso || 'entrar'} onCerrar={() => setAcceso(null)} onListo={() => setAcceso(null)} />
+      </div>
+    );
+  }
+
+  const nombre = perfil?.nombre || usuario?.email?.split('@')[0] || '';
+  const navItems = [
+    { id: 'inicio', texto: 'Inicio', Icono: Home },
+    { id: 'servicios', texto: 'Mis servicios', Icono: CalendarClock, burbuja: grupos.curso.length + grupos.pendientes.length },
+    { id: 'perfil', texto: 'Mi perfil', Icono: UserRound, alerta: !completo },
+  ];
+
+  return (
+    <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 pb-28">
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/70">
+        <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+          <button type="button" onClick={() => navigate('/')} className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left">
+            <span className="w-10 h-10 rounded-2xl bg-vk-suave ring-1 ring-sky-200 p-1.5 shrink-0"><img src={LOGO_VISARKA} alt="VISARKA" className="w-full h-full object-contain" /></span>
+            <span className="min-w-0">
+              {cargando ? <span className="vk-esqueleto block h-4 w-28" /> : <span className="block text-base font-black text-slate-900 truncate">Hola, {nombre} 👋</span>}
+              <span className="block text-[11px] font-semibold text-slate-500 truncate"><span className="text-vk font-extrabold">VISARKA</span> · Cliente</span>
+            </span>
+          </button>
+          <button type="button" onClick={() => cerrarSesionCliente().then(() => navigate('/'))} aria-label="Cerrar sesión" className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={18} /></button>
+        </div>
+      </header>
+
+      <main className="max-w-2xl mx-auto px-4 pt-4 space-y-5">
+        {tab === 'inicio' && (
+          <>
+            <section className="bg-vk-intenso text-white rounded-3xl p-5 relative overflow-hidden shadow-xl shadow-blue-800/20">
+              <div className="absolute -right-10 -top-14 w-48 h-48 rounded-full bg-white/10" />
+              <p className="relative text-sm text-sky-100 font-semibold">¿Qué necesitas hoy?</p>
+              <h1 className="relative text-2xl font-black mt-0.5">Pide tu profesional</h1>
+              <div className="relative grid grid-cols-2 gap-3 mt-4">
+                {[
+                  { modo: 'inmediato', titulo: 'Pedir ya', texto: 'Llega a tu casa hoy', Icono: Zap, extra: 'bg-white text-blue-800' },
+                  { modo: 'anticipacion', titulo: 'Agendar', texto: 'Elige día y hora', Icono: CalendarDays, extra: 'bg-white/15 ring-1 ring-white/30 text-white' },
+                ].map(({ modo, titulo, texto, Icono, extra }) => (
+                  <button key={modo} type="button" onClick={() => solicitar(modo)} disabled={!completo && cargando} className={`vk-presion rounded-2xl p-4 text-left cursor-pointer ${extra} ${!completo ? 'opacity-70' : ''}`}>
+                    <Icono size={22} />
+                    <span className="block font-black text-base mt-2">{titulo}</span>
+                    <span className="block text-xs opacity-80">{texto}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {!cargando && !completo && (
+              <section className="vk-aparecer bg-amber-50 ring-1 ring-amber-200 rounded-3xl p-4">
+                <div className="flex items-start gap-3">
+                  <span className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><AlertTriangle size={18} /></span>
+                  <div className="min-w-0">
+                    <p className="font-extrabold text-amber-900">Aún no puedes pedir servicios</p>
+                    <p className="text-sm text-amber-800 mt-0.5">Falta: {faltan.map((c) => c.etiqueta).join(', ')}.</p>
+                  </div>
+                </div>
+                <button type="button" onClick={() => { setTab('perfil'); setMostrarErrores(true); }} className="vk-presion w-full mt-3 bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm py-3 rounded-2xl cursor-pointer">Completar mis datos</button>
+              </section>
+            )}
+
+            {completo && (
+              <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 flex items-center gap-3">
+                <span className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><MapPin size={18} /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-slate-500 font-semibold">Te atendemos en</p>
+                  <p className="font-extrabold text-slate-900 truncate">{perfil.direccion} · {perfil.torreApto}</p>
+                  <p className="text-xs text-slate-500 truncate">{perfil.zona} · {perfil.parqueadero === 'si' ? 'Con parqueadero' : 'Sin parqueadero'}</p>
+                </div>
+                <button type="button" onClick={() => setTab('perfil')} className="text-sm font-bold text-blue-700 cursor-pointer shrink-0">Cambiar</button>
+              </section>
+            )}
+
+            <section>
+              <div className="flex items-center justify-between mb-2 px-1">
+                <h2 className="text-base font-black text-slate-900">Tus servicios activos</h2>
+                <button type="button" onClick={() => setTab('servicios')} className="text-xs font-bold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full flex items-center gap-0.5 cursor-pointer">Ver todo <ChevronRight size={14} /></button>
+              </div>
+              {cargandoServicios ? (
+                <div className="vk-esqueleto h-28 rounded-3xl" />
+              ) : [...grupos.curso, ...grupos.pendientes].length === 0 ? (
+                <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-6 text-center">
+                  <p className="text-3xl">💈</p>
+                  <p className="font-extrabold text-slate-900 mt-1">No tienes servicios activos</p>
+                  <p className="text-sm text-slate-500">Pide uno ahora o agenda para otro día.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {[...grupos.curso, ...grupos.pendientes].slice(0, 2).map((x, i) => (
+                    <TarjetaServicio key={x.id} item={x} profesional={profesionales[x.barberoId || x.profesionalId]} onCalificar={setCalificando} retraso={i * 50} />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {grupos.historial.some((x) => !x.calificacion && (String(x.estado).toLowerCase() === 'finalizada' || x.etapa === 'finalizada')) && (
+              <button type="button" onClick={() => { setTab('servicios'); setGrupo('historial'); }} className="vk-presion w-full bg-white ring-1 ring-amber-200 rounded-3xl p-4 flex items-center gap-3 text-left cursor-pointer">
+                <span className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center shrink-0"><Star size={18} className="fill-amber-400 text-amber-400" /></span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-extrabold text-slate-900">Califica tus servicios</span>
+                  <span className="block text-xs text-slate-500">Tu opinión ayuda a otros clientes.</span>
+                </span>
+                <ChevronRight size={18} className="text-slate-400" />
+              </button>
+            )}
+          </>
+        )}
+
+        {tab === 'servicios' && (
+          <>
+            <h1 className="text-2xl font-black text-slate-900 px-1">Mis servicios</h1>
+            <div className="bg-white ring-1 ring-slate-200/80 rounded-full p-1 grid grid-cols-3 gap-1">
+              {[['curso', 'En curso'], ['pendientes', 'Pendientes'], ['historial', 'Historial']].map(([id, t]) => (
+                <button key={id} type="button" onClick={() => setGrupo(id)} className={`vk-presion py-2 rounded-full text-sm font-bold cursor-pointer transition-colors ${grupo === id ? 'bg-vk text-white shadow-md shadow-sky-500/25' : 'text-slate-600'}`}>
+                  {t} {grupos[id].length > 0 && <span className="opacity-80">({grupos[id].length})</span>}
+                </button>
+              ))}
+            </div>
+            {cargandoServicios ? (
+              <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="vk-esqueleto h-28 rounded-3xl" />)}</div>
+            ) : grupos[grupo].length === 0 ? (
+              <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-8 text-center">
+                <p className="text-3xl">{grupo === 'historial' ? '🧾' : '✨'}</p>
+                <p className="font-extrabold text-slate-900 mt-1">{grupo === 'historial' ? 'Aún no tienes historial' : grupo === 'curso' ? 'Nada en curso ahora' : 'No tienes citas pendientes'}</p>
+                <button type="button" onClick={() => setTab('inicio')} className="vk-presion mt-3 bg-vk text-white font-extrabold text-sm px-5 py-2.5 rounded-full cursor-pointer">Pedir un servicio</button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {grupos[grupo].map((x, i) => (
+                  <TarjetaServicio key={x.id} item={x} profesional={profesionales[x.barberoId || x.profesionalId]} onCalificar={setCalificando} retraso={Math.min(i, 6) * 40} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === 'perfil' && (
+          <form onSubmit={guardarPerfil} className="space-y-4">
+            <section className="bg-vk-intenso text-white rounded-3xl p-5 relative overflow-hidden">
+              <div className="absolute -right-10 -top-14 w-44 h-44 rounded-full bg-white/10" />
+              <div className="relative flex items-center gap-4">
+                <span className="w-16 h-16 rounded-full bg-white text-blue-700 text-2xl font-black flex items-center justify-center ring-4 ring-white/30 shrink-0">{iniciales(nombreCompleto(perfil) || nombre)}</span>
+                <div className="min-w-0">
+                  <p className="text-xl font-black truncate">{nombreCompleto(perfil) || 'Tu perfil'}</p>
+                  <p className="text-sm text-sky-100 truncate">{perfil?.email || usuario?.email}</p>
+                </div>
+              </div>
+              <div className="relative mt-4">
+                <div className="flex justify-between text-xs font-semibold text-sky-100 mb-1.5">
+                  <span>{completo ? 'Perfil completo · ya puedes pedir' : 'Completa tu perfil para pedir'}</span>
+                  <span>{porcentajePerfil(form)}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-white/20 overflow-hidden"><div className="h-full bg-gradient-to-r from-white to-cyan-200 rounded-full transition-[width] duration-500" style={{ width: `${porcentajePerfil(form)}%` }} /></div>
+              </div>
+            </section>
+            <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4">
+              <h2 className="font-black text-slate-900 mb-3">Datos para tu domicilio</h2>
+              <FormularioDatosCliente valores={form} onCambiar={setForm} mostrarErrores={mostrarErrores} emailBloqueado />
+            </section>
+            <button type="submit" disabled={guardando} className="vk-presion w-full bg-vk text-white font-extrabold py-3.5 rounded-2xl shadow-lg shadow-sky-500/25 disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2">
+              {guardando ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Guardar mis datos
+            </button>
+          </form>
+        )}
+      </main>
+
+      <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_24px_rgba(15,23,42,0.07)]" aria-label="Navegación del cliente">
+        <div className="max-w-md mx-auto grid grid-cols-3">
+          {navItems.map(({ id, texto, Icono, burbuja, alerta }) => {
+            const activa = tab === id;
+            return (
+              <button key={id} type="button" onClick={() => setTab(id)} className={`vk-presion relative flex flex-col items-center gap-1 py-1.5 cursor-pointer ${activa ? 'text-blue-700' : 'text-slate-400'}`}>
+                <span className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-all duration-300 ${activa ? 'bg-vk text-white shadow-md shadow-sky-500/30' : ''}`}>
+                  <Icono size={19} />
+                  {burbuja > 0 && <span className="absolute -top-1 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{burbuja}</span>}
+                  {alerta && <span className="absolute -top-0.5 right-2 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" />}
+                </span>
+                <span className="text-[11px] font-bold">{texto}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {aviso && (
+        <div className="vk-aparecer fixed top-20 left-1/2 -translate-x-1/2 z-[90] bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl">{aviso}</div>
+      )}
+
+      {calificando && (
+        <ModalCalificar
+          item={calificando}
+          profesional={profesionales[calificando.barberoId || calificando.profesionalId]}
+          perfil={perfil}
+          uid={usuario.uid}
+          onCerrar={(ok) => { setCalificando(null); if (ok) mostrarAviso('¡Gracias por calificar!'); }}
+        />
+      )}
+
+      <ModalAccesoCliente
+        abierto={!cargando && !!usuario && !perfil}
+        modoInicial="completar"
+        titulo="Completa tus datos"
+        onCerrar={() => navigate('/')}
+        onListo={() => {}}
+      />
+    </div>
+  );
+}

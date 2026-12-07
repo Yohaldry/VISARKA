@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Calendar, Sparkles, CheckCircle2, Edit3, Save, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, LogOut, X, Share2, Copy, Image as ImageIcon, Trash2, ChevronDown, FileText, Check, Bell, Menu, User
+  Loader2, Eye, EyeOff, LogOut, X, Share2, Copy, Image as ImageIcon, Trash2, ChevronDown, FileText, Check, Bell, Menu, User, Users, Trophy
 } from 'lucide-react';
 import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc } from 'firebase/firestore';
@@ -10,6 +10,9 @@ import { auth, db } from '../../components/firebase';
 import Wallet from './Wallet';
 import Comunidad from './Comunidad';
 import CalendarioProfesionales from './Calendarioprofesionales';
+import ClientesProfesional from './ClientesProfesional';
+import RankingProfesionales from './RankingProfesionales';
+import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
 
 // Horario completo de las 24 horas del día
 const horasCalendario = [
@@ -32,6 +35,18 @@ export default function PanelProfesionales() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
   const [activeTab, setActiveTab] = useState('facturacion');
+  const [notifUid, setNotifUid] = useState(() => auth.currentUser?.uid || '');
+  useEffect(() => onAuthStateChanged(auth, (u) => setNotifUid(u?.uid || '')), []);
+  const { lista: notificaciones, noLeidas, vistasHasta: notifVistasHasta, marcarVistas } = useNotificacionesProfesional(notifUid);
+  const [notifResaltarDesde, setNotifResaltarDesde] = useState(0);
+  const [calificacionPerfil, setCalificacionPerfil] = useState(null);
+  useEffect(() => {
+    if (!notifUid) return undefined;
+    return onSnapshot(query(collection(db, 'calificaciones'), where('barberoId', '==', notifUid)), (snap) => {
+      const notas = snap.docs.map(d => Number(d.data().estrellas) || 0).filter(Boolean);
+      setCalificacionPerfil(notas.length ? { promedio: notas.reduce((a, b) => a + b, 0) / notas.length, total: notas.length } : null);
+    }, () => {});
+  }, [notifUid]);
   // Solicitudes a domicilio pendientes (las reporta la agenda) para el contador de la barra inferior.
   const [pendientesDomicilio, setPendientesDomicilio] = useState(0);
   const irAAgenda = useCallback(() => setActiveTab('agenda'), []);
@@ -144,7 +159,6 @@ export default function PanelProfesionales() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [notificacionesAbiertas, setNotificacionesAbiertas] = useState(false);
 
-  const [notificaciones, setNotificaciones] = useState([]);
   const [nuevaFechaFinCita, setNuevaFechaFinCita] = useState('');
   const [esRangoBloqueo, setEsRangoBloqueo] = useState(false);
 
@@ -187,29 +201,6 @@ export default function PanelProfesionales() {
     if (esPM && realH < 12) realH += 12;
     if (esAM && realH === 12) realH = 0;
     return realH * 60 + m;
-  };
-
-  const renderFieldView = (label, value) => {
-    if (perfilCargando && !barberData) {
-      return (
-        <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 animate-pulse space-y-1.5">
-          <div className="h-2.5 w-20 bg-slate-200 rounded" />
-          <div className="h-3.5 w-36 bg-slate-200 rounded" />
-        </div>
-      );
-    }
-    const isEmpty = !value || (Array.isArray(value) && value.length === 0) || String(value).trim() === '';
-    return (
-      <div className={`p-2.5 rounded-xl border transition-all ${isEmpty ? 'bg-red-50 border-red-300 text-red-900' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
-        <div className="flex items-center justify-between mb-0.5">
-          <span className={`font-bold uppercase text-[9px] ${isEmpty ? 'text-red-600' : 'text-slate-500'}`}>{label}</span>
-          {isEmpty && <AlertCircle className="w-3 h-3 text-red-500 shrink-0" />}
-        </div>
-        <div className="text-[12px] font-medium truncate">
-          {isEmpty ? <span className="text-red-500 italic text-[10px]">⚠️ Campo obligatorio sin llenar</span> : Array.isArray(value) ? value.join(', ') : value}
-        </div>
-      </div>
-    );
   };
 
   const aceptarVinculacion = async () => {
@@ -365,13 +356,6 @@ export default function PanelProfesionales() {
             });
           });
 
-          const listaNotif = bloqueosTemp.map(b => ({
-            id: b.id,
-            texto: `Horario bloqueado: ${b.motivo || 'No disponible'} (${b.fechaStr})`,
-            icono: '🚫',
-            fecha: b.fechaStr || 'Hoy'
-          }));
-          setNotificaciones(listaNotif.reverse());
           actualizarEstadoGlobal();
         });
 
@@ -530,6 +514,11 @@ export default function PanelProfesionales() {
           <div className="relative">
             <button 
               onClick={() => {
+                if (!notificacionesAbiertas) {
+                  // Se resaltan las nuevas en esta apertura y la burbuja vuelve a cero.
+                  setNotifResaltarDesde(notifVistasHasta);
+                  marcarVistas();
+                }
                 setNotificacionesAbiertas(!notificacionesAbiertas);
                 setMenuHamburguesaAbierto(false);
               }}
@@ -538,9 +527,9 @@ export default function PanelProfesionales() {
               aria-label="Notificaciones"
             >
               <Bell className="w-[18px] h-[18px]" />
-              {notificaciones.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-vk text-white rounded-full text-[10px] font-black flex items-center justify-center ring-2 ring-white">
-                  {notificaciones.length}
+              {noLeidas > 0 && (
+                <span key={noLeidas} className="vk-aparecer absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white rounded-full text-[10px] font-black flex items-center justify-center ring-2 ring-white">
+                  {noLeidas > 9 ? '9+' : noLeidas}
                 </span>
               )}
             </button>
@@ -557,7 +546,7 @@ export default function PanelProfesionales() {
                   </button>
                 </div>
 
-                <div className="max-h-64 overflow-y-auto space-y-1.5">
+                <div className="max-h-[60vh] overflow-y-auto space-y-1">
                   {barberData?.establecimientoId && barberData?.estadoVinculacion === 'pendiente' && (
                     <div className="p-2 rounded-xl bg-gradient-to-r from-blue-50 to-sky-50 border border-blue-200 flex items-center justify-between gap-2 text-[10px] shadow-2xs">
                       <div className="flex items-center gap-2 truncate">
@@ -590,22 +579,27 @@ export default function PanelProfesionales() {
                   )}
 
                   {notificaciones.length === 0 && (!barberData?.establecimientoId || barberData?.estadoVinculacion !== 'pendiente') ? (
-                    <div className="py-6 text-center text-slate-400 text-[10px] italic">
-                      No hay notificaciones recientes.
+                    <div className="py-8 text-center text-slate-400 text-sm">
+                      🔔 Aquí verás cada movimiento de tu panel.
                     </div>
                   ) : (
-                    notificaciones.map((notif) => (
-                      <div 
-                        key={notif.id} 
-                        className="p-2 rounded-xl bg-slate-50 border border-slate-100 hover:bg-blue-50/50 transition flex items-start gap-2 text-[10px]"
-                      >
-                        <span className="text-sm shrink-0">{notif.icono}</span>
-                        <div className="flex-1">
-                          <p className="font-semibold text-slate-800 leading-tight">{notif.texto}</p>
-                          <span className="text-[8px] text-slate-400 mt-0.5 block">{notif.fecha}</span>
+                    notificaciones.map((notif, i) => {
+                      const nueva = notif.momento > notifResaltarDesde;
+                      return (
+                        <div
+                          key={notif.id}
+                          className={`vk-aparecer p-2.5 rounded-2xl transition flex items-start gap-2.5 ${nueva ? 'bg-vk-suave ring-1 ring-sky-200' : 'hover:bg-slate-50'}`}
+                          style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}
+                        >
+                          <span className="w-9 h-9 rounded-full bg-white ring-1 ring-slate-200 flex items-center justify-center text-base shrink-0">{notif.icono}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-semibold text-slate-800 leading-snug">{notif.texto}</p>
+                            <span className="text-[11px] text-slate-400 mt-0.5 block">{tiempoRelativo(notif.momento)}</span>
+                          </div>
+                          {nueva && <span className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0" aria-label="Nueva" />}
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -630,6 +624,29 @@ export default function PanelProfesionales() {
             {menuHamburguesaAbierto && (
               <>
                 <div className="vk-aparecer absolute right-0 mt-2 w-60 bg-white ring-1 ring-slate-200 rounded-3xl shadow-2xl p-2 z-50 text-slate-800">
+                  {[
+                    { id: 'clientes', titulo: 'Clientes', texto: 'Tu cartera y su información', Icono: Users, color: 'bg-blue-50 text-blue-600' },
+                    { id: 'ranking', titulo: 'Ranking', texto: 'Top del mes en VISARKA', Icono: Trophy, color: 'bg-amber-50 text-amber-600' },
+                  ].map(({ id, titulo, texto, Icono, color }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(id);
+                        setMenuHamburguesaAbierto(false);
+                      }}
+                      className={`vk-presion w-full px-3 py-2.5 rounded-2xl text-left flex items-center gap-3 cursor-pointer ${activeTab === id ? 'bg-vk-suave' : 'hover:bg-slate-50'}`}
+                    >
+                      <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${color}`}>
+                        <Icono className="w-[18px] h-[18px]" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-extrabold text-slate-900">{titulo}</span>
+                        <span className="block text-[11px] text-slate-500 font-medium">{texto}</span>
+                      </span>
+                    </button>
+                  ))}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -1434,6 +1451,10 @@ export default function PanelProfesionales() {
           </div>
         )}
 
+        {activeTab === 'clientes' && authUser?.uid && <ClientesProfesional uid={authUser.uid} />}
+
+        {activeTab === 'ranking' && <RankingProfesionales miId={authUser?.uid} />}
+
         {activeTab === 'comunidad' && (
           <Comunidad />
         )}
@@ -1450,72 +1471,103 @@ export default function PanelProfesionales() {
         )}
 
         {activeTab === 'perfil' && (
-          <div className="space-y-3">
-            <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-2 shadow-xs">
-              <h3 className="text-[11px] font-black uppercase text-indigo-950 flex items-center gap-1.5"><Share2 className="w-3.5 h-3.5 text-indigo-600" /> Link de Reserva para Clientes</h3>
-              <p className="text-[9px] text-indigo-800">Comparte este enlace para que tus clientes reserven directamente contigo:</p>
-              <div className="flex items-center gap-2 bg-white border border-indigo-200 rounded-xl p-2">
-                <input type="text" readOnly value={linkReserva} className="w-full bg-transparent text-[10px] text-slate-700 outline-none truncate" />
-                <button onClick={() => { navigator.clipboard.writeText(linkReserva); setSuccessMsg('¡Enlace copiado al portapapeles!'); setTimeout(() => setSuccessMsg(''), 3000); }} className="bg-vk vk-presion text-white p-2 rounded-xl cursor-pointer shrink-0"><Copy className="w-3.5 h-3.5" /></button>
+          <div className="space-y-4 pb-2">
+            {/* Portada del perfil */}
+            <section className="bg-white ring-1 ring-slate-200/80 rounded-[2rem] overflow-hidden shadow-sm">
+              <div className="bg-vk-intenso h-28 relative overflow-hidden">
+                <div className="absolute -right-10 -top-12 w-44 h-44 rounded-full bg-white/10" />
+                <div className="absolute left-1/3 -bottom-16 w-40 h-40 rounded-full bg-cyan-300/15" />
+                <span className="absolute right-4 top-4 flex items-center gap-1.5 bg-white/15 ring-1 ring-white/25 text-white text-[11px] font-extrabold tracking-widest px-2.5 py-1 rounded-full">
+                  <img src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png" alt="" className="w-4 h-4 object-contain bg-white rounded" /> VISARKA
+                </span>
               </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 className="text-[11px] font-black uppercase text-slate-900 flex items-center gap-1.5">
-                  <Edit3 className="w-3.5 h-3.5 text-indigo-600" /> Perfil Profesional
-                </h3>
-                <div className="flex gap-2">
-                  <button onClick={() => setModalHorarioSemanalAbierto(true)} className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 px-3 py-1.5 rounded-xl font-bold text-[10px] flex items-center gap-1.5 cursor-pointer transition">
-                    🕒 Horarios
-                  </button>
-                  <button onClick={() => setIsModalOpen(true)} className="bg-vk vk-presion hover:opacity-95 text-white shadow-md shadow-sky-500/25 px-3 py-1.5 rounded-xl font-bold text-[10px] flex items-center gap-1.5 cursor-pointer transition">
-                    <Edit3 className="w-3 h-3" /> Editar
-                  </button>
+              <div className="px-5 pb-5 -mt-14 relative">
+                <div className="flex items-end justify-between gap-3">
+                  <span className="w-28 h-28 rounded-[2rem] overflow-hidden ring-4 ring-white shadow-xl bg-vk text-white text-3xl font-black flex items-center justify-center shrink-0">
+                    {perfilCargando && !barberData ? <span className="vk-esqueleto w-full h-full" /> : foto ? <img src={foto} alt={nombre} className="w-full h-full object-cover" /> : (nombre || 'P').split(' ').slice(0, 2).map(t => t[0]).join('').toUpperCase()}
+                  </span>
+                  <div className="flex gap-2 pb-1">
+                    <button onClick={() => setModalHorarioSemanalAbierto(true)} className="vk-presion bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-full font-bold text-xs flex items-center gap-1.5 cursor-pointer">🕒 Horarios</button>
+                    <button onClick={() => setIsModalOpen(true)} className="vk-presion bg-vk text-white shadow-md shadow-sky-500/25 px-3.5 py-2 rounded-full font-bold text-xs flex items-center gap-1.5 cursor-pointer"><Edit3 className="w-3.5 h-3.5" /> Editar</button>
+                  </div>
                 </div>
-              </div>
-
-              <div className="space-y-2 text-[10px]">
-                {renderFieldView("Nombre Completo", nombre)}
-                {renderFieldView("Descripción / Biografía", descripcion)}
-                <div className="grid grid-cols-2 gap-2">
-                  {renderFieldView("Teléfono / WhatsApp", telefono)}
-                  {renderFieldView("Correo Electrónico", correoPerfil)}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {renderFieldView("Ciudad", ciudad)}
-                  {renderFieldView("Experiencia", experiencia)}
-                </div>
-                
-                <div className="grid grid-cols-2 gap-2">
-                  {renderFieldView("Especialidad", especialidad)}
-                  {renderFieldView("Porcentaje (%)", porcentaje !== undefined && porcentaje !== null && porcentaje !== '' ? `${porcentaje}%` : '0%')}
-                </div>
-
                 {perfilCargando && !barberData ? (
-                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 animate-pulse space-y-1.5">
-                    <div className="h-2.5 w-32 bg-slate-200 rounded" />
-                    <div className="h-4 w-24 bg-slate-200 rounded" />
-                  </div>
+                  <div className="mt-3 space-y-2"><div className="vk-esqueleto h-6 w-48" /><div className="vk-esqueleto h-4 w-32" /></div>
                 ) : (
-                  <div className={`p-2.5 rounded-xl border transition-all ${!zonasTrabajo || zonasTrabajo.length === 0 ? 'bg-red-50 border-red-300 text-red-900' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className={`font-bold uppercase text-[9px] ${!zonasTrabajo || zonasTrabajo.length === 0 ? 'text-red-600' : 'text-slate-500'}`}>Zonas de Bogotá donde trabajas</span>
-                      {(!zonasTrabajo || zonasTrabajo.length === 0) && <AlertCircle className="w-3 h-3 text-red-500 shrink-0" />}
+                  <>
+                    <h1 className="text-2xl font-black text-slate-900 mt-3 leading-tight">{nombre || 'Tu nombre'}</h1>
+                    <p className="text-sm text-slate-500 font-semibold">{especialidad || 'Profesional'} · {ciudad || 'Bogotá'}</p>
+                    <div className="flex flex-wrap gap-1.5 mt-3">
+                      <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 text-xs font-extrabold px-2.5 py-1 rounded-full">⭐ {calificacionPerfil ? `${calificacionPerfil.promedio.toFixed(1)} (${calificacionPerfil.total})` : 'Sin calificaciones'}</span>
+                      {experiencia && <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-700 text-xs font-extrabold px-2.5 py-1 rounded-full">🎓 {experiencia}</span>}
+                      <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-xs font-extrabold px-2.5 py-1 rounded-full">💼 {porcentaje !== '' && porcentaje !== null && porcentaje !== undefined ? `${porcentaje}%` : '0%'} comisión</span>
                     </div>
-                    {(!zonasTrabajo || zonasTrabajo.length === 0) ? (
-                      <span className="text-red-500 italic text-[10px]">⚠️ Debes seleccionar al menos una zona</span>
-                    ) : (
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {zonasTrabajo.map(z => (
-                          <span key={z} className="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md font-bold text-[9px]">{z}</span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                    {descripcion
+                      ? <p className="text-sm text-slate-600 mt-3 leading-relaxed">{descripcion}</p>
+                      : <button type="button" onClick={() => setIsModalOpen(true)} className="mt-3 text-sm font-bold text-rose-600 cursor-pointer">⚠️ Agrega una descripción para tus clientes</button>}
+                  </>
                 )}
               </div>
-            </div>
+            </section>
+
+            {/* Link de reservas */}
+            <section className="bg-vk-suave ring-1 ring-sky-200 rounded-3xl p-4">
+              <div className="flex items-center gap-3">
+                <span className="w-11 h-11 rounded-2xl bg-vk text-white flex items-center justify-center shrink-0"><Share2 className="w-5 h-5" /></span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-slate-900">Tu link de reservas</h3>
+                  <p className="text-xs text-slate-600">Compártelo y tus clientes agendan contigo directo.</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 bg-white ring-1 ring-sky-200 rounded-2xl p-1.5 pl-3 mt-3">
+                <input type="text" readOnly value={linkReserva} aria-label="Link de reservas" className="w-full bg-transparent text-xs text-slate-700 outline-none truncate" />
+                <button onClick={() => { navigator.clipboard.writeText(linkReserva); setSuccessMsg('¡Enlace copiado al portapapeles!'); setTimeout(() => setSuccessMsg(''), 3000); }} className="vk-presion bg-vk text-white px-3 py-2 rounded-xl cursor-pointer shrink-0 text-xs font-bold flex items-center gap-1.5"><Copy className="w-3.5 h-3.5" /> Copiar</button>
+                {typeof navigator !== 'undefined' && navigator.share && (
+                  <button onClick={() => navigator.share({ title: 'Agenda conmigo en VISARKA', url: linkReserva }).catch(() => {})} aria-label="Compartir" className="vk-presion bg-slate-900 text-white p-2 rounded-xl cursor-pointer shrink-0"><Share2 className="w-3.5 h-3.5" /></button>
+                )}
+              </div>
+            </section>
+
+            {/* Datos del perfil */}
+            <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden shadow-sm">
+              <h3 className="text-sm font-black text-slate-900 px-4 pt-4 pb-2">Información profesional</h3>
+              <div className="divide-y divide-slate-100">
+                {[
+                  ['📞', 'Teléfono / WhatsApp', telefono],
+                  ['✉️', 'Correo', correoPerfil],
+                  ['📍', 'Ciudad', ciudad],
+                  ['✂️', 'Especialidad', especialidad],
+                  ['🎓', 'Experiencia', experiencia],
+                ].map(([icono, etiqueta, valor]) => (
+                  <button key={etiqueta} type="button" onClick={() => setIsModalOpen(true)} className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-slate-50 cursor-pointer">
+                    <span className="w-9 h-9 rounded-xl bg-slate-50 ring-1 ring-slate-200 flex items-center justify-center shrink-0">{icono}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[11px] font-bold text-slate-400">{etiqueta}</span>
+                      {perfilCargando && !barberData
+                        ? <span className="vk-esqueleto block h-4 w-32 mt-1" />
+                        : valor
+                          ? <span className="block text-sm font-semibold text-slate-900 truncate">{valor}</span>
+                          : <span className="block text-sm font-semibold text-rose-600">Falta completar</span>}
+                    </span>
+                    {!valor && !(perfilCargando && !barberData) ? <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" /> : <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className={`rounded-3xl p-4 ring-1 ${!zonasTrabajo || zonasTrabajo.length === 0 ? 'bg-rose-50 ring-rose-200' : 'bg-white ring-slate-200/80 shadow-sm'}`}>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-black text-slate-900">Zonas donde trabajas</h3>
+                <button type="button" onClick={() => setIsModalOpen(true)} className="text-xs font-bold text-blue-700 cursor-pointer">Editar</button>
+              </div>
+              {(!zonasTrabajo || zonasTrabajo.length === 0) ? (
+                <p className="text-sm text-rose-600 font-semibold mt-1">⚠️ Elige al menos una zona para recibir domicilios.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5 mt-2.5">
+                  {zonasTrabajo.map(z => <span key={z} className="bg-vk-suave ring-1 ring-sky-200 text-blue-800 px-3 py-1 rounded-full font-bold text-xs">📍 {z}</span>)}
+                </div>
+              )}
+            </section>
 
             {modalHorarioSemanalAbierto && (
               <div className="vk-capa fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">

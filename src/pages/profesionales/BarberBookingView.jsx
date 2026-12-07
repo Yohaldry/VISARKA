@@ -1,334 +1,511 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { FiStar, FiMapPin, FiCalendar, FiArrowRight, FiX, FiCheck } from 'react-icons/fi';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { collection, doc, onSnapshot, query, where, addDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  Star, MapPin, Check, CalendarDays, ChevronRight, X, Loader2, CheckCircle2, Scissors,
+  Package, Building2, Landmark, Car, Phone, UserRound, ShieldCheck, ArrowLeft,
+} from 'lucide-react';
 import { db } from '../../components/firebase';
-import { doc, getDoc, collection, addDoc, query, where, getDocs, updateDoc } from 'firebase/firestore';
-import emailjs from '@emailjs/browser';
+import { horaAMinutos } from './agenda/agendaUtils';
+import { LOGO_VISARKA, useClienteSesion, perfilCompleto, nombreCompleto, datosClienteParaCita } from '../../clientes/cuentaCliente';
+import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
+import { iniciales } from '../../clientes/profesionalesInfo';
 
-export default function BarberBookingView({ onBookingComplete }) {
+const hoyLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const minutosAhora = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const fmtCOP = (n) => `$${Math.round(n || 0).toLocaleString('es-CO')}`;
+const partesFecha = (f) => {
+  const [y, m, d] = f.split('-').map(Number);
+  const fecha = new Date(y, m - 1, d);
+  return {
+    dia: fecha.toLocaleDateString('es-CO', { weekday: 'short' }).replace('.', ''),
+    num: d,
+    mes: fecha.toLocaleDateString('es-CO', { month: 'short' }).replace('.', ''),
+    largo: fecha.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }),
+  };
+};
+
+// Avisos por correo en segundo plano: no frenan la confirmación de la cita.
+const enviarCorreos = (cita, profesional) => {
+  import('@emailjs/browser').then(({ default: emailjs }) => {
+    const srvTxt = cita.servicios.map((s) => s.nombre).join(', ');
+    const envios = [];
+    if (cita.clienteEmail) {
+      envios.push(emailjs.send('service_z91pc3e', 'template_qqht1ab', { to_name: cita.clienteNombre, to_email: cita.clienteEmail, barbero_nombre: profesional.nombre, fecha_cita: cita.fecha, hora_cita: cita.hora, servicios: srvTxt, total: cita.precioTotal }, 'JkBxr3kN07cKntGLN'));
+    }
+    if (profesional.email) {
+      envios.push(emailjs.send('service_z91pc3e', 'template_reteht9', { to_name: profesional.nombre, to_email: profesional.email, cliente_nombre: cita.clienteNombre, cliente_telefono: cita.clienteTelefono, fecha_cita: cita.fecha, hora_cita: cita.hora, direccion: `${cita.direccion} ${cita.torreApto}`.trim(), servicios: srvTxt, total: cita.precioTotal }, 'JkBxr3kN07cKntGLN'));
+    }
+    return Promise.allSettled(envios);
+  }).catch(() => { /* sin correo no se bloquea nada */ });
+};
+
+const Paso = ({ n, titulo, listo, children, id }) => (
+  <section id={id} className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-sm scroll-mt-20">
+    <div className="flex items-center gap-2.5 mb-3">
+      <span className={`w-7 h-7 rounded-full text-xs font-black flex items-center justify-center transition-colors ${listo ? 'bg-emerald-500 text-white' : 'bg-vk text-white'}`}>
+        {listo ? <Check size={14} strokeWidth={3} /> : n}
+      </span>
+      <h2 className="text-base font-black text-slate-900">{titulo}</h2>
+    </div>
+    {children}
+  </section>
+);
+
+export default function BarberBookingView() {
   const { barberoId } = useParams();
-  const [barber, setBarber] = useState(null);
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const todayStr = new Date().toISOString().split('T')[0];
-  const [showBio, setShowBio] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(todayStr);
-  const [selectedTime, setSelectedTime] = useState(null);
-  const [selectedServices, setSelectedServices] = useState([]);
-  const [dispDias, setDispDias] = useState({});
-  const [horasOcupadas, setHorasOcupadas] = useState([]);
-  const [modalType, setModalType] = useState(null);
-  const [detalleCita, setDetalleCita] = useState(null);
-  const [currDate, setCurrDate] = useState(new Date());
-  const [form, setForm] = useState({ nombre: '', apellido: '', email: '', telefono: '', direccion: '', referencia: '', torreApto: '', parqueaderoMoto: false });
-  const [submitting, setSubmitting] = useState(false);
-  const bookingInFlightRef = useRef(false);
+  const navigate = useNavigate();
+  const sesion = useClienteSesion();
+  const hoy = hoyLocal();
 
+  const [prof, setProf] = useState(null);
+  const [noExiste, setNoExiste] = useState(false);
+  const [servicios, setServicios] = useState(null);
+  const [slots, setSlots] = useState(null);
+  const [citasDia, setCitasDia] = useState([]);
+  const [resenas, setResenas] = useState([]);
+
+  const [elegidos, setElegidos] = useState([]);
+  const [fecha, setFecha] = useState('');
+  const [hora, setHora] = useState('');
+  const [verPaquetes, setVerPaquetes] = useState(false);
+  const [verResenas, setVerResenas] = useState(false);
+  const [acceso, setAcceso] = useState(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+  const [citaCreada, setCitaCreada] = useState(null);
+  const esperaConfirmar = useRef(false);
+
+  // Todo se escucha en paralelo y se pinta en cuanto llega (la caché local responde al instante).
   useEffect(() => {
-    if (!barberoId) return;
-    setLoading(true);
-    setImgLoaded(false);
-    // Consultas básicas usando únicamente barberoId (no requieren índices compuestos)
-    Promise.all([
-      getDoc(doc(db, "profesionales", barberoId)),
-      getDocs(query(collection(db, "servicios"), where("barberoId", "==", barberoId))),
-      getDocs(query(collection(db, "calendarioprofesionales"), where("barberoId", "==", barberoId))),
-      getDocs(query(collection(db, "citas"), where("barberoId", "==", barberoId)))
-    ]).then(([docSnap, servSnap, dispSnap, citasSnap]) => {
-      if (!docSnap.exists()) {
-        setError("No se encontró el perfil.");
-        setLoading(false);
-        return;
-      }
-      const data = docSnap.data(), listaServicios = [], diasMap = {}, bookedMap = {};
-      
-      servSnap.forEach(s => {
-        const sD = s.data();
-        if (!String(sD.duracion || '').toLowerCase().includes('interno')) {
-          const precioNum = Number(sD.precioNum || sD.precio || 35000) || 35000;
-          listaServicios.push({ id: s.id, name: sD.nombre || sD.name || 'Servicio', descripcion: sD.descripcion || '', priceNum: precioNum, priceFormatted: sD.precioText || `$${precioNum.toLocaleString('es-CO')} COP`, categoria: sD.categoria || 'servicio', color: sD.color || '#3b82f6' });
-        }
-      });
+    if (!barberoId) return undefined;
+    const subs = [
+      onSnapshot(doc(db, 'profesionales', barberoId), (s) => {
+        if (!s.exists()) { if (!s.metadata.fromCache) setNoExiste(true); return; }
+        setProf({ id: s.id, ...s.data() });
+      }, () => setNoExiste(true)),
+      onSnapshot(query(collection(db, 'servicios'), where('barberoId', '==', barberoId)), (s) => {
+        setServicios(s.docs.map((d) => {
+          const x = d.data();
+          const precio = Number(x.precioNum || String(x.precio || '').replace(/[^\d]/g, '') || 35000) || 35000;
+          return { id: d.id, nombre: x.nombre || x.name || 'Servicio', descripcion: x.descripcion || '', precio, duracion: x.duracion || '', paquete: x.categoria === 'paquete' };
+        }).filter((x) => !String(x.duracion).toLowerCase().includes('interno')));
+      }, () => setServicios([])),
+      onSnapshot(query(collection(db, 'calendarioprofesionales'), where('barberoId', '==', barberoId)), (s) => {
+        setSlots(s.docs.map((d) => d.data()).filter((x) => x.fecha && x.fecha >= hoy && !x.ocupado && x.hora));
+      }, () => setSlots([])),
+      onSnapshot(query(collection(db, 'calificaciones'), where('barberoId', '==', barberoId)), (s) => {
+        setResenas(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+      }, () => setResenas([])),
+    ];
+    return () => subs.forEach((u) => u());
+  }, [barberoId, hoy]);
 
-      // Filtrar disponibilidad localmente a partir de hoy para máxima velocidad
-      dispSnap.forEach(d => { 
-        const dD = d.data(); 
-        if (dD.fecha && dD.fecha >= todayStr && !dD.ocupado) {
-          (diasMap[dD.fecha] = diasMap[dD.fecha] || []).push(dD.hora); 
-        }
-      });
+  // Citas solo del día elegido (consulta liviana) para descartar horas ya tomadas.
+  useEffect(() => {
+    if (!fecha) return undefined;
+    return onSnapshot(
+      query(collection(db, 'citas'), where('barberoId', '==', barberoId), where('fecha', '==', fecha)),
+      (s) => setCitasDia(s.docs.map((d) => d.data()).filter((c) => !['cancelada', 'rechazada'].includes(String(c.estado || '').toLowerCase()))),
+      () => setCitasDia([])
+    );
+  }, [barberoId, fecha]);
 
-      citasSnap.forEach(d => { 
-        const c = d.data(); 
-        if (c.fecha && c.fecha >= todayStr && c.estado !== 'cancelada' && c.hora) {
-          (bookedMap[c.fecha] = bookedMap[c.fecha] || new Set()).add(c.hora.toLowerCase()); 
-        }
-      });
-      
-      setDispDias(diasMap);
-      setHorasOcupadas(bookedMap[selectedDate] ? Array.from(bookedMap[selectedDate]) : []);
-      setBarber({ id: docSnap.id, name: data.nombre || "Profesional", email: data.email || "", location: data.ciudad || "Bogotá D.C.", rating: "4.9", reviewsCount: 231, image: data.foto || "", bio: data.descripcion || "Especialista en visagismo y cortes de alta precisión.", services: listaServicios });
-      setLoading(false);
-    }).catch((err) => { 
-      console.error(err);
-      setError("Error al conectar con la base de datos."); 
-      setLoading(false);
-    });
-  }, [barberoId]);
+  const fechas = useMemo(() => {
+    if (!slots) return [];
+    const ahora = minutosAhora();
+    return [...new Set(slots.filter((x) => x.fecha > hoy || horaAMinutos(x.hora) > ahora).map((x) => x.fecha))].sort().slice(0, 45);
+  }, [slots, hoy]);
 
-  const toggleSrv = (s) => setSelectedServices(prev => prev.some(item => item.id === s.id) ? prev.filter(item => item.id !== s.id) : [...prev, s]);
-  const totalPrecio = selectedServices.reduce((acc, curr) => acc + curr.priceNum, 0);
-  const formatCOP = (num) => `$${num.toLocaleString('es-CO')} COP`;
+  const fechaActiva = fecha || fechas[0] || '';
 
-  const handleBooking = async (e) => {
-    e.preventDefault();
-    if (bookingInFlightRef.current || submitting) return;
-    if (!selectedServices.length || !form.nombre || !form.email || !form.telefono || !form.direccion) return alert("Completa los campos obligatorios.");
-    bookingInFlightRef.current = true;
-    setSubmitting(true);
+  const horas = useMemo(() => {
+    if (!slots || !fechaActiva) return [];
+    const ocupadas = new Set((fechaActiva === fecha ? citasDia : []).map((c) => horaAMinutos(c.hora)));
+    const ahora = minutosAhora();
+    const vistas = new Set();
+    return slots
+      .filter((x) => x.fecha === fechaActiva)
+      .map((x) => ({ hora: x.hora, min: horaAMinutos(x.hora) }))
+      .filter((x) => !ocupadas.has(x.min) && (fechaActiva > hoy || x.min > ahora) && !vistas.has(x.min) && vistas.add(x.min))
+      .sort((a, b) => a.min - b.min);
+  }, [slots, fechaActiva, fecha, citasDia, hoy]);
+
+  // Si la hora elegida deja de estar libre (otro cliente la tomó), se libera la selección.
+  const horaValida = hora && fecha === fechaActiva && horas.some((h) => h.hora === hora) ? hora : '';
+
+  const rating = useMemo(() => {
+    if (!resenas.length) return null;
+    return { promedio: resenas.reduce((a, r) => a + (Number(r.estrellas) || 0), 0) / resenas.length, total: resenas.length };
+  }, [resenas]);
+  const comentarios = useMemo(
+    () => resenas.filter((r) => r.comentario).sort((a, b) => (b.estrellas - a.estrellas) || ((b.creadoEn?.seconds || 0) - (a.creadoEn?.seconds || 0))),
+    [resenas]
+  );
+
+  const total = elegidos.reduce((a, s) => a + s.precio, 0);
+  const listo = elegidos.length > 0 && !!fechaActiva && !!horaValida;
+  const nombreProf = prof ? ([prof.nombre, prof.apellido].filter(Boolean).join(' ') || 'Profesional') : '';
+  const perfil = sesion.perfil;
+  const clienteListo = !!sesion.usuario && perfilCompleto(perfil);
+
+  const alternar = (s) => setElegidos((p) => (p.some((x) => x.id === s.id) ? p.filter((x) => x.id !== s.id) : [...p, s]));
+
+  const irA = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  const continuar = () => {
+    setError('');
+    if (!elegidos.length) return irA('paso-servicios');
+    if (!horaValida) return irA('paso-hora');
+    if (clienteListo) return setConfirmando(true);
+    esperaConfirmar.current = true;
+    setAcceso(sesion.usuario ? 'completar' : 'telefono');
+  };
+
+  // Al terminar de identificarse, se abre la confirmación con todos sus datos.
+  useEffect(() => {
+    if (!esperaConfirmar.current || acceso || sesion.cargando || !sesion.usuario) return;
+    if (clienteListo) {
+      esperaConfirmar.current = false;
+      setConfirmando(true);
+    } else {
+      // Entró con una cuenta a la que le faltan datos de dirección: se los pedimos.
+      setAcceso('completar');
+    }
+  }, [clienteListo, acceso, sesion.cargando, sesion.usuario]);
+
+  const confirmar = async () => {
+    if (enviando) return;
+    setEnviando(true);
+    setError('');
     try {
-      const clienteNombreCompleto = `${form.nombre} ${form.apellido}`;
-      const bookingData = { 
-        barberoId, barberoName: barber?.name || 'Profesional', fecha: selectedDate, hora: selectedTime, 
-        servicios: selectedServices.map(s => ({ nombre: s.name, precio: s.priceFormatted, precioNum: s.priceNum })), 
-        precioTotal: formatCOP(totalPrecio), clienteNombre: clienteNombreCompleto, ...form, estado: 'confirmada', createdAt: new Date().toISOString() 
+      const cita = {
+        barberoId,
+        profesionalId: barberoId,
+        barberoName: nombreProf,
+        profesionalNombre: nombreProf,
+        ...datosClienteParaCita(sesion.usuario.uid, perfil),
+        fecha: fechaActiva,
+        hora: horaValida,
+        servicios: elegidos.map((s) => ({ nombre: s.nombre, precioNum: s.precio, precio: `${fmtCOP(s.precio)} COP` })),
+        precioTotal: `${fmtCOP(total)} COP`,
+        estado: 'confirmada',
+        tipoReserva: 'link_profesional',
+        createdAt: new Date().toISOString(),
+        creadoEn: serverTimestamp(),
       };
-      await addDoc(collection(db, "citas"), bookingData);
-      try {
-        await updateDoc(doc(db, "calendarioprofesionales", `${barberoId}_${selectedDate}_${selectedTime.replace(/\s+/g, '_')}`), { ocupado: true, clienteNombre: clienteNombreCompleto, clienteEmail: form.email, clienteTelefono: form.telefono });
-      } catch (err) { console.warn(err); }
-      const srvTxt = selectedServices.map(s => s.name).join(', ');
-      await Promise.all([
-        emailjs.send("service_z91pc3e", 'template_qqht1ab', { to_name: clienteNombreCompleto, to_email: form.email, barbero_nombre: barber?.name || 'Profesional', fecha_cita: selectedDate, hora_cita: selectedTime, servicios: srvTxt, total: bookingData.precioTotal }, "JkBxr3kN07cKntGLN"),
-        emailjs.send("service_z91pc3e", 'template_reteht9', { to_name: barber?.name || 'Profesional', to_email: barber?.email || "yohaldryquintero1995@gmail.com", cliente_nombre: clienteNombreCompleto, cliente_telefono: form.telefono, fecha_cita: selectedDate, hora_cita: selectedTime, direccion: form.direccion, servicios: srvTxt, total: bookingData.precioTotal }, "JkBxr3kN07cKntGLN")
-      ]);
-      setDetalleCita(bookingData); setModalType('success');
-      if (onBookingComplete) onBookingComplete(bookingData);
-    } catch (err) {
-      alert("Error al procesar el agendamiento.");
+      const ref = await addDoc(collection(db, 'citas'), cita);
+      updateDoc(doc(db, 'calendarioprofesionales', `${barberoId}_${fechaActiva}_${horaValida.replace(/\s+/g, '_')}`), {
+        ocupado: true, clienteNombre: cita.clienteNombre, clienteEmail: cita.clienteEmail, clienteTelefono: cita.clienteTelefono,
+      }).catch(() => { /* el horario puede no tener documento propio */ });
+      enviarCorreos(cita, { nombre: nombreProf, email: prof?.correo || prof?.email || '' });
+      setCitaCreada({ id: ref.id, ...cita });
+      setConfirmando(false);
+    } catch (e) {
+      console.error(e);
+      setError('No se pudo agendar. Intenta de nuevo.');
     } finally {
-      bookingInFlightRef.current = false;
-      setSubmitting(false);
+      setEnviando(false);
     }
   };
 
-  const daysInMonth = () => {
-    const y = currDate.getFullYear(), m = currDate.getMonth(), first = new Date(y, m, 1).getDay() - 1, total = new Date(y, m + 1, 0).getDate();
-    let res = Array(first < 0 ? 6 : first).fill({ vacio: true });
-    for (let i = 1; i <= total; i++) res.push({ fechaStr: `${y}-${String(m + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`, diaMes: i, vacio: false });
-    return res;
-  };
+  if (noExiste) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-3 p-6 text-center bg-slate-50">
+        <img src={LOGO_VISARKA} alt="VISARKA" className="w-14 h-14 object-contain" />
+        <p className="font-black text-slate-900 text-lg">Este link ya no está disponible</p>
+        <button type="button" onClick={() => navigate('/')} className="vk-presion bg-vk text-white font-extrabold px-5 py-2.5 rounded-full cursor-pointer">Ir a VISARKA</button>
+      </div>
+    );
+  }
 
-  if (error) return <div className="w-full h-screen max-w-md mx-auto flex items-center justify-center p-6 text-xs text-rose-500 bg-slate-50 font-['Arial']">{error}</div>;
-
-  const barberData = barber || { name: "", location: "", rating: "4.9", image: "", bio: "", services: [] };
-  const srvs = barberData.services.filter(s => s.categoria !== 'paquete'), pkgs = barberData.services.filter(s => s.categoria === 'paquete');
+  const listaServicios = (servicios || []).filter((s) => s.paquete === verPaquetes);
+  const hayPaquetes = (servicios || []).some((s) => s.paquete);
 
   return (
-    <div className="w-full h-screen max-w-md mx-auto bg-gradient-to-b from-slate-50 via-sky-50/50 to-indigo-50/60 text-slate-900 flex flex-col justify-between overflow-y-auto shadow-2xl rounded-3xl border border-indigo-100 font-['Arial']">
-      
-      {/* Cabecera con Degradado Colorido Claro */}
-      <div className="relative bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 pt-5 pb-16 px-5 rounded-b-[3rem] shadow-xl text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-white/30 shadow-inner">
-            <img src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png" className="w-7 h-7 object-contain bg-white/90 rounded-lg p-0.5" alt="Logo" />
-            <span className="text-[11px] font-black tracking-widest text-white">VISARKA</span>
+    <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 pb-32">
+      {/* Portada del profesional */}
+      <header className="bg-vk-intenso text-white relative overflow-hidden rounded-b-[2.5rem]">
+        <div className="absolute -right-16 -top-20 w-72 h-72 rounded-full bg-white/10 pointer-events-none" />
+        <div className="absolute -left-20 bottom-0 w-60 h-60 rounded-full bg-cyan-300/15 pointer-events-none" />
+        <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-4 pb-8">
+          <div className="flex items-center justify-between">
+            <button type="button" onClick={() => navigate('/')} className="flex items-center gap-2 bg-white/15 ring-1 ring-white/25 px-3 py-1.5 rounded-full cursor-pointer">
+              <span className="w-6 h-6 rounded-lg bg-white p-0.5"><img src={LOGO_VISARKA} alt="" className="w-full h-full object-contain" /></span>
+              <span className="text-xs font-extrabold tracking-widest">VISARKA</span>
+            </button>
+            {sesion.usuario && perfil ? (
+              <button type="button" onClick={() => navigate('/cliente')} className="vk-presion flex items-center gap-2 bg-white/15 ring-1 ring-white/25 pl-1 pr-3 py-1 rounded-full cursor-pointer">
+                <span className="w-7 h-7 rounded-full bg-white text-blue-700 text-xs font-black flex items-center justify-center">{iniciales(nombreCompleto(perfil))}</span>
+                <span className="text-xs font-bold">Mi cuenta</span>
+              </button>
+            ) : (
+              <button type="button" onClick={() => setAcceso('entrar')} className="vk-presion bg-white text-blue-800 text-xs font-extrabold px-3.5 py-2 rounded-full cursor-pointer">Iniciar sesión</button>
+            )}
           </div>
-          <div className="flex items-center space-x-1.5 bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-full text-amber-200 text-xs font-black border border-white/30 shadow-inner">
-            <FiStar className="fill-amber-300 text-amber-300" /><span>{barberData.rating}</span>
-          </div>
-        </div>
-      </div>
 
-      {/* Imagen Grande Sin Bordes sobre fondo claro */}
-      <div className="px-5 relative -mt-10 pb-3 bg-transparent text-center">
-        <div className="flex justify-center mb-2">
-          <div className={`w-28 h-28 rounded-full overflow-hidden shadow-2xl ring-4 ring-white bg-indigo-100/80 ${(!barberData.image || !imgLoaded) ? 'animate-pulse' : ''}`}>
-            {barberData.image ? (
-              <img
-                src={barberData.image}
-                onLoad={() => setImgLoaded(true)}
-                onError={() => setImgLoaded(true)}
-                className={`w-full h-full object-cover transition-opacity duration-300 ${imgLoaded ? 'opacity-100' : 'opacity-0'}`}
-                alt={barberData.name}
-              />
-            ) : null}
-          </div>
-        </div>
-        <div className="bg-white/90 backdrop-blur-xl p-4 rounded-3xl shadow-xl shadow-slate-200/50 border border-indigo-100 space-y-2">
-          <span className="text-[9px] font-black uppercase tracking-widest text-indigo-600 bg-indigo-50 px-3 py-0.5 rounded-full border border-indigo-100">Barbero Profesional VIP</span>
-          {loading && !barber ? (
-            <div className="space-y-2 pt-1 animate-pulse">
-              <div className="h-4 w-36 mx-auto bg-indigo-100 rounded-full" />
-              <div className="h-3 w-24 mx-auto bg-slate-100 rounded-full" />
-              <div className="h-10 w-full bg-slate-100 rounded-2xl" />
-            </div>
-          ) : (
-            <>
-              <h1 className="text-base font-black uppercase text-slate-900 mt-1">{barberData.name}</h1>
-              <p className="text-slate-500 text-[10px] flex items-center justify-center font-bold">
-                <FiMapPin className="text-indigo-500 mr-1" />{barberData.location}
-              </p>
-              <p className={`text-slate-600 text-[10px] bg-slate-50/80 p-2.5 rounded-2xl border border-slate-100 leading-relaxed ${showBio ? '' : 'line-clamp-2'}`}>{barberData.bio}</p>
-              {barberData.bio?.length > 80 && <button onClick={() => setShowBio(!showBio)} className="text-[10px] font-bold text-indigo-600 hover:underline">{showBio ? 'Ver menos' : 'Ver más...'}</button>}
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Contenido Central: Calendario */}
-      <div className="px-5 py-2 space-y-3.5 flex-1">
-        <div className="bg-white/80 backdrop-blur-md p-4 rounded-3xl border border-indigo-100 shadow-md space-y-2.5">
-          <div className="flex justify-between items-center text-[11px] font-black text-slate-800">
-            <span className="flex items-center"><FiCalendar className="mr-1.5 text-indigo-600" />{currDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
-            <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
-              <button onClick={() => setCurrDate(new Date(currDate.setMonth(currDate.getMonth() - 1)))} className="px-2 py-0.5 text-xs font-bold hover:bg-white rounded-lg text-slate-700 shadow-2xs">&lt;</button>
-              <button onClick={() => setCurrDate(new Date(currDate.setMonth(currDate.getMonth() + 1)))} className="px-2 py-0.5 text-xs font-bold hover:bg-white rounded-lg text-slate-700 shadow-2xs">&gt;</button>
-            </div>
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-[9px] font-black text-slate-400">{['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'].map(d => <span key={d}>{d}</span>)}</div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {daysInMonth().map((i, idx) => {
-              if (i.vacio) return <div key={idx} />;
-              const has = dispDias[i.fechaStr]?.length > 0, sel = selectedDate === i.fechaStr;
-              return (
-                <button key={i.fechaStr} type="button" onClick={() => has ? (setSelectedDate(i.fechaStr), setSelectedTime(null), setModalType('calendario_horas')) : alert("Este día no cuenta con disponibilidad.")} className={`h-10 rounded-2xl flex flex-col items-center justify-center border text-xs transition-all ${loading && !barber ? 'bg-indigo-50/70 border-indigo-100 animate-pulse' : sel ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-500 shadow-md scale-105' : has ? 'bg-emerald-50 text-emerald-700 border-emerald-200 font-bold hover:bg-emerald-100 shadow-2xs' : 'bg-slate-100 text-slate-300 border-slate-200 opacity-40 cursor-not-allowed'}`}>
-                  <span className="text-[11px]">{i.diaMes}</span>
-                  <span className={`w-1.5 h-1.5 rounded-full mt-0.5 ${sel ? 'bg-white' : has ? 'bg-emerald-500' : 'bg-transparent'}`} />
-                </button>
-              );
-            })}
-          </div>
-          {selectedTime && (
-            <div className="text-[10px] text-indigo-900 font-bold bg-indigo-50/80 border border-indigo-100 p-2.5 rounded-2xl flex justify-between items-center shadow-2xs">
-              <span>📅 {selectedDate} a las {selectedTime}</span>
-              <button onClick={() => setModalType('calendario_horas')} className="text-indigo-600 underline font-black">Cambiar hora</button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Sección en la Mitad: Servicios Seleccionados y Botón de Continuar */}
-      <div className="px-5 py-3 space-y-2 bg-gradient-to-t from-indigo-50/80 to-transparent border-t border-indigo-100/60">
-        <div className="flex justify-between items-center">
-          <span className="text-[9px] font-black text-slate-500 uppercase tracking-wider">Servicios Seleccionados:</span>
-          <div className="flex gap-1.5">
-            <button onClick={() => setModalType('servicios')} className="text-[10px] bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-2.5 py-1 rounded-xl font-bold shadow-sm">+ Servicios</button>
-            <button onClick={() => setModalType('paquetes')} className="text-[10px] bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-2.5 py-1 rounded-xl font-bold shadow-sm">+ Paquetes</button>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-1.5 p-2.5 bg-white/90 backdrop-blur-md rounded-2xl border border-indigo-100 shadow-sm min-h-[42px] items-center">
-          {selectedServices.length ? selectedServices.map(s => (
-            <span key={s.id} className="inline-flex items-center text-[10px] px-2.5 py-1 rounded-xl border font-bold bg-indigo-50/60 border-indigo-200 text-slate-800 shadow-2xs">
-              {s.name} <span className="text-indigo-600 ml-1">({s.priceFormatted})</span> 
-              <button onClick={(e) => { e.stopPropagation(); toggleSrv(s); }} className="ml-1.5 text-rose-500 font-bold hover:text-rose-700">×</button>
+          <div className="flex items-center gap-4 mt-6">
+            <span className="w-24 h-24 sm:w-28 sm:h-28 rounded-[1.75rem] overflow-hidden bg-white/20 ring-4 ring-white/30 shadow-xl shrink-0 flex items-center justify-center text-3xl font-black">
+              {!prof ? <span className="vk-esqueleto bg-white/25! w-full h-full" /> : prof.foto ? <img src={prof.foto} alt={nombreProf} className="w-full h-full object-cover" fetchpriority="high" /> : iniciales(nombreProf)}
             </span>
-          )) : <span className={`text-[10px] text-slate-400 italic ${loading && !barber ? 'animate-pulse' : ''}`}>{loading && !barber ? 'Cargando datos...' : 'Selecciona hora primero, luego añade servicios.'}</span>}
+            <div className="min-w-0">
+              {!prof ? (
+                <><span className="vk-esqueleto bg-white/25! block h-7 w-44" /><span className="vk-esqueleto bg-white/20! block h-4 w-28 mt-2" /></>
+              ) : (
+                <>
+                  <p className="text-xs font-bold text-sky-100 uppercase tracking-wider">{prof.especialidad || 'Profesional VISARKA'}</p>
+                  <h1 className="text-2xl sm:text-3xl font-black leading-tight">{nombreProf}</h1>
+                  <div className="flex flex-wrap items-center gap-2 mt-2">
+                    <button type="button" onClick={() => rating && setVerResenas(true)} className="flex items-center gap-1 bg-white/15 ring-1 ring-white/25 px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer">
+                      <Star size={13} className="fill-amber-300 text-amber-300" />
+                      {rating ? <>{rating.promedio.toFixed(1)} <span className="text-sky-100 font-semibold">({rating.total})</span></> : 'Nuevo'}
+                    </button>
+                    <span className="flex items-center gap-1 bg-white/15 ring-1 ring-white/25 px-2.5 py-1 rounded-full text-xs font-bold"><MapPin size={13} /> {prof.ciudad || 'Bogotá D.C.'}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+          {prof?.descripcion && <p className="text-sm text-sky-50/90 mt-4 line-clamp-2 max-w-xl">{prof.descripcion}</p>}
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 -mt-4 relative space-y-4">
+        {/* Guía rápida */}
+        <div className="bg-white ring-1 ring-slate-200/80 rounded-2xl shadow-lg shadow-slate-900/5 px-4 py-3 grid grid-cols-3 text-center text-[11px] sm:text-xs font-bold text-slate-500">
+          {[['Servicios', elegidos.length > 0], ['Día', !!fechaActiva && !!fecha], ['Hora', !!horaValida]].map(([t, ok], i) => (
+            <span key={t} className={`flex items-center justify-center gap-1.5 ${ok ? 'text-emerald-600' : ''}`}>
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${ok ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}>{ok ? <Check size={11} strokeWidth={3} /> : i + 1}</span>{t}
+            </span>
+          ))}
         </div>
 
-        <motion.button whileTap={{ scale: 0.98 }} disabled={!selectedTime || !selectedServices.length} onClick={() => setModalType('form')} className="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 disabled:opacity-40 text-white font-black py-3 px-4 rounded-2xl flex items-center justify-between shadow-lg shadow-indigo-500/25 transition-all mt-2">
-          <div className="flex flex-col text-left">
-            <span className="text-[9px] uppercase tracking-wider text-sky-100 font-bold">{selectedServices.length} {selectedServices.length === 1 ? 'servicio' : 'servicios'}</span>
-            <span className="text-sm font-black">{formatCOP(totalPrecio)}</span>
-          </div>
-          <div className="flex items-center space-x-1.5 bg-white/20 px-3.5 py-2 rounded-xl text-xs font-black shadow-inner">
-            <span className="uppercase">Continuar</span><FiArrowRight />
-          </div>
-        </motion.button>
-      </div>
-
-      {/* Modales Interactivos */}
-      <AnimatePresence>
-        {modalType && (
-          <div className="absolute inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-sm p-0 sm:p-4">
-            <motion.div initial={{ y: 300, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 300, opacity: 0 }} className="w-full max-h-[85vh] bg-white text-slate-900 rounded-t-[2.5rem] sm:rounded-3xl p-6 flex flex-col overflow-y-auto shadow-2xl border border-indigo-100">
-              <div className="flex justify-between items-center mb-4 border-b border-slate-100 pb-3">
-                <h3 className="text-xs font-black uppercase tracking-wider text-indigo-600">
-                  {modalType === 'calendario_horas' ? `Horas Disponibles (${selectedDate})` : modalType.replace('_', ' ')}
-                </h3>
-                <button onClick={() => setModalType(null)} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"><FiX size={16} /></button>
+        <div className="lg:grid lg:grid-cols-[1.25fr_1fr] lg:gap-4 space-y-4 lg:space-y-0 lg:items-start">
+          <Paso n={1} titulo="¿Qué te quieres hacer?" listo={elegidos.length > 0} id="paso-servicios">
+            {hayPaquetes && (
+              <div className="bg-slate-100 rounded-full p-1 grid grid-cols-2 gap-1 mb-3">
+                {[[false, 'Servicios', Scissors], [true, 'Paquetes', Package]].map(([v, t, I]) => (
+                  <button key={t} type="button" onClick={() => setVerPaquetes(v)} className={`vk-presion py-2 rounded-full text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${verPaquetes === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}><I size={14} /> {t}</button>
+                ))}
               </div>
-              
-              {modalType === 'calendario_horas' && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2">
-                    {dispDias[selectedDate]?.map(h => {
-                      const occ = horasOcupadas.includes(h.toLowerCase()), sel = selectedTime === h;
-                      return occ ? (
-                        <div key={h} className="bg-rose-50 border border-rose-200 text-rose-400 py-2.5 rounded-2xl text-[10px] text-center line-through font-bold">{h}</div>
-                      ) : (
-                        <button key={h} onClick={() => { setSelectedTime(h); setModalType('servicios'); }} className={`py-2.5 rounded-2xl text-xs font-black border transition-all ${sel ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-500 shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50'}`}>{h}</button>
+            )}
+            {!servicios ? (
+              <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="vk-esqueleto h-16 rounded-2xl" />)}</div>
+            ) : listaServicios.length === 0 ? (
+              <p className="text-sm text-slate-500 text-center py-6">Este profesional aún no publica servicios.</p>
+            ) : (
+              <div className="space-y-2">
+                {listaServicios.map((s, i) => {
+                  const sel = elegidos.some((x) => x.id === s.id);
+                  return (
+                    <button key={s.id} type="button" onClick={() => alternar(s)} style={{ animationDelay: `${Math.min(i, 6) * 35}ms` }}
+                      className={`vk-aparecer vk-presion w-full text-left rounded-2xl p-3.5 flex items-center gap-3 cursor-pointer transition-colors ${sel ? 'bg-vk-suave ring-2 ring-blue-500' : 'bg-slate-50 ring-1 ring-slate-200/80 hover:ring-slate-300'}`}>
+                      <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${sel ? 'bg-vk text-white' : 'bg-white text-blue-600 ring-1 ring-slate-200'}`}>{s.paquete ? <Package size={18} /> : <Scissors size={18} />}</span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block font-extrabold text-slate-900 truncate">{s.nombre}</span>
+                        <span className="block text-xs text-slate-500 truncate">{s.descripcion || s.duracion || 'Servicio profesional'}</span>
+                      </span>
+                      <span className="text-right shrink-0">
+                        <span className="block font-black text-slate-900 tabular-nums">{fmtCOP(s.precio)}</span>
+                        <span className={`ml-auto mt-1 w-6 h-6 rounded-full flex items-center justify-center ${sel ? 'bg-blue-600 text-white' : 'ring-2 ring-slate-300'}`}>{sel && <Check size={13} strokeWidth={3} />}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Paso>
+
+          <div className="space-y-4">
+            <Paso n={2} titulo="Elige el día" listo={!!fecha && !!fechaActiva} id="paso-dia">
+              {!slots ? (
+                <div className="flex gap-2 overflow-hidden">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="vk-esqueleto w-16 h-20 rounded-2xl shrink-0" />)}</div>
+              ) : fechas.length === 0 ? (
+                <p className="text-sm text-slate-500 text-center py-4">No hay días disponibles por ahora. Vuelve pronto.</p>
+              ) : (
+                <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-1 px-1 pb-1 snap-x">
+                  {fechas.map((f) => {
+                    const p = partesFecha(f);
+                    const sel = f === fechaActiva;
+                    return (
+                      <button key={f} type="button" onClick={() => { setFecha(f); setHora(''); }}
+                        className={`vk-presion snap-start shrink-0 w-16 rounded-2xl py-2.5 flex flex-col items-center cursor-pointer transition-colors ${sel ? 'bg-vk text-white shadow-md shadow-sky-500/30' : 'bg-slate-50 ring-1 ring-slate-200 text-slate-700'}`}>
+                        <span className={`text-[11px] font-bold capitalize ${sel ? 'text-sky-100' : 'text-slate-500'}`}>{f === hoy ? 'Hoy' : p.dia}</span>
+                        <span className="text-xl font-black leading-tight">{p.num}</span>
+                        <span className={`text-[10px] font-semibold capitalize ${sel ? 'text-sky-100' : 'text-slate-400'}`}>{p.mes}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </Paso>
+
+            <Paso n={3} titulo="Elige la hora" listo={!!horaValida} id="paso-hora">
+              {!slots ? (
+                <div className="grid grid-cols-3 gap-2">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="vk-esqueleto h-11 rounded-xl" />)}</div>
+              ) : !fechaActiva ? (
+                <p className="text-sm text-slate-500 text-center py-2">Primero elige un día.</p>
+              ) : horas.length === 0 ? (
+                <p className="text-sm text-slate-500 text-center py-2">Ya no quedan horas libres este día.</p>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-500 mb-2 capitalize">{partesFecha(fechaActiva).largo}</p>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 gap-2">
+                    {horas.map((h) => {
+                      const sel = horaValida === h.hora;
+                      return (
+                        <button key={h.min} type="button" onClick={() => { setFecha(fechaActiva); setHora(h.hora); }}
+                          className={`vk-presion py-2.5 rounded-xl text-sm font-bold tabular-nums cursor-pointer transition-colors ${sel ? 'bg-vk text-white shadow-md shadow-sky-500/30' : 'bg-slate-50 ring-1 ring-slate-200 text-slate-700 hover:ring-blue-300'}`}>
+                          {h.hora}
+                        </button>
                       );
                     })}
                   </div>
-                  <button onClick={() => setModalType(null)} className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-2xl text-xs font-bold">Cerrar</button>
-                </div>
+                </>
               )}
-
-              {(modalType === 'servicios' || modalType === 'paquetes') && (
-                <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-1">
-                  <div className="flex gap-2 mb-2">
-                    <button onClick={() => setModalType('servicios')} className={`flex-1 py-2 rounded-xl text-xs font-bold ${modalType === 'servicios' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>Servicios</button>
-                    <button onClick={() => setModalType('paquetes')} className={`flex-1 py-2 rounded-xl text-xs font-bold ${modalType === 'paquetes' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}`}>Paquetes</button>
-                  </div>
-                  {(modalType === 'servicios' ? srvs : pkgs).map(s => {
-                    const sel = selectedServices.some(item => item.id === s.id);
-                    return (
-                      <div key={s.id} onClick={() => toggleSrv(s)} className={`p-3.5 rounded-2xl border cursor-pointer flex justify-between items-center transition-all shadow-2xs ${sel ? 'bg-indigo-50/80 border-indigo-400 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}`}>
-                        <div>
-                          <h4 className="text-xs font-black text-slate-900">{s.name}</h4>
-                          <p className="text-[10px] text-indigo-600 font-bold mt-0.5">{s.priceFormatted}</p>
-                        </div>
-                        <div className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-all ${sel ? 'bg-blue-600 text-white border-blue-500 shadow-sm' : 'border-slate-300 bg-slate-50'}`}>{sel && <FiCheck size={12} />}</div>
-                      </div>
-                    );
-                  })}
-                  <button onClick={() => setModalType(null)} className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white font-black py-3 rounded-2xl text-xs uppercase tracking-wider mt-3 shadow-md">Confirmar Servicios</button>
-                </div>
-              )}
-
-              {modalType === 'form' && (
-                <form onSubmit={handleBooking} className="space-y-3 text-xs">
-                  <div className="grid grid-cols-2 gap-2">
-                    <input required placeholder="Nombre *" value={form.nombre} onChange={e => setForm({...form, nombre: e.target.value})} className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[16px] outline-none focus:border-indigo-500 text-slate-900" />
-                    <input required placeholder="Apellido *" value={form.apellido} onChange={e => setForm({...form, apellido: e.target.value})} className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[16px] outline-none focus:border-indigo-500 text-slate-900" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input required type="email" placeholder="Correo *" value={form.email} onChange={e => setForm({...form, email: e.target.value})} className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[16px] outline-none focus:border-indigo-500 text-slate-900" />
-                    <input required type="tel" placeholder="Teléfono *" value={form.telefono} onChange={e => setForm({...form, telefono: e.target.value})} className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[16px] outline-none focus:border-indigo-500 text-slate-900" />
-                  </div>
-                  <input required placeholder="Dirección del domicilio *" value={form.direccion} onChange={e => setForm({...form, direccion: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[16px] outline-none focus:border-indigo-500 text-slate-900" />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input placeholder="Torre / Apto" value={form.torreApto} onChange={e => setForm({...form, torreApto: e.target.value})} className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[16px] outline-none focus:border-indigo-500 text-slate-900" />
-                    <input placeholder="Referencia" value={form.referencia} onChange={e => setForm({...form, referencia: e.target.value})} className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-[16px] outline-none focus:border-indigo-500 text-slate-900" />
-                  </div>
-                  <label className="flex items-center gap-2.5 pt-1 font-bold text-[11px] text-slate-700 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-                    <input type="checkbox" checked={form.parqueaderoMoto} onChange={e => setForm({...form, parqueaderoMoto: e.target.checked})} className="w-4 h-4 accent-indigo-600 rounded" /> 
-                    ¿Hay parqueadero para la moto?
-                  </label>
-                  <button type="submit" disabled={submitting} className="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 disabled:opacity-50 text-white font-black py-3.5 rounded-2xl uppercase tracking-wider shadow-lg shadow-indigo-500/25 mt-2">{submitting ? 'Confirmando...' : 'Confirmar Cita'}</button>
-                </form>
-              )}
-
-              {modalType === 'success' && detalleCita && (
-                <div className="text-center space-y-3.5 py-4">
-                  <div className="w-14 h-14 bg-emerald-100 text-emerald-600 border border-emerald-200 rounded-full flex items-center justify-center mx-auto text-2xl font-bold">✓</div>
-                  <h3 className="text-sm font-black uppercase text-slate-900">¡Cita Agendada con Éxito!</h3>
-                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-left space-y-1.5 text-xs text-slate-700">
-                    <p><strong>Cliente:</strong> {detalleCita.clienteNombre}</p>
-                    <p><strong>Fecha:</strong> {detalleCita.fecha} a las {detalleCita.hora}</p>
-                    <p><strong>Dirección:</strong> {detalleCita.direccion}</p>
-                    <p className="text-indigo-600 font-bold"><strong>Total:</strong> {detalleCita.precioTotal}</p>
-                  </div>
-                  <button onClick={() => window.location.reload()} className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md">Finalizar</button>
-                </div>
-              )}
-            </motion.div>
+            </Paso>
           </div>
+        </div>
+
+        {/* Reseñas */}
+        {comentarios.length > 0 && (
+          <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-black text-slate-900 flex items-center gap-2"><Star size={18} className="fill-amber-400 text-amber-400" /> {rating.promedio.toFixed(1)} · Lo que dicen sus clientes</h2>
+              {comentarios.length > 2 && <button type="button" onClick={() => setVerResenas(true)} className="text-xs font-bold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full cursor-pointer">Ver todas</button>}
+            </div>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {comentarios.slice(0, 2).map((r) => (
+                <div key={r.id} className="bg-slate-50 rounded-2xl p-3">
+                  <div className="flex items-center gap-1">{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={12} className={n <= r.estrellas ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />)}</div>
+                  <p className="text-sm text-slate-700 mt-1 line-clamp-3">“{r.comentario}”</p>
+                  <p className="text-xs font-bold text-slate-500 mt-1">{(r.clienteNombre || 'Cliente').split(' ')[0]}</p>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
-      </AnimatePresence>
+      </main>
+
+      {/* Barra fija con el resumen y el siguiente paso */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/70 shadow-[0_-6px_24px_rgba(15,23,42,0.08)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="max-w-3xl mx-auto flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-slate-500 font-semibold truncate">
+              {elegidos.length ? `${elegidos.length} ${elegidos.length === 1 ? 'servicio' : 'servicios'}` : 'Elige tus servicios'}
+              {horaValida ? ` · ${partesFecha(fechaActiva).dia} ${partesFecha(fechaActiva).num} · ${horaValida}` : ''}
+            </p>
+            <p className="text-xl font-black text-slate-900 tabular-nums">{fmtCOP(total)}</p>
+          </div>
+          <button type="button" onClick={continuar}
+            className={`vk-presion px-6 py-3.5 rounded-2xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer ${listo ? 'bg-vk text-white shadow-lg shadow-sky-500/30' : 'bg-slate-200 text-slate-500'}`}>
+            {!elegidos.length ? 'Elegir servicio' : !horaValida ? 'Elegir hora' : 'Agendar'} <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+
+      {/* Confirmación con todos los datos del cliente */}
+      {confirmando && clienteListo && (
+        <div className="vk-capa fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && !enviando && setConfirmando(false)} role="dialog" aria-modal="true" aria-label="Confirma tu cita">
+          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+            <div className="bg-vk-intenso text-white p-5 relative">
+              <button type="button" onClick={() => setConfirmando(false)} aria-label="Volver" className="vk-presion w-9 h-9 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"><ArrowLeft size={18} /></button>
+              <h2 className="text-xl font-black mt-3">Confirma tu cita</h2>
+              <p className="text-sm text-sky-100 capitalize">{partesFecha(fechaActiva).largo} · {horaValida}</p>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="flex items-center gap-3">
+                <span className="w-12 h-12 rounded-2xl overflow-hidden bg-vk text-white font-black flex items-center justify-center shrink-0">{prof?.foto ? <img src={prof.foto} alt="" className="w-full h-full object-cover" /> : iniciales(nombreProf)}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-extrabold text-slate-900 truncate">{nombreProf}</p>
+                  <p className="text-xs text-slate-500 truncate">{elegidos.map((s) => s.nombre).join(', ')}</p>
+                </div>
+                <p className="font-black text-slate-900 tabular-nums">{fmtCOP(total)}</p>
+              </div>
+              <div className="bg-slate-50 rounded-2xl p-4 space-y-2 text-sm">
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5"><ShieldCheck size={13} className="text-emerald-600" /> Tus datos</p>
+                {[
+                  [UserRound, nombreCompleto(perfil)],
+                  [Phone, perfil.telefono],
+                  [MapPin, `${perfil.direccion} · ${perfil.zona}`],
+                  [Building2, perfil.torreApto],
+                  [Landmark, perfil.referencia],
+                  [Car, perfil.parqueadero === 'si' ? 'Hay parqueadero' : 'No hay parqueadero'],
+                ].map(([I, t], i) => (
+                  <p key={i} className="flex items-start gap-2 text-slate-800"><I size={15} className="text-blue-600 mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{t}</span></p>
+                ))}
+                <button type="button" onClick={() => { setConfirmando(false); esperaConfirmar.current = true; setAcceso('completar'); }} className="text-xs font-bold text-blue-700 cursor-pointer">Editar mis datos</button>
+              </div>
+              {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
+              <button type="button" onClick={confirmar} disabled={enviando} className="vk-presion w-full bg-vk text-white font-extrabold py-4 rounded-2xl shadow-lg shadow-sky-500/30 disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2">
+                {enviando ? <Loader2 size={17} className="animate-spin" /> : <CheckCircle2 size={17} />} Confirmar cita
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cita creada */}
+      {citaCreada && (
+        <div className="vk-capa fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Cita confirmada">
+          <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 text-center">
+            <span className="mx-auto w-20 h-20 rounded-full bg-emerald-50 flex items-center justify-center"><span className="w-14 h-14 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30"><Check size={30} strokeWidth={3} /></span></span>
+            <h2 className="text-2xl font-black text-slate-900 mt-4">¡Cita agendada!</h2>
+            <p className="text-sm text-slate-600 mt-1">{nombreProf.split(' ')[0]} te espera el <b className="capitalize">{partesFecha(citaCreada.fecha).largo}</b> a las <b>{citaCreada.hora}</b>.</p>
+            <div className="bg-slate-50 rounded-2xl p-3 mt-4 text-left text-sm space-y-1">
+              <p className="flex items-center gap-2"><Scissors size={14} className="text-blue-600" /> {citaCreada.servicios.map((s) => s.nombre).join(', ')}</p>
+              <p className="flex items-center gap-2"><MapPin size={14} className="text-blue-600" /> {citaCreada.direccion} · {citaCreada.torreApto}</p>
+              <p className="flex items-center gap-2 font-black"><CalendarDays size={14} className="text-blue-600" /> {citaCreada.precioTotal}</p>
+            </div>
+            <button type="button" onClick={() => navigate('/cliente?seccion=servicios')} className="vk-presion w-full mt-4 bg-vk text-white font-extrabold py-3.5 rounded-2xl cursor-pointer">Ver mi solicitud</button>
+            <button type="button" onClick={() => { setCitaCreada(null); setElegidos([]); setHora(''); }} className="w-full mt-2 text-sm font-bold text-slate-500 py-2 cursor-pointer">Agendar otra cita</button>
+          </div>
+        </div>
+      )}
+
+      {/* Todas las reseñas */}
+      {verResenas && rating && (
+        <div className="vk-capa fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setVerResenas(false)} role="dialog" aria-modal="true" aria-label="Reseñas">
+          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-5 max-h-[85dvh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-black text-slate-900">Reseñas</h2>
+              <button type="button" onClick={() => setVerResenas(false)} aria-label="Cerrar" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"><X size={17} /></button>
+            </div>
+            <div className="flex items-center gap-3 mt-3 mb-4">
+              <span className="text-4xl font-black text-slate-900">{rating.promedio.toFixed(1)}</span>
+              <div>
+                <div className="flex">{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={16} className={n <= Math.round(rating.promedio) ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />)}</div>
+                <p className="text-xs text-slate-500">{rating.total} {rating.total === 1 ? 'calificación' : 'calificaciones'}</p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {comentarios.length === 0 && <p className="text-sm text-slate-500">Aún no hay comentarios.</p>}
+              {comentarios.map((r) => (
+                <div key={r.id} className="bg-slate-50 rounded-2xl p-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-bold text-slate-800">{(r.clienteNombre || 'Cliente').split(' ')[0]}</p>
+                    <div className="flex">{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={12} className={n <= r.estrellas ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />)}</div>
+                  </div>
+                  <p className="text-sm text-slate-700 mt-1">“{r.comentario}”</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ModalAccesoCliente
+        abierto={!!acceso}
+        modoInicial={acceso || 'entrar'}
+        perfilActual={perfil}
+        titulo="¿Ya eres cliente VISARKA?"
+        onCerrar={() => { setAcceso(null); esperaConfirmar.current = false; }}
+        onListo={() => setAcceso(null)}
+      />
     </div>
   );
 }

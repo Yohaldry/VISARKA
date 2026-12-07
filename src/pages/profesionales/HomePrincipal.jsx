@@ -1,230 +1,262 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Zap, CalendarDays, ChevronRight, Scissors, MapPin, Star, ShieldCheck, Navigation, BadgeCheck,
+  Wallet, Users, LineChart, UserRound,
+} from 'lucide-react';
 
-const CATEGORIES = [
-  { name: 'Degradados', icon: '⚡' }, { name: 'Clásicos', icon: '✂️' },
-  { name: 'Barbas', icon: '🧔' }, { name: 'Color', icon: '🎨' },
-  { name: 'Alisado', icon: '✨' }, { name: 'Ondulados', icon: '🌀' },
-  { name: 'Freestyles', icon: '🔥' }, { name: 'Facial', icon: '🌿' },
+const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
+
+const CATEGORIAS = [
+  { nombre: 'Degradados', icono: '⚡' }, { nombre: 'Clásicos', icono: '✂️' },
+  { nombre: 'Barbas', icono: '🧔' }, { nombre: 'Color', icono: '🎨' },
+  { nombre: 'Alisado', icono: '✨' }, { nombre: 'Ondulados', icono: '🌀' },
+  { nombre: 'Freestyle', icono: '🔥' }, { nombre: 'Facial', icono: '🌿' },
 ];
 
-const BARBEROS = [
-  { id: 1, name: 'Carlos Mendoza', img: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=500&auto=format&fit=crop&q=60' },
-  { id: 2, name: 'Andrés Rivas', img: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=60' },
-  { id: 3, name: 'Kintero VIP', img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500&auto=format&fit=crop&q=60' },
+const PASOS = [
+  { Icono: Scissors, titulo: 'Elige tu servicio', texto: 'Corte, barba, color, paquetes… con precio claro desde el inicio.' },
+  { Icono: CalendarDays, titulo: 'Ya o con agenda', texto: 'Pide que llegue hoy mismo o reserva el día y la hora que prefieras.' },
+  { Icono: Navigation, titulo: 'Síguelo en vivo', texto: 'Ves cuándo acepta, cuándo va en camino y cuándo llega a tu puerta.' },
+  { Icono: Star, titulo: 'Califica', texto: 'Al terminar calificas con estrellas y ayudas a otros clientes.' },
 ];
 
-const BANNERS = [
-  { titulo: 'Portal Exclusivo para Barberos', desc: 'Gestiona finanzas, caja y domicilios en tiempo real con nuestra suite administrativa.', boton: 'Ingresar al Sistema', link: '/login', grad: 'from-slate-900 via-indigo-950 to-slate-900', shadow: 'shadow-indigo-900/20', btn: 'bg-emerald-600 text-white hover:bg-emerald-500', type: 'img', content: 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1795041561/Visarka/mgeksqarheiihdewlpcz.png' },
-  { titulo: 'Barbería a Domicilio, Worry Less!', desc: 'Reserva tu corte profesional hoy mismo hasta la puerta de tu hogar en Bogotá.', boton: 'Agendar Ya', grad: 'from-slate-900 via-blue-950 to-indigo-950', shadow: 'shadow-blue-900/20', btn: 'bg-blue-600 text-white hover:bg-blue-500', type: 'emoji', content: '💈' },
-  { titulo: 'Establecimientos Cerca de Ti', desc: 'Encuentra locales aliados y barberías profesionales de alta categoría en tu zona.', boton: 'Ver Establecimientos', grad: 'from-slate-900 via-purple-950 to-pink-950', shadow: 'shadow-purple-900/20', btn: 'bg-purple-600 text-white hover:bg-purple-500', type: 'emoji', content: '📍' },
+const BENEFICIOS = [
+  { Icono: BadgeCheck, titulo: 'Profesionales verificados', color: 'bg-blue-50 text-blue-600' },
+  { Icono: ShieldCheck, titulo: 'Tus datos protegidos', color: 'bg-emerald-50 text-emerald-600' },
+  { Icono: Star, titulo: 'Calificaciones reales', color: 'bg-amber-50 text-amber-600' },
+  { Icono: MapPin, titulo: 'En tu casa u oficina', color: 'bg-indigo-50 text-indigo-600' },
 ];
+
+const iniciales = (t = '') => t.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || 'V';
+
+// Profesionales reales para mostrar en el inicio (Firebase se descarga cuando el navegador está libre).
+function useProfesionalesDestacados() {
+  const [lista, setLista] = useState(null);
+  useEffect(() => {
+    let cerrar = () => {};
+    let vivo = true;
+    const cargar = async () => {
+      const [{ db }, fs] = await Promise.all([import('../../components/firebase'), import('firebase/firestore')]);
+      if (!vivo) return;
+      cerrar = fs.onSnapshot(fs.query(fs.collection(db, 'profesionales'), fs.limit(12)), (s) => {
+        setLista(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.nombre).sort((a, b) => Number(!!b.foto) - Number(!!a.foto)).slice(0, 10));
+      }, () => setLista([]));
+    };
+    const programar = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+    const id = programar(cargar, { timeout: 1200 });
+    return () => { vivo = false; cerrar(); (window.cancelIdleCallback || clearTimeout)(id); };
+  }, []);
+  return lista;
+}
+
+// Saber si hay un cliente con sesión, sin bloquear el primer pintado.
+function useSesionCliente() {
+  const [sesion, setSesion] = useState(null);
+  useEffect(() => {
+    let cerrar = () => {};
+    let vivo = true;
+    Promise.all([import('../../components/firebase'), import('firebase/auth')]).then(([{ auth }, a]) => {
+      if (vivo) cerrar = a.onAuthStateChanged(auth, (u) => setSesion(u ? { email: u.email } : null));
+    });
+    return () => { vivo = false; cerrar(); };
+  }, []);
+  return sesion;
+}
 
 export default function HomePrincipal() {
-  const [activeCategory, setActiveCategory] = useState('Clásico');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [bannerActual, setBannerActual] = useState(0);
-  const [dragOffset, setDragOffset] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const isPaused = useRef(false);
-  const startX = useRef(0);
+  const navigate = useNavigate();
+  const destacados = useProfesionalesDestacados();
+  const sesion = useSesionCliente();
+  const [categoria, setCategoria] = useState('');
 
-  const irAProfesionalesActivos = (modo) => {
-    try {
-      window.sessionStorage.setItem('visarka_modo_reserva', modo);
-      window.history.pushState({ modo }, '', '/profesionalesactivos');
-      window.dispatchEvent(new PopStateEvent('popstate', { state: { modo } }));
-    } catch (_) {}
-    window.location.assign('/profesionalesactivos');
-  };
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      if (!isPaused.current && !isDragging) setBannerActual((p) => (p === 2 ? 0 : p + 1));
-    }, 5000);
-    return () => clearInterval(t);
-  }, [isDragging]);
-
-  const onStart = (x) => { startX.current = x; setIsDragging(true); isPaused.current = true; };
-  const onMove = (x) => { if (isDragging) setDragOffset(x - startX.current); };
-  const onEnd = () => {
-    if (!isDragging) return;
-    setIsDragging(false); isPaused.current = false;
-    if (dragOffset < -60) setBannerActual((p) => (p === 2 ? 0 : p + 1));
-    else if (dragOffset > 60) setBannerActual((p) => (p === 0 ? 2 : p - 1));
-    setDragOffset(0);
+  const pedir = (modo) => {
+    try { sessionStorage.setItem('visarka_modo_reserva', modo); } catch { /* sin almacenamiento */ }
+    navigate(`/profesionalesactivos?modo=${modo}`);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans relative text-slate-900 flex flex-col justify-between">
-      <div className="fixed top-0 left-1/4 w-[600px] h-[600px] bg-blue-400/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="fixed bottom-0 right-10 w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="fixed top-1/3 -left-20 w-[400px] h-[400px] bg-purple-400/10 rounded-full blur-3xl pointer-events-none" />
-
-      <header className="fixed top-0 left-0 right-0 z-50 h-16 bg-white/80 backdrop-blur-xl border-b border-slate-200/60 shadow-xs">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-8 flex justify-between items-center relative">
-          <div className="flex items-center gap-3 cursor-pointer group">
-            <img src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png" alt="VISARKA Logo" className="h-8 md:h-9 w-auto object-contain group-hover:scale-105 transition duration-200" />
-            <span className="text-base md:text-lg font-black tracking-widest text-slate-900 group-hover:text-blue-600 transition">VISARKA</span>
-          </div>
-          <button onClick={() => setMenuOpen(!menuOpen)} className="w-10 h-10 rounded-xl bg-slate-100/80 border border-slate-200 flex flex-col items-center justify-center gap-1 text-slate-700 hover:bg-slate-200 transition shadow-xs cursor-pointer z-50" aria-label="Abrir menú">
-            <span className={`w-5 h-0.5 bg-slate-800 rounded-full transition-transform duration-300 ${menuOpen ? 'rotate-45 translate-y-1.5' : ''}`} />
-            <span className={`w-5 h-0.5 bg-slate-800 rounded-full transition-opacity duration-300 ${menuOpen ? 'opacity-0' : ''}`} />
-            <span className={`w-5 h-0.5 bg-slate-800 rounded-full transition-transform duration-300 ${menuOpen ? '-rotate-45 -translate-y-1.5' : ''}`} />
-          </button>
-          {menuOpen && (
-            <div className="absolute top-16 right-4 sm:right-8 w-60 bg-slate-900/95 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl p-3 z-50 flex flex-col space-y-1.5 text-white">
-              {[['#inicio', '🏠 Inicio'], ['#servicios', '✂️ Servicios y Sedes'], ['#tienda', '🛍️ Tienda Express'], ['#perfil', '👤 Mi Cuenta']].map(([href, label]) => (
-                <a key={href} href={href} onClick={() => setMenuOpen(false)} className="px-3 py-2 rounded-xl hover:bg-white/10 text-xs font-bold transition flex items-center gap-2">{label}</a>
-              ))}
-              <div className="h-px bg-white/10 my-1" />
-              <a href="/login" onClick={() => setMenuOpen(false)} className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-xs py-2.5 rounded-xl shadow-md transition text-center block">🔑 Iniciar Sesión</a>
-            </div>
-          )}
+    <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/70 text-slate-800">
+      {/* Cabecera */}
+      <header className="fixed top-0 inset-x-0 z-50 bg-white/85 backdrop-blur-md border-b border-slate-200/70">
+        <div className="max-w-6xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
+          <a href="/" className="flex items-center gap-2.5">
+            <span className="w-10 h-10 rounded-2xl bg-vk-suave ring-1 ring-sky-200 p-1.5"><img src={LOGO} alt="VISARKA" className="w-full h-full object-contain" /></span>
+            <span className="text-lg font-black tracking-widest text-slate-900">VISARKA</span>
+          </a>
+          <nav className="flex items-center gap-2">
+            <a href="/login" className="hidden sm:inline-flex text-sm font-bold text-slate-600 hover:text-slate-900 px-3 py-2">Soy profesional</a>
+            <button type="button" onClick={() => navigate('/cliente')} className="vk-presion flex items-center gap-2 bg-slate-900 text-white text-sm font-extrabold pl-2 pr-4 py-2 rounded-full cursor-pointer">
+              <span className="w-7 h-7 rounded-full bg-vk flex items-center justify-center"><UserRound size={15} /></span>
+              {sesion ? 'Mi cuenta' : 'Entrar'}
+            </button>
+          </nav>
         </div>
       </header>
 
-      <main id="inicio" className="max-w-7xl mx-auto w-full px-4 sm:px-8 pt-22 pb-12 space-y-8 z-10 flex-1 overflow-x-hidden">
-        <div className="overflow-hidden relative select-none rounded-3xl">
-          <div
-            onMouseDown={(e) => onStart(e.clientX)} onMouseMove={(e) => onMove(e.clientX)} onMouseUp={onEnd} onMouseLeave={() => isDragging && onEnd()}
-            onTouchStart={(e) => onStart(e.touches[0].clientX)} onTouchMove={(e) => onMove(e.touches[0].clientX)} onTouchEnd={onEnd}
-            className="flex cursor-grab active:cursor-grabbing touch-pan-y"
-            style={{ transform: `translateX(calc(-${bannerActual * 100}% + ${dragOffset}px))`, transition: isDragging ? 'none' : 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)' }}
-          >
-            {BANNERS.map((item, idx) => (
-              <div key={idx} className="w-full shrink-0">
-                <div className={`bg-gradient-to-r ${item.grad} rounded-3xl p-6 sm:p-10 text-white relative overflow-hidden shadow-xl ${item.shadow} flex justify-between items-center border border-white/10 min-h-[170px] sm:min-h-[220px]`}>
-                  <div className="space-y-3 z-10 max-w-[240px] sm:max-w-md">
-                    <h3 className="text-sm sm:text-2xl font-black leading-tight tracking-tight">{item.titulo}</h3>
-                    <p className="text-[10px] sm:text-sm text-slate-300 font-medium leading-relaxed">{item.desc}</p>
-                    {item.link
-                      ? <a href={item.link} className={`inline-block ${item.btn} font-extrabold text-[10px] sm:text-xs px-4 py-2.5 sm:px-6 sm:py-3 rounded-xl shadow-md transition cursor-pointer`}>{item.boton}</a>
-                      : <button className={`${item.btn} font-extrabold text-[10px] sm:text-xs px-4 py-2.5 sm:px-6 sm:py-3 rounded-xl shadow-md transition cursor-pointer`}>{item.boton}</button>}
-                  </div>
-                  <div className="absolute -right-12 -bottom-4 sm:right-6 sm:bottom-0 w-70 h-50 sm:w-80 sm:h-56 flex items-center justify-center pointer-events-none z-0">
-                    {item.type === 'img'
-                      ? <img src={item.content} alt="Dashboard Barbero" className="w-full h-full object-contain drop-shadow-2xl opacity-100 scale-125 sm:scale-110" />
-                      : <span className="text-6xl sm:text-9xl select-none drop-shadow-lg">{item.content}</span>}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="flex justify-center items-center gap-2 mt-4">
-            {[0, 1, 2].map((i) => (
-              <span key={i} onClick={() => setBannerActual(i)} className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${bannerActual === i ? 'w-6 bg-blue-600' : 'w-2 bg-slate-300'}`} />
-            ))}
-          </div>
-        </div>
+      <main className="pt-16">
+        {/* Portada */}
+        <section className="bg-vk-intenso text-white relative overflow-hidden rounded-b-[2.5rem] sm:rounded-b-[3.5rem]">
+          <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-white/10 pointer-events-none" />
+          <div className="absolute -left-24 bottom-0 w-80 h-80 rounded-full bg-cyan-300/15 pointer-events-none" />
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-12 sm:pt-14 sm:pb-16 grid lg:grid-cols-[1.1fr_1fr] gap-8 items-center">
+            <div className="vk-aparecer">
+              <span className="inline-flex items-center gap-2 bg-white/15 ring-1 ring-white/25 px-3 py-1.5 rounded-full text-xs font-bold">
+                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" /> Barbería profesional a domicilio en Bogotá
+              </span>
+              <h1 className="text-[2.1rem] leading-[1.1] sm:text-5xl font-black mt-4 tracking-tight">
+                Tu barbero llega a tu puerta, <span className="text-cyan-200">hoy o cuando quieras.</span>
+              </h1>
+              <p className="text-sky-100 mt-3 text-base sm:text-lg max-w-lg">
+                VISARKA conecta clientes con barberos profesionales: pides en segundos, sigues su llegada en vivo y calificas al terminar.
+              </p>
+            </div>
 
-        <div id="servicios" className="space-y-4">
-          <div className="flex justify-between items-center px-1">
-            <h4 className="text-xs sm:text-sm font-black uppercase tracking-widest text-slate-900">Tenemos Barberos Expertos en:</h4>
-            <span className="text-[11px] sm:text-xs text-blue-600 font-bold cursor-pointer hover:underline">Ver todo</span>
-          </div>
-          <div className="grid grid-cols-4 md:grid-cols-8 gap-3 text-center">
-            {CATEGORIES.map((cat) => (
-              <button key={cat.name} onClick={() => setActiveCategory(cat.name)} className={`flex flex-col items-center justify-center py-4 px-2 rounded-2xl transition cursor-pointer backdrop-blur-md shadow-xs ${activeCategory === cat.name ? 'bg-gradient-to-br from-blue-600 via-indigo-600 to-blue-700 text-white shadow-md shadow-blue-500/25 scale-105 font-bold border-0' : 'bg-white hover:bg-slate-100/80 text-slate-700 border border-slate-200/80 shadow-2xs'}`}>
-                <span className="text-xl sm:text-2xl mb-1.5 drop-shadow-sm">{cat.icon}</span>
-                <span className="text-[10px] sm:text-xs font-bold truncate w-full">{cat.name}</span>
+            {/* Las dos formas de pedir */}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              <button type="button" onClick={() => pedir('inmediato')} className="vk-presion vk-aparecer text-left bg-white text-slate-900 rounded-3xl p-4 sm:p-6 shadow-2xl shadow-blue-950/30 cursor-pointer group" style={{ animationDelay: '80ms' }}>
+                <span className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30"><Zap size={24} /></span>
+                <span className="block text-lg sm:text-2xl font-black mt-4">Pedir ya</span>
+                <span className="block text-xs sm:text-sm text-slate-500 mt-0.5">Un profesional disponible va a tu domicilio hoy.</span>
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-extrabold text-emerald-600">Pedir ahora <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" /></span>
               </button>
+              <button type="button" onClick={() => pedir('anticipacion')} className="vk-presion vk-aparecer text-left bg-white text-slate-900 rounded-3xl p-4 sm:p-6 shadow-2xl shadow-blue-950/30 cursor-pointer group" style={{ animationDelay: '140ms' }}>
+                <span className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-vk text-white flex items-center justify-center shadow-lg shadow-sky-500/30"><CalendarDays size={24} /></span>
+                <span className="block text-lg sm:text-2xl font-black mt-4">Agendar</span>
+                <span className="block text-xs sm:text-sm text-slate-500 mt-0.5">Elige profesional, día y hora con anticipación.</span>
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-extrabold text-blue-700">Ver agenda <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" /></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10 sm:space-y-14 py-8 sm:py-12">
+          {/* Beneficios */}
+          <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 -mt-14 sm:-mt-20 relative">
+            {BENEFICIOS.map(({ Icono, titulo, color }) => (
+              <div key={titulo} className="bg-white ring-1 ring-slate-200/80 rounded-2xl p-3 sm:p-4 flex items-center gap-2.5 shadow-lg shadow-slate-900/5">
+                <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${color}`}><Icono size={19} /></span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">{titulo}</span>
+              </div>
             ))}
-          </div>
-        </div>
+          </section>
 
-        <div className="space-y-4 pt-2">
-          <div className="flex items-center gap-2 px-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-            <h4 className="text-xs sm:text-sm font-black uppercase tracking-widest text-slate-900">Modalidad de Reserva</h4>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            <div className="aspect-square sm:aspect-auto sm:min-h-[200px] bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-950 rounded-3xl p-4 sm:p-7 text-white relative overflow-hidden shadow-xl shadow-emerald-500/10 border border-emerald-400/30 flex flex-col justify-between">
-              <div className="absolute -right-8 -top-8 w-28 sm:w-36 h-28 sm:h-36 bg-emerald-400/20 rounded-full blur-2xl animate-pulse pointer-events-none" />
-              <div className="absolute -left-8 -bottom-8 w-28 sm:w-36 h-28 sm:h-36 bg-teal-400/15 rounded-full blur-2xl animate-ping pointer-events-none" style={{ animationDuration: '3s' }} />
-              <div className="absolute inset-0 bg-gradient-to-tr from-emerald-500/10 via-transparent to-teal-300/10 animate-pulse pointer-events-none" />
-              <div className="space-y-1.5 sm:space-y-2 relative z-10">
-                <div className="inline-flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-400/40 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[8px] sm:text-xs font-black text-emerald-300 uppercase tracking-wider">
-                  <span className="w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-emerald-400 animate-ping" />En VIVO · Ya
-                </div>
-                <h3 className="text-xs sm:text-lg font-black tracking-tight leading-snug">Barbero listo a tu ubicación</h3>
-                <p className="text-[9px] sm:text-xs text-emerald-100/80 font-medium leading-tight sm:leading-relaxed">Desplazamiento inmediato hoy.</p>
-              </div>
-              <div className="relative z-10 space-y-2 sm:space-y-3 pt-2 sm:pt-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex -space-x-2 overflow-hidden">
-                    {BARBEROS.map((b) => <img key={b.id} className="inline-block h-6 w-6 sm:h-8 sm:w-8 rounded-full ring-2 ring-slate-900 object-cover" src={b.img} alt={b.name} />)}
-                  </div>
-                  <span className="text-lg sm:text-2xl drop-shadow-md">🛵</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => irAProfesionalesActivos('inmediato')}
-                  className="w-full bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-black text-[10px] sm:text-xs py-2 sm:py-3 rounded-xl shadow-lg shadow-emerald-500/30 transition cursor-pointer active:scale-95"
-                >
-                  Pedir Ya ⚡
+          {/* Categorías */}
+          <section>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900">¿Qué te quieres hacer?</h2>
+            <p className="text-sm text-slate-500">Nuestros profesionales son expertos en todo esto.</p>
+            <div className="flex sm:grid sm:grid-cols-8 gap-2.5 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-4 pb-1">
+              {CATEGORIAS.map((c) => (
+                <button key={c.nombre} type="button" onClick={() => setCategoria(c.nombre === categoria ? '' : c.nombre)}
+                  className={`vk-presion shrink-0 w-[5.5rem] sm:w-auto rounded-2xl py-3.5 flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${categoria === c.nombre ? 'bg-vk text-white shadow-md shadow-sky-500/30' : 'bg-white ring-1 ring-slate-200/80 text-slate-700'}`}>
+                  <span className="text-2xl">{c.icono}</span>
+                  <span className="text-xs font-bold">{c.nombre}</span>
                 </button>
-              </div>
+              ))}
             </div>
-
-            <div className="aspect-square sm:aspect-auto sm:min-h-[200px] bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 rounded-3xl p-4 sm:p-7 text-white relative overflow-hidden shadow-xl shadow-blue-900/10 border border-blue-500/30 flex flex-col justify-between">
-              <div className="absolute -left-8 -bottom-8 w-28 sm:w-36 h-28 sm:h-36 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" />
-              <div className="space-y-1.5 sm:space-y-2 relative z-10">
-                <div className="inline-flex items-center gap-1 bg-blue-500/20 border border-blue-400/40 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[8px] sm:text-xs font-black text-blue-300 uppercase tracking-wider">🕒 Anticipación</div>
-                <h3 className="text-xs sm:text-lg font-black tracking-tight leading-snug">Agenda tu cita sin filas</h3>
-                <p className="text-[9px] sm:text-xs text-slate-300 font-medium leading-tight sm:leading-relaxed">Elige día, hora y barbero 24/7.</p>
-              </div>
-              <div className="relative z-10 space-y-2 sm:space-y-3 pt-2 sm:pt-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex -space-x-2 overflow-hidden">
-                    {BARBEROS.map((b) => <img key={b.id} className="inline-block h-6 w-6 sm:h-8 sm:w-8 rounded-full ring-2 ring-slate-900 object-cover" src={b.img} alt={b.name} />)}
-                  </div>
-                  <span className="text-lg sm:text-2xl drop-shadow-md">🗓️</span>
+            {categoria && (
+              <div className="vk-aparecer mt-3 bg-white ring-1 ring-sky-200 rounded-2xl p-3 flex items-center justify-between gap-3">
+                <p className="text-sm text-slate-700"><b>{categoria}</b>: ¿lo quieres hoy o con cita?</p>
+                <div className="flex gap-2 shrink-0">
+                  <button type="button" onClick={() => pedir('inmediato')} className="vk-presion bg-emerald-500 text-white text-xs font-extrabold px-3 py-2 rounded-full cursor-pointer">Ya</button>
+                  <button type="button" onClick={() => pedir('anticipacion')} className="vk-presion bg-vk text-white text-xs font-extrabold px-3 py-2 rounded-full cursor-pointer">Agendar</button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => irAProfesionalesActivos('anticipacion')}
-                  className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-[10px] sm:text-xs py-2 sm:py-3 rounded-xl shadow-lg shadow-blue-500/25 transition cursor-pointer active:scale-95"
-                >
-                  Agendar 📅
-                </button>
               </div>
-            </div>
-          </div>
-        </div>
+            )}
+          </section>
 
-        <div id="tienda" className="space-y-4 pt-2">
-          <div className="flex justify-between items-center px-1">
-            <h4 className="text-xs sm:text-sm font-black uppercase tracking-widest text-slate-900">🛍️ Tienda Express & Kits</h4>
-            <a href="/marketplace" className="text-[11px] sm:text-xs text-blue-600 font-bold cursor-pointer hover:underline">Ver catálogo completo</a>
-          </div>
-          <div className="bg-gradient-to-r from-blue-700 via-indigo-600 to-purple-700 rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-xl shadow-indigo-500/20 flex justify-between items-center border border-white/20">
-            <div className="space-y-3 z-10 max-w-sm sm:max-w-xl">
-              <span className="bg-white/20 backdrop-blur-md text-white text-[9px] sm:text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider">🚀 Envíos a Domicilio Express</span>
-              <h3 className="text-base sm:text-2xl font-black leading-tight tracking-tight">Ceras, lacas, shampoo, máquinas y mucho más</h3>
-              <p className="text-[11px] sm:text-sm text-white/90 font-medium leading-relaxed">Consigue todo lo que necesitas para tu cuidado personal o barbería en un solo lugar y recíbelo directo en tu casa.</p>
-              <a href="/marketplace" className="inline-block bg-white text-blue-950 hover:bg-blue-50 font-extrabold text-xs sm:text-sm px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl shadow-lg transition cursor-pointer active:scale-95">Ir a ver el Marketplace →</a>
+          {/* Profesionales reales */}
+          <section>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900">Profesionales VISARKA</h2>
+                <p className="text-sm text-slate-500">Toca uno para ver sus servicios y agendar con él.</p>
+              </div>
+              <button type="button" onClick={() => pedir('anticipacion')} className="text-xs font-bold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full flex items-center gap-0.5 cursor-pointer shrink-0">Ver todos <ChevronRight size={14} /></button>
             </div>
-            <div className="absolute -right-4 -bottom-4 sm:right-8 sm:bottom-0 w-36 h-36 sm:w-52 sm:h-52 flex items-center justify-center pointer-events-none z-0 opacity-80 sm:opacity-100">
-              <span className="text-7xl sm:text-9xl select-none drop-shadow-2xl animate-pulse">📦</span>
+            <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-4 pb-2 snap-x">
+              {destacados === null
+                ? [0, 1, 2, 3, 4].map((i) => <div key={i} className="vk-esqueleto shrink-0 w-36 h-48 rounded-3xl" />)
+                : destacados.length === 0
+                  ? <p className="text-sm text-slate-500 py-6">Pronto verás aquí a nuestros profesionales.</p>
+                  : destacados.map((p, i) => (
+                    <button key={p.id} type="button" onClick={() => navigate(`/reservar/${p.id}`)} style={{ animationDelay: `${i * 40}ms` }}
+                      className="vk-aparecer vk-presion snap-start shrink-0 w-36 sm:w-40 bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden text-left shadow-sm cursor-pointer">
+                      <span className="block h-32 bg-vk-intenso relative">
+                        {p.foto
+                          ? <img src={p.foto} alt={p.nombre} loading="lazy" className="w-full h-full object-cover" />
+                          : <span className="w-full h-full flex items-center justify-center text-3xl font-black text-white">{iniciales(p.nombre)}</span>}
+                      </span>
+                      <span className="block p-3">
+                        <span className="block text-sm font-extrabold text-slate-900 truncate">{p.nombre}</span>
+                        <span className="block text-[11px] text-slate-500 truncate">{p.especialidad || p.ciudad || 'Barbero'}</span>
+                      </span>
+                    </button>
+                  ))}
             </div>
-          </div>
+          </section>
+
+          {/* Cómo funciona */}
+          <section className="bg-white ring-1 ring-slate-200/80 rounded-[2rem] p-5 sm:p-8 shadow-sm">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900">Así de fácil funciona</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+              {PASOS.map(({ Icono, titulo, texto }, i) => (
+                <div key={titulo} className="flex sm:flex-col gap-3">
+                  <span className="relative w-12 h-12 rounded-2xl bg-vk-suave ring-1 ring-sky-200 text-blue-700 flex items-center justify-center shrink-0">
+                    <Icono size={20} />
+                    <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-vk text-white text-[10px] font-black flex items-center justify-center">{i + 1}</span>
+                  </span>
+                  <div>
+                    <p className="font-extrabold text-slate-900">{titulo}</p>
+                    <p className="text-sm text-slate-500">{texto}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3 mt-6">
+              <button type="button" onClick={() => pedir('inmediato')} className="vk-presion bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold py-3.5 rounded-2xl shadow-lg shadow-emerald-500/25 cursor-pointer flex items-center justify-center gap-2"><Zap size={17} /> Pedir un profesional ya</button>
+              <button type="button" onClick={() => pedir('anticipacion')} className="vk-presion bg-vk text-white font-extrabold py-3.5 rounded-2xl shadow-lg shadow-sky-500/25 cursor-pointer flex items-center justify-center gap-2"><CalendarDays size={17} /> Agendar con anticipación</button>
+            </div>
+          </section>
+
+          {/* Tu cuenta de cliente */}
+          <section className="grid lg:grid-cols-2 gap-4">
+            <div className="bg-white ring-1 ring-slate-200/80 rounded-[2rem] p-5 sm:p-7 shadow-sm">
+              <span className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center"><UserRound size={22} /></span>
+              <h2 className="text-xl font-black text-slate-900 mt-3">Tu cuenta de cliente</h2>
+              <p className="text-sm text-slate-500 mt-1">Guarda tu dirección una sola vez, mira tus servicios en curso, tu historial y califica a tus profesionales.</p>
+              <button type="button" onClick={() => navigate('/cliente')} className="vk-presion mt-4 bg-slate-900 text-white font-extrabold text-sm px-5 py-3 rounded-full cursor-pointer inline-flex items-center gap-1.5">
+                {sesion ? 'Ir a mi cuenta' : 'Crear cuenta o entrar'} <ChevronRight size={16} />
+              </button>
+            </div>
+
+            {/* Para profesionales */}
+            <div className="bg-slate-900 text-white rounded-[2rem] p-5 sm:p-7 relative overflow-hidden">
+              <div className="absolute -right-12 -bottom-12 w-48 h-48 rounded-full bg-vk opacity-30 blur-2xl" />
+              <p className="relative text-xs font-extrabold tracking-widest text-cyan-300 uppercase">Para barberos</p>
+              <h2 className="relative text-xl font-black mt-1">Haz crecer tu negocio con VISARKA</h2>
+              <div className="relative grid grid-cols-3 gap-2 mt-4">
+                {[[CalendarDays, 'Agenda'], [Wallet, 'Finanzas'], [Users, 'Clientes'], [Navigation, 'Domicilios'], [LineChart, 'Ranking'], [Star, 'Reseñas']].map(([I, t]) => (
+                  <span key={t} className="bg-white/10 ring-1 ring-white/10 rounded-2xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold"><I size={17} className="text-cyan-300" /> {t}</span>
+                ))}
+              </div>
+              <a href="/login" className="vk-presion relative mt-4 bg-vk text-white font-extrabold text-sm px-5 py-3 rounded-full inline-flex items-center gap-1.5">Entrar al portal profesional <ChevronRight size={16} /></a>
+            </div>
+          </section>
         </div>
       </main>
 
-      <footer className="w-full border-t border-slate-200/80 bg-gradient-to-b from-white/60 to-slate-100/90 py-8 px-4 sm:px-8 mt-10 text-center space-y-4">
-        <div className="max-w-7xl mx-auto space-y-4">
-          <div className="flex items-center justify-center gap-2.5 cursor-pointer group">
-            <img src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png" alt="VISARKA Logo" className="h-7 w-auto object-contain" />
-            <span className="text-base font-black tracking-widest text-slate-900">VISARKA</span>
-          </div>
-          <p className="text-xs text-slate-500 font-medium leading-relaxed max-w-md mx-auto">La plataforma líder en Bogotá para servicios de barbería profesional a domicilio y establecimientos aliados.</p>
-          <div className="flex justify-center gap-6 text-xs font-bold text-blue-600">
-            <a href="#terminos" className="hover:underline">Términos</a>
-            <a href="#privacidad" className="hover:underline">Privacidad</a>
-            <a href="/login" className="hover:underline">Portal Barberos</a>
-          </div>
-          <div className="text-[10px] sm:text-xs text-slate-400 font-bold pt-3 border-t border-slate-200/60 max-w-lg mx-auto">Visarka Barber Platform &copy; 2026 — Bogotá, Colombia</div>
+      <footer className="border-t border-slate-200/80 bg-white/60 py-8 px-4 text-center">
+        <div className="flex items-center justify-center gap-2.5">
+          <img src={LOGO} alt="" className="h-7 w-auto object-contain" />
+          <span className="text-base font-black tracking-widest text-slate-900">VISARKA</span>
         </div>
+        <p className="text-xs text-slate-500 mt-2 max-w-md mx-auto">Barbería profesional a domicilio en Bogotá, al instante o con cita.</p>
+        <div className="flex justify-center gap-5 text-xs font-bold text-blue-700 mt-3">
+          <a href="/cliente">Mi cuenta</a>
+          <a href="/login">Portal profesional</a>
+        </div>
+        <p className="text-[11px] text-slate-400 font-semibold mt-4">VISARKA © 2026 · Bogotá, Colombia</p>
       </footer>
     </div>
   );

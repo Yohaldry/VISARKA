@@ -457,8 +457,11 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
     hora: ''
   });
 
+  const [masInfoAbierta, setMasInfoAbierta] = useState(false);
   const [nuevoServicio, setNuevoServicio] = useState({
     cliente: '',
+    clienteTelefono: '',
+    clienteEmail: '',
     servicio: '',
     total: '',
     porcentajeBarberForm: '',
@@ -530,15 +533,6 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
     }
     if (a !== anioActual || m !== mesActual || d < 1) return false;
     return diaActual <= 15 ? d <= 15 : d >= 16;
-  };
-
-  const formatearNombreInicial = (nombreCompleto) => {
-    const limpio = String(nombreCompleto || 'Barbero').trim();
-    if (!limpio) return 'Barbero';
-    const partes = limpio.split(/\s+/);
-    const nombre = partes[0];
-    const inicialApellido = partes.length > 1 ? ` ${partes[1].charAt(0).toUpperCase()}.` : '';
-    return `${nombre}${inicialApellido}`;
   };
 
   const parsearPrecioCita = (cita) => {
@@ -805,8 +799,10 @@ useEffect(() => {
           const aliasMap = new Map();
           const nombrePorId = new Map();
 
+          const fotoPorId = new Map();
           profesionalesList.forEach((p) => {
-            nombrePorId.set(String(p.id), p.nombre);
+            nombrePorId.set(String(p.id), [p.nombre, p.apellido].filter(Boolean).join(' '));
+            if (p.foto) fotoPorId.set(String(p.id), p.foto);
             [p.id, p.uid, p.userId, p.barberId, p.barberoId, p.nombre, p.nombreCompleto]
               .filter(Boolean)
               .forEach((k) => aliasMap.set(normClave(k), String(p.id)));
@@ -844,7 +840,9 @@ useEffect(() => {
                 'Barbero';
               acumulador.set(clave, {
                 id: clave,
-                nombre: formatearNombreInicial(nombreReal),
+                // Nombre y apellido completos con foto (la lista muestra a todos por igual).
+                nombre: String(nombreReal).trim() || 'Barbero',
+                foto: (idProf && fotoPorId.get(String(idProf))) || '',
                 manual: 0,
                 domicilio: 0,
                 producido: 0,
@@ -1089,6 +1087,9 @@ useEffect(() => {
       barberId: user.uid, 
       barberEmail: user.email || '', 
       cliente: nuevoServicio.cliente.trim(),
+      // Con teléfono o correo, el cliente queda en la sección "Clientes" de este profesional.
+      clienteTelefono: String(nuevoServicio.clienteTelefono || '').replace(/\D/g, ''),
+      clienteEmail: String(nuevoServicio.clienteEmail || '').trim().toLowerCase(),
       servicio: nuevoServicio.servicio.trim() || 'Servicio General',
       total: totalVal,
       ganancias: gananciaVal,
@@ -1106,8 +1107,11 @@ useEffect(() => {
       setServicios([itemConId, ...servicios]);
       setModalAgregarOpen(false);
 
+      setMasInfoAbierta(false);
       setNuevoServicio({ 
         cliente: '', 
+        clienteTelefono: '',
+        clienteEmail: '',
         servicio: '', 
         total: '', 
         porcentajeBarberForm: barberData?.porcentaje || 35,
@@ -2529,8 +2533,14 @@ useEffect(() => {
                   style={{ animationDelay: `${idx * 60}ms` }}
                   title={`${idx + 1}.º ${b.nombre}`}
                 >
-                  <span className="text-lg leading-none" aria-hidden="true">{puesto.icono}</span>
-                  <span className="text-[10px] font-extrabold text-slate-900 truncate max-w-full leading-tight">{b.nombre}</span>
+                  <span className="relative">
+                    <span className={`w-10 h-10 rounded-full overflow-hidden flex items-center justify-center text-xs font-black text-white bg-vk ring-2 ${idx === 0 ? 'ring-amber-400' : 'ring-white'}`}>
+                      {b.foto ? <img src={b.foto} alt={b.nombre} loading="lazy" className="w-full h-full object-cover" /> : b.nombre.split(' ').slice(0, 2).map(t => t[0]).join('').toUpperCase()}
+                    </span>
+                    <span className="absolute -bottom-1 -right-1.5 text-sm leading-none" aria-hidden="true">{puesto.icono}</span>
+                  </span>
+                  <span className="text-[10px] font-extrabold text-slate-900 truncate max-w-full leading-tight mt-1">{b.nombre.split(' ')[0]}</span>
+                  <span className="text-[9px] font-semibold text-slate-500 truncate max-w-full leading-tight">{b.nombre.split(' ').slice(1).join(' ') || ' '}</span>
                   <span className="text-[9px] font-bold text-slate-400 leading-none">{idx + 1}.º</span>
                 </div>
               );
@@ -2897,6 +2907,40 @@ useEffect(() => {
                   placeholder="Ej. Carlos Pérez"
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
                 />
+                <button
+                  type="button"
+                  onClick={() => setMasInfoAbierta(v => !v)}
+                  aria-expanded={masInfoAbierta}
+                  className="vk-presion mt-2 inline-flex items-center gap-1.5 text-[11px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full cursor-pointer"
+                >
+                  <Plus size={12} className={`transition-transform duration-300 ${masInfoAbierta ? 'rotate-45' : ''}`} /> Más info
+                </button>
+                <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${masInfoAbierta ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+                  <div className="overflow-hidden">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        name="clienteTelefono"
+                        value={nuevoServicio.clienteTelefono}
+                        onChange={(e) => setNuevoServicio({ ...nuevoServicio, clienteTelefono: e.target.value })}
+                        placeholder="Teléfono del cliente"
+                        tabIndex={masInfoAbierta ? 0 : -1}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500"
+                      />
+                      <input
+                        type="email"
+                        name="clienteEmail"
+                        value={nuevoServicio.clienteEmail}
+                        onChange={(e) => setNuevoServicio({ ...nuevoServicio, clienteEmail: e.target.value })}
+                        placeholder="Correo del cliente"
+                        tabIndex={masInfoAbierta ? 0 : -1}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <p className="text-[10px] text-slate-500 mt-1">Con teléfono o correo, este cliente se guarda en tu sección Clientes.</p>
+                  </div>
+                </div>
               </div>
 
               <div>

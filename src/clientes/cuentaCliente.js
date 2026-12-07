@@ -1,0 +1,150 @@
+// Cuentas de clientes VISARKA: sesión, perfil (clientes/{uid}) e índice por teléfono.
+import { useEffect, useState } from 'react';
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { doc, getDoc, onSnapshot, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../components/firebase';
+
+export const LOGO_VISARKA = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
+
+// Datos que un profesional necesita para llegar al domicilio del cliente.
+export const CAMPOS_OBLIGATORIOS = [
+  { id: 'nombre', etiqueta: 'Nombre' },
+  { id: 'apellido', etiqueta: 'Apellido' },
+  { id: 'telefono', etiqueta: 'Teléfono' },
+  { id: 'direccion', etiqueta: 'Dirección' },
+  { id: 'zona', etiqueta: 'Barrio o localidad' },
+  { id: 'torreApto', etiqueta: 'Torre / apto / casa' },
+  { id: 'referencia', etiqueta: 'Punto de referencia' },
+  { id: 'parqueadero', etiqueta: '¿Hay parqueadero?' },
+];
+
+export const PERFIL_VACIO = {
+  nombre: '', apellido: '', telefono: '', email: '',
+  direccion: '', zona: '', torreApto: '', referencia: '', parqueadero: '',
+};
+
+export const normalizarTelefono = (t = '') => {
+  const digitos = String(t).replace(/\D/g, '');
+  // Colombia: quita el indicativo 57 si viene delante de un celular de 10 dígitos.
+  return digitos.length === 12 && digitos.startsWith('57') ? digitos.slice(2) : digitos;
+};
+
+export const camposFaltantes = (perfil) =>
+  CAMPOS_OBLIGATORIOS.filter(({ id }) => {
+    const v = perfil?.[id];
+    if (id === 'telefono') return normalizarTelefono(v).length < 7;
+    return !String(v ?? '').trim();
+  });
+
+export const perfilCompleto = (perfil) => !!perfil && camposFaltantes(perfil).length === 0;
+
+export const porcentajePerfil = (perfil) =>
+  Math.round(((CAMPOS_OBLIGATORIOS.length - camposFaltantes(perfil).length) / CAMPOS_OBLIGATORIOS.length) * 100);
+
+export const nombreCompleto = (p) => [p?.nombre, p?.apellido].filter(Boolean).join(' ').trim();
+
+// Datos del cliente que se copian en cada cita o solicitud.
+export const datosClienteParaCita = (uid, p) => ({
+  clienteId: uid,
+  clienteNombre: nombreCompleto(p),
+  nombreCliente: nombreCompleto(p),
+  clienteTelefono: normalizarTelefono(p.telefono),
+  telefono: normalizarTelefono(p.telefono),
+  clienteEmail: p.email || '',
+  email: p.email || '',
+  direccion: p.direccion || '',
+  zona: p.zona || '',
+  torreApto: p.torreApto || '',
+  referencia: p.referencia || '',
+  parqueadero: p.parqueadero || '',
+  parqueaderoMoto: p.parqueadero === 'si',
+});
+
+const enmascarar = (texto = '', visibles = 3) => {
+  const t = String(texto).trim();
+  if (t.length <= visibles) return t;
+  return t.slice(0, visibles) + '•'.repeat(Math.min(8, t.length - visibles));
+};
+
+// Índice público (solo lectura por documento) para reconocer a un cliente por su teléfono.
+// Guarda únicamente datos parciales; los completos se leen después de iniciar sesión.
+const guardarIndiceTelefono = async (uid, perfil) => {
+  const tel = normalizarTelefono(perfil.telefono);
+  if (tel.length < 7) return;
+  await setDoc(doc(db, 'telefonosClientes', tel), {
+    uid,
+    acceso: perfil.email || '',
+    nombre: perfil.nombre || '',
+    inicialApellido: (perfil.apellido || '').trim().charAt(0),
+    direccionParcial: enmascarar(perfil.direccion, 6),
+    actualizadoEn: serverTimestamp(),
+  });
+};
+
+export const buscarClientePorTelefono = async (telefono) => {
+  const tel = normalizarTelefono(telefono);
+  if (tel.length < 7) return null;
+  const snap = await getDoc(doc(db, 'telefonosClientes', tel));
+  return snap.exists() ? { telefono: tel, ...snap.data() } : null;
+};
+
+export const guardarPerfilCliente = async (uid, perfil) => {
+  const limpio = Object.fromEntries(
+    Object.keys(PERFIL_VACIO).map((k) => [k, String(perfil[k] ?? '').trim()])
+  );
+  limpio.telefono = normalizarTelefono(limpio.telefono);
+  const anterior = await getDoc(doc(db, 'clientes', uid)).then((d) => normalizarTelefono(d.data()?.telefono)).catch(() => '');
+  if (anterior && anterior !== limpio.telefono) {
+    try { await deleteDoc(doc(db, 'telefonosClientes', anterior)); } catch { /* el índice anterior no era suyo */ }
+  }
+  await setDoc(doc(db, 'clientes', uid), { ...limpio, tipo: 'cliente', actualizadoEn: serverTimestamp() }, { merge: true });
+  try { await guardarIndiceTelefono(uid, limpio); } catch (e) { console.warn('Índice de teléfono no guardado', e); }
+  return limpio;
+};
+
+export const registrarCliente = async ({ password, ...perfil }) => {
+  const cred = await createUserWithEmailAndPassword(auth, perfil.email.trim(), password);
+  await setDoc(doc(db, 'clientes', cred.user.uid), { creadoEn: serverTimestamp() }, { merge: true });
+  return guardarPerfilCliente(cred.user.uid, perfil);
+};
+
+export const iniciarSesionCliente = (email, password) =>
+  signInWithEmailAndPassword(auth, email.trim(), password);
+
+export const cerrarSesionCliente = () => signOut(auth);
+
+export const mensajeErrorAuth = (err) => {
+  const c = err?.code || '';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Correo o contraseña incorrectos.';
+  if (c.includes('email-already-in-use')) return 'Ese correo ya tiene una cuenta. Inicia sesión.';
+  if (c.includes('weak-password')) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (c.includes('invalid-email')) return 'El correo no es válido.';
+  if (c.includes('too-many-requests')) return 'Demasiados intentos. Espera un momento.';
+  if (c.includes('network')) return 'Sin conexión. Revisa tu internet.';
+  return 'No se pudo completar. Intenta de nuevo.';
+};
+
+// Sesión del cliente: usuario de Auth + su documento clientes/{uid} en tiempo real.
+export function useClienteSesion() {
+  const [estado, setEstado] = useState({ usuario: auth.currentUser, perfil: null, cargando: true });
+
+  useEffect(() => {
+    let cerrarPerfil = () => {};
+    const cerrarAuth = onAuthStateChanged(auth, (usuario) => {
+      cerrarPerfil();
+      if (!usuario) {
+        setEstado({ usuario: null, perfil: null, cargando: false });
+        return;
+      }
+      setEstado((e) => ({ ...e, usuario, cargando: true }));
+      cerrarPerfil = onSnapshot(
+        doc(db, 'clientes', usuario.uid),
+        (snap) => setEstado({ usuario, perfil: snap.exists() ? { ...PERFIL_VACIO, ...snap.data() } : null, cargando: false }),
+        () => setEstado({ usuario, perfil: null, cargando: false })
+      );
+    });
+    return () => { cerrarAuth(); cerrarPerfil(); };
+  }, []);
+
+  return estado;
+}

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { Routes, Route, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import HomePrincipal from './pages/profesionales/HomePrincipal.jsx';
 import CargandoVista from './components/CargandoVista.jsx';
 
@@ -14,6 +14,7 @@ const BarberBookingView = lazy(() => import('./pages/profesionales/BarberBooking
 const ProfesionalesActivos = lazy(() => import('./pages/profesionales/vistaclientes/ProfesionalesActivos.jsx'));
 const AdminGuard = lazy(() => import('./pages/admin/AdminGuard.jsx'));
 const Catalogo = lazy(() => import('./components/Catalogo'));
+const PanelCliente = lazy(() => import('./pages/clientes/PanelCliente.jsx'));
 
 // Precarga en segundo plano (cuando el navegador está libre) el código de las vistas a
 // las que suele ir el usuario desde el inicio, para que el siguiente clic sea inmediato.
@@ -21,6 +22,7 @@ const precargarVistasFrecuentes = () => {
   import('./components/firebase');
   import('./pages/profesionales/vistaclientes/ProfesionalesActivos.jsx');
   import('./pages/profesionales/LoginProfesionales.jsx');
+  import('./pages/clientes/PanelCliente.jsx');
 };
 
 export default function App() {
@@ -75,8 +77,10 @@ export default function App() {
 
             {/* Otras rutas */}
             <Route path="/catalog" element={<Catalogo />} />
-            <Route path="/bookings" element={<div className="text-center py-20">Sección de Reservas</div>} />
-            <Route path="/profile" element={<div className="text-center py-20">Sección de Perfil / Cliente</div>} />
+            {/* Panel del cliente: perfil, solicitudes en curso, pendientes e historial */}
+            <Route path="/cliente" element={<PanelCliente />} />
+            <Route path="/bookings" element={<Navigate to="/cliente?seccion=servicios" replace />} />
+            <Route path="/profile" element={<Navigate to="/cliente?seccion=perfil" replace />} />
             <Route path="/register" element={<div className="text-center py-20">Sección de Registro</div>} />
             <Route path="/profesionalesactivos" element={<ProfesionalesActivos />} />
           </Routes>

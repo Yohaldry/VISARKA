@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
 import { Bot, Scissors, Radar, ArrowRight, ArrowLeft, CheckCircle2, Loader2, RotateCcw, XCircle } from 'lucide-react';
 import { db } from '../../../components/firebase';
+import { datosClienteParaCita, nombreCompleto } from '../../../clientes/cuentaCliente';
 
 const VISARKA_LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 const SERVICIOS_DISPONIBLES = ['Corte Clásico', 'Fade / Degradado', 'Perfilado de Barba', 'Barba + Toalla Caliente', 'Corte + Barba', 'Diseño de Cejas', 'Color / Pigmentación', 'Freestyle / Diseño'];
@@ -36,14 +37,16 @@ const esProfesionalRealmenteActivo = (data = {}) => {
   return true;
 };
 
-export default function AgendarInmediato() {
-  const [paso, setPaso] = useState(1);
+export default function AgendarInmediato({ cliente }) {
+  // Con cliente identificado se salta a elegir el servicio: sus datos ya están completos.
+  const pasoInicial = cliente ? 4 : 1;
+  const [paso, setPaso] = useState(pasoInicial);
   const [direccionAnim, setDireccionAnim] = useState('adelante');
   const [animKey, setAnimKey] = useState(0);
-  const [nombreApellido, setNombreApellido] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [direccion, setDireccion] = useState('');
-  const [zonaCliente, setZonaCliente] = useState('');
+  const [nombreApellido, setNombreApellido] = useState(cliente ? nombreCompleto(cliente.perfil) : '');
+  const [telefono, setTelefono] = useState(cliente?.perfil.telefono || '');
+  const [direccion, setDireccion] = useState(cliente?.perfil.direccion || '');
+  const [zonaCliente, setZonaCliente] = useState(cliente?.perfil.zona || '');
   const [serviciosSeleccionados, setServiciosSeleccionados] = useState(['Corte + Barba']);
   const [descripcionNecesidad, setDescripcionNecesidad] = useState('');
   const [profesionalesActivos, setProfesionalesActivos] = useState([]);
@@ -196,6 +199,7 @@ export default function AgendarInmediato() {
         await deleteDoc(doc(db, 'serviciosenlinea', solicitudId));
       }
       const ref = await addDoc(collection(db, 'serviciosenlinea'), {
+        ...(cliente ? datosClienteParaCita(cliente.uid, cliente.perfil) : {}),
         clienteNombre: nombreApellido.trim(),
         clienteTelefono: telefono.trim(),
         direccion: direccion.trim(),
@@ -230,7 +234,7 @@ export default function AgendarInmediato() {
     setCancelando(true); setErrorMsg('');
     try {
       if (solicitudId) await updateDoc(doc(db, 'serviciosenlinea', solicitudId), { estado: 'cancelada', motivoCancelacion: motivoFinal, canceladoEn: serverTimestamp() });
-      setCancelModalOpen(false); setOtroMotivo(''); setMotivoSel(MOTIVOS_CANCELACION[0]); setSolicitudId(null); setProfesionalAsignadoId(null); setProfesionalAsignadoNombre(''); setSolicitudAceptada(false); irAPaso(1, 'atras');
+      setCancelModalOpen(false); setOtroMotivo(''); setMotivoSel(MOTIVOS_CANCELACION[0]); setSolicitudId(null); setProfesionalAsignadoId(null); setProfesionalAsignadoNombre(''); setSolicitudAceptada(false); irAPaso(pasoInicial, 'atras');
     } catch (err) { console.error(err); setErrorMsg('No se pudo cancelar.'); } finally { setCancelando(false); }
   };
 
@@ -299,13 +303,23 @@ export default function AgendarInmediato() {
 
           {paso === 4 && (
             <form onSubmit={handleActivarRadar} className="space-y-4">
+              {cliente && (
+                <div className="flex items-center gap-3 bg-sky-50 ring-1 ring-sky-200 rounded-2xl p-3">
+                  <span className="w-9 h-9 rounded-full bg-white text-blue-600 flex items-center justify-center shrink-0 text-base">📍</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-extrabold text-slate-900 truncate">{cliente.perfil.direccion} · {cliente.perfil.torreApto}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{cliente.perfil.zona} · {cliente.perfil.referencia} · {cliente.perfil.parqueadero === 'si' ? 'Con parqueadero' : 'Sin parqueadero'}</p>
+                  </div>
+                  <a href="/cliente?seccion=perfil" className="text-xs font-bold text-blue-700 shrink-0">Cambiar</a>
+                </div>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 {SERVICIOS_DISPONIBLES.map((srv) => <button key={srv} type="button" onClick={() => toggleServicio(srv)} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${serviciosSeleccionados.includes(srv) ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white border-blue-600 shadow-xs' : 'bg-sky-50/80 text-slate-700 border-sky-200 hover:bg-sky-100'}`}>{srv}</button>)}
               </div>
               <textarea rows="3" value={descripcionNecesidad} onChange={(e) => setDescripcionNecesidad(e.target.value)} placeholder="Describe qué necesitas hacerte..." className="w-full bg-sky-50/70 border border-sky-200 focus:border-blue-600 focus:bg-white rounded-2xl px-4 py-3 text-[16px] text-slate-900 outline-none transition resize-none" />
               {errorMsg && <p className="text-xs text-rose-600 font-medium">{errorMsg}</p>}
               <div className="flex gap-2">
-                <button type="button" onClick={() => irAPaso(3, 'atras')} className="px-4 py-3 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-bold text-xs flex items-center gap-1 transition cursor-pointer"><ArrowLeft className="w-4 h-4" /> Atrás</button>
+                {!cliente && <button type="button" onClick={() => irAPaso(3, 'atras')} className="px-4 py-3 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-bold text-xs flex items-center gap-1 transition cursor-pointer"><ArrowLeft className="w-4 h-4" /> Atrás</button>}
                 <button type="submit" disabled={enviando} className="flex-1 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-60 text-white font-black text-sm py-3 rounded-2xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition cursor-pointer active:scale-[0.98]">
                   {enviando ? <><Loader2 className="w-4 h-4 animate-spin" /> Activando...</> : <><Radar className="w-4 h-4" /> Buscar en Radar</>}
                 </button>
@@ -385,7 +399,7 @@ export default function AgendarInmediato() {
 
               <div className="flex gap-2">
                 <button type="button" onClick={() => { setErrorMsg(''); setCancelModalOpen(true); }} className="flex-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs py-2.5 rounded-2xl flex items-center justify-center gap-1.5 transition cursor-pointer"><XCircle className="w-3.5 h-3.5" /> Cancelar</button>
-                <button type="button" onClick={() => { setDescripcionNecesidad(''); setSolicitudId(null); setProfesionalAsignadoId(null); setProfesionalAsignadoNombre(''); setSolicitudAceptada(false); irAPaso(1, 'atras'); }} className="flex-1 bg-sky-100 hover:bg-sky-200 text-blue-900 font-bold text-xs py-2.5 rounded-2xl flex items-center justify-center gap-1.5 transition cursor-pointer"><RotateCcw className="w-3.5 h-3.5" /> Nueva solicitud</button>
+                <button type="button" onClick={() => { setDescripcionNecesidad(''); setSolicitudId(null); setProfesionalAsignadoId(null); setProfesionalAsignadoNombre(''); setSolicitudAceptada(false); irAPaso(pasoInicial, 'atras'); }} className="flex-1 bg-sky-100 hover:bg-sky-200 text-blue-900 font-bold text-xs py-2.5 rounded-2xl flex items-center justify-center gap-1.5 transition cursor-pointer"><RotateCcw className="w-3.5 h-3.5" /> Nueva solicitud</button>
               </div>
             </div>
           )}

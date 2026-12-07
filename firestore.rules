@@ -90,6 +90,33 @@ service cloud.firestore {
       allow read, write: if conSesion();
     }
 
+    // Clientes: cada cliente lee y edita solo su propio perfil. Los profesionales con
+    // sesión pueden leerlo para llegar al domicilio.
+    match /clientes/{uid} {
+      allow read: if conSesion();
+      allow create, update: if conSesion() && request.auth.uid == uid;
+      allow delete: if false;
+    }
+
+    // Índice por celular para reconocer a un cliente al reservar. Solo se puede pedir un
+    // número concreto (no listar) y guarda datos parciales; lo escribe su dueño.
+    match /telefonosClientes/{tel} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if conSesion() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+
+    // Calificaciones de clientes a profesionales: públicas para mostrarlas en el perfil;
+    // solo el cliente que recibió el servicio las crea, una por servicio.
+    match /calificaciones/{id} {
+      allow read: if true;
+      allow create: if conSesion() && request.resource.data.clienteId == request.auth.uid
+        && request.resource.data.estrellas is int
+        && request.resource.data.estrellas >= 1 && request.resource.data.estrellas <= 5;
+      allow update, delete: if false;
+    }
+
     // Cualquier otra colección: solo administradores.
     match /{document=**} {
       allow read, write: if esAdmin();

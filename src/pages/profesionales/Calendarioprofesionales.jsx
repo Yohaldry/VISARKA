@@ -344,7 +344,10 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       await addDoc(collection(db, 'citas'), {
         barberoId,
         nombreCliente: sol.clienteNombre || 'Cliente',
+        clienteNombre: sol.clienteNombre || 'Cliente',
+        clienteId: sol.clienteId || null,
         telefono: sol.clienteTelefono || '',
+        clienteTelefono: sol.clienteTelefono || '',
         email: sol.email || '',
         direccion: sol.direccion || '',
         zona: sol.zona || '',

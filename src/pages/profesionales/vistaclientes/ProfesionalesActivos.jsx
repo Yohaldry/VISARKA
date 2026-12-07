@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import AgendarInmediato from './AgendarInmediato';
 import CitasAnticipacion from './CitasAnticipacion';
+import RequiereClienteCompleto from '../../../clientes/RequiereClienteCompleto';
 
 const obtenerModoInicial = () => {
   try {
@@ -24,9 +25,10 @@ export default function ProfesionalesActivos() {
     return () => window.removeEventListener('popstate', syncModo);
   }, []);
 
-  if (modo === 'anticipacion') {
-    return <CitasAnticipacion />;
-  }
-
-  return <AgendarInmediato />;
+  // Solo clientes con sesión y con la dirección completa pueden pedir.
+  return (
+    <RequiereClienteCompleto titulo={modo === 'anticipacion' ? 'Agenda tu cita' : 'Pide tu profesional ya'}>
+      {(cliente) => (modo === 'anticipacion' ? <CitasAnticipacion cliente={cliente} /> : <AgendarInmediato cliente={cliente} />)}
+    </RequiereClienteCompleto>
+  );
 }
