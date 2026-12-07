@@ -127,13 +127,17 @@ export default function CitasAnticipacion() {
       revisarListos();
     });
 
-    const unsubSlots = onSnapshot(collection(db, 'calendarioprofesionales'), (snap) => {
+    // Solo interesan fechas desde hoy ('YYYY-MM-DD'): el cálculo de disponibilidad
+    // descarta las anteriores, así que se filtran en el servidor.
+    const desdeHoy = hoyLocalStr();
+
+    const unsubSlots = onSnapshot(query(collection(db, 'calendarioprofesionales'), where('fecha', '>=', desdeHoy)), (snap) => {
       setTodosLosSlots(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       slotsListos = true;
       revisarListos();
     });
 
-    const unsubCitas = onSnapshot(collection(db, 'citas'), (snap) => {
+    const unsubCitas = onSnapshot(query(collection(db, 'citas'), where('fecha', '>=', desdeHoy)), (snap) => {
       setTodasLasCitas(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       citasListas = true;
       revisarListos();
@@ -146,6 +150,19 @@ export default function CitasAnticipacion() {
     };
   }, []);
 
+  // Índices de citas activas (no canceladas) para consultar ocupación en O(1).
+  const { ocupadasPorFechaHora, ocupadasPorProfFechaHora } = useMemo(() => {
+    const porFechaHora = new Set();
+    const porProfFechaHora = new Set();
+    todasLasCitas.forEach((c) => {
+      if (String(c.estado || '').toLowerCase() === 'cancelada') return;
+      const clave = `${c.fecha}|${String(c.hora || '').toLowerCase()}`;
+      porFechaHora.add(clave);
+      porProfFechaHora.add(`${String(c.barberoId || c.profesionalId || '')}|${clave}`);
+    });
+    return { ocupadasPorFechaHora: porFechaHora, ocupadasPorProfFechaHora: porProfFechaHora };
+  }, [todasLasCitas]);
+
   const opcionesMeses = useMemo(() => {
     const hoy = hoyLocalStr();
     const mesesSet = new Set();
@@ -156,12 +173,7 @@ export default function CitasAnticipacion() {
 
     todosLosSlots.forEach((sl) => {
       if (!sl.fecha || sl.fecha < hoy || sl.ocupado) return;
-      const ocupada = todasLasCitas.some(
-        (c) =>
-          c.fecha === sl.fecha &&
-          String(c.hora || '').toLowerCase() === String(sl.hora || '').toLowerCase() &&
-          String(c.estado || '').toLowerCase() !== 'cancelada'
-      );
+      const ocupada = ocupadasPorFechaHora.has(`${sl.fecha}|${String(sl.hora || '').toLowerCase()}`);
       if (!ocupada) {
         mesesSet.add(sl.fecha.slice(0, 7));
       }
@@ -175,7 +187,7 @@ export default function CitasAnticipacion() {
         const label = fechaObj.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
         return { key, label: label.charAt(0).toUpperCase() + label.slice(1) };
       });
-  }, [todosLosSlots, todasLasCitas]);
+  }, [todosLosSlots, ocupadasPorFechaHora]);
 
   useEffect(() => {
     if (opcionesMeses.length && !opcionesMeses.some((o) => o.key === mesSeleccionadoKey)) {
@@ -203,13 +215,7 @@ export default function CitasAnticipacion() {
         if (slotPid !== pid) return false;
         if (mesSeleccionadoKey && !sl.fecha.startsWith(mesSeleccionadoKey)) return false;
 
-        const ocupada = todasLasCitas.some(
-          (c) =>
-            c.fecha === sl.fecha &&
-            String(c.hora || '').toLowerCase() === String(sl.hora || '').toLowerCase() &&
-            String(c.estado || '').toLowerCase() !== 'cancelada' &&
-            String(c.barberoId || c.profesionalId || '') === pid
-        );
+        const ocupada = ocupadasPorProfFechaHora.has(`${pid}|${sl.fecha}|${String(sl.hora || '').toLowerCase()}`);
         return !ocupada;
       });
     });
@@ -217,7 +223,7 @@ export default function CitasAnticipacion() {
     if (!zonaFiltro) return conHoras;
     const enZona = conHoras.filter((p) => coincideConZona(p, zonaFiltro));
     return enZona.length ? enZona : conHoras;
-  }, [profesionales, todosLosServicios, todosLosSlots, todasLasCitas, mesSeleccionadoKey, zonaFiltro]);
+  }, [profesionales, todosLosServicios, todosLosSlots, ocupadasPorProfFechaHora, mesSeleccionadoKey, zonaFiltro]);
 
   const abrirModalProfesional = async (prof) => {
     const pid = prof.barberoId || prof.id;

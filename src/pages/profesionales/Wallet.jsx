@@ -635,78 +635,63 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
   const porcentajeEditNum = parseFloat(formEdicion.porcentajeBarberForm) || 0;
   const gananciaEditCalculadaEnVivo = (valorEditTotalNum * porcentajeEditNum) / 100;
 
-  const cargarDatosIniciales = useCallback(async (uid) => {
-    try {
-      setLoading(true);
-      setLoadingCitas(true);
-      setProgresoCarga(25);
+  // Datos base de 'wallet' y 'citas'. Los alimentan los listeners en tiempo real que
+  // también usa el ranking, así cada colección se descarga una sola vez (antes se
+  // descargaba completa 3 veces al entrar y 2 más por cada mes anterior visitado).
+  const walletDocsRef = useRef(null);
+  const citasDocsRef = useRef(null);
+  const uidDatosRef = useRef(null);
 
-      const [snapWallet, snapCitas] = await Promise.all([
-        getDocs(collection(db, 'wallet')),
-        getDocs(collection(db, 'citas'))
-      ]);
+  const calcularDatosMes = (uid, anioQ, mesQ) => {
+    const walletMes = walletDocsRef.current
+      .filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && perteneceAMes(item, anioQ, mesQ));
+    const citasRawMes = citasDocsRef.current
+      .filter(item => esBarberoActual(item, uid) && perteneceAMes(item, anioQ, mesQ));
+    const citasFinalMes = citasRawMes.filter(item => esEstadoDomicilioFinalizado(item.estado));
+    return { walletMes, citasRawMes, citasFinalMes };
+  };
 
-      setProgresoCarga(75);
+  const datosQuincenasDeMes = (uid, anioQ, mesQ) => {
+    const { walletMes, citasRawMes, citasFinalMes } = calcularDatosMes(uid, anioQ, mesQ);
+    return {
+      ingresos: [...walletMes, ...construirIngresosDesdeCitas(citasRawMes)],
+      citas: citasFinalMes
+    };
+  };
 
-      const walletMesActual = snapWallet.docs
-        .map(d => ({ id: d.id, ...d.data() }))
-        .filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && perteneceAMes(item, anioActual, mesActual));
+  // Recalcula el mes actual y los meses anteriores ya visibles con los datos más recientes.
+  const aplicarDatosBase = () => {
+    if (!walletDocsRef.current || !citasDocsRef.current) return;
+    const uid = uidDatosRef.current;
 
-      const citasRawMesActual = snapCitas.docs
-        .map(d => ({ id: d.id, ...d.data() }))
-        .filter(item => esBarberoActual(item, uid) && perteneceAMes(item, anioActual, mesActual));
+    const actual = calcularDatosMes(uid, anioActual, mesActual);
+    setServicios(actual.walletMes);
+    setCitasEstablecimiento(actual.citasRawMes);
+    setCitasFinalizadas(actual.citasFinalMes);
 
-      const citasFinalMesActual = citasRawMesActual.filter(item => esEstadoDomicilioFinalizado(item.estado));
-
-      setServicios(walletMesActual);
-      setCitasEstablecimiento(citasRawMesActual);
-      setCitasFinalizadas(citasFinalMesActual);
-      setProgresoCarga(100);
-    } catch (error) {
-      console.error("Error al cargar datos iniciales:", error);
-      setProgresoCarga(100);
-    } finally {
-      setLoading(false);
-      setLoadingCitas(false);
+    if (mesesCargadosRef.current.size > 0) {
+      const cacheNuevo = {};
+      mesesCargadosRef.current.forEach((clave) => {
+        const [anioQ, mesQ] = clave.split('-').map(Number);
+        cacheNuevo[clave] = datosQuincenasDeMes(uid, anioQ, mesQ);
+      });
+      setCacheMesesQuincenas(prev => ({ ...prev, ...cacheNuevo }));
     }
-  }, [anioActual, mesActual]);
 
-  const cargarQuincenasMesAnterior = useCallback(async (anioQ, mesQ) => {
-    const uid = auth.currentUser?.uid;
+    setProgresoCarga(100);
+    setLoading(false);
+    setLoadingCitas(false);
+  };
+
+  const cargarQuincenasMesAnterior = useCallback((anioQ, mesQ) => {
     const clave = `${anioQ}-${mesQ}`;
     if (mesesCargadosRef.current.has(clave)) return;
     mesesCargadosRef.current.add(clave);
-
-    try {
-      const [snapWallet, snapCitas] = await Promise.all([
-        getDocs(collection(db, 'wallet')),
-        getDocs(collection(db, 'citas'))
-      ]);
-
-      const walletMes = snapWallet.docs
-        .map(d => ({ id: d.id, ...d.data() }))
-        .filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && perteneceAMes(item, anioQ, mesQ));
-
-      const citasRawMes = snapCitas.docs
-        .map(d => ({ id: d.id, ...d.data() }))
-        .filter(item => esBarberoActual(item, uid) && perteneceAMes(item, anioQ, mesQ));
-
-      const citasFinalMes = citasRawMes.filter(item => esEstadoDomicilioFinalizado(item.estado));
-
-      const ingresosMes = [...walletMes, ...construirIngresosDesdeCitas(citasRawMes)];
-
-      setCacheMesesQuincenas(prev => ({
-        ...prev,
-        [clave]: {
-          ingresos: ingresosMes,
-          citas: citasFinalMes
-        }
-      }));
-    } catch (error) {
-      console.error("Error al cargar quincenas del mes anterior:", error);
-      mesesCargadosRef.current.delete(clave);
-    }
-  }, [anioActual, mesActual]);
+    // Si los datos base aún no llegan, aplicarDatosBase calculará este mes al recibirlos.
+    if (!walletDocsRef.current || !citasDocsRef.current) return;
+    const datosMes = datosQuincenasDeMes(uidDatosRef.current, anioQ, mesQ);
+    setCacheMesesQuincenas(prev => ({ ...prev, [clave]: datosMes }));
+  }, []);
 
 useEffect(() => {
     let unsubscribeServicios = null;
@@ -726,8 +711,10 @@ useEffect(() => {
 
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
       if (user) {
-        setProgresoCarga(15);
-        cargarDatosIniciales(user.uid);
+        uidDatosRef.current = user.uid;
+        setLoading(true);
+        setLoadingCitas(true);
+        setProgresoCarga(25);
 
         let profesionalesList = [];
         let walletDocsCache = [];
@@ -845,12 +832,24 @@ useEffect(() => {
 
         unsubscribeRankingWallet = onSnapshot(collection(db, 'wallet'), (snap) => {
           walletDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          walletDocsRef.current = walletDocsCache;
           recalcularTop4();
+          aplicarDatosBase();
+        }, (err) => {
+          console.error('Error al escuchar wallet:', err);
+          if (!walletDocsRef.current) walletDocsRef.current = [];
+          aplicarDatosBase();
         });
 
         unsubscribeRankingCitas = onSnapshot(collection(db, 'citas'), (snap) => {
           citasDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          citasDocsRef.current = citasDocsCache;
           recalcularTop4();
+          aplicarDatosBase();
+        }, (err) => {
+          console.error('Error al escuchar citas:', err);
+          if (!citasDocsRef.current) citasDocsRef.current = [];
+          aplicarDatosBase();
         });
 
         const qServicios = query(
@@ -936,6 +935,9 @@ useEffect(() => {
         if (unsubscribeComisiones) unsubscribeComisiones();
         if (unsubscribeRankingWallet) unsubscribeRankingWallet();
         if (unsubscribeRankingCitas) unsubscribeRankingCitas();
+        walletDocsRef.current = null;
+        citasDocsRef.current = null;
+        uidDatosRef.current = null;
         setRankingBarberos([]);
         setProgresoCarga(100);
         setLoading(false);
@@ -953,7 +955,7 @@ useEffect(() => {
       if (unsubscribeRankingWallet) unsubscribeRankingWallet();
       if (unsubscribeRankingCitas) unsubscribeRankingCitas();
     };
-  }, [cargarDatosIniciales]);
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => {
