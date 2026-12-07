@@ -31,7 +31,7 @@ export default function PanelProfesionales() {
   const [authUser, setAuthUser] = useState(auth.currentUser || null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
-  const [activeTab, setActiveTab] = useState('agenda');
+  const [activeTab, setActiveTab] = useState('facturacion');
   // Solicitudes a domicilio pendientes (las reporta la agenda) para el contador de la barra inferior.
   const [pendientesDomicilio, setPendientesDomicilio] = useState(0);
   const irAAgenda = useCallback(() => setActiveTab('agenda'), []);
