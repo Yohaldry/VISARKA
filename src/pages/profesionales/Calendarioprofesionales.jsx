@@ -72,7 +72,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   const [loading, setLoading] = useState(false);
   const [cargandoDatos, setCargandoDatos] = useState(true);
   const [disp, setDisp] = useState([]);
-  const [citas, setCitas] = useState([]);
+  const [citasBase, setCitas] = useState([]);
+  const [direccionesClientes, setDireccionesClientes] = useState({});
   const [toDelete, setToDelete] = useState([]);
   const [currDate, setCurrDate] = useState(new Date());
   const [gestionModalOpen, setGestionModalOpen] = useState(false);
@@ -148,6 +149,33 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     }, (e) => { console.error(e); marcarListo(); });
     return () => { unsubDisp(); unsubCitas(); };
   }, [barberoId]);
+
+  // Reservas hechas sin sesión con "mi dirección registrada": la dirección se lee del perfil del cliente.
+  const idsConDireccionRegistrada = [...new Set(citasBase.filter((c) => c.direccionRegistrada && c.clienteId).map((c) => c.clienteId))].sort().join('|');
+  useEffect(() => {
+    if (!idsConDireccionRegistrada) return undefined;
+    let vivo = true;
+    Promise.all(idsConDireccionRegistrada.split('|').map((id) =>
+      getDoc(doc(db, 'clientes', id)).then((d) => [id, d.exists() ? d.data() : null]).catch(() => [id, null])
+    )).then((pares) => { if (vivo) setDireccionesClientes(Object.fromEntries(pares)); });
+    return () => { vivo = false; };
+  }, [idsConDireccionRegistrada]);
+
+  const citas = useMemo(() => citasBase.map((c) => {
+    const p = c.direccionRegistrada && direccionesClientes[c.clienteId];
+    if (!p) return c;
+    return {
+      ...c,
+      direccion: c.direccion || p.direccion || '',
+      zona: c.zona || p.zona || '',
+      torreApto: c.torreApto || p.torreApto || '',
+      referencia: c.referencia || p.referencia || '',
+      parqueadero: c.parqueadero || p.parqueadero || '',
+      parqueaderoMoto: c.parqueaderoMoto ?? p.parqueadero === 'si',
+      clienteNombre: [p.nombre, p.apellido].filter(Boolean).join(' ') || c.clienteNombre,
+      nombreCliente: [p.nombre, p.apellido].filter(Boolean).join(' ') || c.nombreCliente,
+    };
+  }), [citasBase, direccionesClientes]);
 
   useEffect(() => {
     if (!barberoId) return;
@@ -348,11 +376,13 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
         clienteId: sol.clienteId || null,
         telefono: sol.clienteTelefono || '',
         clienteTelefono: sol.clienteTelefono || '',
-        email: sol.email || '',
+        email: sol.email || sol.clienteEmail || '',
+        clienteEmail: sol.clienteEmail || sol.email || '',
         direccion: sol.direccion || '',
         zona: sol.zona || '',
         torreApto: sol.torreApto || '',
         referencia: sol.referencia || '',
+        parqueadero: sol.parqueadero || '',
         parqueaderoMoto: Boolean(sol.parqueaderoMoto),
         servicios: serviciosLimpios,
         precioTotal,

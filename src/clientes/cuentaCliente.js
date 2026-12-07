@@ -1,6 +1,6 @@
 // Cuentas de clientes VISARKA: sesión, perfil (clientes/{uid}) e índice por teléfono.
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../components/firebase';
 
@@ -17,6 +17,19 @@ export const CAMPOS_OBLIGATORIOS = [
   { id: 'referencia', etiqueta: 'Punto de referencia' },
   { id: 'parqueadero', etiqueta: '¿Hay parqueadero?' },
 ];
+
+// Solo los datos de la dirección del domicilio.
+export const CAMPOS_DIRECCION = ['direccion', 'zona', 'torreApto', 'referencia', 'parqueadero'];
+
+export const camposFaltantesDe = (perfil, ids) => CAMPOS_OBLIGATORIOS.filter((c) => ids.includes(c.id)).filter(({ id }) => {
+  const v = perfil?.[id];
+  if (id === 'telefono') return normalizarTelefono(v).length < 7;
+  return !String(v ?? '').trim();
+});
+
+export const correoValido = (t = '') => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(t).trim());
+
+export const recuperarContrasena = (email) => sendPasswordResetEmail(auth, String(email).trim());
 
 export const PERFIL_VACIO = {
   nombre: '', apellido: '', telefono: '', email: '',
@@ -77,6 +90,8 @@ const guardarIndiceTelefono = async (uid, perfil) => {
     nombre: perfil.nombre || '',
     inicialApellido: (perfil.apellido || '').trim().charAt(0),
     direccionParcial: enmascarar(perfil.direccion, 6),
+    zona: perfil.zona || '',
+    tieneDireccion: CAMPOS_DIRECCION.every((k) => String(perfil[k] ?? '').trim()),
     actualizadoEn: serverTimestamp(),
   });
 };
@@ -121,6 +136,7 @@ export const mensajeErrorAuth = (err) => {
   if (c.includes('invalid-email')) return 'El correo no es válido.';
   if (c.includes('too-many-requests')) return 'Demasiados intentos. Espera un momento.';
   if (c.includes('network')) return 'Sin conexión. Revisa tu internet.';
+  if (c.includes('missing-email')) return 'Escribe tu correo.';
   return 'No se pudo completar. Intenta de nuevo.';
 };
 

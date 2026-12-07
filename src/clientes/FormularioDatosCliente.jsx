@@ -1,6 +1,6 @@
 import React from 'react';
 import { User, Phone, Mail, MapPin, Building2, Landmark, Car } from 'lucide-react';
-import { camposFaltantes } from './cuentaCliente';
+import { camposFaltantes, correoValido } from './cuentaCliente';
 
 const Campo = ({ icono: Icono, etiqueta, error, children }) => (
   <label className="block">
@@ -16,32 +16,33 @@ export const claseInput =
   'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 focus:bg-white rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400';
 
 // Formulario con todos los datos que necesita un profesional para llegar al domicilio.
-export default function FormularioDatosCliente({ valores, onCambiar, mostrarErrores = false, conEmail = true, emailBloqueado = false }) {
+export default function FormularioDatosCliente({ valores, onCambiar, mostrarErrores = false, conEmail = true, emailBloqueado = false, conNombre = true, conTelefono = true, emailObligatorio = false }) {
   const faltan = new Set(camposFaltantes(valores).map((c) => c.id));
+  if (emailObligatorio && !correoValido(valores.email)) faltan.add('email');
   const err = (id) => mostrarErrores && faltan.has(id);
   const set = (id) => (e) => onCambiar({ ...valores, [id]: e.target.value });
   const ring = (id) => (err(id) ? ' ring-rose-300 bg-rose-50/50' : '');
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5">
+      {conNombre && <div className="grid grid-cols-2 gap-2.5">
         <Campo icono={User} etiqueta="Nombre" error={err('nombre')}>
           <input name="nombre" autoComplete="given-name" value={valores.nombre} onChange={set('nombre')} placeholder="Ej: Laura" className={claseInput + ring('nombre')} />
         </Campo>
         <Campo icono={User} etiqueta="Apellido" error={err('apellido')}>
           <input name="apellido" autoComplete="family-name" value={valores.apellido} onChange={set('apellido')} placeholder="Ej: Gómez" className={claseInput + ring('apellido')} />
         </Campo>
-      </div>
-      <div className={`grid gap-2.5 ${conEmail ? 'sm:grid-cols-2' : ''}`}>
-        <Campo icono={Phone} etiqueta="Celular" error={err('telefono')}>
+      </div>}
+      {(conTelefono || conEmail) && <div className={`grid gap-2.5 ${conEmail && conTelefono ? 'sm:grid-cols-2' : ''}`}>
+        {conTelefono && <Campo icono={Phone} etiqueta="Celular" error={err('telefono')}>
           <input name="telefono" type="tel" inputMode="tel" autoComplete="tel" value={valores.telefono} onChange={set('telefono')} placeholder="300 000 0000" className={claseInput + ring('telefono')} />
-        </Campo>
+        </Campo>}
         {conEmail && (
-          <Campo icono={Mail} etiqueta="Correo">
-            <input name="email" type="email" autoComplete="email" value={valores.email} onChange={set('email')} disabled={emailBloqueado} placeholder="tucorreo@ejemplo.com" className={claseInput + (emailBloqueado ? ' opacity-60' : '')} />
+          <Campo icono={Mail} etiqueta="Correo" error={err('email')}>
+            <input name="email" type="email" autoComplete="email" value={valores.email} onChange={set('email')} disabled={emailBloqueado} placeholder="tucorreo@ejemplo.com" className={claseInput + ring('email') + (emailBloqueado ? ' opacity-60' : '')} />
           </Campo>
         )}
-      </div>
+      </div>}
       <Campo icono={MapPin} etiqueta="Dirección" error={err('direccion')}>
         <input name="direccion" autoComplete="street-address" value={valores.direccion} onChange={set('direccion')} placeholder="Ej: Calle 123 # 45-67" className={claseInput + ring('direccion')} />
       </Campo>

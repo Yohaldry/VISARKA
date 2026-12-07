@@ -9,6 +9,7 @@ export const nombreProfesional = (p = {}) =>
   [p.nombres, p.apellidos].filter(Boolean).join(' ').trim()
   || [p.nombre, p.apellido].filter(Boolean).join(' ').trim()
   || p.nombreCompleto
+  || p.displayName
   || 'Profesional';
 
 export const fotoProfesional = (p = {}) => p.foto || p.fotoUrl || p.avatar || p.imagen || '';

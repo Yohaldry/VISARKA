@@ -2,11 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { TrendingUp, TrendingDown, Minus, Sparkles, Crown } from 'lucide-react';
 import { db } from '../../components/firebase';
-import { obtenerProfesional, nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
+import { nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
 import { LOGO_VISARKA } from '../../clientes/cuentaCliente';
 
 const pad = (n) => String(n).padStart(2, '0');
-const idDe = (x) => String(x.barberId || x.barberoId || x.barberoid || x.profesionalId || '');
 const montoCita = (c) => {
   const v = c.precioTotal ?? c.precio ?? c.total ?? 0;
   if (typeof v === 'number') return v;
@@ -17,7 +16,12 @@ const gananciaWallet = (w) => {
   return ((Number(w.total) || 0) * Number(w.porcentajeValor ?? 35)) / 100;
 };
 
+const norm = (t = '') => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+const CANDIDATOS = ['barberId', 'barberoId', 'barberoid', 'profesionalId', 'uid', 'barberEmail', 'barberNombre', 'barberoNombre', 'nombreBarbero', 'profesionalNombre', 'barberoName'];
+const NOMBRES = ['barberNombre', 'barberoNombre', 'nombreBarbero', 'profesionalNombre', 'barberoName'];
+
 // Producido del mes actual contra el mes anterior, por profesional (sin mostrar montos).
+// Igual que el Top de Finanzas: el profesional se reconoce por id, uid, correo o nombre.
 function useRankingMensual() {
   const hoy = new Date();
   const actual = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}`;
@@ -25,38 +29,63 @@ function useRankingMensual() {
   const anterior = `${prev.getFullYear()}-${pad(prev.getMonth() + 1)}`;
   const [wallet, setWallet] = useState(null);
   const [citas, setCitas] = useState(null);
+  const [profesionales, setProfesionales] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const desde = `${anterior}-01`;
-    const u1 = onSnapshot(query(collection(db, 'wallet'), where('fecha', '>=', desde)), (s) => setWallet(s.docs.map((d) => d.data())), () => setWallet([]));
-    const u2 = onSnapshot(query(collection(db, 'citas'), where('fecha', '>=', desde)), (s) => setCitas(s.docs.map((d) => d.data())), () => setCitas([]));
-    return () => { u1(); u2(); };
+    const fallo = (e) => { console.error('Ranking:', e); setError('No se pudieron cargar los datos del ranking. Revisa tu conexión e inténtalo de nuevo.'); };
+    const u1 = onSnapshot(query(collection(db, 'wallet'), where('fecha', '>=', desde)), (s) => setWallet(s.docs.map((d) => d.data())), (e) => { fallo(e); setWallet([]); });
+    const u2 = onSnapshot(query(collection(db, 'citas'), where('fecha', '>=', desde)), (s) => setCitas(s.docs.map((d) => d.data())), (e) => { fallo(e); setCitas([]); });
+    const u3 = onSnapshot(collection(db, 'profesionales'), (s) => setProfesionales(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { fallo(e); setProfesionales([]); });
+    return () => { u1(); u2(); u3(); };
   }, [anterior]);
 
-  const lista = useMemo(() => {
-    if (!wallet || !citas) return null;
-    const mapa = new Map();
-    const sumar = (id, mes, valor) => {
-      if (!id || !valor) return;
-      if (!mapa.has(id)) mapa.set(id, { id, actual: 0, anterior: 0 });
-      const e = mapa.get(id);
-      if (mes === actual) e.actual += valor;
-      else if (mes === anterior) e.anterior += valor;
+  const datos = useMemo(() => {
+    if (!wallet || !citas || !profesionales) return null;
+    const alias = new Map();
+    const perfiles = {};
+    profesionales.forEach((p) => {
+      perfiles[p.id] = p;
+      [p.id, p.uid, p.userId, p.email, p.correo, p.nombre, nombreProfesional(p)].filter(Boolean).forEach((k) => { if (!alias.has(norm(k))) alias.set(norm(k), p.id); });
+    });
+    const resolver = (x) => {
+      for (const c of CANDIDATOS) {
+        const v = x[c];
+        if (v && alias.has(norm(v))) return alias.get(norm(v));
+      }
+      const id = x.barberId || x.barberoId || x.barberoid || x.profesionalId;
+      if (id) return String(id);
+      const nombre = NOMBRES.map((c) => x[c]).find(Boolean);
+      return nombre ? `nombre:${norm(nombre)}` : '';
     };
-    wallet.forEach((w) => w.total !== undefined && sumar(idDe(w), String(w.fecha).slice(0, 7), gananciaWallet(w)));
+    const mapa = new Map();
+    const sumar = (x, valor) => {
+      const id = resolver(x);
+      const mes = String(x.fecha || '').slice(0, 7);
+      if (!id || !valor || (mes !== actual && mes !== anterior)) return;
+      if (!mapa.has(id)) mapa.set(id, { id, actual: 0, anterior: 0, nombreRespaldo: NOMBRES.map((c) => x[c]).find(Boolean) || '' });
+      const e = mapa.get(id);
+      if (mes === actual) e.actual += valor; else e.anterior += valor;
+    };
+    wallet.forEach((w) => w.total !== undefined && sumar(w, gananciaWallet(w)));
     citas.forEach((c) => {
       const est = String(c.estado || '').toLowerCase();
       if (est.startsWith('cancelad') || est === 'rechazada') return;
-      sumar(idDe(c), String(c.fecha).slice(0, 7), montoCita(c));
+      sumar(c, montoCita(c));
     });
-    return [...mapa.values()]
+    const lista = [...mapa.values()]
       .filter((e) => e.actual > 0 || e.anterior > 0)
       .map((e) => ({ ...e, cambio: e.anterior > 0 ? ((e.actual - e.anterior) / e.anterior) * 100 : null }))
       .sort((a, b) => b.actual - a.actual || b.anterior - a.anterior);
-  }, [wallet, citas, actual, anterior]);
+    // Quien no tiene perfil se muestra con el nombre que trae el registro.
+    lista.forEach((e) => { if (!perfiles[e.id]) perfiles[e.id] = { nombre: e.nombreRespaldo || 'Profesional VISARKA' }; });
+    return { lista, perfiles };
+  }, [wallet, citas, profesionales, actual, anterior]);
 
-  const nombreMes = hoy.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
-  return { lista, nombreMes };
+  const mesTexto = hoy.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+  const nombreMes = mesTexto.charAt(0).toUpperCase() + mesTexto.slice(1);
+  return { lista: datos?.lista ?? null, perfiles: datos?.perfiles ?? {}, nombreMes, error };
 }
 
 const Cambio = ({ e, claro = false }) => {
@@ -88,24 +117,8 @@ const PUESTOS = [
 ];
 
 export default function RankingProfesionales({ miId }) {
-  const { lista, nombreMes } = useRankingMensual();
-  const [perfiles, setPerfiles] = useState({});
-
-  const claveIds = (lista || []).map((e) => e.id).join('|');
-  useEffect(() => {
-    if (!claveIds) return;
-    let vivo = true;
-    Promise.all(claveIds.split('|').map(obtenerProfesional)).then((ps) => {
-      if (!vivo) return;
-      const m = {};
-      ps.forEach((p) => { if (p) m[p.id] = p; });
-      setPerfiles(m);
-    });
-    return () => { vivo = false; };
-  }, [claveIds]);
-
-  // Solo profesionales con perfil (se excluyen registros sin dueño identificable).
-  const ordenados = (lista || []).filter((e) => perfiles[e.id] || !Object.keys(perfiles).length);
+  const { lista, perfiles, nombreMes, error } = useRankingMensual();
+  const ordenados = lista || [];
   const top = ordenados.slice(0, 4);
   const resto = ordenados.slice(4);
   const lider = ordenados[0]?.actual || 1;
@@ -124,12 +137,15 @@ export default function RankingProfesionales({ miId }) {
           </span>
           <p className="text-[11px] font-extrabold tracking-[0.3em] mt-3 text-sky-100">VISARKA</p>
           <h1 className="text-2xl font-black">Ranking del mes</h1>
-          <p className="text-sm text-sky-100 capitalize">{nombreMes}</p>
+          <p className="text-sm text-sky-100">{nombreMes}</p>
           {miPuesto >= 0 && (
             <span className="mt-2 bg-white/15 ring-1 ring-white/25 text-xs font-bold px-3 py-1 rounded-full">Vas en el puesto #{miPuesto + 1}</span>
           )}
         </div>
 
+        {error && (
+          <p className="relative mt-4 bg-rose-500/25 ring-1 ring-rose-200/40 text-white text-sm font-semibold rounded-2xl p-3 text-center">{error}</p>
+        )}
         {lista === null ? (
           <div className="relative mt-5 space-y-3">
             <div className="vk-esqueleto bg-white/20! h-40 rounded-3xl" />

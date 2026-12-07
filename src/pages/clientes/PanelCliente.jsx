@@ -8,7 +8,7 @@ import {
 import { db } from '../../components/firebase';
 import {
   LOGO_VISARKA, PERFIL_VACIO, useClienteSesion, perfilCompleto, camposFaltantes, porcentajePerfil,
-  guardarPerfilCliente, cerrarSesionCliente, nombreCompleto, buscarClientePorTelefono,
+  guardarPerfilCliente, cerrarSesionCliente, nombreCompleto, buscarClientePorTelefono, normalizarTelefono,
 } from '../../clientes/cuentaCliente';
 import FormularioDatosCliente from '../../clientes/FormularioDatosCliente';
 import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
@@ -212,17 +212,30 @@ export default function PanelCliente() {
 
   const form = formEditado ?? { ...PERFIL_VACIO, ...(perfil || {}) };
 
+  // Sus servicios por cuenta y, además, los que reservó sin sesión con su mismo celular.
+  const telefonoPerfil = normalizarTelefono(perfil?.telefono || '');
   useEffect(() => {
     if (!usuario) return undefined;
-    const c1 = onSnapshot(query(collection(db, 'citas'), where('clienteId', '==', usuario.uid)), (s) => {
-      setCitas(s.docs.map((d) => ({ id: d.id, ...d.data() })));
-      setCargandoServicios(false);
-    }, () => setCargandoServicios(false));
-    const c2 = onSnapshot(query(collection(db, 'serviciosenlinea'), where('clienteId', '==', usuario.uid)), (s) => {
-      setSolicitudes(s.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
-    return () => { c1(); c2(); };
-  }, [usuario]);
+    const fuentes = { citas: {}, solicitudes: {} };
+    const publicar = () => {
+      setCitas(Object.values(fuentes.citas).flat().filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i));
+      setSolicitudes(Object.values(fuentes.solicitudes).flat().filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i));
+    };
+    const escuchar = (col, campo, valor, destino, alTerminar) => onSnapshot(
+      query(collection(db, col), where(campo, '==', valor)),
+      (s) => { fuentes[destino][campo] = s.docs.map((d) => ({ id: d.id, ...d.data() })); publicar(); alTerminar?.(); },
+      () => alTerminar?.()
+    );
+    const subs = [
+      escuchar('citas', 'clienteId', usuario.uid, 'citas', () => setCargandoServicios(false)),
+      escuchar('serviciosenlinea', 'clienteId', usuario.uid, 'solicitudes'),
+    ];
+    if (telefonoPerfil.length >= 10) {
+      subs.push(escuchar('citas', 'clienteTelefono', telefonoPerfil, 'citas'));
+      subs.push(escuchar('serviciosenlinea', 'clienteTelefono', telefonoPerfil, 'solicitudes'));
+    }
+    return () => subs.forEach((u) => u());
+  }, [usuario, telefonoPerfil]);
 
   const grupos = useMemo(() => clasificar(citas, solicitudes), [citas, solicitudes]);
   const profesionales = useProfesionales([...citas, ...solicitudes].map((x) => x.barberoId || x.profesionalId));

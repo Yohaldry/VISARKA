@@ -5,6 +5,7 @@ import FormularioDatosCliente, { claseInput } from './FormularioDatosCliente';
 import {
   LOGO_VISARKA, PERFIL_VACIO, camposFaltantes, perfilCompleto, normalizarTelefono,
   buscarClientePorTelefono, iniciarSesionCliente, registrarCliente, guardarPerfilCliente, mensajeErrorAuth,
+  recuperarContrasena, correoValido,
 } from './cuentaCliente';
 
 /*
@@ -17,17 +18,49 @@ export default function ModalAccesoCliente(props) {
   return <Contenido key={props.modoInicial} {...props} />;
 }
 
-function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = null, titulo }) {
+function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = null, titulo, telefonoInicial = '', encontradoInicial = null }) {
   const [modo, setModo] = useState(modoInicial);
   const [datos, setDatos] = useState(() => ({ ...PERFIL_VACIO, ...(perfilActual || {}), email: perfilActual?.email || auth.currentUser?.email || '' }));
   const [password, setPassword] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [encontrado, setEncontrado] = useState(null);
+  const [telefono, setTelefono] = useState(telefonoInicial);
+  const [correoRecuperar, setCorreoRecuperar] = useState('');
+  const [recuperacionEnviada, setRecuperacionEnviada] = useState(false);
+  const [modoAntesRecuperar, setModoAntesRecuperar] = useState(modoInicial);
+  const [encontrado, setEncontrado] = useState(encontradoInicial);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [mostrarErrores, setMostrarErrores] = useState(false);
 
   const ir = (m) => { setModo(m); setError(''); setMostrarErrores(false); };
+
+  const abrirRecuperar = (correo = '') => {
+    setModoAntesRecuperar(modo);
+    setCorreoRecuperar(correo);
+    setRecuperacionEnviada(false);
+    ir('recuperar');
+  };
+
+  const enviarRecuperacion = (e) => {
+    e.preventDefault();
+    // Si llegó por su celular, el correo de la cuenta ya lo conocemos (no se muestra completo).
+    const correo = modoAntesRecuperar === 'telefono' && encontrado?.acceso ? encontrado.acceso : correoRecuperar;
+    if (!correoValido(correo)) return setError('Escribe el correo con el que te registraste.');
+    ejecutar(async () => {
+      try {
+        await recuperarContrasena(correo);
+      } catch (err) {
+        // No revelamos si el correo existe o no.
+        if (!String(err?.code || '').includes('user-not-found')) throw err;
+      }
+      setRecuperacionEnviada(true);
+    });
+  };
+
+  const ocultarCorreo = (c = '') => {
+    const [u, d] = String(c).split('@');
+    if (!d) return '';
+    return `${u.slice(0, 2)}${'•'.repeat(Math.max(2, Math.min(6, u.length - 2)))}@${d}`;
+  };
 
   const ejecutar = async (fn) => {
     setCargando(true);
@@ -92,12 +125,14 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = n
     entrar: 'Inicia sesión',
     registro: 'Crea tu cuenta',
     completar: 'Completa tus datos',
+    recuperar: 'Recupera tu contraseña',
   };
   const subtitulos = {
     telefono: 'Escribe tu celular y te reconocemos.',
     entrar: 'Entra con tu correo y contraseña.',
     registro: 'Con estos datos tu profesional llega sin problema.',
     completar: 'Sin estos datos el profesional no puede llegar a tu domicilio.',
+    recuperar: 'Te enviamos un enlace a tu correo para crear una nueva.',
   };
 
   const botonPrincipal = (texto) => (
@@ -119,8 +154,8 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = n
           <div className="absolute -right-10 -top-12 w-40 h-40 rounded-full bg-white/10 pointer-events-none" />
           <div className="relative flex items-center justify-between">
             <div className="flex items-center gap-2">
-              {(modo === 'registro' || modo === 'entrar') && modoInicial === 'telefono' ? (
-                <button type="button" onClick={() => ir('telefono')} aria-label="Volver" className="vk-presion w-9 h-9 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"><ArrowLeft size={18} /></button>
+              {modo === 'recuperar' || ((modo === 'registro' || modo === 'entrar') && modoInicial === 'telefono') ? (
+                <button type="button" onClick={() => ir(modo === 'recuperar' ? modoAntesRecuperar : 'telefono')} aria-label="Volver" className="vk-presion w-9 h-9 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"><ArrowLeft size={18} /></button>
               ) : (
                 <span className="w-9 h-9 rounded-xl bg-white flex items-center justify-center p-1"><img src={LOGO_VISARKA} alt="" className="w-full h-full object-contain" /></span>
               )}
@@ -162,8 +197,11 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = n
                 <input autoFocus type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={claseInput} />
               </label>
               {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
-              {botonPrincipal('Ver mis datos y confirmar')}
-              <button type="button" onClick={() => { setEncontrado(null); setPassword(''); }} className="w-full text-sm font-bold text-slate-500 cursor-pointer">No soy yo</button>
+              {botonPrincipal('Entrar')}
+              <div className="flex items-center justify-between text-sm">
+                <button type="button" onClick={() => abrirRecuperar()} className="font-bold text-blue-700 cursor-pointer">¿Olvidaste tu contraseña?</button>
+                <button type="button" onClick={() => { setEncontrado(null); setPassword(''); }} className="font-bold text-slate-500 cursor-pointer">No soy yo</button>
+              </div>
             </form>
           )}
 
@@ -187,9 +225,36 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = n
               </label>
               {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
               {botonPrincipal('Entrar')}
+              <button type="button" onClick={() => abrirRecuperar(datos.email)} className="w-full text-sm font-bold text-blue-700 cursor-pointer">¿Olvidaste tu contraseña?</button>
               <p className="text-center text-sm text-slate-600">¿No tienes cuenta? <button type="button" onClick={() => ir('registro')} className="font-bold text-blue-700 cursor-pointer">Regístrate</button></p>
             </form>
           )}
+
+          {modo === 'recuperar' && (recuperacionEnviada ? (
+            <div className="vk-aparecer text-center space-y-3 py-2">
+              <span className="mx-auto w-14 h-14 rounded-full bg-emerald-50 ring-1 ring-emerald-200 text-emerald-600 flex items-center justify-center"><Mail size={24} /></span>
+              <p className="font-black text-slate-900">Revisa tu correo</p>
+              <p className="text-sm text-slate-600">
+                Si {modoAntesRecuperar === 'telefono' && encontrado?.acceso ? <b>{ocultarCorreo(encontrado.acceso)}</b> : 'ese correo'} tiene una cuenta, te llegará un enlace para crear una contraseña nueva. Mira también en spam.
+              </p>
+              <button type="button" onClick={() => { setPassword(''); ir(modoAntesRecuperar); }} className="vk-presion w-full bg-vk text-white font-extrabold text-sm py-3.5 rounded-2xl cursor-pointer">Volver a iniciar sesión</button>
+            </div>
+          ) : (
+            <form onSubmit={enviarRecuperacion} className="space-y-3">
+              {modoAntesRecuperar === 'telefono' && encontrado?.acceso ? (
+                <p className="text-sm text-slate-700 bg-slate-50 ring-1 ring-slate-200 rounded-2xl p-3.5">
+                  Enviaremos el enlace al correo de tu cuenta: <b>{ocultarCorreo(encontrado.acceso)}</b>
+                </p>
+              ) : (
+                <label className="block">
+                  <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Mail size={13} className="text-blue-600" /> Correo de tu cuenta</span>
+                  <input autoFocus type="email" autoComplete="email" value={correoRecuperar} onChange={(e) => setCorreoRecuperar(e.target.value)} placeholder="tucorreo@ejemplo.com" className={claseInput} />
+                </label>
+              )}
+              {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
+              {botonPrincipal('Enviar enlace')}
+            </form>
+          ))}
 
           {(modo === 'registro' || modo === 'completar') && (
             <form onSubmit={registrar} className="space-y-4">
