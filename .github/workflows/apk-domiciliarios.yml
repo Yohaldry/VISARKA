@@ -1,0 +1,76 @@
+# Compila el APK de VISARKA Domiciliarios (acceso + panel del domiciliario) y lo deja
+# como artefacto descargable en la pestaña Actions de GitHub.
+name: APK Domiciliarios
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'src/**'
+      - 'android/**'
+      - 'app-domiciliario.html'
+      - 'vite.domiciliario.config.js'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/apk-domiciliarios.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      # La misma llave de firma en cada compilación: así cada APK nuevo se instala
+      # encima del anterior sin desinstalar.
+      - name: Llave de firma
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: visarka-domiciliarios-llave-v1
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar la app web de domiciliarios
+        run: npm run build:domiciliario
+
+      - name: Icono de la app
+        continue-on-error: true
+        run: |
+          mkdir -p assets
+          curl -fsSL -o assets/icon-only.png "https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png"
+          cp assets/icon-only.png assets/icon-foreground.png
+          npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#0b0f1e' --splashBackgroundColor '#0b0f1e' --splashBackgroundColorDark '#0b0f1e'
+
+      - name: Copiar la app al proyecto Android
+        run: npx cap sync android
+
+      - name: Compilar APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../VISARKA-Domiciliarios.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VISARKA-Domiciliarios-apk
+          path: VISARKA-Domiciliarios.apk
+          retention-days: 30

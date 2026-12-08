@@ -65,8 +65,12 @@ const PASOS_REGISTRO = {
 const vacioTienda = { nombreComercial: '', categoria: CATEGORIAS_TIENDA[0], nit: '', telefono: '', ciudad: 'Bogotá D.C.', zona: 'Chapinero', direccion: '', indicaciones: '', coords: null, repNombre: '', repTipoDoc: 'CC', repDocumento: '', acepta: false };
 const vacioDomi = { nombre: '', telefono: '', ciudad: 'Bogotá D.C.', zona: 'Chapinero', foto: '', tipoDoc: 'CC', documento: '', nacimiento: '', vehiculo: 'moto', placa: '', marca: '', color: '', soatVence: '', licencia: '', acepta: false };
 
+// En la app Android de domiciliarios (APK) no hay landing ni acceso de tiendas a donde volver.
+const EN_APP_DOMICILIARIO = typeof window !== 'undefined' && window.VISARKA_APP === 'domiciliario';
+
 // ───────── Diseños de cada acceso ─────────
 function Volver({ claro }) {
+  if (EN_APP_DOMICILIARIO) return null;
   return (
     <Link to="/mensajeria" aria-label="Volver a Mensajería Express"
       className={`w-9 h-9 lg:w-auto lg:h-auto lg:px-3.5 lg:py-2 rounded-full flex items-center justify-center gap-1.5 text-sm font-bold transition ${claro ? 'bg-white/10 hover:bg-white/15 text-white' : 'bg-white ring-1 ring-slate-200 text-slate-600 hover:text-slate-900'}`}>
@@ -168,7 +172,7 @@ function DisenoDomi({ children }) {
             {children}
           </div>
         </div>
-        <p className="text-center text-sm text-white/50 pb-[max(2rem,env(safe-area-inset-bottom))]">¿Tienes una tienda? <Link to="/mensajeria/tiendas" className="font-extrabold text-amber-400 hover:text-amber-300">Ingresa aquí</Link></p>
+        <p className={`text-center text-sm text-white/50 pb-[max(2rem,env(safe-area-inset-bottom))] ${EN_APP_DOMICILIARIO ? 'invisible' : ''}`}>¿Tienes una tienda? <Link to="/mensajeria/tiendas" className="font-extrabold text-amber-400 hover:text-amber-300">Ingresa aquí</Link></p>
       </div>
     </div>
   );
@@ -304,6 +308,11 @@ function Acceso({ rol }) {
     guardarRolPreferido(r);
     navigate('/mensajeria/panel');
   };
+  // En la app del domiciliario, con la sesión ya abierta se entra directo al panel.
+  useEffect(() => {
+    if (EN_APP_DOMICILIARIO && usuario && yaTienePerfil && modo !== 'registro') entrarAlPanel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuario, yaTienePerfil, modo]);
 
   const ingresar = async (e) => {
     e.preventDefault();
