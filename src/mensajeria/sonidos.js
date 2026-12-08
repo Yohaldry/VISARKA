@@ -98,3 +98,81 @@ export function detenerTitulo() {
   document.title = parpadeo.original;
   parpadeo = null;
 }
+
+// ───────── Alerta de pedido nuevo: campanitas + voz ─────────
+// Campanita: tono con armónicos que se apaga despacio, como una campana pequeña.
+function campanita(c, frec, inicio, vol = 0.32) {
+  [[1, 1], [2.76, 0.45], [5.4, 0.22]].forEach(([mult, peso]) => {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(frec * mult, inicio);
+    g.gain.setValueAtTime(0.0001, inicio);
+    g.gain.exponentialRampToValueAtTime(vol * peso, inicio + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, inicio + 1.1 / mult + 0.25);
+    o.connect(g).connect(c.destination);
+    o.start(inicio);
+    o.stop(inicio + 1.5);
+  });
+}
+
+export function sonarCampanitas() {
+  const c = contexto();
+  if (!c) return;
+  const t = c.currentTime + 0.02;
+  // Arpegio ascendente de campanitas, dos veces.
+  [1319, 1568, 2093, 2637].forEach((f, i) => campanita(c, f, t + i * 0.13));
+  [1319, 1568, 2093, 2637].forEach((f, i) => campanita(c, f, t + 0.7 + i * 0.13, 0.26));
+}
+
+// Voz: en la app Android usa el lector de voz del teléfono (el WebView no trae voces);
+// en el navegador usa la síntesis de voz del propio navegador.
+let ttsNativo = null;
+async function hablarNativo(texto) {
+  const { Capacitor } = await import('@capacitor/core');
+  if (!Capacitor.isNativePlatform()) return false;
+  if (!ttsNativo) ttsNativo = (await import('@capacitor-community/text-to-speech')).TextToSpeech;
+  await ttsNativo.speak({ text: texto, lang: 'es-CO', rate: 1.0, pitch: 1.0, volume: 1.0, category: 'playback' });
+  return true;
+}
+function hablarNavegador(texto) {
+  const s = window.speechSynthesis;
+  if (!s || typeof SpeechSynthesisUtterance === 'undefined') return;
+  s.cancel();
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang = 'es-CO';
+  const voz = s.getVoices().find((v) => v.lang?.toLowerCase().startsWith('es'));
+  if (voz) u.voice = voz;
+  u.rate = 1;
+  u.volume = 1;
+  s.speak(u);
+}
+export function hablar(texto) {
+  hablarNativo(texto).then((ok) => { if (!ok) hablarNavegador(texto); }).catch(() => { try { hablarNavegador(texto); } catch { /* sin voz */ } });
+}
+export function callarVoz() {
+  try { window.speechSynthesis?.cancel(); } catch { /* sin voz */ }
+  if (ttsNativo) ttsNativo.stop().catch(() => {});
+}
+
+// Mientras la alerta está en pantalla: campanitas, la voz y vibración, repetido cada 4,5 s.
+let alerta = null;
+export function iniciarAlertaPedido(texto = 'Nuevo pedido recibido') {
+  if (alerta) return;
+  const ciclo = () => {
+    sonarCampanitas();
+    alerta.voz = setTimeout(() => hablar(texto), 1500);
+    try { navigator.vibrate?.([300, 120, 300, 120, 500]); } catch { /* sin vibración */ }
+  };
+  alerta = { voz: null, id: null };
+  ciclo();
+  alerta.id = setInterval(ciclo, 4500);
+}
+export function detenerAlertaPedido() {
+  if (!alerta) return;
+  clearInterval(alerta.id);
+  clearTimeout(alerta.voz);
+  alerta = null;
+  callarVoz();
+  try { navigator.vibrate?.(0); } catch { /* sin vibración */ }
+}

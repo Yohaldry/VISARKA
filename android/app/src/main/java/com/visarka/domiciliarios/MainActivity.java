@@ -2,12 +2,8 @@ package com.visarka.domiciliarios;
 
 import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
 import android.view.WindowManager;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -26,17 +22,11 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).setAppearanceLightStatusBars(false);
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).setAppearanceLightNavigationBars(false);
 
+        // Los bordes (barra de estado y de navegación) los maneja Capacitor (SystemBars) y la
+        // página los respeta con env(safe-area-inset-*).
         if (getBridge() != null && getBridge().getWebView() != null) {
-            View web = getBridge().getWebView();
             // La alerta de pedido nuevo suena aunque el domiciliario no haya tocado la pantalla.
             getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
-            ViewCompat.setOnApplyWindowInsetsListener(web, (v, insets) -> {
-                Insets barras = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-                Insets teclado = insets.getInsets(WindowInsetsCompat.Type.ime());
-                v.setPadding(barras.left, barras.top, barras.right, Math.max(barras.bottom, teclado.bottom));
-                return WindowInsetsCompat.CONSUMED;
-            });
-            ViewCompat.requestApplyInsets(web);
         }
     }
 }

@@ -126,13 +126,13 @@ export const calcularTarifa = (km, t = TARIFAS_BASE) => tramoDe(km, t).cobro;
 export const gananciaDomiciliario = (km, t = TARIFAS_BASE) => tramoDe(km, t).pago;
 export const minutosEstimados = (km) => Math.max(12, Math.round(8 + (km || 3) * 3.2));
 
-// Ola de ofertas: a medida que pasa el tiempo sin que nadie acepte, el pedido se muestra
-// a domiciliarios más lejanos (como hacen las apps de domicilios).
+// Ola de ofertas: el pedido se ofrece primero a los domiciliarios a 3 km de la tienda; si
+// nadie lo toma, se amplía a 5 km y luego a 7 km (máximo). Cada ola dura SEG_OLA segundos.
+export const SEG_OLA = 25;
 export const OLAS = [
-  { hasta: 45, km: 2.5 },
-  { hasta: 100, km: 5 },
-  { hasta: 180, km: 9 },
-  { hasta: Infinity, km: Infinity },
+  { hasta: SEG_OLA, km: 3 },
+  { hasta: SEG_OLA * 2, km: 5 },
+  { hasta: Infinity, km: 7 },
 ];
 export function radioOferta(aprobadoMs, ahora = Date.now()) {
   const s = Math.max(0, (ahora - aprobadoMs) / 1000);

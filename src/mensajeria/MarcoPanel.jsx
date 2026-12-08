@@ -4,12 +4,15 @@ import { signOut } from 'firebase/auth';
 import { LogOut } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { LogoMx } from './ui';
+import { useBarrasSistema } from './barrasSistema';
 
 // Estructura de los paneles de Mensajería Express: barra lateral en PC y barra inferior
 // en teléfono. `pestanas`: [{ id, txt, Icono, insignia }].
-export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPestana, acciones, children, rolTxt, nombre }) {
+// `lleno`: el contenido ocupa todo el alto disponible, sin márgenes (mapa a pantalla completa).
+export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPestana, acciones, children, rolTxt, nombre, lleno = false }) {
+  useBarrasSistema(false);
   return (
-    <div className="min-h-dvh bg-[#f5f6fa] text-slate-900 lg:pl-64">
+    <div className={`bg-[#f5f6fa] text-slate-900 lg:pl-64 ${lleno ? 'h-dvh flex flex-col overflow-hidden' : 'min-h-dvh'}`}>
       {/* Barra lateral (PC) */}
       <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 bg-mx-noche text-white flex-col p-5 z-40">
         <Link to="/mensajeria"><LogoMx claro /></Link>
@@ -31,7 +34,7 @@ export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPest
       </aside>
 
       {/* Cabecera */}
-      <header className="sticky top-0 z-30 bg-[#f5f6fa]/85 backdrop-blur-md border-b border-slate-200/60">
+      <header className={`${lleno ? 'relative shrink-0' : 'sticky top-0'} z-30 bg-[#f5f6fa]/85 backdrop-blur-md border-b border-slate-200/60 pt-[env(safe-area-inset-top)]`}>
         <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <span className="lg:hidden"><LogoMx compacto /></span>
@@ -47,12 +50,16 @@ export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPest
         </div>
       </header>
 
-      <div className="px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10 max-w-7xl">
-        <div key={actual} className="mx-fundido">{children}</div>
-      </div>
+      {lleno ? (
+        <div key={actual} className="relative flex-1 min-h-0">{children}</div>
+      ) : (
+        <div className="px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10 max-w-7xl">
+          <div key={actual} className="mx-fundido">{children}</div>
+        </div>
+      )}
 
       {/* Barra inferior (teléfono) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom)]" aria-label="Secciones">
+      <nav className={`lg:hidden ${lleno ? 'relative shrink-0' : 'fixed bottom-0 inset-x-0'} z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom)]`} aria-label="Secciones">
         <div className="grid" style={{ gridTemplateColumns: `repeat(${pestanas.length}, minmax(0, 1fr))` }}>
           {pestanas.map(({ id, txt, Icono, insignia }) => (
             <button key={id} type="button" onClick={() => onPestana(id)} aria-current={actual === id ? 'page' : undefined}

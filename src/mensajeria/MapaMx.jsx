@@ -17,7 +17,7 @@ const ESTILO = {
   yo: { Icono: Navigation, clase: 'bg-sky-500 text-white' },
 };
 
-export default function MapaMx({ puntos = [], ruta = [], className = 'h-64', centro = { lat: 4.6533, lng: -74.0836 }, onPunto, oscuro = false }) {
+export default function MapaMx({ puntos = [], ruta = [], zonas = [], className = 'h-64', centro = { lat: 4.6533, lng: -74.0836 }, onPunto, oscuro = false }) {
   const caja = useRef(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
 
@@ -80,6 +80,10 @@ export default function MapaMx({ puntos = [], ruta = [], className = 'h-64', cen
               <img key={t.key} src={t.src} alt="" draggable={false} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} className="absolute select-none pointer-events-none" style={{ left: t.left, top: t.top, width: TAM, height: TAM }} />
             ))}
           </div>
+          {zonas.filter((z) => z && Number.isFinite(z.lat)).map((z, i) => {
+            const q = vista.pos(z);
+            return <span key={`z${i}`} aria-hidden="true" className="absolute rounded-full pointer-events-none mx-zona" style={{ left: q.x, top: q.y, width: 170, height: 170, background: 'radial-gradient(circle, rgba(239,68,68,0.6) 0%, rgba(239,68,68,0.3) 45%, rgba(239,68,68,0) 70%)' }} />;
+          })}
           {ruta.length > 1 && (
             <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
               <polyline points={ruta.filter((p) => p && Number.isFinite(p.lat)).map((p) => { const q = vista.pos(p); return `${q.x},${q.y}`; }).join(' ')}
