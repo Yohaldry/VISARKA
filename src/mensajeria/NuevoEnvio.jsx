@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { User, MapPin, Package, Banknote, Send, Link2, CheckCircle2, Timer, Route, KeyRound, MessageCircle, Plus } from 'lucide-react';
 import { Campo, claseCampo, BotonMx, Hoja } from './ui';
-import { CIUDADES, TAMANOS, coordsZona, coordsDeEnlace, kmRuta, calcularTarifa, minutosEstimados, cop, soloDigitos, linkWhatsApp } from './mx';
+import { CIUDADES, TAMANOS, coordsZona, coordsDeEnlace, kmRuta, calcularTarifa, tramoDe, minutosEstimados, cop, soloDigitos, linkWhatsApp } from './mx';
 import { crearPedido } from './datosMx';
 import { linkSeguimiento } from './PedidoDetalle';
 
@@ -26,7 +26,8 @@ export default function NuevoEnvio({ uid, tienda, tarifas, onListo }) {
   const exacto = useMemo(() => coordsDeEnlace(f.enlace), [f.enlace]);
   const destino = exacto || coordsZona(f.ciudad, f.zona);
   const km = kmRuta(tienda.coords, destino) || 3;
-  const tarifa = calcularTarifa(km, f.tamano, tarifas);
+  const tarifa = calcularTarifa(km, tarifas);
+  const tramo = tramoDe(km, tarifas);
 
   const enviar = async (e) => {
     e.preventDefault();
@@ -116,6 +117,7 @@ export default function NuevoEnvio({ uid, tienda, tarifas, onListo }) {
         <div>
           <p className="text-[11px] text-white/60">Valor del domicilio</p>
           <p key={tarifa} className="text-4xl font-black mx-entrar">{cop(tarifa)}</p>
+          <p className="text-[11px] text-orange-200 font-bold mt-0.5">Tarifa {tramo.txt.toLowerCase()} desde tu tienda</p>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="bg-white/5 ring-1 ring-white/10 rounded-xl p-2.5"><Route size={15} className="text-orange-300" /><p className="text-sm font-black mt-1">{km.toFixed(1)} km</p><p className="text-[10px] text-white/50">aprox.</p></div>

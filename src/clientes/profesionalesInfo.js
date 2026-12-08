@@ -1,7 +1,7 @@
 // Nombre y foto de profesionales, con caché en memoria para no repetir lecturas.
 import { useEffect, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../components/firebase';
+import { dbCliente as db } from '../components/firebase';
 
 const cache = new Map();
 

@@ -56,7 +56,28 @@ export const TIPOS_DOC = { CC: 'Cédula de ciudadanía', CE: 'Cédula de extranj
 export const CATEGORIAS_TIENDA = ['Ropa y accesorios', 'Comida', 'Tecnología', 'Belleza', 'Farmacia', 'Hogar', 'Papelería', 'Mascotas', 'Otro'];
 
 // Tarifas por defecto (el administrador las cambia en mxConfig/tarifas).
-export const TARIFAS_BASE = { base: 5500, porKm: 1100, minima: 7000, comision: 20, maxLote: 3, radioLoteTiendaKm: 1.5, radioLoteDestinoKm: 3 };
+// Tarifas por tramos de distancia desde la tienda: lo que paga la tienda (cobro) y lo que
+// recibe el domiciliario (pago). La diferencia queda para VISARKA.
+export const TARIFAS_BASE = {
+  tramo1Km: 5, tramo1Cobro: 9000, tramo1Pago: 8000,
+  tramo2Km: 10, tramo2Cobro: 12000, tramo2Pago: 11000,
+  tramo3Cobro: 14000, tramo3Pago: 13000,
+  maxLote: 3, radioLoteTiendaKm: 1.5, radioLoteDestinoKm: 3,
+};
+export const tramosTarifa = (t = TARIFAS_BASE) => {
+  const v = { ...TARIFAS_BASE, ...t };
+  const n = (k) => Number(v[k]) || 0;
+  return [
+    { id: 1, desde: 0, hasta: n('tramo1Km'), cobro: n('tramo1Cobro'), pago: n('tramo1Pago'), txt: `Hasta ${n('tramo1Km')} km` },
+    { id: 2, desde: n('tramo1Km'), hasta: n('tramo2Km'), cobro: n('tramo2Cobro'), pago: n('tramo2Pago'), txt: `De ${n('tramo1Km')} a ${n('tramo2Km')} km` },
+    { id: 3, desde: n('tramo2Km'), hasta: Infinity, cobro: n('tramo3Cobro'), pago: n('tramo3Pago'), txt: `Más de ${n('tramo2Km')} km` },
+  ];
+};
+export const tramoDe = (km, t = TARIFAS_BASE) => {
+  const d = Number(km) || 0;
+  const l = tramosTarifa(t);
+  return l.find((x) => d <= x.hasta) || l[l.length - 1];
+};
 
 // ───────── Zonas (preparado para más ciudades) ─────────
 export const CIUDADES = {
@@ -99,12 +120,10 @@ export const kmRuta = (a, b) => {
   const d = distanciaKm(a, b);
   return d == null ? null : Math.max(0.6, d * 1.32);
 };
-export function calcularTarifa(km, tamano = 'pequeno', t = TARIFAS_BASE) {
-  const f = TAMANOS[tamano]?.factor || 1;
-  const bruto = (Number(t.base) + Number(t.porKm) * (km || 3)) * f;
-  return Math.max(Number(t.minima) || 0, Math.round(bruto / 100) * 100);
-}
-export const gananciaDomiciliario = (tarifa, comision = TARIFAS_BASE.comision) => Math.round((Number(tarifa) || 0) * (1 - (Number(comision) || 0) / 100) / 100) * 100;
+// Lo que se cobra a la tienda según la distancia de la entrega.
+export const calcularTarifa = (km, t = TARIFAS_BASE) => tramoDe(km, t).cobro;
+// Lo que recibe el domiciliario por esa misma entrega.
+export const gananciaDomiciliario = (km, t = TARIFAS_BASE) => tramoDe(km, t).pago;
 export const minutosEstimados = (km) => Math.max(12, Math.round(8 + (km || 3) * 3.2));
 
 // Ola de ofertas: a medida que pasa el tiempo sin que nadie acepte, el pedido se muestra

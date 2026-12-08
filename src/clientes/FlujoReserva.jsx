@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, Check, Loader2, Scissors, Phone, MapPin, Building2,
   Landmark, Car, UserRound, Mail, Clock, CalendarDays, Sun, Sunset, Moon, Home, PencilLine, ShieldCheck, PartyPopper, LogIn, LogOut,
 } from 'lucide-react';
-import { db } from '../components/firebase';
+import { dbCliente as db } from '../components/firebase';
 import { horaAMinutos } from '../pages/profesionales/agenda/agendaUtils';
 import FormularioDatosCliente from './FormularioDatosCliente';
 import ModalAccesoCliente from './ModalAccesoCliente';

@@ -59,7 +59,7 @@ export async function crearPedido({ tienda, uid, envio, tarifas }) {
     valorDeclarado: Number(envio.valorDeclarado) || 0,
     distanciaKm: Number(envio.km.toFixed(2)),
     tarifa: envio.tarifa,
-    ganancia: gananciaDomiciliario(envio.tarifa, tarifas.comision),
+    ganancia: gananciaDomiciliario(envio.km, tarifas),
     estado: 'pendiente',
     domiciliarioId: null,
     loteId: null,

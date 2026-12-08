@@ -1,7 +1,7 @@
 // Listas públicas de profesionales para los clientes: activos ahora y calificaciones.
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { db } from '../components/firebase';
+import { dbCliente as db } from '../components/firebase';
 
 export const normalizarTexto = (t = '') => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
@@ -38,13 +38,14 @@ export function useProfesionalesPublicos() {
       });
       activosDocs.forEach((a) => {
         const clave = String(a.barberoId || a.uid || a.id);
-        if (estaActivo(a)) mapa.set(clave, { ...(perfiles.find((p) => p.id === clave) || {}), ...a, id: clave });
+        if (estaActivo(a) && perfiles.some((p) => p.id === clave)) mapa.set(clave, { ...(perfiles.find((p) => p.id === clave) || {}), ...a, id: clave });
         else mapa.delete(clave);
       });
       setEstado({ todos: perfiles, activos: [...mapa.values()] });
     };
     const u1 = onSnapshot(collection(db, 'profesionales'), (s) => {
-      perfiles = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      // Los profesionales inhabilitados por VISARKA no se muestran a los clientes.
+      perfiles = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !p.inhabilitado);
       combinar();
     }, () => setEstado({ todos: [], activos: [] }));
     const u2 = onSnapshot(collection(db, 'profesionalesactivos'), (s) => {

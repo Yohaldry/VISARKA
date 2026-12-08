@@ -4,7 +4,7 @@ import MarcoPanel from './MarcoPanel';
 import NuevoEnvio from './NuevoEnvio';
 import PedidoDetalle from './PedidoDetalle';
 import { InsigniaEstado, Kpi, Vacio, BotonMx, Aviso, Avatar } from './ui';
-import { ACTIVOS, ESTADOS, TAMANOS, cop, hace, esHoy, ms, horaCorta, fechaCorta } from './mx';
+import { ACTIVOS, ESTADOS, TAMANOS, tramosTarifa, cop, hace, esHoy, ms, horaCorta, fechaCorta } from './mx';
 import { useConsulta, useTarifas, qPedidosTienda, cancelarPedidoTienda } from './datosMx';
 import { sonarExito } from './sonidos';
 
@@ -156,10 +156,8 @@ export default function PanelTienda({ usuario, tienda, selector }) {
           <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 p-5">
             <h3 className="font-black">Tarifas vigentes</h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li className="flex justify-between"><span className="text-slate-500">Base</span><b>{cop(tarifas.base)}</b></li>
-              <li className="flex justify-between"><span className="text-slate-500">Por kilómetro</span><b>{cop(tarifas.porKm)}</b></li>
-              <li className="flex justify-between"><span className="text-slate-500">Mínima</span><b>{cop(tarifas.minima)}</b></li>
-              {Object.values(TAMANOS).map((t) => <li key={t.txt} className="flex justify-between"><span className="text-slate-500">{t.icono} {t.txt}</span><b>×{t.factor}</b></li>)}
+              {tramosTarifa(tarifas).map((t) => <li key={t.id} className="flex justify-between"><span className="text-slate-500">{t.txt}</span><b>{cop(t.cobro)}</b></li>)}
+              <li className="text-[11px] text-slate-400">Distancia de la entrega desde tu tienda.</li>
             </ul>
             <h3 className="font-black mt-6">Resumen</h3>
             <ul className="mt-3 space-y-2 text-sm">

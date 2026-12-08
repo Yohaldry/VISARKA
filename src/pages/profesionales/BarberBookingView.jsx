@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { Star, MapPin, X, ArrowLeft } from 'lucide-react';
-import { db } from '../../components/firebase';
+import { dbCliente as db } from '../../components/firebase';
 import { LOGO_VISARKA, useClienteSesion, nombreCompleto } from '../../clientes/cuentaCliente';
 import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
 import FlujoReserva from '../../clientes/FlujoReserva';
@@ -26,6 +26,7 @@ export default function BarberBookingView() {
     const subs = [
       onSnapshot(doc(db, 'profesionales', barberoId), (s) => {
         if (!s.exists()) { if (!s.metadata.fromCache) setNoExiste(true); return; }
+        if (s.data().inhabilitado) { setNoExiste(true); return; }
         setProf({ id: s.id, ...s.data() });
       }, () => setNoExiste(true)),
       onSnapshot(query(collection(db, 'calificaciones'), where('barberoId', '==', barberoId)), (s) => {

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Star, MapPin, CalendarDays, ChevronRight, SlidersHorizontal, Search, X } from 'lucide-react';
-import { db } from '../../../components/firebase';
+import { dbCliente as db } from '../../../components/firebase';
 import { useClienteSesion } from '../../../clientes/cuentaCliente';
 import ModalAccesoCliente from '../../../clientes/ModalAccesoCliente';
 import BarraCliente from '../../../clientes/BarraCliente';

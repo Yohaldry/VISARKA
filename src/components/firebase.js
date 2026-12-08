@@ -20,29 +20,37 @@ const firebaseConfig = {
 };
 
 const yaInicializada = getApps().length > 0;
-const app = yaInicializada ? getApps()[0] : initializeApp(firebaseConfig);
+const app = yaInicializada ? getApps().find((a) => a.name === "[DEFAULT]") : initializeApp(firebaseConfig);
+
+// Los clientes usan una instancia propia de Firebase: su sesión es totalmente independiente
+// de la de barberos, barberías, tiendas o el administrador en el mismo dispositivo.
+const appCliente = getApps().find((a) => a.name === "clientes") || initializeApp(firebaseConfig, "clientes");
 
 // Caché local persistente (IndexedDB), compartida entre pestañas: las vistas muestran
 // al instante los últimos datos conocidos y luego solo se descargan los cambios.
 // Si el navegador no permite IndexedDB, Firestore sigue funcionando con caché en memoria.
-const crearFirestore = () => {
-  if (yaInicializada) return getFirestore(app);
+const crearFirestore = (instancia) => {
+  if (yaInicializada) return getFirestore(instancia);
   try {
-    return initializeFirestore(app, {
+    return initializeFirestore(instancia, {
       localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
     });
   } catch (err) {
     console.warn("Caché persistente de Firestore no disponible:", err);
-    return getFirestore(app);
+    return getFirestore(instancia);
   }
 };
 
-export const db = crearFirestore();
+export const db = crearFirestore(app);
 export const auth = getAuth(app);
+export const dbCliente = crearFirestore(appCliente);
+export const authCliente = getAuth(appCliente);
 
 // Desarrollo local: con VITE_FIREBASE_EMULADOR=true la app usa los emuladores de
 // Firebase (Firestore en :8080 y Auth en :9099) en lugar de la base de datos real.
 if (import.meta.env.VITE_FIREBASE_EMULADOR === "true" && !yaInicializada) {
   connectFirestoreEmulator(db, "localhost", 8080);
   connectAuthEmulator(auth, "http://localhost:9099", { disableWarnings: true });
+  connectFirestoreEmulator(dbCliente, "localhost", 8080);
+  connectAuthEmulator(authCliente, "http://localhost:9099", { disableWarnings: true });
 }

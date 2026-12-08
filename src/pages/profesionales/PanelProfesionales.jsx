@@ -7,6 +7,7 @@ import {
 import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc } from 'firebase/firestore';
 import { auth, db } from '../../components/firebase';
+import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import Wallet from './Wallet';
 import Comunidad from './Comunidad';
 import CalendarioProfesionales from './Calendarioprofesionales';
@@ -479,6 +480,8 @@ export default function PanelProfesionales() {
   };
 
   const linkReserva = `${window.location.origin}/reservar/${authUser?.uid}`;
+
+  if (barberData?.inhabilitado) return <CuentaInhabilitada tipo="cuenta" motivo={barberData.motivoInhabilitado} />;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 font-sans flex flex-col justify-between pb-36 relative select-none">

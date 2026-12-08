@@ -5,7 +5,7 @@ import {
   Home, CalendarClock, UserRound, Zap, CalendarDays, Star, LogOut, MapPin, ChevronRight,
   AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace, Plus, ShoppingBag, Package,
 } from 'lucide-react';
-import { db } from '../../components/firebase';
+import { dbCliente as db } from '../../components/firebase';
 import {
   LOGO_VISARKA, PERFIL_VACIO, useClienteSesion, perfilCompleto, camposFaltantes, porcentajePerfil,
   guardarPerfilCliente, cerrarSesionCliente, nombreCompleto, buscarClientePorTelefono, normalizarTelefono,
@@ -16,6 +16,7 @@ import { useProfesionales, nombreProfesional, fotoProfesional, iniciales } from 
 import { recordarCliente, olvidarCliente } from '../../clientes/sesionRecordada';
 import { escucharMarketplace } from '../../marketplace/datosMarketplace';
 import TarjetaProducto from '../../marketplace/TarjetaProducto';
+import BarberiasCercanas from '../../clientes/BarberiasCercanas';
 
 const MisAsesorias = lazy(() => import('../../visagismo/MisAsesorias'));
 
@@ -459,6 +460,8 @@ export default function PanelCliente() {
                 </div>
               )}
             </section>
+
+            <BarberiasCercanas />
 
             {grupos.historial.some((x) => !x.calificacion && (String(x.estado).toLowerCase() === 'finalizada' || x.etapa === 'finalizada')) && (
               <button type="button" onClick={() => { setTab('servicios'); setGrupo('historial'); }} className="vk-presion w-full bg-white ring-1 ring-amber-200 rounded-3xl p-4 flex items-center gap-3 text-left cursor-pointer">

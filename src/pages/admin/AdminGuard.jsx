@@ -3,18 +3,20 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebas
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../../components/firebase';
 import CargandoVista from '../../components/CargandoVista.jsx';
+import { esCorreoAdminMx } from '../../mensajeria/mx';
 
-const AdminPanel = lazy(() => import('./AdminPanel.jsx'));
+const AdminVisarka = lazy(() => import('../../admin/AdminVisarka.jsx'));
 
-// Acceso al panel admin: requiere sesión iniciada y que exista el documento
-// admins/{uid} en Firestore (se crea a mano desde la consola de Firebase).
-// Las reglas de Firestore (firestore.rules) aplican la misma condición en el servidor.
+// Acceso al panel admin de VISARKA: requiere sesión con el correo del administrador
+// (reconocido por su huella SHA-256, sin escribir el correo en el código) o con una cuenta
+// que tenga el documento admins/{uid}. firestore.rules aplica la misma condición en el servidor.
 export default function AdminGuard() {
   const [estado, setEstado] = useState('verificando'); // verificando | sinSesion | denegado | autorizado
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [usuario, setUsuario] = useState(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -23,7 +25,9 @@ export default function AdminGuard() {
         return;
       }
       setEstado('verificando');
+      setUsuario(user);
       try {
+        if (await esCorreoAdminMx(user.email)) { setEstado('autorizado'); return; }
         const adminSnap = await getDoc(doc(db, 'admins', user.uid));
         setEstado(adminSnap.exists() ? 'autorizado' : 'denegado');
       } catch (err) {
@@ -52,7 +56,7 @@ export default function AdminGuard() {
   if (estado === 'autorizado') {
     return (
       <Suspense fallback={<CargandoVista />}>
-        <AdminPanel />
+        <AdminVisarka usuario={usuario} />
       </Suspense>
     );
   }

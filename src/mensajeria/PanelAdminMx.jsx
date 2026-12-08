@@ -8,7 +8,7 @@ import MapaMx from './MapaMx';
 import PedidoDetalle from './PedidoDetalle';
 import { InsigniaEstado, Kpi, Vacio, BotonMx, Hoja, Aviso, Avatar, Campo, claseCampo } from './ui';
 import {
-  ACTIVOS, EN_RUTA, TAMANOS, VEHICULOS, TIPOS_DOC, cop, hace, esHoy, ms, distanciaKm, radioOferta, compatiblesEnRuta, fechaCorta, horaCorta,
+  ACTIVOS, EN_RUTA, TAMANOS, VEHICULOS, TIPOS_DOC, cop, hace, esHoy, ms, distanciaKm, radioOferta, compatiblesEnRuta, fechaCorta, horaCorta, tramosTarifa, TARIFAS_BASE,
 } from './mx';
 import {
   COL, useConsulta, useTarifas, qPedidosAdmin, qTiendas, qDomis, aprobarPedido, fijarLote, rechazarPedido, cancelarPedidoAdmin,
@@ -445,18 +445,29 @@ export default function PanelAdminMx({ usuario, selector }) {
             <h2 className="font-black">Tarifas y despacho</h2>
             <p className="text-xs text-slate-500">Se aplican a los pedidos nuevos.</p>
             {(() => {
-              const v = ajustes || tarifas;
+              const v = { ...tarifas, ...(ajustes || {}) };
               const campo = (k, etq, ayuda) => (
-                <Campo key={k} etiqueta={etq} ayuda={ayuda}><input inputMode="decimal" value={v[k]} onChange={(e) => setAjustes({ ...v, [k]: e.target.value })} className={claseCampo} /></Campo>
+                <Campo key={k} etiqueta={etq} ayuda={ayuda}><input inputMode="decimal" value={v[k]} onChange={(e) => setAjustes({ ...(ajustes || {}), [k]: e.target.value })} className={claseCampo} /></Campo>
               );
               return (
                 <>
+                  <div className="rounded-2xl ring-1 ring-slate-200 overflow-hidden">
+                    <div className="grid grid-cols-4 bg-slate-50 text-[10px] font-black uppercase tracking-wide text-slate-500 px-3 py-2"><span>Distancia</span><span>Cobro tienda</span><span>Pago domiciliario</span><span className="text-right">VISARKA</span></div>
+                    {tramosTarifa(v).map((t) => (
+                      <div key={t.id} className="grid grid-cols-4 items-center px-3 py-2 border-t border-slate-100 text-sm">
+                        <span className="font-bold text-slate-700">{t.txt}</span><span className="font-black">{cop(t.cobro)}</span><span className="font-black text-emerald-700">{cop(t.pago)}</span><span className="text-right font-black text-orange-600">{cop(t.cobro - t.pago)}</span>
+                      </div>
+                    ))}
+                  </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    {campo('base', 'Tarifa base ($)')}{campo('porKm', 'Por km ($)')}{campo('minima', 'Tarifa mínima ($)')}{campo('comision', 'Comisión VISARKA (%)')}
+                    {campo('tramo1Km', 'Tramo 1 hasta (km)')}{campo('tramo2Km', 'Tramo 2 hasta (km)')}
+                    {campo('tramo1Cobro', 'Tramo 1 · cobro ($)')}{campo('tramo1Pago', 'Tramo 1 · pago domiciliario ($)')}
+                    {campo('tramo2Cobro', 'Tramo 2 · cobro ($)')}{campo('tramo2Pago', 'Tramo 2 · pago domiciliario ($)')}
+                    {campo('tramo3Cobro', 'Tramo 3 · cobro ($)')}{campo('tramo3Pago', 'Tramo 3 · pago domiciliario ($)')}
                     {campo('maxLote', 'Pedidos por ruta', 'Máximo 3 recomendado')}{campo('radioLoteTiendaKm', 'Radio recogida (km)')}{campo('radioLoteDestinoKm', 'Radio entregas (km)')}
                   </div>
                   <BotonMx className="w-full" disabled={!ajustes} onClick={async () => {
-                    const limpio = Object.fromEntries(Object.entries(ajustes).map(([k, x]) => [k, Number(String(x).replace(',', '.')) || 0]));
+                    const limpio = Object.fromEntries(Object.entries(ajustes).filter(([k]) => k in TARIFAS_BASE).map(([k, x]) => [k, Number(String(x).replace(',', '.')) || 0]));
                     await guardarTarifas(limpio);
                     setAjustes(null);
                     setAviso({ texto: 'Tarifas guardadas', tipo: 'ok' });

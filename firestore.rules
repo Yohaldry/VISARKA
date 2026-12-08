@@ -16,8 +16,21 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Administrador de VISARKA: el documento admins/{uid} o el correo del dueño, reconocido por
+    // su huella SHA-256 (así el correo no queda escrito en este archivo público).
     function esAdmin() {
-      return conSesion() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return conSesion() && (
+        (request.auth.token.email is string
+          && hashing.sha256(request.auth.token.email.lower()).toHexString().lower()
+             == '858faed40e7fea13dff88e10372d9c6a14a9729751285278cd6cdfa2c9c4bc17')
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    // Solo el administrador habilita o inhabilita cuentas de barberos y barberías.
+    function sinTocarHabilitacion() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['inhabilitado', 'motivoInhabilitado', 'inhabilitadoEn']);
+    }
+    function altaSinInhabilitar() {
+      return !('inhabilitado' in request.resource.data) || request.resource.data.inhabilitado == false;
     }
 
     // Administradores: cada uno solo puede leer su propio documento; nadie lo escribe desde la app.
@@ -29,11 +42,15 @@ service cloud.firestore {
     // Catálogo público (lectura libre, escritura con sesión).
     match /profesionales/{id} {
       allow read: if true;
-      allow write: if conSesion();
+      allow create: if conSesion() && altaSinInhabilitar();
+      allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion());
+      allow delete: if esAdmin();
     }
     match /establecimientos/{id} {
       allow read: if true;
-      allow write: if conSesion();
+      allow create: if conSesion() && altaSinInhabilitar();
+      allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion());
+      allow delete: if esAdmin();
     }
     match /servicios/{id} {
       allow read: if true;
@@ -168,9 +185,7 @@ service cloud.firestore {
     // Administrador del panel: se reconoce por la huella SHA-256 de su correo (el correo
     // no queda escrito aquí). Los administradores de admins/{uid} también tienen acceso.
     function esAdminMx() {
-      return esAdmin() || (conSesion() && request.auth.token.email is string
-        && hashing.sha256(request.auth.token.email.lower()).toHexString().lower()
-           == '858faed40e7fea13dff88e10372d9c6a14a9729751285278cd6cdfa2c9c4bc17');
+      return esAdmin();
     }
     function cuentaMxActiva(col) {
       return conSesion() && exists(/databases/$(database)/documents/$(col)/$(request.auth.uid))

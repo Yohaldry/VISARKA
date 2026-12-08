@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { signOut } from 'firebase/auth';
+import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import {
   LayoutDashboard, CalendarDays, Users, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X,
 } from 'lucide-react';
@@ -85,6 +86,7 @@ export default function PanelBarberia() {
   }
 
   const { establecimiento, equipo, activos, citas, registros, gastos } = datos;
+  if (establecimiento?.inhabilitado) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} />;
   const props = { uid, establecimiento, equipo, activos, citas, registros, gastos, onAviso: mostrarAviso };
   const abrirNueva = (inicial) => setNueva({ fecha: hoyISO(), ...inicial });
   const actual = SECCIONES.find((s) => s.id === seccion);

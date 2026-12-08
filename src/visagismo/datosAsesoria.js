@@ -2,7 +2,7 @@
 import {
   addDoc, collection, doc, getDoc, limit, onSnapshot, query, serverTimestamp, updateDoc, where,
 } from 'firebase/firestore';
-import { db } from '../components/firebase';
+import { db, dbCliente } from '../components/firebase';
 
 export const COLECCION = 'asesoriasvisagistas';
 
@@ -36,7 +36,7 @@ export async function guardarAsesoria(datos) {
 
 export const actualizarEspecificaciones = (id, especificaciones) => updateDoc(doc(db, COLECCION, id), { especificaciones, actualizadoEn: serverTimestamp() });
 
-export const calificarAsesoria = (id, estrellas, comentario = '') => updateDoc(doc(db, COLECCION, id), {
+export const calificarAsesoria = (id, estrellas, comentario = '') => updateDoc(doc(dbCliente, COLECCION, id), {
   calificacion: { estrellas, comentario: String(comentario).trim().slice(0, 500), fecha: new Date().toISOString() },
 });
 
@@ -60,8 +60,8 @@ export function escucharAsesoriasCliente({ email, telefono }, alCambiar, alFalla
   const subs = [];
   const correo = normalizarCorreo(email);
   const cel = normalizarCelular(telefono);
-  if (correo) subs.push(onSnapshot(query(collection(db, COLECCION), where('clienteEmail', '==', correo), limit(50)), (s) => { partes.a = s.docs.map((d) => ({ id: d.id, ...d.data() })); emitir(); }, alFallar));
-  if (cel.length >= 7) subs.push(onSnapshot(query(collection(db, COLECCION), where('clienteTelefono', '==', cel), limit(50)), (s) => { partes.b = s.docs.map((d) => ({ id: d.id, ...d.data() })); emitir(); }, () => {}));
+  if (correo) subs.push(onSnapshot(query(collection(dbCliente, COLECCION), where('clienteEmail', '==', correo), limit(50)), (s) => { partes.a = s.docs.map((d) => ({ id: d.id, ...d.data() })); emitir(); }, alFallar));
+  if (cel.length >= 7) subs.push(onSnapshot(query(collection(dbCliente, COLECCION), where('clienteTelefono', '==', cel), limit(50)), (s) => { partes.b = s.docs.map((d) => ({ id: d.id, ...d.data() })); emitir(); }, () => {}));
   if (!subs.length) alCambiar([]);
   return () => subs.forEach((u) => u());
 }

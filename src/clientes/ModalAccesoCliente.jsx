@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Loader2, Lock, Mail, Phone, ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { auth } from '../components/firebase';
+import { authCliente as auth } from '../components/firebase';
 import FormularioDatosCliente, { claseInput } from './FormularioDatosCliente';
 import {
   LOGO_VISARKA, PERFIL_VACIO, camposFaltantes, perfilCompleto, normalizarTelefono,

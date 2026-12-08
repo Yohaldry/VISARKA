@@ -77,7 +77,7 @@ function useDatosInicio() {
       const [{ db }, fs] = await Promise.all([import('../../components/firebase'), import('firebase/firestore')]);
       if (!vivo) return;
       cierres.push(fs.onSnapshot(fs.query(fs.collection(db, 'profesionales'), fs.limit(12)), (s) => {
-        setDestacados(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.nombre).sort((a, b) => Number(!!b.foto) - Number(!!a.foto)).slice(0, 10));
+        setDestacados(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.nombre && !p.inhabilitado).sort((a, b) => Number(!!b.foto) - Number(!!a.foto)).slice(0, 10));
       }, () => setDestacados([])));
       cierres.push(fs.onSnapshot(fs.query(fs.collection(db, 'marketplace'), fs.where('activo', '==', true), fs.limit(24)), (s) => {
         setProductos(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.creadoEn?.toMillis?.() || 0) - (a.creadoEn?.toMillis?.() || 0)));
@@ -90,22 +90,23 @@ function useDatosInicio() {
   return { destacados, productos };
 }
 
-// ¿Quién tiene sesión en este dispositivo? cliente, profesional/barbería o nadie.
+// ¿Hay un cliente con sesión en este dispositivo? (La sesión del cliente es independiente
+// de la de barberos y barberías: usa su propia instancia de Firebase.)
 function useSesion() {
   const [sesion, setSesion] = useState({ tipo: clienteRecordado() ? 'cliente' : 'cargando' });
   useEffect(() => {
     let cerrar = () => {};
     let vivo = true;
-    Promise.all([import('../../components/firebase'), import('firebase/auth'), import('firebase/firestore')]).then(([{ auth, db }, a, fs]) => {
+    Promise.all([import('../../components/firebase'), import('firebase/auth'), import('firebase/firestore')]).then(([{ authCliente, dbCliente }, a, fs]) => {
       if (!vivo) return;
-      cerrar = a.onAuthStateChanged(auth, async (u) => {
+      cerrar = a.onAuthStateChanged(authCliente, async (u) => {
         if (!u) { olvidarCliente(); setSesion({ tipo: 'ninguna' }); return; }
         try {
-          const cli = await fs.getDoc(fs.doc(db, 'clientes', u.uid));
+          const cli = await fs.getDoc(fs.doc(dbCliente, 'clientes', u.uid));
           if (cli.exists()) { setSesion({ tipo: 'cliente' }); return; }
         } catch { /* sin permisos o sin red */ }
         olvidarCliente();
-        setSesion({ tipo: 'profesional', email: u.email });
+        setSesion({ tipo: 'ninguna' });
       });
     });
     return () => { vivo = false; cerrar(); };
@@ -177,13 +178,12 @@ export default function HomePrincipal() {
             <a href="/login" className="hidden sm:inline-flex text-sm font-bold text-slate-600 hover:text-slate-900 px-3 py-2">Soy profesional</a>
             <button
               type="button"
-              onClick={() => ir(sesion.tipo === 'profesional' ? '/login' : accesoCliente())}
-              aria-label={sesion.tipo === 'profesional' ? 'Ir a mi panel' : 'Iniciar sesión como cliente'}
-              title={sesion.tipo === 'profesional' ? 'Ir a mi panel' : 'Iniciar sesión'}
+              onClick={() => ir(accesoCliente())}
+              aria-label="Iniciar sesión como cliente"
+              title="Iniciar sesión como cliente"
               className="vk-presion relative w-11 h-11 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/20 cursor-pointer"
             >
               <UserRound size={20} />
-              {sesion.tipo === 'profesional' && <span className="absolute top-0 right-0 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-white" />}
             </button>
             <button type="button" onClick={() => setMenu((m) => !m)} aria-label="Menú" className="md:hidden vk-presion w-11 h-11 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer">
               {menu ? <X size={20} /> : <Menu size={20} />}

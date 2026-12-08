@@ -41,7 +41,7 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
         const estabRef = doc(db, 'establecimientos', targetId);
         const estabSnap = await getDoc(estabRef);
 
-        if (estabSnap.exists()) {
+        if (estabSnap.exists() && !estabSnap.data().inhabilitado) {
           const data = estabSnap.data();
           setEstablecimiento(data);
           if (data.servicios && Array.isArray(data.servicios)) {

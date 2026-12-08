@@ -4,7 +4,7 @@ import { collection, doc, onSnapshot, query, where, addDoc, updateDoc, serverTim
 import {
   Star, MapPin, ChevronRight, Check, Loader2, Home, PencilLine, X, Radar, Zap, CheckCircle2, Clock, Scissors, Navigation,
 } from 'lucide-react';
-import { db } from '../../../components/firebase';
+import { dbCliente as db } from '../../../components/firebase';
 import {
   PERFIL_VACIO, CAMPOS_DIRECCION, camposFaltantesDe, datosClienteParaCita, nombreCompleto, useClienteSesion,
 } from '../../../clientes/cuentaCliente';
