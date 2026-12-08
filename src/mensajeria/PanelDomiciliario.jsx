@@ -446,7 +446,7 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
               <div><p className="text-lg font-black">{domi.nombre}</p><p className="text-xs text-white/60 flex items-center gap-1"><ShieldCheck size={13} className="text-emerald-400" /> Domiciliario verificado</p><p className="text-xs text-amber-300 font-bold mt-0.5">{promedio}★</p></div>
             </div>
             <ul className="divide-y divide-slate-100 text-sm">
-              {[['Celular', domi.telefono], ['Correo', domi.email], ['Documento', `${domi.tipoDoc} ${domi.documento}`], ['Zona base', `${domi.zona}, ${domi.ciudad}`], ['Vehículo', `${VEHICULOS[domi.vehiculo] || ''} ${domi.marca || ''} ${domi.placa ? `· ${domi.placa}` : ''}`], ['SOAT vence', domi.soatVence || '—']].map(([k, v]) => (
+              {[['Celular', domi.telefono], ['Correo', domi.email], ['Documento', `${domi.tipoDoc} ${domi.documento}`], ['Zona base', `${domi.zona}, ${domi.ciudad}`], ['Vehículo', `${VEHICULOS[domi.vehiculo] || ''} ${domi.marca || ''} ${domi.color || ''} ${domi.placa ? `· ${domi.placa}` : ''}`], ...(domi.vehiculo === 'carro' ? [['SOAT vence', domi.soatVence || '—']] : [])].map(([k, v]) => (
                 <li key={k} className="flex justify-between gap-3 px-5 py-3"><span className="text-slate-500">{k}</span><span className="font-bold text-right">{v}</span></li>
               ))}
             </ul>

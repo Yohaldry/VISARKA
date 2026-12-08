@@ -85,7 +85,7 @@ function FichaCuenta({ tipo, c, abierta, onCerrar, onEstado, pedidos }) {
   const calif = entregados.filter((p) => p.calificacion);
   const filas = esTienda
     ? [[Store, 'Categoría', `${c.categoria}${c.nit ? ` · NIT ${c.nit}` : ''}`], [MapPin, 'Recogida', `${c.direccion} · ${c.zona}, ${c.ciudad}${c.coordsExactas ? ' (GPS)' : ' (aprox.)'}`], [Phone, 'Teléfono', c.telefono], [Mail, 'Correo', c.email], [IdCard, 'Representante', `${c.representante?.nombre} · ${c.representante?.tipoDoc} ${c.representante?.documento}`]]
-    : [[Phone, 'Celular', c.telefono], [Mail, 'Correo', c.email], [IdCard, 'Documento', `${TIPOS_DOC[c.tipoDoc] || c.tipoDoc} ${c.documento}`], [MapPin, 'Zona base', `${c.zona}, ${c.ciudad}`], [Bike, 'Vehículo', `${VEHICULOS[c.vehiculo] || ''} ${c.marca || ''} · ${c.placa || 'sin placa'} · SOAT ${c.soatVence || '—'} · Lic. ${c.licencia || '—'}`]];
+    : [[Phone, 'Celular', c.telefono], [Mail, 'Correo', c.email], [IdCard, 'Documento', `${TIPOS_DOC[c.tipoDoc] || c.tipoDoc} ${c.documento}`], [MapPin, 'Zona base', `${c.zona}, ${c.ciudad}`], [Bike, 'Vehículo', `${VEHICULOS[c.vehiculo] || ''} ${c.marca || ''}${c.color ? ` ${c.color}` : ''} · ${c.placa || 'sin placa'}${c.vehiculo === 'carro' ? ` · SOAT ${c.soatVence || '—'} · Lic. ${c.licencia || '—'}` : ''}`]];
   const cambiar = async (estado) => {
     setCargando(true);
     try { await onEstado(c.id, estado, estado === 'inhabilitado' ? motivo : ''); onCerrar(); } finally { setCargando(false); }
@@ -120,6 +120,16 @@ function FichaCuenta({ tipo, c, abierta, onCerrar, onEstado, pedidos }) {
             </div>
           )}
         </div>
+        {!esTienda && c.vehiculo === 'moto' && docs && (
+          <div>
+            <p className="text-xs font-black text-slate-500 mb-2">Tarjeta de propiedad</p>
+            <div className="grid grid-cols-2 gap-2">
+              {[['tarjetaFrente', 'frente'], ['tarjetaReverso', 'reverso']].map(([k, l]) => docs[k]
+                ? <img key={k} src={docs[k]} alt={`Tarjeta de propiedad, ${l}`} className="w-full aspect-[1.586] object-cover rounded-xl ring-1 ring-slate-200" />
+                : <div key={k} className="rounded-xl bg-slate-50 ring-1 ring-slate-200 aspect-[1.586] flex items-center justify-center text-xs text-slate-400">Sin {l}</div>)}
+            </div>
+          </div>
+        )}
         {c.motivoEstado && <p className="text-xs text-rose-700 bg-rose-50 rounded-xl px-3 py-2">Motivo actual: {c.motivoEstado}</p>}
       </div>
     </Hoja>

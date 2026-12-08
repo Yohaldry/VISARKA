@@ -46,6 +46,12 @@ export const TAMANOS = {
 };
 
 export const VEHICULOS = { moto: 'Moto', bicicleta: 'Bicicleta', carro: 'Carro' };
+// Marcas de moto que se venden en Colombia.
+export const MARCAS_MOTO = ['AKT', 'Auteco', 'Ayco', 'Bajaj', 'Benelli', 'BMW Motorrad', 'CFMoto', 'Ducati', 'Harley-Davidson', 'Hero', 'Honda', 'Jialing', 'Kawasaki', 'Keeway', 'KTM', 'Kymco', 'Piaggio', 'Royal Enfield', 'Starker', 'Suzuki', 'SYM', 'Triumph', 'TVS', 'UM', 'Vespa', 'Victory', 'Voge', 'Yamaha', 'Zontes', 'Otra'];
+export const COLORES_VEHICULO = ['Negro', 'Blanco', 'Gris', 'Plateado', 'Rojo', 'Azul', 'Verde', 'Amarillo', 'Naranja', 'Morado', 'Café', 'Beige', 'Dorado', 'Multicolor'];
+// Placa de moto en Colombia: tres letras, dos números y una letra (ABC12D).
+export const placaMotoValida = (p = '') => /^[A-Z]{3}\d{2}[A-Z]$/.test(String(p).replace(/[\s-]/g, '').toUpperCase());
+
 export const TIPOS_DOC = { CC: 'Cédula de ciudadanía', CE: 'Cédula de extranjería', PPT: 'Permiso por protección temporal', PA: 'Pasaporte' };
 export const CATEGORIAS_TIENDA = ['Ropa y accesorios', 'Comida', 'Tecnología', 'Belleza', 'Farmacia', 'Hogar', 'Papelería', 'Mascotas', 'Otro'];
 

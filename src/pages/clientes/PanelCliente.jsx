@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import {
   Home, CalendarClock, UserRound, Zap, CalendarDays, Star, LogOut, MapPin, ChevronRight,
-  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation,
+  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace,
 } from 'lucide-react';
 import { db } from '../../components/firebase';
 import {
@@ -13,6 +13,8 @@ import {
 import FormularioDatosCliente from '../../clientes/FormularioDatosCliente';
 import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
 import { useProfesionales, nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
+
+const MisAsesorias = lazy(() => import('../../visagismo/MisAsesorias'));
 
 const ETAPAS_CLIENTE = [
   { id: 'aceptada', texto: 'Aceptado' },
@@ -298,6 +300,7 @@ export default function PanelCliente() {
   const navItems = [
     { id: 'inicio', texto: 'Inicio', Icono: Home },
     { id: 'servicios', texto: 'Mis servicios', Icono: CalendarClock, burbuja: grupos.curso.length + grupos.pendientes.length },
+    { id: 'asesorias', texto: 'Asesorías', Icono: ScanFace },
     { id: 'perfil', texto: 'Mi perfil', Icono: UserRound, alerta: !completo },
   ];
 
@@ -425,6 +428,12 @@ export default function PanelCliente() {
           </>
         )}
 
+        {tab === 'asesorias' && usuario && (
+          <Suspense fallback={<div className="vk-esqueleto h-40 rounded-3xl" />}>
+            <MisAsesorias email={usuario.email || perfil?.email || ''} telefono={telefonoPerfil} onAviso={mostrarAviso} />
+          </Suspense>
+        )}
+
         {tab === 'perfil' && (
           <form onSubmit={guardarPerfil} className="space-y-4">
             <section className="bg-vk-intenso text-white rounded-3xl p-5 relative overflow-hidden">
@@ -456,7 +465,7 @@ export default function PanelCliente() {
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_24px_rgba(15,23,42,0.07)]" aria-label="Navegación del cliente">
-        <div className="max-w-md mx-auto grid grid-cols-3">
+        <div className="max-w-md mx-auto grid grid-cols-4">
           {navItems.map(({ id, texto, Icono, burbuja, alerta }) => {
             const activa = tab === id;
             return (

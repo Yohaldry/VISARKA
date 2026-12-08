@@ -12,7 +12,7 @@ import { auth, db } from '../components/firebase';
 import { LogoMx, Campo, claseCampo as claseCampoBase, BotonMx } from './ui';
 import EscanerDocumento from './EscanerDocumento';
 import {
-  CIUDADES, coordsZona, CATEGORIAS_TIENDA, TIPOS_DOC, VEHICULOS, comprimirImagen, conLimite, esCorreoAdminMx, nombreDesdeDocumento, soloDigitos,
+  CIUDADES, coordsZona, CATEGORIAS_TIENDA, TIPOS_DOC, VEHICULOS, MARCAS_MOTO, COLORES_VEHICULO, placaMotoValida, comprimirImagen, conLimite, esCorreoAdminMx, nombreDesdeDocumento, soloDigitos,
 } from './mx';
 import useSesionMx, { guardarRolPreferido, URL_ACCESO } from './useSesionMx';
 
@@ -63,7 +63,7 @@ const PASOS_REGISTRO = {
 };
 
 const vacioTienda = { nombreComercial: '', categoria: CATEGORIAS_TIENDA[0], nit: '', telefono: '', ciudad: 'Bogotá D.C.', zona: 'Chapinero', direccion: '', indicaciones: '', coords: null, repNombre: '', repTipoDoc: 'CC', repDocumento: '', acepta: false };
-const vacioDomi = { nombre: '', telefono: '', ciudad: 'Bogotá D.C.', zona: 'Chapinero', foto: '', tipoDoc: 'CC', documento: '', nacimiento: '', vehiculo: 'moto', placa: '', marca: '', soatVence: '', licencia: '', acepta: false };
+const vacioDomi = { nombre: '', telefono: '', ciudad: 'Bogotá D.C.', zona: 'Chapinero', foto: '', tipoDoc: 'CC', documento: '', nacimiento: '', vehiculo: 'moto', placa: '', marca: '', color: '', soatVence: '', licencia: '', acepta: false };
 
 // ───────── Diseños de cada acceso ─────────
 function Volver({ claro }) {
@@ -281,6 +281,7 @@ function Acceso({ rol }) {
   const [t, setT] = useState(vacioTienda);
   const [d, setD] = useState(vacioDomi);
   const [docFotos, setDocFotos] = useState({ frente: '', reverso: '' });
+  const [tarjeta, setTarjeta] = useState({ frente: '', reverso: '' });
   const [ubicando, setUbicando] = useState(false);
 
   const usuario = sesion.user;
@@ -382,7 +383,13 @@ function Acceso({ rol }) {
         if (!docFotos.frente || !docFotos.reverso) return 'Agrega la foto del frente y del reverso del documento.';
       }
       if (paso === 3) {
-        if (d.vehiculo !== 'bicicleta' && d.placa.trim().length < 5) return 'Escribe la placa del vehículo.';
+        if (d.vehiculo === 'moto') {
+          if (!d.marca) return 'Elige la marca de tu moto.';
+          if (!placaMotoValida(d.placa)) return 'Escribe la placa de la moto como aparece en la tarjeta (ej: ABC12D).';
+          if (!d.color) return 'Elige el color de tu moto.';
+          if (!tarjeta.frente || !tarjeta.reverso) return 'Escanea la tarjeta de propiedad por ambos lados.';
+        }
+        if (d.vehiculo === 'carro' && d.placa.trim().length < 5) return 'Escribe la placa del vehículo.';
         if (!d.acepta) return 'Debes aceptar los términos para continuar.';
       }
     }
@@ -410,7 +417,7 @@ function Acceso({ rol }) {
       const ahora = serverTimestamp();
       // Primero los documentos: si fallan, no queda un perfil a medias.
       etapa = 'documentos';
-      await conLimite(setDoc(doc(db, 'mxDocumentos', `${u.uid}_${rol}`), { uid: u.uid, rol, frente: docFotos.frente, reverso: docFotos.reverso, subidoEn: ahora }), 45);
+      await conLimite(setDoc(doc(db, 'mxDocumentos', `${u.uid}_${rol}`), { uid: u.uid, rol, frente: docFotos.frente, reverso: docFotos.reverso, ...(rol === 'domiciliario' && d.vehiculo === 'moto' ? { tarjetaFrente: tarjeta.frente, tarjetaReverso: tarjeta.reverso } : {}), subidoEn: ahora }), 45);
       etapa = 'perfil';
       if (rol === 'tienda') {
         await conLimite(setDoc(doc(db, 'mxTiendas', u.uid), {
@@ -424,7 +431,8 @@ function Acceso({ rol }) {
         await conLimite(setDoc(doc(db, 'mxDomiciliarios', u.uid), {
           nombre: d.nombre.trim(), telefono: soloDigitos(d.telefono), ciudad: d.ciudad, zona: d.zona, foto: d.foto,
           tipoDoc: d.tipoDoc, documento: soloDigitos(d.documento), nacimiento: d.nacimiento,
-          vehiculo: d.vehiculo, placa: d.placa.trim().toUpperCase(), marca: d.marca.trim(), soatVence: d.soatVence, licencia: d.licencia.trim(),
+          vehiculo: d.vehiculo, placa: d.vehiculo === 'bicicleta' ? '' : d.placa.replace(/[\s-]/g, '').toUpperCase(), marca: d.vehiculo === 'bicicleta' ? '' : d.marca.trim(), color: d.vehiculo === 'bicicleta' ? '' : d.color,
+          soatVence: d.vehiculo === 'carro' ? d.soatVence : '', licencia: d.vehiculo === 'carro' ? d.licencia.trim() : '',
           email: u.email, estado: 'pendiente', enLinea: false, pos: null, creadoEn: ahora, actualizadoEn: ahora,
         }), 30);
       }
@@ -557,7 +565,28 @@ function Acceso({ rol }) {
             <button key={k} type="button" onClick={() => setD({ ...d, vehiculo: k })} className={`vk-presion rounded-xl py-3 text-sm font-extrabold ring-1 cursor-pointer transition ${d.vehiculo === k ? 'bg-slate-950 text-white ring-slate-950' : 'bg-white text-slate-700 ring-slate-200'}`}>{v}</button>
           ))}
         </div>
-        {d.vehiculo !== 'bicicleta' && (
+        {d.vehiculo === 'moto' && (
+          <>
+            <Campo etiqueta="Marca de la moto">
+              <select value={d.marca} onChange={(e) => setD({ ...d, marca: e.target.value })} className={claseCampo}>
+                <option value="">Elige la marca</option>
+                {MARCAS_MOTO.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </Campo>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Campo etiqueta="Placa"><input value={d.placa} onChange={(e) => setD({ ...d, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) })} placeholder="ABC12D" autoCapitalize="characters" className={`${claseCampo} uppercase tracking-widest font-bold`} /></Campo>
+              <Campo etiqueta="Color">
+                <select value={d.color} onChange={(e) => setD({ ...d, color: e.target.value })} className={claseCampo}>
+                  <option value="">Elige</option>
+                  {COLORES_VEHICULO.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </Campo>
+            </div>
+            <EscanerDocumento titulo="Tarjeta de propiedad de la moto" leerCodigo={false} valor={tarjeta} onCambiar={setTarjeta}
+              ayuda="Escanea la licencia de tránsito (tarjeta de propiedad) por ambos lados. La foto se toma sola cuando la detectamos." />
+          </>
+        )}
+        {d.vehiculo === 'carro' && (
           <>
             <div className="grid grid-cols-2 gap-2.5">
               <Campo etiqueta="Placa"><input value={d.placa} onChange={(e) => setD({ ...d, placa: e.target.value.toUpperCase() })} placeholder="ABC12D" className={`${claseCampo} uppercase`} /></Campo>

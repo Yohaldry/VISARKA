@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Target, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
+import { Target, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff, ScanFace, Sparkles } from 'lucide-react';
 import { db, auth } from '../../components/firebase';
 import NumeroAnimado from '../../components/NumeroAnimado';
 import { collection, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
+
+const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 
 const esEstadoDomicilioFinalizado = (estado) => {
   const est = (estado || '').toLowerCase().trim();
@@ -374,6 +376,7 @@ const MesCarruselItem = React.memo(({
 });
 
 const Wallet = () => {
+  const [asesoriaAbierta, setAsesoriaAbierta] = useState(false);
   const vistaTab = 'manual';
 
   const [filtroTiempo, setFiltroTiempo] = useState('dia');
@@ -1389,6 +1392,26 @@ useEffect(() => {
           />
         </button>
       </div>
+
+      {/* Asesoría Visagista */}
+      <button
+        type="button"
+        onClick={() => setAsesoriaAbierta(true)}
+        className="vk-presion relative z-10 mb-3 w-full overflow-hidden rounded-2xl bg-[#060b1a] text-white p-3.5 flex items-center gap-3 text-left shadow-lg shadow-slate-900/20 ring-1 ring-sky-400/20 cursor-pointer"
+      >
+        <span className="absolute -right-6 -top-8 w-28 h-28 rounded-full bg-sky-500/25 blur-2xl" />
+        <span className="relative w-11 h-11 rounded-xl bg-vk flex items-center justify-center shrink-0 shadow-md shadow-sky-500/40"><ScanFace size={22} /></span>
+        <span className="relative flex-1 min-w-0">
+          <span className="flex items-center gap-1.5 text-sm font-black">Asesoría Visagista <Sparkles size={13} className="text-cyan-300" /></span>
+          <span className="block text-[11px] text-white/60 truncate">Malla facial, perfil, cabello, piel y ficha técnica del corte ideal</span>
+        </span>
+        <ChevronRight size={18} className="relative text-white/50 shrink-0" />
+      </button>
+      {asesoriaAbierta && (
+        <Suspense fallback={<div className="fixed inset-0 z-[9999] bg-[#060b1a] flex items-center justify-center"><span className="w-10 h-10 rounded-full border-4 border-sky-400 border-t-transparent animate-spin" /></div>}>
+          <AsesoriaVisagista onCerrar={() => setAsesoriaAbierta(false)} />
+        </Suspense>
+      )}
 
       {vistaTab === 'manual' && (() => {
         const generarPathYCoordenadas = (datos, width = 120, height = 26, maxExterno = null) => {

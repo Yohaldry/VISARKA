@@ -117,6 +117,42 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Asesorías visagistas: las crea el profesional que las realiza; las ve él y el
+    // cliente (por el correo de su sesión o por el celular de su perfil). El cliente
+    // solo puede calificarla una vez; el profesional edita lo demás.
+    match /asesoriasvisagistas/{id} {
+      function esClienteAsesoria(d) {
+        return conSesion() && (
+          (request.auth.token.email != null && d.clienteEmail == request.auth.token.email.lower())
+          || (exists(/databases/$(database)/documents/clientes/$(request.auth.uid))
+              && d.clienteTelefono is string && d.clienteTelefono.size() >= 7
+              && d.clienteTelefono == get(/databases/$(database)/documents/clientes/$(request.auth.uid)).data.telefono)
+        );
+      }
+      function esProfesional() {
+        return conSesion() && exists(/databases/$(database)/documents/profesionales/$(request.auth.uid));
+      }
+      allow read: if (conSesion() && resource.data.profesionalId == request.auth.uid)
+        || esClienteAsesoria(resource.data) || esAdmin();
+      allow create: if esProfesional()
+        && request.resource.data.profesionalId == request.auth.uid
+        && request.resource.data.calificacion == null
+        && request.resource.data.clienteEmail is string
+        && request.resource.data.clienteTelefono is string;
+      allow update: if (
+          conSesion() && resource.data.profesionalId == request.auth.uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['profesionalId', 'calificacion', 'clienteEmail', 'clienteTelefono'])
+        ) || (
+          esClienteAsesoria(resource.data) && resource.data.calificacion == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['calificacion'])
+          && request.resource.data.calificacion.estrellas is int
+          && request.resource.data.calificacion.estrellas >= 1 && request.resource.data.calificacion.estrellas <= 5
+          && request.resource.data.calificacion.comentario is string
+          && request.resource.data.calificacion.comentario.size() <= 500
+        );
+      allow delete: if conSesion() && resource.data.profesionalId == request.auth.uid;
+    }
+
     // ───────────── VISARKA Mensajería Express ─────────────
     // Administrador del panel: se reconoce por la huella SHA-256 de su correo (el correo
     // no queda escrito aquí). Los administradores de admins/{uid} también tienen acceso.
