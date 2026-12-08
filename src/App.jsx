@@ -15,6 +15,11 @@ const ProfesionalesActivos = lazy(() => import('./pages/profesionales/vistaclien
 const AdminGuard = lazy(() => import('./pages/admin/AdminGuard.jsx'));
 const Catalogo = lazy(() => import('./components/Catalogo'));
 const PanelCliente = lazy(() => import('./pages/clientes/PanelCliente.jsx'));
+// VISARKA Mensajería Express
+const LandingMensajeria = lazy(() => import('./mensajeria/LandingMensajeria.jsx'));
+const AccesoMensajeria = lazy(() => import('./mensajeria/AccesoMensajeria.jsx'));
+const PanelMx = lazy(() => import('./mensajeria/PanelMx.jsx'));
+const SeguimientoMx = lazy(() => import('./mensajeria/Seguimiento.jsx'));
 
 // Precarga en segundo plano (cuando el navegador está libre) el código de las vistas a
 // las que suele ir el usuario desde el inicio, para que el siguiente clic sea inmediato.
@@ -83,6 +88,12 @@ export default function App() {
             <Route path="/profile" element={<Navigate to="/cliente?seccion=perfil" replace />} />
             <Route path="/register" element={<div className="text-center py-20">Sección de Registro</div>} />
             <Route path="/profesionalesactivos" element={<ProfesionalesActivos />} />
+
+            {/* VISARKA Mensajería Express */}
+            <Route path="/mensajeria" element={<LandingMensajeria />} />
+            <Route path="/mensajeria/acceso" element={<AccesoMensajeria />} />
+            <Route path="/mensajeria/panel" element={<PanelMx />} />
+            <Route path="/mensajeria/seguimiento/:id" element={<SeguimientoMx />} />
           </Routes>
         </Suspense>
       </main>

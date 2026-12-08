@@ -1,0 +1,506 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  LayoutDashboard, Inbox, Truck, Users, Settings2, Bell, BellOff, Check, X, Store, Bike, PackageCheck, Wallet, Radar, Clock3,
+  Layers, Search, ShieldCheck, ShieldOff, UserCheck, MapPin, Phone, Mail, IdCard, Loader2, Undo2, Ban, Send, Star, CircleDot, ChevronRight,
+} from 'lucide-react';
+import MarcoPanel from './MarcoPanel';
+import MapaMx from './MapaMx';
+import PedidoDetalle from './PedidoDetalle';
+import { InsigniaEstado, Kpi, Vacio, BotonMx, Hoja, Aviso, Avatar, Campo, claseCampo } from './ui';
+import {
+  ACTIVOS, EN_RUTA, TAMANOS, VEHICULOS, TIPOS_DOC, cop, hace, esHoy, ms, distanciaKm, radioOferta, compatiblesEnRuta, fechaCorta, horaCorta,
+} from './mx';
+import {
+  COL, useConsulta, useTarifas, qPedidosAdmin, qTiendas, qDomis, aprobarPedido, fijarLote, rechazarPedido, cancelarPedidoAdmin,
+  asignarDirecto, liberarPedido, cambiarEstadoCuenta, guardarTarifas, leerDocumentos,
+} from './datosMx';
+import { desbloquearAudio, sonarCampana, audioListo, parpadearTitulo, detenerTitulo } from './sonidos';
+
+const ESTADO_CUENTA = {
+  pendiente: { txt: 'Por verificar', cls: 'bg-amber-100 text-amber-800 ring-amber-200' },
+  activo: { txt: 'Habilitada', cls: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
+  inhabilitado: { txt: 'Inhabilitada', cls: 'bg-rose-100 text-rose-800 ring-rose-200' },
+};
+const Chip = ({ estado }) => { const e = ESTADO_CUENTA[estado] || ESTADO_CUENTA.pendiente; return <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ring-1 ${e.cls}`}>{e.txt}</span>; };
+const enLineaReal = (d) => d.enLinea && d.estado === 'activo';
+
+// Busca una ruta en la que quepa el pedido (pequeño o mediano, misma zona de recogida y entrega).
+function buscarRuta(p, buscando, t) {
+  if (p.tamano === 'grande') return null;
+  const grupos = new Map();
+  buscando.filter((x) => !x.domiciliarioId && x.id !== p.id).forEach((x) => {
+    const k = x.loteId || x.id;
+    grupos.set(k, [...(grupos.get(k) || []), x]);
+  });
+  for (const [k, g] of grupos) {
+    if (g.length < (t.maxLote || 3) && g.every((x) => compatiblesEnRuta(x, p, t))) return { loteId: k, miembros: g };
+  }
+  return null;
+}
+
+function TarjetaAprobar({ p, onAbrir, onAprobar, onRechazar, cargando }) {
+  return (
+    <article className="bg-white rounded-3xl ring-1 ring-amber-200 shadow-sm overflow-hidden mx-entrar">
+      <div className="h-1 bg-amber-100"><div className="h-full bg-amber-400 mx-barra" style={{ animationDuration: '120s' }} /></div>
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <button type="button" onClick={onAbrir} className="text-left min-w-0 cursor-pointer">
+            <p className="text-[11px] font-bold text-slate-400">{p.guia} · {hace(p.creadoEn)}</p>
+            <p className="font-black truncate">{p.tiendaNombre}</p>
+            <p className="text-xs text-slate-500 truncate">{p.tiendaZona} → {p.destinoBarrio ? `${p.destinoBarrio}, ` : ''}{p.destinoZona}</p>
+          </button>
+          <div className="text-right shrink-0"><p className="font-black">{cop(p.tarifa)}</p><p className="text-[11px] text-slate-500">{(p.distanciaKm || 0).toFixed(1)} km</p></div>
+        </div>
+        <div className="flex flex-wrap gap-1.5 mt-2.5">
+          <span className="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-1 rounded-lg">{TAMANOS[p.tamano]?.icono} {TAMANOS[p.tamano]?.txt}</span>
+          {p.recaudo > 0 && <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2 py-1 rounded-lg">Cobra {cop(p.recaudo)}</span>}
+          {p.valorDeclarado > 0 && <span className="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-1 rounded-lg">Declarado {cop(p.valorDeclarado)}</span>}
+          {!p.destinoExacto && <span className="text-[11px] font-bold bg-amber-50 text-amber-700 px-2 py-1 rounded-lg">Ubicación aproximada</span>}
+        </div>
+        {p.descripcion && <p className="text-xs text-slate-600 mt-2">“{p.descripcion}”</p>}
+        <div className="grid grid-cols-[auto_1fr] gap-2 mt-3">
+          <BotonMx variante="claro" onClick={onRechazar} className="text-rose-600"><X size={16} /> Rechazar</BotonMx>
+          <BotonMx variante="exito" cargando={cargando} onClick={onAprobar}><Check size={16} /> Aprobar y despachar</BotonMx>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function FichaCuenta({ tipo, c, abierta, onCerrar, onEstado, pedidos }) {
+  const [docs, setDocs] = useState(null);
+  const [motivo, setMotivo] = useState('');
+  const [cargando, setCargando] = useState(false);
+  useEffect(() => {
+    if (!abierta || !c) return;
+    setDocs(null);
+    setMotivo(c.motivoEstado || '');
+    leerDocumentos(c.id, tipo).then((d) => setDocs(d || {})).catch(() => setDocs({}));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierta, c?.id, tipo]);
+  if (!c) return null;
+  const esTienda = tipo === 'tienda';
+  const propios = pedidos.filter((p) => (esTienda ? p.tiendaId : p.domiciliarioId) === c.id);
+  const entregados = propios.filter((p) => p.estado === 'entregado');
+  const calif = entregados.filter((p) => p.calificacion);
+  const filas = esTienda
+    ? [[Store, 'Categoría', `${c.categoria}${c.nit ? ` · NIT ${c.nit}` : ''}`], [MapPin, 'Recogida', `${c.direccion} · ${c.zona}, ${c.ciudad}${c.coordsExactas ? ' (GPS)' : ' (aprox.)'}`], [Phone, 'Teléfono', c.telefono], [Mail, 'Correo', c.email], [IdCard, 'Representante', `${c.representante?.nombre} · ${c.representante?.tipoDoc} ${c.representante?.documento}`]]
+    : [[Phone, 'Celular', c.telefono], [Mail, 'Correo', c.email], [IdCard, 'Documento', `${TIPOS_DOC[c.tipoDoc] || c.tipoDoc} ${c.documento}`], [MapPin, 'Zona base', `${c.zona}, ${c.ciudad}`], [Bike, 'Vehículo', `${VEHICULOS[c.vehiculo] || ''} ${c.marca || ''} · ${c.placa || 'sin placa'} · SOAT ${c.soatVence || '—'} · Lic. ${c.licencia || '—'}`]];
+  const cambiar = async (estado) => {
+    setCargando(true);
+    try { await onEstado(c.id, estado, estado === 'inhabilitado' ? motivo : ''); onCerrar(); } finally { setCargando(false); }
+  };
+  return (
+    <Hoja abierta={abierta} onCerrar={onCerrar} titulo={esTienda ? c.nombreComercial : c.nombre} subtitulo={`Registrada ${fechaCorta(c.creadoEn)}`} ancho="max-w-2xl"
+      pie={(
+        <div className="space-y-2">
+          {c.estado !== 'inhabilitado' && <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo si la inhabilitas (lo verá el usuario)" aria-label="Motivo" className={`${claseCampo} py-2.5`} />}
+          <div className="grid grid-cols-2 gap-2">
+            {c.estado !== 'inhabilitado' ? <BotonMx variante="claro" className="text-rose-600" cargando={cargando} onClick={() => cambiar('inhabilitado')}><ShieldOff size={16} /> Inhabilitar</BotonMx> : <span />}
+            {c.estado !== 'activo' && <BotonMx variante="exito" cargando={cargando} onClick={() => cambiar('activo')}><ShieldCheck size={16} /> {c.estado === 'pendiente' ? 'Verificar y habilitar' : 'Habilitar de nuevo'}</BotonMx>}
+          </div>
+        </div>
+      )}>
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Avatar foto={c.foto} nombre={esTienda ? c.nombreComercial : c.nombre} className="w-16 h-16" redondo="rounded-2xl" />
+          <div><Chip estado={c.estado} />{!esTienda && <p className="text-xs mt-1 font-bold">{enLineaReal(c) ? <span className="text-emerald-600">● Conectado</span> : <span className="text-slate-400">● Desconectado</span>}</p>}
+            <p className="text-xs text-slate-500 mt-1">{entregados.length} entregas · {calif.length ? `${(calif.reduce((a, p) => a + p.calificacion, 0) / calif.length).toFixed(1)}★` : 'sin calificaciones'}</p></div>
+        </div>
+        <ul className="rounded-2xl ring-1 ring-slate-200 divide-y divide-slate-100 text-sm">
+          {filas.map(([I, k, v]) => <li key={k} className="flex items-start gap-3 px-3.5 py-2.5"><I size={15} className="text-orange-600 mt-0.5 shrink-0" /><div className="min-w-0"><p className="text-[11px] font-bold text-slate-500">{k}</p><p className="font-semibold break-words">{v}</p></div></li>)}
+        </ul>
+        <div>
+          <p className="text-xs font-black text-slate-500 mb-2">Documento de identidad</p>
+          {docs === null ? <div className="grid grid-cols-2 gap-2"><div className="vk-esqueleto aspect-[1.586]" /><div className="vk-esqueleto aspect-[1.586]" /></div> : (
+            <div className="grid grid-cols-2 gap-2">
+              {['frente', 'reverso'].map((l) => docs[l]
+                ? <a key={l} href={docs[l]} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden ring-1 ring-slate-200"><img src={docs[l]} alt={`Documento ${l}`} className="w-full aspect-[1.586] object-cover" /></a>
+                : <div key={l} className="rounded-xl bg-slate-50 ring-1 ring-slate-200 aspect-[1.586] flex items-center justify-center text-xs text-slate-400">Sin {l}</div>)}
+            </div>
+          )}
+        </div>
+        {c.motivoEstado && <p className="text-xs text-rose-700 bg-rose-50 rounded-xl px-3 py-2">Motivo actual: {c.motivoEstado}</p>}
+      </div>
+    </Hoja>
+  );
+}
+
+export default function PanelAdminMx({ usuario, selector }) {
+  const [pestana, setPestana] = useState('control');
+  const [subCuenta, setSubCuenta] = useState('tiendas');
+  const [filtroCuenta, setFiltroCuenta] = useState('todas');
+  const [buscar, setBuscar] = useState('');
+  const [aviso, setAviso] = useState(null);
+  const [abierto, setAbierto] = useState(null);
+  const [ficha, setFicha] = useState(null);
+  const [rechazo, setRechazo] = useState(null);
+  const [motivo, setMotivo] = useState('');
+  const [asignar, setAsignar] = useState(null);
+  const [cargandoId, setCargandoId] = useState('');
+  const [sonido, setSonido] = useState(() => localStorage.getItem('visarka_mx_sonido') !== 'no');
+  const [audioOk, setAudioOk] = useState(audioListo());
+  const [agruparAuto, setAgruparAuto] = useState(true);
+  const [ahora, setAhora] = useState(Date.now());
+  const tarifas = useTarifas();
+  const [ajustes, setAjustes] = useState(null);
+
+  const [pedidosR] = useConsulta(() => qPedidosAdmin(30), []);
+  const [tiendasR] = useConsulta(() => qTiendas(), []);
+  const [domisR] = useConsulta(() => qDomis(), []);
+  const pedidos = useMemo(() => pedidosR || [], [pedidosR]);
+  const tiendas = useMemo(() => (tiendasR || []).sort((a, b) => ms(b.creadoEn) - ms(a.creadoEn)), [tiendasR]);
+  const domis = useMemo(() => (domisR || []).sort((a, b) => ms(b.creadoEn) - ms(a.creadoEn)), [domisR]);
+
+  useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 5000); return () => clearInterval(t); }, []);
+
+  const porAprobar = pedidos.filter((p) => p.estado === 'pendiente').sort((a, b) => ms(a.creadoEn) - ms(b.creadoEn));
+  const buscando = pedidos.filter((p) => p.estado === 'buscando');
+  const enRuta = pedidos.filter((p) => EN_RUTA.includes(p.estado));
+  const hoy = pedidos.filter((p) => esHoy(p.creadoEn));
+  const entregadosHoy = pedidos.filter((p) => p.estado === 'entregado' && esHoy(p.entregadoEn));
+  const ventasHoy = entregadosHoy.reduce((a, p) => a + (p.tarifa || 0), 0);
+  const comisionHoy = entregadosHoy.reduce((a, p) => a + (p.tarifa || 0) - (p.ganancia || 0), 0);
+  const conectados = domis.filter(enLineaReal);
+  const cuentasPendientes = tiendas.filter((t) => t.estado === 'pendiente').length + domis.filter((d) => d.estado === 'pendiente').length;
+  const tiempos = entregadosHoy.filter((p) => ms(p.entregadoEn) && ms(p.creadoEn)).map((p) => (ms(p.entregadoEn) - ms(p.creadoEn)) / 60000);
+  const promedioMin = tiempos.length ? Math.round(tiempos.reduce((a, b) => a + b, 0) / tiempos.length) : null;
+
+  // ── Sonido: campana con cada pedido nuevo y recordatorio mientras haya pendientes ──
+  const conocidos = useRef(null);
+  useEffect(() => {
+    if (!pedidosR) return;
+    const ids = new Set(porAprobar.map((p) => p.id));
+    if (conocidos.current && sonido) {
+      const nuevo = [...ids].some((id) => !conocidos.current.has(id));
+      if (nuevo) { sonarCampana(); setAviso({ texto: '¡Nuevo pedido por aprobar!', tipo: 'info' }); }
+    }
+    conocidos.current = ids;
+  }, [pedidosR, porAprobar, sonido]);
+  useEffect(() => {
+    if (!porAprobar.length) { detenerTitulo(); return undefined; }
+    parpadearTitulo(`(${porAprobar.length}) Pedidos por aprobar`);
+    if (!sonido) return undefined;
+    const t = setInterval(sonarCampana, 30000);
+    return () => clearInterval(t);
+  }, [porAprobar.length, sonido]);
+  useEffect(() => () => detenerTitulo(), []);
+
+  const activarSonido = () => {
+    desbloquearAudio();
+    setAudioOk(true);
+    const n = !sonido || !audioOk;
+    setSonido(n);
+    localStorage.setItem('visarka_mx_sonido', n ? 'si' : 'no');
+    if (n) sonarCampana();
+  };
+
+  const aprobar = async (p) => {
+    setCargandoId(p.id);
+    try {
+      let loteId = null;
+      if (agruparAuto) {
+        const r = buscarRuta(p, buscando, tarifas);
+        if (r) {
+          loteId = r.loteId;
+          await Promise.all(r.miembros.filter((x) => !x.loteId).map((x) => fijarLote(x.id, loteId)));
+        }
+      }
+      await aprobarPedido(p.id, loteId);
+      setAviso({ texto: loteId ? `Aprobado y agrupado en ruta (${p.guia})` : `Aprobado: buscando domiciliario (${p.guia})`, tipo: 'ok' });
+    } catch (e) {
+      console.error(e);
+      setAviso({ texto: 'No se pudo aprobar', tipo: 'error' });
+    } finally {
+      setCargandoId('');
+    }
+  };
+  const aprobarTodos = async () => { for (const p of porAprobar) await aprobar(p); };
+
+  const confirmarRechazo = async () => {
+    if (!rechazo) return;
+    await (rechazo.tipo === 'rechazar' ? rechazarPedido(rechazo.p.id, motivo.trim()) : cancelarPedidoAdmin(rechazo.p.id, motivo.trim()));
+    setAviso({ texto: rechazo.tipo === 'rechazar' ? 'Pedido rechazado' : 'Pedido cancelado', tipo: 'info' });
+    setRechazo(null);
+    setMotivo('');
+    setAbierto(null);
+  };
+
+  const agruparCercanos = async () => {
+    const libres = buscando.filter((p) => !p.domiciliarioId && p.tamano !== 'grande');
+    let n = 0;
+    const usados = new Set();
+    for (const p of libres) {
+      if (usados.has(p.id)) continue;
+      const grupo = [p];
+      for (const q of libres) {
+        if (q.id === p.id || usados.has(q.id) || grupo.length >= (tarifas.maxLote || 3)) continue;
+        if (grupo.every((g) => compatiblesEnRuta(g, q, tarifas))) grupo.push(q);
+      }
+      if (grupo.length > 1) {
+        const loteId = p.loteId || p.id;
+        grupo.forEach((g) => usados.add(g.id));
+        await Promise.all(grupo.filter((g) => g.loteId !== loteId).map((g) => fijarLote(g.id, loteId)));
+        n += 1;
+      }
+    }
+    setAviso({ texto: n ? `Se armaron ${n} ruta${n > 1 ? 's' : ''} con pedidos cercanos` : 'No hay pedidos que se puedan agrupar ahora', tipo: n ? 'ok' : 'info' });
+  };
+
+  const sel = abierto ? pedidos.find((p) => p.id === abierto) : null;
+  const pedidosMapa = [...buscando, ...enRuta];
+  const puntosMapa = [
+    ...conectados.filter((d) => d.pos).map((d) => ({ ...d.pos, tipo: 'moto', id: `m-${d.id}`, etiqueta: d.nombre?.split(' ')[0] })),
+    ...pedidosMapa.map((p) => ({ ...p.origen, tipo: 'tienda', id: `t-${p.id}`, onClick: p.id })),
+    ...pedidosMapa.map((p) => ({ ...p.destino, tipo: 'destino', id: `d-${p.id}` })),
+  ];
+
+  const pestanas = [
+    { id: 'control', txt: 'Control', Icono: LayoutDashboard },
+    { id: 'aprobar', txt: 'Aprobar', Icono: Inbox, insignia: porAprobar.length },
+    { id: 'operacion', txt: 'En curso', Icono: Truck, insignia: buscando.length + enRuta.length },
+    { id: 'cuentas', txt: 'Cuentas', Icono: Users, insignia: cuentasPendientes },
+    { id: 'mas', txt: 'Historial', Icono: Settings2 },
+  ];
+
+  const botonSonido = (
+    <button type="button" onClick={activarSonido} aria-label={sonido && audioOk ? 'Silenciar' : 'Activar sonido'} title={sonido && audioOk ? 'Sonido activo' : 'Activar sonido'}
+      className={`vk-presion h-10 px-3 rounded-xl flex items-center gap-1.5 text-xs font-extrabold cursor-pointer ${sonido && audioOk ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-mx text-white mx-latido'}`}>
+      {sonido && audioOk ? <Bell size={16} /> : <BellOff size={16} />}<span className="hidden sm:inline">{sonido && audioOk ? 'Sonido activo' : 'Activar sonido'}</span>
+    </button>
+  );
+
+  const lista = subCuenta === 'tiendas' ? tiendas : domis;
+  const cuentasFiltradas = lista.filter((c) => {
+    if (filtroCuenta !== 'todas' && (filtroCuenta === 'conectados' ? !enLineaReal(c) : c.estado !== filtroCuenta)) return false;
+    const b = buscar.trim().toLowerCase();
+    return !b || [c.nombreComercial, c.nombre, c.email, c.telefono, c.documento, c.placa, c.zona].some((x) => String(x || '').toLowerCase().includes(b));
+  });
+
+  const filaOperacion = (p) => {
+    const radio = p.estado === 'buscando' ? radioOferta(ms(p.aprobadoEn) || ahora, ahora) : null;
+    const cerca = p.estado === 'buscando' ? conectados.filter((d) => radio === Infinity || (distanciaKm(d.pos, p.origen) ?? 99) <= radio).length : 0;
+    return (
+      <div key={p.id} className="bg-white rounded-2xl ring-1 ring-slate-200/70 p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+        <button type="button" onClick={() => setAbierto(p.id)} className="flex-1 min-w-0 text-left flex items-center gap-3 cursor-pointer">
+          <span className="text-xl">{TAMANOS[p.tamano]?.icono}</span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap"><p className="font-extrabold text-sm truncate">{p.tiendaNombre} → {p.destinoZona}</p>{p.loteId && <span className="text-[10px] font-black bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded-md flex items-center gap-0.5"><Layers size={10} /> Ruta</span>}</div>
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <InsigniaEstado estado={p.estado} />
+              <span className="text-[11px] text-slate-500">{p.guia} · aprobado {hace(p.aprobadoEn)}</span>
+              {p.estado === 'buscando' && <span className="text-[11px] font-bold text-sky-700 flex items-center gap-1"><Radar size={12} /> Radio {radio === Infinity ? 'abierto' : `${radio} km`} · {cerca} cerca</span>}
+              {p.domiciliarioNombre && <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1"><Bike size={12} /> {p.domiciliarioNombre}</span>}
+            </div>
+          </div>
+        </button>
+        <div className="flex gap-2 shrink-0">
+          {p.estado === 'buscando' && <BotonMx variante="oscuro" className="py-2.5 text-xs" onClick={() => setAsignar(p)}><Send size={14} /> Asignar</BotonMx>}
+          {['asignado', 'en_tienda'].includes(p.estado) && <BotonMx variante="claro" className="py-2.5 text-xs" onClick={async () => { if (window.confirm('¿Quitar el pedido a este domiciliario y volver a ofrecerlo?')) { await liberarPedido(p.id); setAviso({ texto: 'Pedido liberado', tipo: 'info' }); } }}><Undo2 size={14} /> Reasignar</BotonMx>}
+          <BotonMx variante="claro" className="py-2.5 text-xs text-rose-600" onClick={() => setRechazo({ p, tipo: 'cancelar' })} aria-label="Cancelar pedido"><Ban size={14} /></BotonMx>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <MarcoPanel titulo={{ control: 'Centro de control', aprobar: 'Pedidos por aprobar', operacion: 'Operación en curso', cuentas: 'Tiendas y domiciliarios', mas: 'Historial y tarifas' }[pestana]}
+      subtitulo={`${conectados.length} domiciliarios conectados · ${porAprobar.length} por aprobar`} pestanas={pestanas} actual={pestana} onPestana={setPestana}
+      rolTxt="Panel VISARKA" nombre={usuario.email} acciones={<>{selector}{botonSonido}</>}>
+
+      {pestana === 'control' && (
+        <div className="space-y-4">
+          {porAprobar.length > 0 && (
+            <button type="button" onClick={() => setPestana('aprobar')} className="vk-presion w-full rounded-3xl bg-mx text-white p-4 flex items-center gap-3 text-left shadow-lg shadow-orange-600/25 cursor-pointer mx-entrar">
+              <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center mx-latido"><Bell size={22} className="mx-sacudir" /></span>
+              <div className="flex-1"><p className="font-black text-lg">{porAprobar.length} pedido{porAprobar.length > 1 ? 's' : ''} esperando aprobación</p><p className="text-sm text-white/85">El más antiguo llegó {hace(porAprobar[0].creadoEn)}</p></div>
+              <ChevronRight />
+            </button>
+          )}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Kpi icono={Inbox} etiqueta="Por aprobar" valor={porAprobar.length} tono="ambar" />
+            <Kpi icono={Radar} etiqueta="Buscando domiciliario" valor={buscando.length} tono="azul" />
+            <Kpi icono={Truck} etiqueta="En ruta" valor={enRuta.length} tono="violeta" />
+            <Kpi icono={PackageCheck} etiqueta="Entregados hoy" valor={entregadosHoy.length} tono="verde" detalle={`${hoy.length} pedidos creados hoy`} />
+            <Kpi icono={Wallet} etiqueta="Ventas de domicilios hoy" valor={cop(ventasHoy)} tono="naranja" detalle={`Comisión VISARKA ${cop(comisionHoy)}`} />
+            <Kpi icono={Bike} etiqueta="Domiciliarios conectados" valor={`${conectados.length}/${domis.filter((d) => d.estado === 'activo').length}`} tono="verde" />
+            <Kpi icono={Store} etiqueta="Tiendas habilitadas" valor={tiendas.filter((t) => t.estado === 'activo').length} tono="azul" detalle={`${cuentasPendientes} cuentas por verificar`} />
+            <Kpi icono={Clock3} etiqueta="Tiempo promedio" valor={promedioMin != null ? `${promedioMin} min` : '—'} tono="rosa" detalle="Del pedido a la entrega" />
+          </div>
+          <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 p-3 sm:p-4">
+            <div className="flex items-center justify-between px-1 pb-3">
+              <h2 className="font-black">Mapa de la operación</h2>
+              <div className="flex gap-3 text-[11px] font-bold text-slate-500">
+                <span className="flex items-center gap-1"><CircleDot size={12} className="text-emerald-500" /> Domiciliario</span>
+                <span className="flex items-center gap-1"><CircleDot size={12} className="text-slate-900" /> Tienda</span>
+                <span className="flex items-center gap-1"><CircleDot size={12} className="text-orange-500" /> Entrega</span>
+              </div>
+            </div>
+            <MapaMx puntos={puntosMapa} className="h-72 sm:h-[26rem]" />
+          </section>
+        </div>
+      )}
+
+      {pestana === 'aprobar' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl ring-1 ring-slate-200/70 p-3.5">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <span className="relative"><input type="checkbox" checked={agruparAuto} onChange={(e) => setAgruparAuto(e.target.checked)} className="peer sr-only" />
+                <span className="block w-11 h-6 rounded-full bg-slate-200 peer-checked:bg-violet-600 transition" /><span className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition peer-checked:translate-x-5" /></span>
+              <span className="text-sm"><b>Agrupar en rutas automáticamente</b><span className="block text-xs text-slate-500">Hasta {tarifas.maxLote} pedidos pequeños o medianos de la misma zona por domiciliario.</span></span>
+            </label>
+            {porAprobar.length > 1 && <BotonMx variante="exito" onClick={aprobarTodos}><Check size={16} /> Aprobar todos ({porAprobar.length})</BotonMx>}
+          </div>
+          {porAprobar.length ? (
+            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {porAprobar.map((p) => <TarjetaAprobar key={p.id} p={p} cargando={cargandoId === p.id} onAbrir={() => setAbierto(p.id)} onAprobar={() => aprobar(p)} onRechazar={() => setRechazo({ p, tipo: 'rechazar' })} />)}
+            </div>
+          ) : <Vacio icono={Inbox} titulo="Todo al día" texto="Cuando una tienda envíe un pedido aparecerá aquí y sonará una campana." />}
+        </div>
+      )}
+
+      {pestana === 'operacion' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-slate-500"><b className="text-slate-900">{buscando.length}</b> buscando · <b className="text-slate-900">{enRuta.length}</b> en ruta</p>
+            <BotonMx variante="claro" onClick={agruparCercanos} disabled={buscando.length < 2}><Layers size={16} /> Agrupar pedidos cercanos</BotonMx>
+          </div>
+          {buscando.length > 0 && <section><h2 className="font-black mb-2">Buscando domiciliario</h2><div className="space-y-2">{buscando.map(filaOperacion)}</div></section>}
+          {enRuta.length > 0 && <section><h2 className="font-black mb-2">En ruta</h2><div className="space-y-2">{enRuta.map(filaOperacion)}</div></section>}
+          {!buscando.length && !enRuta.length && <Vacio icono={Truck} titulo="No hay pedidos en curso" texto="Los pedidos aprobados aparecen aquí hasta que se entregan." />}
+        </div>
+      )}
+
+      {pestana === 'cuentas' && (
+        <div className="space-y-4">
+          <div className="flex flex-col lg:flex-row gap-2.5">
+            <div className="grid grid-cols-2 bg-white ring-1 ring-slate-200 rounded-xl p-1 lg:w-80">
+              {[['tiendas', `Tiendas (${tiendas.length})`, Store], ['domis', `Domiciliarios (${domis.length})`, Bike]].map(([k, v, I]) => (
+                <button key={k} type="button" onClick={() => { setSubCuenta(k); setFiltroCuenta('todas'); }} className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-extrabold transition cursor-pointer ${subCuenta === k ? 'bg-slate-950 text-white' : 'text-slate-500'}`}><I size={14} /> {v}</button>
+              ))}
+            </div>
+            <div className="flex bg-white ring-1 ring-slate-200 rounded-xl p-1 overflow-x-auto">
+              {[['todas', 'Todas'], ['pendiente', 'Por verificar'], ['activo', 'Habilitadas'], ['inhabilitado', 'Inhabilitadas'], ...(subCuenta === 'domis' ? [['conectados', 'Conectados']] : [])].map(([k, v]) => (
+                <button key={k} type="button" onClick={() => setFiltroCuenta(k)} className={`px-3 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${filtroCuenta === k ? 'bg-mx text-white' : 'text-slate-500'}`}>{v}</button>
+              ))}
+            </div>
+            <div className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar nombre, correo, documento, placa" aria-label="Buscar cuentas" className="w-full bg-white ring-1 ring-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500" /></div>
+          </div>
+          {cuentasFiltradas.length ? (
+            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {cuentasFiltradas.map((c) => {
+                const activosDomi = subCuenta === 'domis' ? pedidos.filter((p) => p.domiciliarioId === c.id && EN_RUTA.includes(p.estado)).length : 0;
+                return (
+                  <button key={c.id} type="button" onClick={() => setFicha({ tipo: subCuenta === 'tiendas' ? 'tienda' : 'domiciliario', c })} className="vk-presion text-left bg-white rounded-2xl ring-1 ring-slate-200/70 p-3.5 flex items-center gap-3 hover:ring-orange-300 hover:shadow-md transition cursor-pointer">
+                    <div className="relative"><Avatar foto={c.foto} nombre={c.nombreComercial || c.nombre} className="w-12 h-12" />
+                      {subCuenta === 'domis' && <span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white ${enLineaReal(c) ? 'bg-emerald-500' : 'bg-slate-300'}`} />}</div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-extrabold text-sm truncate">{c.nombreComercial || c.nombre}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{subCuenta === 'tiendas' ? `${c.categoria} · ${c.zona}` : `${VEHICULOS[c.vehiculo] || ''} ${c.placa || ''} · ${c.zona}`}</p>
+                      <div className="flex items-center gap-1.5 mt-1"><Chip estado={c.estado} />{activosDomi > 0 && <span className="text-[10px] font-bold text-violet-700">{activosDomi} en ruta</span>}</div>
+                    </div>
+                    {c.estado === 'pendiente' ? <UserCheck size={18} className="text-amber-500" /> : <ChevronRight size={17} className="text-slate-300" />}
+                  </button>
+                );
+              })}
+            </div>
+          ) : <Vacio icono={Users} titulo="Sin resultados" texto="Cambia el filtro o la búsqueda." />}
+        </div>
+      )}
+
+      {pestana === 'mas' && (
+        <div className="grid xl:grid-cols-[1.6fr_1fr] gap-4 items-start">
+          <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between"><h2 className="font-black">Últimos 30 días</h2><span className="text-xs text-slate-500">{pedidos.length} pedidos</span></div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm min-w-[40rem]">
+                <thead><tr className="text-left text-[11px] text-slate-500 bg-slate-50"><th className="px-4 py-2">Guía</th><th className="px-2 py-2">Tienda → destino</th><th className="px-2 py-2">Domiciliario</th><th className="px-2 py-2">Estado</th><th className="px-4 py-2 text-right">Tarifa</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {pedidos.slice(0, 150).map((p) => (
+                    <tr key={p.id} onClick={() => setAbierto(p.id)} className="hover:bg-orange-50/50 cursor-pointer">
+                      <td className="px-4 py-2.5"><p className="font-bold">{p.guia}</p><p className="text-[11px] text-slate-500">{fechaCorta(p.creadoEn)} {horaCorta(p.creadoEn)}</p></td>
+                      <td className="px-2 py-2.5"><p className="font-semibold truncate max-w-[14rem]">{p.tiendaNombre}</p><p className="text-[11px] text-slate-500">{p.destinoZona}</p></td>
+                      <td className="px-2 py-2.5 text-xs">{p.domiciliarioNombre || '—'}{p.calificacion ? <span className="text-amber-600 font-bold"> · {p.calificacion}<Star size={10} className="inline -mt-0.5" /></span> : null}</td>
+                      <td className="px-2 py-2.5"><InsigniaEstado estado={p.estado} /></td>
+                      <td className="px-4 py-2.5 text-right font-black">{cop(p.tarifa)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!pedidos.length && <p className="text-center text-sm text-slate-500 py-10">Aún no hay pedidos.</p>}
+            </div>
+          </section>
+          <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 p-5 space-y-3">
+            <h2 className="font-black">Tarifas y despacho</h2>
+            <p className="text-xs text-slate-500">Se aplican a los pedidos nuevos.</p>
+            {(() => {
+              const v = ajustes || tarifas;
+              const campo = (k, etq, ayuda) => (
+                <Campo key={k} etiqueta={etq} ayuda={ayuda}><input inputMode="decimal" value={v[k]} onChange={(e) => setAjustes({ ...v, [k]: e.target.value })} className={claseCampo} /></Campo>
+              );
+              return (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {campo('base', 'Tarifa base ($)')}{campo('porKm', 'Por km ($)')}{campo('minima', 'Tarifa mínima ($)')}{campo('comision', 'Comisión VISARKA (%)')}
+                    {campo('maxLote', 'Pedidos por ruta', 'Máximo 3 recomendado')}{campo('radioLoteTiendaKm', 'Radio recogida (km)')}{campo('radioLoteDestinoKm', 'Radio entregas (km)')}
+                  </div>
+                  <BotonMx className="w-full" disabled={!ajustes} onClick={async () => {
+                    const limpio = Object.fromEntries(Object.entries(ajustes).map(([k, x]) => [k, Number(String(x).replace(',', '.')) || 0]));
+                    await guardarTarifas(limpio);
+                    setAjustes(null);
+                    setAviso({ texto: 'Tarifas guardadas', tipo: 'ok' });
+                  }}>Guardar tarifas</BotonMx>
+                </>
+              );
+            })()}
+          </section>
+        </div>
+      )}
+
+      <PedidoDetalle pedido={sel} abierto={!!sel} onCerrar={() => setAbierto(null)} vista="admin"
+        acciones={sel && (
+          <div className="flex flex-wrap gap-2">
+            {sel.estado === 'pendiente' && <><BotonMx variante="claro" className="flex-1 text-rose-600" onClick={() => setRechazo({ p: sel, tipo: 'rechazar' })}><X size={16} /> Rechazar</BotonMx><BotonMx variante="exito" className="flex-1" cargando={cargandoId === sel.id} onClick={() => aprobar(sel)}><Check size={16} /> Aprobar</BotonMx></>}
+            {sel.estado === 'buscando' && <BotonMx variante="oscuro" className="flex-1" onClick={() => setAsignar(sel)}><Send size={16} /> Asignar domiciliario</BotonMx>}
+            {['buscando', 'asignado', 'en_tienda', 'recogido'].includes(sel.estado) && <BotonMx variante="claro" className="text-rose-600" onClick={() => setRechazo({ p: sel, tipo: 'cancelar' })}><Ban size={16} /> Cancelar</BotonMx>}
+            {!ACTIVOS.includes(sel.estado) && <p className="text-xs text-slate-500 w-full text-center">Pedido cerrado.</p>}
+          </div>
+        )} />
+
+      <Hoja abierta={!!rechazo} onCerrar={() => setRechazo(null)} titulo={rechazo?.tipo === 'rechazar' ? 'Rechazar pedido' : 'Cancelar pedido'} subtitulo={rechazo?.p.guia}
+        pie={<BotonMx variante="peligro" className="w-full" disabled={motivo.trim().length < 3} onClick={confirmarRechazo}>{rechazo?.tipo === 'rechazar' ? 'Rechazar' : 'Cancelar pedido'}</BotonMx>}>
+        <Campo etiqueta="Motivo (lo verá la tienda)">
+          <textarea rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej: Dirección incompleta, fuera de cobertura…" className={`${claseCampo} resize-none`} />
+        </Campo>
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {['Dirección incompleta', 'Fuera de cobertura', 'Paquete no permitido', 'Datos del cliente inválidos'].map((m) => <button key={m} type="button" onClick={() => setMotivo(m)} className="text-xs font-bold bg-slate-100 px-2.5 py-1.5 rounded-lg cursor-pointer">{m}</button>)}
+        </div>
+      </Hoja>
+
+      <Hoja abierta={!!asignar} onCerrar={() => setAsignar(null)} titulo="Asignar domiciliario" subtitulo={asignar ? `${asignar.guia} · recoger en ${asignar.tiendaZona}` : ''}>
+        {asignar && (() => {
+          const candidatos = domis.filter((d) => d.estado === 'activo').map((d) => ({ d, km: distanciaKm(d.pos, asignar.origen), carga: pedidos.filter((p) => p.domiciliarioId === d.id && EN_RUTA.includes(p.estado)).length }))
+            .sort((a, b) => Number(enLineaReal(b.d)) - Number(enLineaReal(a.d)) || (a.km ?? 99) - (b.km ?? 99));
+          return candidatos.length ? (
+            <div className="space-y-2">
+              {candidatos.map(({ d, km, carga }) => (
+                <button key={d.id} type="button" disabled={carga >= (tarifas.maxLote || 3)} onClick={async () => { await asignarDirecto(asignar.id, d.id, d); setAsignar(null); setAbierto(null); setAviso({ texto: `Asignado a ${d.nombre}`, tipo: 'ok' }); }}
+                  className="vk-presion w-full flex items-center gap-3 p-3 rounded-2xl ring-1 ring-slate-200 hover:ring-orange-300 text-left disabled:opacity-50 cursor-pointer">
+                  <div className="relative"><Avatar foto={d.foto} nombre={d.nombre} className="w-11 h-11" /><span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white ${enLineaReal(d) ? 'bg-emerald-500' : 'bg-slate-300'}`} /></div>
+                  <div className="flex-1 min-w-0"><p className="font-extrabold text-sm truncate">{d.nombre}</p><p className="text-[11px] text-slate-500">{enLineaReal(d) ? 'Conectado' : 'Desconectado'} · {carga} en ruta · {VEHICULOS[d.vehiculo]}</p></div>
+                  <span className="text-sm font-black">{km != null ? `${km.toFixed(1)} km` : '—'}</span>
+                </button>
+              ))}
+            </div>
+          ) : <p className="text-sm text-slate-500 text-center py-6">No hay domiciliarios habilitados.</p>;
+        })()}
+      </Hoja>
+
+      <FichaCuenta tipo={ficha?.tipo} c={ficha ? (ficha.tipo === 'tienda' ? tiendas : domis).find((x) => x.id === ficha.c.id) || ficha.c : null} abierta={!!ficha} onCerrar={() => setFicha(null)} pedidos={pedidos}
+        onEstado={async (id, estado, m) => { await cambiarEstadoCuenta(ficha.tipo === 'tienda' ? COL.tiendas : COL.domis, id, estado, m); setAviso({ texto: estado === 'activo' ? 'Cuenta habilitada' : 'Cuenta inhabilitada', tipo: estado === 'activo' ? 'ok' : 'info' }); }} />
+      <Aviso aviso={aviso} onCerrar={() => setAviso(null)} />
+      {!pedidosR && <div className="fixed bottom-24 right-4 lg:bottom-6 bg-white rounded-full shadow-lg p-2"><Loader2 className="animate-spin text-orange-600" size={18} /></div>}
+    </MarcoPanel>
+  );
+}

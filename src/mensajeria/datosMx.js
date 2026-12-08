@@ -1,0 +1,132 @@
+// Lecturas y escrituras de Mensajería Express en Firestore.
+import { useEffect, useState } from 'react';
+import {
+  collection, doc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, updateDoc, serverTimestamp, Timestamp, getDoc, deleteField,
+} from 'firebase/firestore';
+import { db } from '../components/firebase';
+import { TARIFAS_BASE, ms, codigoAleatorio, numeroGuia, gananciaDomiciliario } from './mx';
+
+export const COL = { pedidos: 'mxPedidos', tiendas: 'mxTiendas', domis: 'mxDomiciliarios', docs: 'mxDocumentos', config: 'mxConfig' };
+
+const conId = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+export function useTarifas() {
+  const [t, setT] = useState(TARIFAS_BASE);
+  useEffect(() => onSnapshot(doc(db, COL.config, 'tarifas'), (d) => setT({ ...TARIFAS_BASE, ...(d.exists() ? d.data() : {}) }), () => {}), []);
+  return t;
+}
+
+// Escucha una consulta y devuelve [lista|null, error].
+export function useConsulta(crear, deps) {
+  const [estado, setEstado] = useState({ lista: null, error: null });
+  useEffect(() => {
+    const q = crear();
+    if (!q) { setEstado({ lista: [], error: null }); return undefined; }
+    return onSnapshot(q, (s) => setEstado({ lista: conId(s).sort((a, b) => ms(b.creadoEn) - ms(a.creadoEn)), error: null }), (e) => { console.error(e); setEstado({ lista: [], error: e }); });
+  }, deps);
+  return [estado.lista, estado.error];
+}
+
+export const qPedidosTienda = (uid) => query(collection(db, COL.pedidos), where('tiendaId', '==', uid), limit(400));
+export const qPedidosDomi = (uid) => query(collection(db, COL.pedidos), where('domiciliarioId', '==', uid), limit(400));
+export const qOfertas = () => query(collection(db, COL.pedidos), where('estado', '==', 'buscando'));
+export const qPedidosAdmin = (dias = 30) => query(collection(db, COL.pedidos), where('creadoEn', '>=', Timestamp.fromMillis(Date.now() - dias * 86400000)), orderBy('creadoEn', 'desc'), limit(800));
+export const qTiendas = () => query(collection(db, COL.tiendas));
+export const qDomis = () => query(collection(db, COL.domis));
+
+// ───────── Tienda ─────────
+export async function crearPedido({ tienda, uid, envio, tarifas }) {
+  const ref = doc(collection(db, COL.pedidos));
+  const lote = writeBatch(db);
+  const codigo = codigoAleatorio();
+  lote.set(ref, {
+    guia: numeroGuia(),
+    tiendaId: uid,
+    tiendaNombre: tienda.nombreComercial,
+    tiendaTelefono: tienda.telefono || '',
+    tiendaDireccion: tienda.direccion || '',
+    tiendaIndicaciones: tienda.indicaciones || '',
+    tiendaZona: tienda.zona || '',
+    ciudad: tienda.ciudad || 'Bogotá D.C.',
+    origen: tienda.coords,
+    destino: envio.destino,
+    destinoExacto: !!envio.destinoExacto,
+    destinoZona: envio.zona,
+    destinoBarrio: envio.barrio || '',
+    tamano: envio.tamano,
+    descripcion: envio.descripcion || '',
+    recaudo: Number(envio.recaudo) || 0,
+    valorDeclarado: Number(envio.valorDeclarado) || 0,
+    distanciaKm: Number(envio.km.toFixed(2)),
+    tarifa: envio.tarifa,
+    ganancia: gananciaDomiciliario(envio.tarifa, tarifas.comision),
+    estado: 'pendiente',
+    domiciliarioId: null,
+    loteId: null,
+    creadoEn: serverTimestamp(),
+    historial: [{ estado: 'pendiente', en: Date.now(), por: 'tienda' }],
+  });
+  lote.set(doc(db, COL.pedidos, ref.id, 'privado', 'cliente'), {
+    tiendaId: uid,
+    nombre: envio.clienteNombre.trim(),
+    telefono: envio.clienteTelefono,
+    direccion: envio.direccion.trim(),
+    indicaciones: envio.indicaciones?.trim() || '',
+  });
+  lote.set(doc(db, COL.pedidos, ref.id, 'privado', 'codigo'), { tiendaId: uid, codigo });
+  await lote.commit();
+  return { id: ref.id, codigo };
+}
+
+export const cancelarPedidoTienda = (id) => updateDoc(doc(db, COL.pedidos, id), { estado: 'cancelado', canceladoEn: serverTimestamp(), canceladoPor: 'tienda' });
+export const calificarPedido = (id, estrellas) => updateDoc(doc(db, COL.pedidos, id), { calificacion: estrellas });
+export const leerPrivado = async (id, cual) => { const d = await getDoc(doc(db, COL.pedidos, id, 'privado', cual)); return d.exists() ? d.data() : null; };
+
+// ───────── Domiciliario ─────────
+const datosDomi = (uid, domi) => ({
+  domiciliarioId: uid,
+  domiciliarioNombre: domi.nombre || '',
+  domiciliarioTelefono: domi.telefono || '',
+  domiciliarioFoto: domi.foto || '',
+  domiciliarioPlaca: domi.placa || '',
+  domiciliarioVehiculo: domi.vehiculo || 'moto',
+});
+
+// Acepta uno o varios pedidos (ruta agrupada) de una sola vez: si otro domiciliario
+// alcanzó a tomar alguno, no se acepta ninguno.
+export async function aceptarPedidos(ids, uid, domi) {
+  await runTransaction(db, async (tx) => {
+    const refs = ids.map((id) => doc(db, COL.pedidos, id));
+    const snaps = await Promise.all(refs.map((r) => tx.get(r)));
+    for (const s of snaps) {
+      if (!s.exists() || s.data().estado !== 'buscando' || s.data().domiciliarioId) throw new Error('tomado');
+    }
+    refs.forEach((r) => tx.update(r, { ...datosDomi(uid, domi), estado: 'asignado', aceptadoEn: serverTimestamp() }));
+  });
+}
+
+export const avanzarPedido = (id, estado, extra = {}) => {
+  const campo = { en_tienda: 'enTiendaEn', recogido: 'recogidoEn', entregado: 'entregadoEn' }[estado];
+  return updateDoc(doc(db, COL.pedidos, id), { estado, ...(campo ? { [campo]: serverTimestamp() } : {}), ...extra });
+};
+
+export const liberarPedido = (id) => updateDoc(doc(db, COL.pedidos, id), {
+  estado: 'buscando', domiciliarioId: null, domiciliarioNombre: deleteField(), domiciliarioTelefono: deleteField(), domiciliarioFoto: deleteField(),
+  domiciliarioPlaca: deleteField(), domiciliarioVehiculo: deleteField(), aceptadoEn: deleteField(), posDomi: deleteField(), loteId: null,
+});
+
+export const actualizarDomi = (uid, datos) => updateDoc(doc(db, COL.domis, uid), { ...datos, actualizadoEn: serverTimestamp() });
+export const posicionEnPedido = (id, pos) => updateDoc(doc(db, COL.pedidos, id), { posDomi: pos });
+
+// ───────── Administrador ─────────
+export const aprobarPedido = (id, loteId = null) => updateDoc(doc(db, COL.pedidos, id), { estado: 'buscando', aprobadoEn: serverTimestamp(), loteId, motivo: '' });
+export const fijarLote = (id, loteId) => updateDoc(doc(db, COL.pedidos, id), { loteId });
+export const rechazarPedido = (id, motivo) => updateDoc(doc(db, COL.pedidos, id), { estado: 'rechazado', motivo, rechazadoEn: serverTimestamp() });
+export const cancelarPedidoAdmin = (id, motivo) => updateDoc(doc(db, COL.pedidos, id), { estado: 'cancelado', motivo, canceladoEn: serverTimestamp(), canceladoPor: 'visarka' });
+export const asignarDirecto = (id, uid, domi) => updateDoc(doc(db, COL.pedidos, id), { ...datosDomi(uid, domi), estado: 'asignado', aceptadoEn: serverTimestamp(), asignadoPorVisarka: true, aprobadoEn: serverTimestamp() });
+export const cambiarEstadoCuenta = (col, uid, estado, motivo = '') => updateDoc(doc(db, col, uid), { estado, motivoEstado: motivo, revisadoEn: serverTimestamp() });
+export const guardarTarifas = async (t) => {
+  const { setDoc } = await import('firebase/firestore');
+  return setDoc(doc(db, COL.config, 'tarifas'), t, { merge: true });
+};
+export const leerDocumentos = async (uid, rol) => { const d = await getDoc(doc(db, COL.docs, `${uid}_${rol}`)); return d.exists() ? d.data() : null; };
