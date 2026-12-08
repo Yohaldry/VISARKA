@@ -4,6 +4,22 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import './index.css'
 
+// Si un traductor automático o el navegador cambian el texto de la página por dentro,
+// React puede intentar mover o quitar un nodo que ya no está donde lo dejó y la vista
+// se cae ("El objeto no se encuentra aquí" en iPhone). Con esto, en lugar de caerse, sigue.
+if (typeof Node === 'function' && Node.prototype) {
+  const quitar = Node.prototype.removeChild
+  Node.prototype.removeChild = function (hijo) {
+    if (hijo.parentNode !== this) return hijo
+    return quitar.call(this, hijo)
+  }
+  const insertar = Node.prototype.insertBefore
+  Node.prototype.insertBefore = function (nuevo, referencia) {
+    if (referencia && referencia.parentNode !== this) return insertar.call(this, nuevo, null)
+    return insertar.call(this, nuevo, referencia)
+  }
+}
+
 
 
 ReactDOM.createRoot(document.getElementById('root')).render(
