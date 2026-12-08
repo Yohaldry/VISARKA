@@ -18,7 +18,7 @@ on:
       - '.github/workflows/apk-domiciliarios.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -74,3 +74,16 @@ jobs:
           name: VISARKA-Domiciliarios-apk
           path: VISARKA-Domiciliarios.apk
           retention-days: 30
+
+      # Enlace directo y fijo para descargar desde el celular Android, sin iniciar sesión:
+      # https://github.com/Yohaldry/VISARKA/releases/download/domiciliarios-apk/VISARKA-Domiciliarios.apk
+      - name: Publicar el APK con enlace directo
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: domiciliarios-apk
+          name: VISARKA Domiciliarios (APK para Android)
+          prerelease: true
+          overwrite_files: true
+          body: |
+            App de VISARKA Domiciliarios para Android. Descarga el archivo VISARKA-Domiciliarios.apk desde el celular Android y ábrelo para instalarlo (permite "instalar apps de origen desconocido" si el teléfono lo pide).
+          files: VISARKA-Domiciliarios.apk
