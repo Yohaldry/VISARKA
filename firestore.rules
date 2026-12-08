@@ -71,6 +71,17 @@ service cloud.firestore {
     match /wallet/{id} {
       allow read, write: if conSesion();
     }
+    // Marketplace: productos que publican las barberías (se ven en la página principal).
+    match /marketplace/{id} {
+      allow read: if true;
+      allow create: if conSesion()
+        && request.resource.data.establecimientoId == request.auth.uid
+        && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid));
+      allow update: if conSesion()
+        && resource.data.establecimientoId == request.auth.uid
+        && request.resource.data.establecimientoId == request.auth.uid;
+      allow delete: if conSesion() && resource.data.establecimientoId == request.auth.uid;
+    }
     match /egresos/{id} {
       allow read, write: if conSesion();
     }

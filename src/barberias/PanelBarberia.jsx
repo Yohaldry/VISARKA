@@ -1,0 +1,203 @@
+import React, { Suspense, lazy, useState } from 'react';
+import { signOut } from 'firebase/auth';
+import {
+  LayoutDashboard, CalendarDays, Users, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X,
+} from 'lucide-react';
+import { auth } from '../components/firebase';
+import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
+import ResumenBarberia from './ResumenBarberia';
+import AgendaBarberia from './AgendaBarberia';
+import { DetalleCita, ModalCita } from './CitasBarberia';
+import { hoyISO } from './utilBarberia';
+import { Encabezado } from './ui';
+
+const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
+const FinanzasBarberia = lazy(() => import('./FinanzasBarberia'));
+const MarketplaceBarberia = lazy(() => import('./MarketplaceBarberia'));
+const AjustesBarberia = lazy(() => import('./AjustesBarberia'));
+const Servicios = lazy(() => import('../pages/profesionales/establecimientos/Servicios'));
+const Inventario = lazy(() => import('../pages/profesionales/establecimientos/InventarioEstablecimiento'));
+
+const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
+
+const SECCIONES = [
+  { id: 'resumen', texto: 'Resumen', Icono: LayoutDashboard },
+  { id: 'agenda', texto: 'Agenda', Icono: CalendarDays },
+  { id: 'equipo', texto: 'Equipo', Icono: Users },
+  { id: 'finanzas', texto: 'Finanzas', Icono: Wallet },
+  { id: 'servicios', texto: 'Servicios', Icono: Scissors },
+  { id: 'inventario', texto: 'Inventario', Icono: Package },
+  { id: 'marketplace', texto: 'Marketplace', Icono: ShoppingBag },
+  { id: 'ajustes', texto: 'Ajustes', Icono: Settings },
+];
+const EN_BARRA = ['resumen', 'agenda', 'equipo', 'finanzas'];
+
+const leerSeccion = () => {
+  const s = new URLSearchParams(window.location.search).get('s');
+  return SECCIONES.some((x) => x.id === s) ? s : 'resumen';
+};
+
+function Pantalla({ children }) {
+  return <div className="min-h-dvh flex items-center justify-center bg-slate-50 p-6 text-center">{children}</div>;
+}
+
+export default function PanelBarberia() {
+  const sesion = useSesionBarberia();
+  const uid = sesion.usuario?.uid;
+  const datos = useDatosBarberia(uid);
+  const [seccion, setSeccionEstado] = useState(leerSeccion);
+  const [mas, setMas] = useState(false);
+  const [citaAbierta, setCitaAbierta] = useState(null);
+  const [nueva, setNueva] = useState(null);
+  const [editar, setEditar] = useState(null);
+  const [aviso, setAviso] = useState('');
+
+  const setSeccion = (s) => {
+    setSeccionEstado(s);
+    setMas(false);
+    const url = new URL(window.location.href);
+    if (s === 'resumen') url.searchParams.delete('s'); else url.searchParams.set('s', s);
+    window.history.replaceState(null, '', url);
+    window.scrollTo({ top: 0 });
+  };
+  const mostrarAviso = (t) => { setAviso(t); setTimeout(() => setAviso(''), 2800); };
+  const salir = async () => { await signOut(auth); window.location.href = '/login'; };
+
+  if (sesion.cargando || (uid && datos.cargando)) {
+    return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
+  }
+  if (!uid) {
+    const textos = {
+      barbero: ['Esta cuenta es de barbero', 'Entra a tu panel de barbero desde el portal profesional.', '/panelprofesionales', 'Ir a mi panel'],
+      'sin-establecimiento': ['Esta cuenta no es de una barbería', 'Regístrate como establecimiento en el portal profesional.', '/login?register=true&tipo=establecimiento', 'Registrar barbería'],
+      red: ['Sin conexión', 'No pudimos verificar tu cuenta. Revisa tu internet.', '/panelestablecimientos', 'Reintentar'],
+    }[sesion.error] || ['Inicia sesión', 'Entra con el correo y la clave de tu barbería.', '/login', 'Ir al inicio de sesión'];
+    return (
+      <Pantalla>
+        <div className="max-w-sm">
+          <img src={LOGO} alt="VISARKA" className="w-14 h-14 mx-auto object-contain" />
+          <h1 className="text-xl font-black text-slate-900 mt-4">{textos[0]}</h1>
+          <p className="text-sm text-slate-500 mt-1">{textos[1]}</p>
+          <a href={textos[2]} className="inline-block mt-5 bg-vk text-white font-extrabold text-sm px-5 py-3 rounded-full">{textos[3]}</a>
+        </div>
+      </Pantalla>
+    );
+  }
+
+  const { establecimiento, equipo, activos, citas, registros, gastos } = datos;
+  const props = { uid, establecimiento, equipo, activos, citas, registros, gastos, onAviso: mostrarAviso };
+  const abrirNueva = (inicial) => setNueva({ fecha: hoyISO(), ...inicial });
+  const actual = SECCIONES.find((s) => s.id === seccion);
+
+  const contenido = (
+    <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
+      {seccion === 'resumen' && <ResumenBarberia {...props} onCita={setCitaAbierta} onNueva={abrirNueva} ir={setSeccion} />}
+      {seccion === 'agenda' && <AgendaBarberia {...props} onCita={setCitaAbierta} onNueva={abrirNueva} />}
+      {seccion === 'equipo' && <EquipoBarberia {...props} />}
+      {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
+      {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={sesion.usuario} /></div>}
+      {seccion === 'inventario' && <div className="space-y-4"><Encabezado titulo="Inventario" texto="Entradas, salidas y stock mínimo de tus productos." /><Inventario establecimientoId={uid} /></div>}
+      {seccion === 'marketplace' && <MarketplaceBarberia {...props} />}
+      {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
+    </Suspense>
+  );
+
+  return (
+    <div className="min-h-dvh bg-slate-100/70 text-slate-800 lg:pl-64">
+      {/* Barra lateral (computador) */}
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 bg-[#0a1124] text-white flex-col z-40">
+        <div className="px-5 pt-6 pb-5 flex items-center gap-3">
+          <span className="w-11 h-11 rounded-2xl bg-white p-1.5 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
+          <div className="min-w-0">
+            <p className="font-black truncate">{establecimiento.nombre || 'Mi barbería'}</p>
+            <p className="text-[11px] font-bold text-cyan-300 tracking-widest">VISARKA BARBERÍAS</p>
+          </div>
+        </div>
+        <button type="button" onClick={() => abrirNueva({})} className="vk-presion mx-4 mb-3 bg-vk text-white font-extrabold text-sm py-3 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20 cursor-pointer"><Plus size={17} /> Nueva cita</button>
+        <nav className="flex-1 overflow-y-auto px-3 space-y-0.5" aria-label="Secciones">
+          {SECCIONES.map(({ id, texto, Icono }) => (
+            <button key={id} type="button" onClick={() => setSeccion(id)} aria-current={seccion === id ? 'page' : undefined}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition-colors ${seccion === id ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'}`}>
+              <Icono size={18} className={seccion === id ? 'text-cyan-300' : ''} /> {texto}
+              {id === 'equipo' && equipo.some((b) => b.estadoVinculacion === 'pendiente') && <span className="ml-auto w-2 h-2 rounded-full bg-amber-400" />}
+            </button>
+          ))}
+        </nav>
+        <div className="p-3 border-t border-white/10">
+          <button type="button" onClick={salir} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/55 hover:text-white hover:bg-white/5 cursor-pointer"><LogOut size={18} /> Cerrar sesión</button>
+        </div>
+      </aside>
+
+      {/* Cabecera (celular) */}
+      <header className="lg:hidden sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/70">
+        <div className="px-4 h-14 flex items-center gap-3">
+          <span className="w-9 h-9 rounded-xl bg-vk-suave ring-1 ring-sky-200 p-1 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-black text-slate-900 truncate">{establecimiento.nombre || 'Mi barbería'}</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{actual?.texto}</p>
+          </div>
+          <button type="button" onClick={() => abrirNueva({})} aria-label="Nueva cita" className="vk-presion w-10 h-10 rounded-full bg-vk text-white flex items-center justify-center shadow-md shadow-sky-500/30 cursor-pointer"><Plus size={20} /></button>
+        </div>
+      </header>
+
+      <main className="px-4 sm:px-6 lg:px-8 pt-4 lg:pt-8 pb-28 lg:pb-10 max-w-[90rem] mx-auto">{contenido}</main>
+
+      {/* Barra inferior (celular) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" aria-label="Secciones">
+        <div className="grid grid-cols-5 max-w-lg mx-auto">
+          {[...SECCIONES.filter((s) => EN_BARRA.includes(s.id)), { id: 'mas', texto: 'Más', Icono: MoreHorizontal }].map(({ id, texto, Icono }) => {
+            const activa = id === 'mas' ? !EN_BARRA.includes(seccion) : seccion === id;
+            return (
+              <button key={id} type="button" onClick={() => (id === 'mas' ? setMas(true) : setSeccion(id))} className={`vk-presion flex flex-col items-center gap-1 py-1.5 cursor-pointer ${activa ? 'text-blue-700' : 'text-slate-400'}`}>
+                <span className={`flex items-center justify-center w-12 h-8 rounded-full transition-colors ${activa ? 'bg-vk-suave' : ''}`}><Icono size={19} /></span>
+                <span className="text-[11px] font-bold">{texto}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {mas && (
+        <div className="vk-capa lg:hidden fixed inset-0 z-[80] bg-slate-950/50 backdrop-blur-sm flex items-end" onClick={(e) => e.target === e.currentTarget && setMas(false)}>
+          <div className="w-full bg-white rounded-t-[2rem] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between px-1 mb-3">
+              <p className="font-black text-slate-900">Más herramientas</p>
+              <button type="button" onClick={() => setMas(false)} aria-label="Cerrar" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"><X size={17} /></button>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {SECCIONES.filter((s) => !EN_BARRA.includes(s.id)).map(({ id, texto, Icono }) => (
+                <button key={id} type="button" onClick={() => setSeccion(id)} className={`vk-presion rounded-2xl py-3 flex flex-col items-center gap-1.5 cursor-pointer ${seccion === id ? 'bg-vk-suave text-blue-700' : 'bg-slate-50 text-slate-700'}`}>
+                  <Icono size={20} /> <span className="text-[11px] font-bold">{texto}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={salir} className="w-full mt-3 py-3 rounded-2xl bg-rose-50 text-rose-700 text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"><LogOut size={16} /> Cerrar sesión</button>
+          </div>
+        </div>
+      )}
+
+      {citaAbierta && (
+        <DetalleCita
+          cita={citas.find((c) => c.id === citaAbierta.id) || citaAbierta}
+          equipo={activos}
+          onCerrar={() => setCitaAbierta(null)}
+          onEditar={(c) => { setCitaAbierta(null); setEditar(c); }}
+          onAviso={mostrarAviso}
+        />
+      )}
+      {(nueva || editar) && (
+        <ModalCita
+          uid={uid}
+          establecimiento={establecimiento}
+          equipo={activos}
+          inicial={nueva}
+          cita={editar}
+          onCerrar={() => { setNueva(null); setEditar(null); }}
+          onListo={(t) => { setNueva(null); setEditar(null); mostrarAviso(t); }}
+        />
+      )}
+
+      {aviso && <div role="status" className="vk-aparecer fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center">{aviso}</div>}
+    </div>
+  );
+}

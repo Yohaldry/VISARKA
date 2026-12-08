@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import {
   Home, CalendarClock, UserRound, Zap, CalendarDays, Star, LogOut, MapPin, ChevronRight,
-  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace,
+  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace, Plus, ShoppingBag, Package,
 } from 'lucide-react';
 import { db } from '../../components/firebase';
 import {
@@ -13,8 +13,37 @@ import {
 import FormularioDatosCliente from '../../clientes/FormularioDatosCliente';
 import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
 import { useProfesionales, nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
+import { recordarCliente, olvidarCliente } from '../../clientes/sesionRecordada';
+import { escucharMarketplace } from '../../marketplace/datosMarketplace';
+import TarjetaProducto from '../../marketplace/TarjetaProducto';
 
 const MisAsesorias = lazy(() => import('../../visagismo/MisAsesorias'));
+
+function TiendaCliente() {
+  const [productos, setProductos] = useState(null);
+  useEffect(() => escucharMarketplace(setProductos, () => setProductos([]), 60), []);
+  return (
+    <>
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white p-5">
+        <div className="absolute -right-10 -top-12 w-44 h-44 rounded-full bg-white/15" />
+        <span className="relative w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center"><ShoppingBag size={22} /></span>
+        <h1 className="relative text-2xl font-black mt-3">Tienda VISARKA</h1>
+        <p className="relative text-sm text-white/85 mt-1">Productos de las barberías VISARKA. Pídelos directo por WhatsApp.</p>
+      </section>
+      {productos === null ? (
+        <div className="grid grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <div key={i} className="vk-esqueleto h-64 rounded-3xl" />)}</div>
+      ) : !productos.length ? (
+        <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-6 text-center">
+          <Package size={30} className="mx-auto text-slate-300" />
+          <p className="font-black text-slate-900 mt-2">Aún no hay productos publicados</p>
+          <p className="text-sm text-slate-500">Muy pronto verás aquí los productos de las barberías.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{productos.map((p) => <TarjetaProducto key={p.id} p={p} clase="" />)}</div>
+      )}
+    </>
+  );
+}
 
 const ETAPAS_CLIENTE = [
   { id: 'aceptada', texto: 'Aceptado' },
@@ -206,7 +235,8 @@ export default function PanelCliente() {
   const [cargandoServicios, setCargandoServicios] = useState(true);
   const [grupoElegido, setGrupo] = useState(null);
   const [calificando, setCalificando] = useState(null);
-  const [acceso, setAcceso] = useState(null);
+  const [acceso, setAcceso] = useState(() => (['entrar', 'registro'].includes(params.get('acceso')) ? params.get('acceso') : null));
+  const [hojaPedir, setHojaPedir] = useState(false);
   const [formEditado, setForm] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -268,9 +298,32 @@ export default function PanelCliente() {
   };
 
   const solicitar = (modo) => {
+    setHojaPedir(false);
     if (!completo) { setTab('perfil'); setMostrarErrores(true); return; }
     try { sessionStorage.setItem('visarka_modo_reserva', modo); } catch { /* sin almacenamiento */ }
     navigate(`/profesionalesactivos?modo=${modo}`);
+  };
+
+  // La sesión queda guardada en este dispositivo hasta que el cliente la cierre.
+  useEffect(() => {
+    if (cargando) return;
+    if (usuario && perfil) recordarCliente(usuario.uid);
+    else if (!usuario) olvidarCliente();
+  }, [usuario, perfil, cargando]);
+
+  // Si llegó desde un banner del inicio ("Solicitar servicio ya"), tras entrar se abre el pedido.
+  const pedirPendiente = params.get('pedir');
+  useEffect(() => {
+    if (!pedirPendiente || cargando || !usuario || !perfil) return;
+    setParams({}, { replace: true });
+    if (['inmediato', 'anticipacion'].includes(pedirPendiente)) solicitar(pedirPendiente);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedirPendiente, cargando, usuario, perfil]);
+
+  const salir = async () => {
+    olvidarCliente();
+    await cerrarSesionCliente();
+    navigate('/', { replace: true });
   };
 
   // ---------- Sin sesión ----------
@@ -299,45 +352,65 @@ export default function PanelCliente() {
   const nombre = perfil?.nombre || usuario?.email?.split('@')[0] || '';
   const navItems = [
     { id: 'inicio', texto: 'Inicio', Icono: Home },
-    { id: 'servicios', texto: 'Mis servicios', Icono: CalendarClock, burbuja: grupos.curso.length + grupos.pendientes.length },
+    { id: 'servicios', texto: 'Servicios', Icono: CalendarClock, burbuja: grupos.curso.length + grupos.pendientes.length },
     { id: 'asesorias', texto: 'Asesorías', Icono: ScanFace },
-    { id: 'perfil', texto: 'Mi perfil', Icono: UserRound, alerta: !completo },
+    { id: 'perfil', texto: 'Perfil', Icono: UserRound, alerta: !completo },
   ];
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 pb-28">
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/70">
         <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-          <button type="button" onClick={() => navigate('/')} className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left">
+          <button type="button" onClick={() => setTab('inicio')} className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left">
             <span className="w-10 h-10 rounded-2xl bg-vk-suave ring-1 ring-sky-200 p-1.5 shrink-0"><img src={LOGO_VISARKA} alt="VISARKA" className="w-full h-full object-contain" /></span>
             <span className="min-w-0">
               {cargando ? <span className="vk-esqueleto block h-4 w-28" /> : <span className="block text-base font-black text-slate-900 truncate">Hola, {nombre} 👋</span>}
               <span className="block text-[11px] font-semibold text-slate-500 truncate"><span className="text-vk font-extrabold">VISARKA</span> · Cliente</span>
             </span>
           </button>
-          <button type="button" onClick={() => cerrarSesionCliente().then(() => navigate('/'))} aria-label="Cerrar sesión" className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={18} /></button>
+          <button type="button" onClick={salir} aria-label="Cerrar sesión" className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={18} /></button>
         </div>
       </header>
 
       <main className="max-w-2xl mx-auto px-4 pt-4 space-y-5">
         {tab === 'inicio' && (
           <>
-            <section className="bg-vk-intenso text-white rounded-3xl p-5 relative overflow-hidden shadow-xl shadow-blue-800/20">
-              <div className="absolute -right-10 -top-14 w-48 h-48 rounded-full bg-white/10" />
-              <p className="relative text-sm text-sky-100 font-semibold">¿Qué necesitas hoy?</p>
-              <h1 className="relative text-2xl font-black mt-0.5">Pide tu profesional</h1>
+            <section className="relative overflow-hidden rounded-[2rem] bg-[#0a1124] text-white p-5 shadow-xl shadow-slate-900/20">
+              <div className="absolute -right-16 -top-20 w-60 h-60 rounded-full bg-vk opacity-40 blur-3xl" />
+              <div className="absolute -left-10 -bottom-16 w-44 h-44 rounded-full bg-emerald-400/20 blur-2xl" />
+              <p className="relative text-sm text-white/60 font-semibold">¿Qué necesitas hoy?</p>
+              <h1 className="relative text-2xl font-black mt-0.5">Pide tu barbero a domicilio</h1>
               <div className="relative grid grid-cols-2 gap-3 mt-4">
-                {[
-                  { modo: 'inmediato', titulo: 'Pedir ya', texto: 'Llega a tu casa hoy', Icono: Zap, extra: 'bg-white text-blue-800' },
-                  { modo: 'anticipacion', titulo: 'Agendar', texto: 'Elige día y hora', Icono: CalendarDays, extra: 'bg-white/15 ring-1 ring-white/30 text-white' },
-                ].map(({ modo, titulo, texto, Icono, extra }) => (
-                  <button key={modo} type="button" onClick={() => solicitar(modo)} disabled={!completo && cargando} className={`vk-presion rounded-2xl p-4 text-left cursor-pointer ${extra} ${!completo ? 'opacity-70' : ''}`}>
-                    <Icono size={22} />
-                    <span className="block font-black text-base mt-2">{titulo}</span>
-                    <span className="block text-xs opacity-80">{texto}</span>
-                  </button>
-                ))}
+                <button type="button" onClick={() => solicitar('inmediato')} disabled={cargando} className="vk-presion vk-destello relative overflow-hidden rounded-3xl p-4 text-left cursor-pointer bg-gradient-to-br from-emerald-400 to-teal-600 shadow-lg shadow-emerald-500/30 disabled:opacity-60">
+                  <span className="absolute right-3 top-3 flex w-2.5 h-2.5"><span className="absolute inset-0 rounded-full bg-white animate-ping opacity-70" /><span className="relative w-2.5 h-2.5 rounded-full bg-white" /></span>
+                  <span className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center"><Zap size={22} /></span>
+                  <span className="block font-black text-lg mt-3 leading-tight">Barbero ya</span>
+                  <span className="block text-xs text-white/85">Llega hoy a tu dirección</span>
+                </button>
+                <button type="button" onClick={() => solicitar('anticipacion')} disabled={cargando} className="vk-presion relative overflow-hidden rounded-3xl p-4 text-left cursor-pointer bg-vk shadow-lg shadow-sky-500/30 disabled:opacity-60">
+                  <span className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center"><CalendarDays size={22} /></span>
+                  <span className="block font-black text-lg mt-3 leading-tight">Con anticipación</span>
+                  <span className="block text-xs text-white/85">Elige día, hora y barbero</span>
+                </button>
               </div>
+            </section>
+
+            <section className="grid grid-cols-4 gap-2">
+              {[
+                { id: 'servicios', texto: 'Mis servicios', Icono: CalendarClock, color: 'bg-blue-50 text-blue-600', burbuja: grupos.curso.length + grupos.pendientes.length },
+                { id: 'asesorias', texto: 'Asesorías', Icono: ScanFace, color: 'bg-slate-900 text-cyan-300' },
+                { id: 'tienda', texto: 'Tienda', Icono: ShoppingBag, color: 'bg-emerald-50 text-emerald-600' },
+                { id: 'perfil', texto: 'Mi dirección', Icono: MapPin, color: 'bg-indigo-50 text-indigo-600', alerta: !completo },
+              ].map(({ id, texto, Icono, color, burbuja, alerta }) => (
+                <button key={id} type="button" onClick={() => setTab(id)} className="vk-presion bg-white ring-1 ring-slate-200/80 rounded-2xl py-3 px-1 flex flex-col items-center gap-1.5 cursor-pointer shadow-sm">
+                  <span className={`relative w-11 h-11 rounded-2xl flex items-center justify-center ${color}`}>
+                    <Icono size={20} />
+                    {burbuja > 0 && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{burbuja}</span>}
+                    {alerta && <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-500 ring-2 ring-white" />}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-700 text-center leading-tight">{texto}</span>
+                </button>
+              ))}
             </section>
 
             {!cargando && !completo && (
@@ -428,6 +501,8 @@ export default function PanelCliente() {
           </>
         )}
 
+        {tab === 'tienda' && <TiendaCliente />}
+
         {tab === 'asesorias' && usuario && (
           <Suspense fallback={<div className="vk-esqueleto h-40 rounded-3xl" />}>
             <MisAsesorias email={usuario.email || perfil?.email || ''} telefono={telefonoPerfil} onAviso={mostrarAviso} />
@@ -465,15 +540,26 @@ export default function PanelCliente() {
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_24px_rgba(15,23,42,0.07)]" aria-label="Navegación del cliente">
-        <div className="max-w-md mx-auto grid grid-cols-4">
-          {navItems.map(({ id, texto, Icono, burbuja, alerta }) => {
+        <div className="max-w-md mx-auto grid grid-cols-5 items-end">
+          {[navItems[0], navItems[1], null, navItems[2], navItems[3]].map((item) => {
+            if (!item) {
+              return (
+                <div key="pedir" className="flex flex-col items-center">
+                  <button type="button" onClick={() => setHojaPedir(true)} aria-label="Pedir un servicio" className="vk-presion -mt-7 w-[3.75rem] h-[3.75rem] rounded-full bg-vk text-white flex items-center justify-center shadow-xl shadow-sky-500/40 ring-4 ring-white cursor-pointer">
+                    <Plus size={28} strokeWidth={2.6} />
+                  </button>
+                  <span className="text-[11px] font-extrabold text-blue-700 mt-1">Pedir</span>
+                </div>
+              );
+            }
+            const { id, texto, Icono, burbuja, alerta } = item;
             const activa = tab === id;
             return (
               <button key={id} type="button" onClick={() => setTab(id)} className={`vk-presion relative flex flex-col items-center gap-1 py-1.5 cursor-pointer ${activa ? 'text-blue-700' : 'text-slate-400'}`}>
-                <span className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-all duration-300 ${activa ? 'bg-vk text-white shadow-md shadow-sky-500/30' : ''}`}>
+                <span className={`relative flex items-center justify-center w-12 h-8 rounded-full transition-all duration-300 ${activa ? 'bg-vk-suave text-blue-700' : ''}`}>
                   <Icono size={19} />
-                  {burbuja > 0 && <span className="absolute -top-1 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{burbuja}</span>}
-                  {alerta && <span className="absolute -top-0.5 right-2 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" />}
+                  {burbuja > 0 && <span className="absolute -top-1 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{burbuja}</span>}
+                  {alerta && <span className="absolute -top-0.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" />}
                 </span>
                 <span className="text-[11px] font-bold">{texto}</span>
               </button>
@@ -481,6 +567,31 @@ export default function PanelCliente() {
           })}
         </div>
       </nav>
+
+      {hojaPedir && (
+        <div className="vk-capa fixed inset-0 z-[85] bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={(e) => e.target === e.currentTarget && setHojaPedir(false)}>
+          <div className="w-full sm:max-w-sm bg-white rounded-t-[2rem] sm:rounded-[2rem] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto sm:hidden" />
+            <div className="flex items-center justify-between mt-2">
+              <h2 className="text-lg font-black text-slate-900">¿Cómo quieres tu servicio?</h2>
+              <button type="button" onClick={() => setHojaPedir(false)} aria-label="Cerrar" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"><X size={17} /></button>
+            </div>
+            {!completo && <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 mt-2">Primero completa tu dirección y datos para poder pedir.</p>}
+            <div className="grid gap-2.5 mt-4">
+              <button type="button" onClick={() => solicitar('inmediato')} className="vk-presion w-full rounded-2xl p-4 text-left text-white bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/25 flex items-center gap-3 cursor-pointer">
+                <span className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><Zap size={21} /></span>
+                <span className="flex-1"><span className="block font-black">Barbero ya</span><span className="block text-xs text-white/85">Un profesional disponible va hoy a tu domicilio</span></span>
+                <ChevronRight size={18} />
+              </button>
+              <button type="button" onClick={() => solicitar('anticipacion')} className="vk-presion w-full rounded-2xl p-4 text-left text-white bg-vk shadow-lg shadow-sky-500/25 flex items-center gap-3 cursor-pointer">
+                <span className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><CalendarDays size={21} /></span>
+                <span className="flex-1"><span className="block font-black">Con anticipación</span><span className="block text-xs text-white/85">Elige profesional, día y hora</span></span>
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {aviso && (
         <div className="vk-aparecer fixed top-20 left-1/2 -translate-x-1/2 z-[90] bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl">{aviso}</div>

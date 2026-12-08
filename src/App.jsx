@@ -7,7 +7,7 @@ import ErrorPantalla from './components/ErrorPantalla.jsx';
 // Cada vista se descarga solo cuando se visita: la página de inicio ya no carga el
 // código de los paneles, el wallet ni el admin.
 const PanelProfesionales = lazy(() => import('./pages/profesionales/PanelProfesionales.jsx'));
-const PanelEstablecimientos = lazy(() => import('./pages/profesionales/establecimientos/PanelEstablecimientos.jsx'));
+const PanelBarberia = lazy(() => import('./barberias/PanelBarberia.jsx'));
 const AgendaEstablecimiento = lazy(() => import('./pages/profesionales/establecimientos/AgendaEstablecimiento.jsx'));
 const LoginProfesionales = lazy(() => import('./pages/profesionales/LoginProfesionales.jsx'));
 const CalendarioBarberos = lazy(() => import('./pages/calendariobarberos/CalendarioBarberos.jsx'));
@@ -74,7 +74,7 @@ export default function App() {
             <Route path="/panelprofesionales" element={<PanelProfesionales />} />
 
             {/* Panel de Establecimientos (destino del login de establecimientos) */}
-            <Route path="/panelestablecimientos" element={<PanelEstablecimientos />} />
+            <Route path="/panelestablecimientos" element={<PanelBarberia />} />
 
             {/* Agenda pública del establecimiento (/agendaestablecimiento?id=...) */}
             <Route path="/agendaestablecimiento" element={<AgendaEstablecimiento />} />

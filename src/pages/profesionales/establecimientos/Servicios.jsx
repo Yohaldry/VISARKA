@@ -179,7 +179,7 @@ export default function Servicios({ authUser }) {
   };
 
   return (
-    <div className="space-y-3 animate-in fade-in duration-200 max-w-7xl mx-auto font-mono text-xs px-2 sm:px-4">
+    <div className="space-y-3 animate-in fade-in duration-200 max-w-7xl mx-auto text-sm">
       
       {successMsg && <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex gap-2 items-center shadow-xs"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />{successMsg}</div>}
       {errorMsg && <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[10px] flex gap-2 items-center shadow-xs"><AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />{errorMsg}</div>}

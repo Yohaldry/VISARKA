@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { 
   Calendar, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, LogOut, Share2, Copy, Image as Trash2, ChevronDown, FileText, Check, Bell, Menu, User, Users, Trophy
+  Loader2, Eye, EyeOff, LogOut, Share2, Copy, Image as Trash2, ChevronDown, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
 } from 'lucide-react';
 import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc } from 'firebase/firestore';
@@ -13,6 +13,7 @@ import CalendarioProfesionales from './Calendarioprofesionales';
 import ClientesProfesional from './ClientesProfesional';
 import RankingProfesionales from './RankingProfesionales';
 import EditarPerfil from './perfil/EditarPerfil';
+const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
 
 // Horario completo de las 24 horas del día
@@ -69,6 +70,7 @@ export default function PanelProfesionales() {
   const [nuevoServicioCita, setNuevoServicioCita] = useState('');
   const [pestanaActiva, setPestanaActiva] = useState('externos');
   const [menuHamburguesaAbierto, setMenuHamburguesaAbierto] = useState(false);
+  const [asesoriaAbierta, setAsesoriaAbierta] = useState(false);
   const menuRef = useRef(null);
 
   // Cierra el menú de hamburguesa al tocar fuera de él.
@@ -658,6 +660,23 @@ export default function PanelProfesionales() {
                     </span>
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuHamburguesaAbierto(false);
+                      setAsesoriaAbierta(true);
+                    }}
+                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-slate-50 flex items-center gap-3 cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-[#060b1a] text-cyan-300 flex items-center justify-center shrink-0">
+                      <ScanFace className="w-[18px] h-[18px]" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-extrabold text-slate-900">Asesoría Visagista</span>
+                      <span className="block text-[11px] text-slate-500 font-medium">Escáner facial y ficha técnica</span>
+                    </span>
+                  </button>
+
                   <div className="border-t border-slate-100 my-1.5 mx-2" />
 
                   <button
@@ -681,6 +700,11 @@ export default function PanelProfesionales() {
       </header>
 
       <main className="flex-1 px-3 pt-3 sm:px-5 w-full max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto overflow-x-clip mt-16">
+        {asesoriaAbierta && (
+          <Suspense fallback={<div className="fixed inset-0 z-[9999] bg-[#060b1a] flex items-center justify-center"><span className="w-10 h-10 rounded-full border-4 border-sky-400 border-t-transparent animate-spin" /></div>}>
+            <AsesoriaVisagista onCerrar={() => setAsesoriaAbierta(false)} />
+          </Suspense>
+        )}
         {successMsg && <div className="mb-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />{successMsg}</div>}
         {errorMsg && <div className="mb-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[10px] flex gap-1.5"><AlertCircle className="w-3.5 h-3.5 text-red-600" />{errorMsg}</div>}
 

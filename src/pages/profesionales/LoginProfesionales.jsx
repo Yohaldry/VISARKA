@@ -48,6 +48,8 @@ export default function LoginProfesionales() {
     const q = new URLSearchParams(window.location.search);
     if (q.get('ref')) setRefInvitador(q.get('ref'));
     if (q.get('register') === 'true' || q.get('ref')) setIsRegistering(true);
+    if (q.get('tipo') === 'barbero') setTipoTrabajador('empleado');
+    if (q.get('tipo') === 'establecimiento') setTipoTrabajador('establecimiento');
   }, []);
 
   // Función para recuperar contraseña

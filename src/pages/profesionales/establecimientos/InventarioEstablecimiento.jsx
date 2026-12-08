@@ -207,7 +207,7 @@ export default function InventarioEstablecimiento({ establecimientoId }) {
   }
 
   return (
-    <div className="space-y-3 font-mono text-[11px] text-slate-800 animate-in fade-in duration-200 pb-10 px-2 sm:px-4">
+    <div className="space-y-3 text-sm text-slate-800 animate-in fade-in duration-200 pb-10">
       
       {/* ALERTAS */}
       {successMsg && (
