@@ -8,6 +8,7 @@ import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc } from 'firebase/firestore';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
+import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
 import Wallet from './Wallet';
 import Comunidad from './Comunidad';
 import CalendarioProfesionales from './Calendarioprofesionales';
@@ -160,6 +161,7 @@ export default function PanelProfesionales() {
   const [citasFirestore, setCitasFirestore] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [notificacionesAbiertas, setNotificacionesAbiertas] = useState(false);
+  const { tema, alternar: alternarTema } = useTemaPanel();
 
   const [nuevaFechaFinCita, setNuevaFechaFinCita] = useState('');
   const [esRangoBloqueo, setEsRangoBloqueo] = useState(false);
@@ -508,6 +510,7 @@ export default function PanelProfesionales() {
         </div>
 
         <div className="flex items-center gap-2 relative">
+          <InterruptorTema tema={tema} onAlternar={alternarTema} />
           <div className="relative">
             <button 
               onClick={() => {

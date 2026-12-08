@@ -1,5 +1,6 @@
 /* Solo se escanea src/ para generar las clases de Tailwind. */
 @import "tailwindcss" source(".");
+@import "./tema-oscuro.css";
 
 /* ───────────── Identidad visual VISARKA ─────────────
    Degradados de la marca (azul → celeste → cian, con fondo índigo) usados en

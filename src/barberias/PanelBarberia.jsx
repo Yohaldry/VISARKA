@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { signOut } from 'firebase/auth';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
+import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import {
   LayoutDashboard, CalendarDays, Users, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ export default function PanelBarberia() {
   const [nueva, setNueva] = useState(null);
   const [editar, setEditar] = useState(null);
   const [aviso, setAviso] = useState('');
+  const { tema, alternar: alternarTema } = useTemaPanel();
 
   const setSeccion = (s) => {
     setSeccionEstado(s);
@@ -115,6 +117,10 @@ export default function PanelBarberia() {
             <p className="text-[11px] font-bold text-cyan-300 tracking-widest">VISARKA BARBERÍAS</p>
           </div>
         </div>
+        <div className="mx-4 mb-3 flex items-center justify-between gap-2 rounded-2xl bg-white/5 ring-1 ring-white/10 pl-3 pr-1.5 py-1.5">
+          <span className="text-xs font-bold text-white/70">{tema === 'oscuro' ? 'Modo noche' : 'Modo día'}</span>
+          <InterruptorTema tema={tema} onAlternar={alternarTema} />
+        </div>
         <button type="button" onClick={() => abrirNueva({})} className="vk-presion mx-4 mb-3 bg-vk text-white font-extrabold text-sm py-3 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20 cursor-pointer"><Plus size={17} /> Nueva cita</button>
         <nav className="flex-1 overflow-y-auto px-3 space-y-0.5" aria-label="Secciones">
           {SECCIONES.map(({ id, texto, Icono }) => (
@@ -138,6 +144,7 @@ export default function PanelBarberia() {
             <p className="text-sm font-black text-slate-900 truncate">{establecimiento.nombre || 'Mi barbería'}</p>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{actual?.texto}</p>
           </div>
+          <InterruptorTema tema={tema} onAlternar={alternarTema} />
           <button type="button" onClick={() => abrirNueva({})} aria-label="Nueva cita" className="vk-presion w-10 h-10 rounded-full bg-vk text-white flex items-center justify-center shadow-md shadow-sky-500/30 cursor-pointer"><Plus size={20} /></button>
         </div>
       </header>
