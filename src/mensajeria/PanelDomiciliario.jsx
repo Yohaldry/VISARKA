@@ -21,7 +21,7 @@ import { useBarrasSistema } from './barrasSistema';
 // MapLibre pesa bastante: se carga aparte, solo en el panel del domiciliario.
 const MapaVectorial = lazy(() => import('./MapaVectorial.jsx'));
 const Mapa = (props) => (
-  <Suspense fallback={<div className={`${props.className || ''} ${props.estilo === 'dia' ? 'bg-slate-100' : 'bg-[#0e1626]'}`} />}>
+  <Suspense fallback={<div className={`${props.className || ''} ${props.estilo === 'noche' ? 'bg-[#0e1626]' : 'bg-slate-100'}`} />}>
     <MapaVectorial {...props} />
   </Suspense>
 );
@@ -91,7 +91,7 @@ function TarjetaOferta({ grupo, pos, onAceptar, onRechazar, aceptando }) {
 // Pedido entrante a pantalla completa (estilo apps de domicilios): mapa con la ruta arriba,
 // la orden abajo y 10 segundos para aceptarla.
 function AlertaPedido({ grupo, pos, inicio, aceptando, onAceptar, onRechazar }) {
-  useBarrasSistema(true);
+  useBarrasSistema(false);
   const [, tic] = useState(0);
   useEffect(() => { const t = setInterval(() => tic((x) => x + 1), 250); return () => clearInterval(t); }, []);
   const restante = Math.max(0, Math.ceil(SEGUNDOS_ALERTA - (Date.now() - inicio) / 1000));
@@ -102,14 +102,25 @@ function AlertaPedido({ grupo, pos, inicio, aceptando, onAceptar, onRechazar }) 
     { ...p0.origen, tipo: 'tienda', id: 't', etiqueta: p0.tiendaNombre },
     ...pedidos.map((p, i) => ({ ...p.destino, tipo: 'destino', id: p.id, numero: pedidos.length > 1 ? i + 1 : null })),
   ].filter(Boolean);
+  // Ruta animada: domiciliario → tienda (azul) y tienda → cada entrega (naranja).
+  const tramos = [
+    pos ? { desde: pos, hasta: p0.origen, color: '#0ea5e9', etiqueta: aTienda != null ? `${aTienda.toFixed(1)} km a la tienda` : '' } : null,
+    ...pedidos.map((p, i) => ({ desde: i ? pedidos[i - 1].destino : p0.origen, hasta: p.destino, color: '#ff5a1f', etiqueta: `${(p.distanciaKm || 0).toFixed(1)} km${pedidos.length > 1 ? ` · ${i + 1}` : ' de entrega'}` })),
+  ].filter(Boolean);
   const R = 26;
   const largo = 2 * Math.PI * R;
   return createPortal(
-    <div className="fixed inset-0 z-[85] bg-[#0b0f1e] flex flex-col" role="alertdialog" aria-modal="true" aria-label="Nuevo pedido">
+    <div className="fixed inset-0 z-[85] bg-slate-100 flex flex-col" role="alertdialog" aria-modal="true" aria-label="Nuevo pedido">
       <div className="relative flex-1 min-h-[30dvh]">
-        <Mapa puntos={puntos} ruta={[pos, p0.origen, ...pedidos.map((p) => p.destino)].filter(Boolean)} estilo="noche" className="absolute inset-0" relleno={{ top: 110, bottom: 40, left: 50, right: 50 }} />
+        <Mapa puntos={puntos} tramos={tramos} estilo="claro" className="absolute inset-0" relleno={{ top: 130, bottom: 50, left: 60, right: 60 }} />
         <div className="absolute inset-x-0 top-0 pt-[max(0.75rem,env(safe-area-inset-top))] px-4 flex justify-center pointer-events-none">
-          <p className="mt-2 bg-mx text-white font-black text-sm px-4 py-2 rounded-full shadow-xl flex items-center gap-2"><BellRing size={16} className="mx-sacudir" /> Nuevo pedido recibido</p>
+          <div className="mt-2 flex flex-col items-center gap-2">
+            <p className="bg-mx text-white font-black text-sm px-4 py-2 rounded-full shadow-xl flex items-center gap-2"><BellRing size={16} className="mx-sacudir" /> Nuevo pedido recibido</p>
+            <p className="bg-white/95 text-slate-700 text-[11px] font-extrabold px-3 py-1.5 rounded-full shadow flex items-center gap-3">
+              {pos && <span className="flex items-center gap-1.5"><i className="w-3 h-1.5 rounded-full bg-sky-500" /> Tú → tienda</span>}
+              <span className="flex items-center gap-1.5"><i className="w-3 h-1.5 rounded-full bg-orange-500" /> Tienda → cliente</span>
+            </p>
+          </div>
         </div>
       </div>
       <div className="mx-subir relative bg-white rounded-t-[2rem] -mt-6 shadow-[0_-12px_40px_rgba(0,0,0,0.35)] px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -465,7 +476,7 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
 
       {pestana === 'ofertas' && (
         <div className="absolute inset-0">
-          <Mapa estilo="noche" className="absolute inset-0" centro={centro} zonas={zonas}
+          <Mapa estilo="claro" className="absolute inset-0" centro={centro} zonas={zonas}
             puntos={[pos ? { ...pos, tipo: 'yo', id: 'yo', etiqueta: 'Tú', latido: enLinea } : null, ...ofertas.map((g) => ({ ...g.pedidos[0].origen, tipo: 'tienda', id: `t-${g.id}` }))].filter(Boolean)}
             relleno={{ top: 70, bottom: 230, left: 50, right: 50 }} />
 
