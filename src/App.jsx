@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import HomePrincipal from './pages/profesionales/HomePrincipal.jsx';
 import CargandoVista from './components/CargandoVista.jsx';
+import ErrorPantalla from './components/ErrorPantalla.jsx';
 
 // Cada vista se descarga solo cuando se visita: la página de inicio ya no carga el
 // código de los paneles, el wallet ni el admin.
@@ -45,6 +46,7 @@ export default function App() {
 
       {/* Contenedor principal */}
       <main className="flex-1 w-full m-0 p-0">
+        <ErrorPantalla>
         <Suspense fallback={<CargandoVista />}>
           <Routes>
             {/* Ruta de Inicio */}
@@ -94,8 +96,18 @@ export default function App() {
             <Route path="/mensajeria/acceso" element={<AccesoMensajeria />} />
             <Route path="/mensajeria/panel" element={<PanelMx />} />
             <Route path="/mensajeria/seguimiento/:id" element={<SeguimientoMx />} />
+
+            {/* Cualquier otra dirección: aviso en lugar de una pantalla en blanco */}
+            <Route path="*" element={(
+              <div className="min-h-dvh flex flex-col items-center justify-center gap-3 p-6 text-center">
+                <p className="text-5xl font-black text-slate-200">404</p>
+                <p className="font-black text-slate-900">Esta página no existe</p>
+                <a href="/" className="bg-slate-900 text-white font-extrabold text-sm px-5 py-3 rounded-xl">Ir al inicio</a>
+              </div>
+            )} />
           </Routes>
         </Suspense>
+        </ErrorPantalla>
       </main>
     </div>
   );

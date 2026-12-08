@@ -223,18 +223,38 @@ export const numeroGuia = () => `MX${Date.now().toString(36).toUpperCase().slice
 
 // ───────── Imágenes ─────────
 // Reduce una foto (documento, selfie, prueba de entrega) para guardarla en Firestore.
-export function comprimirImagen(fuente, { max = 1100, calidad = 0.72 } = {}) {
+// Baja la calidad y el tamaño hasta que pese menos de `maxBytes` (Firestore admite
+// documentos de hasta 1 MB y las fotos de los teléfonos son muy pesadas).
+export function comprimirImagen(fuente, { max = 1000, calidad = 0.7, maxBytes = 280000 } = {}) {
   return new Promise((resolve, reject) => {
     const crear = (src, liberar) => {
       const img = new Image();
       img.onload = () => {
-        const esc = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * esc);
-        c.height = Math.round(img.height * esc);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        liberar?.();
-        resolve(c.toDataURL('image/jpeg', calidad));
+        try {
+          let lado = max;
+          let q = calidad;
+          let url = '';
+          for (let i = 0; i < 8; i += 1) {
+            const esc = Math.min(1, lado / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * esc));
+            c.height = Math.max(1, Math.round(img.height * esc));
+            const g = c.getContext('2d');
+            g.fillStyle = '#fff';
+            g.fillRect(0, 0, c.width, c.height);
+            g.drawImage(img, 0, 0, c.width, c.height);
+            url = c.toDataURL('image/jpeg', q);
+            c.width = 0;
+            c.height = 0;
+            if (url.length <= maxBytes) break;
+            if (q > 0.5) q -= 0.1; else lado = Math.round(lado * 0.8);
+          }
+          liberar?.();
+          resolve(url);
+        } catch (e) {
+          liberar?.();
+          reject(e);
+        }
       };
       img.onerror = () => { liberar?.(); reject(new Error('No se pudo leer la imagen')); };
       img.src = src;
@@ -245,6 +265,12 @@ export function comprimirImagen(fuente, { max = 1100, calidad = 0.72 } = {}) {
       crear(url, () => URL.revokeObjectURL(url));
     }
   });
+}
+
+// Espera una promesa como máximo `seg` segundos.
+export function conLimite(promesa, seg = 25, codigo = 'tiempo-agotado') {
+  let t;
+  return Promise.race([promesa, new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error(codigo), { code: codigo })), seg * 1000); })]).finally(() => clearTimeout(t));
 }
 
 // ───────── Lectura del documento ─────────

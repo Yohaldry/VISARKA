@@ -12,7 +12,7 @@ import { auth, db } from '../components/firebase';
 import { LogoMx, Campo, claseCampo, BotonMx } from './ui';
 import EscanerDocumento from './EscanerDocumento';
 import {
-  CIUDADES, coordsZona, CATEGORIAS_TIENDA, TIPOS_DOC, VEHICULOS, comprimirImagen, esCorreoAdminMx, nombreDesdeDocumento, soloDigitos,
+  CIUDADES, coordsZona, CATEGORIAS_TIENDA, TIPOS_DOC, VEHICULOS, comprimirImagen, conLimite, esCorreoAdminMx, nombreDesdeDocumento, soloDigitos,
 } from './mx';
 import useSesionMx, { guardarRolPreferido } from './useSesionMx';
 
@@ -238,35 +238,44 @@ export default function AccesoMensajeria() {
   const registrar = async () => {
     setCargando(true);
     setError('');
+    let etapa = 'cuenta';
     try {
       let u = usuario;
       if (!u) {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), clave);
+        const cred = await conLimite(createUserWithEmailAndPassword(auth, email.trim(), clave), 30);
         u = cred.user;
       }
       const ahora = serverTimestamp();
+      // Primero los documentos: si fallan, no queda un perfil a medias.
+      etapa = 'documentos';
+      await conLimite(setDoc(doc(db, 'mxDocumentos', `${u.uid}_${rol}`), { uid: u.uid, rol, frente: docFotos.frente, reverso: docFotos.reverso, subidoEn: ahora }), 45);
+      etapa = 'perfil';
       if (rol === 'tienda') {
-        await setDoc(doc(db, 'mxTiendas', u.uid), {
+        await conLimite(setDoc(doc(db, 'mxTiendas', u.uid), {
           nombreComercial: t.nombreComercial.trim(), categoria: t.categoria, nit: t.nit.trim(), telefono: soloDigitos(t.telefono),
           ciudad: t.ciudad, zona: t.zona, direccion: t.direccion.trim(), indicaciones: t.indicaciones.trim(),
           coords: t.coords || coordsZona(t.ciudad, t.zona), coordsExactas: !!t.coords,
           representante: { nombre: t.repNombre.trim(), tipoDoc: t.repTipoDoc, documento: soloDigitos(t.repDocumento) },
           email: u.email, estado: 'pendiente', creadoEn: ahora, actualizadoEn: ahora,
-        });
+        }), 30);
       } else {
-        await setDoc(doc(db, 'mxDomiciliarios', u.uid), {
+        await conLimite(setDoc(doc(db, 'mxDomiciliarios', u.uid), {
           nombre: d.nombre.trim(), telefono: soloDigitos(d.telefono), ciudad: d.ciudad, zona: d.zona, foto: d.foto,
           tipoDoc: d.tipoDoc, documento: soloDigitos(d.documento), nacimiento: d.nacimiento,
           vehiculo: d.vehiculo, placa: d.placa.trim().toUpperCase(), marca: d.marca.trim(), soatVence: d.soatVence, licencia: d.licencia.trim(),
           email: u.email, estado: 'pendiente', enLinea: false, pos: null, creadoEn: ahora, actualizadoEn: ahora,
-        });
+        }), 30);
       }
-      await setDoc(doc(db, 'mxDocumentos', `${u.uid}_${rol}`), { uid: u.uid, rol, frente: docFotos.frente, reverso: docFotos.reverso, subidoEn: ahora });
       entrarAlPanel(rol);
     } catch (err) {
-      console.error(err);
-      setError(msgError(err));
-      if (err?.code === 'auth/email-already-in-use') { setModo('ingresar'); }
+      console.error(`Registro (${etapa}):`, err);
+      const c = err?.code || '';
+      if (c.startsWith('auth/')) setError(msgError(err));
+      else if (c === 'tiempo-agotado' || c === 'unavailable') setError('La conexión está lenta y no se completó el registro. Revisa tu internet y toca "Enviar registro" otra vez.');
+      else if (c === 'permission-denied') setError('El servidor no permitió guardar tus datos. Avísale al equipo de VISARKA.');
+      else if (c === 'invalid-argument' || /exceeds|bytes/i.test(err?.message || '')) setError('Las fotos pesan demasiado. Vuelve al paso anterior y tómalas de nuevo.');
+      else setError(`No pudimos guardar tu registro (${etapa}). Intenta de nuevo.`);
+      if (c === 'auth/email-already-in-use') setModo('ingresar');
     } finally {
       setCargando(false);
     }
@@ -275,7 +284,7 @@ export default function AccesoMensajeria() {
   const fotoPerfil = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    try { const img = await comprimirImagen(f, { max: 600, calidad: 0.75 }); setD((x) => ({ ...x, foto: img })); } catch { setError('No pudimos leer la foto.'); }
+    try { const img = await comprimirImagen(f, { max: 600, calidad: 0.75, maxBytes: 90000 }); setD((x) => ({ ...x, foto: img })); } catch { setError('No pudimos leer la foto.'); }
     e.target.value = '';
   };
 

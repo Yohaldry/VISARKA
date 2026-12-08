@@ -1,7 +1,7 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
-import { Clock3, ShieldAlert, LogOut, Store, Bike, LayoutDashboard } from 'lucide-react';
+import { Clock3, ShieldAlert, LogOut, Store, Bike, LayoutDashboard, WifiOff } from 'lucide-react';
 import { auth } from '../components/firebase';
 import CargandoVista from '../components/CargandoVista.jsx';
 import useSesionMx, { leerRolPreferido, guardarRolPreferido } from './useSesionMx';
@@ -28,6 +28,20 @@ function Pantalla({ icono: Icono, tono, titulo, texto, children }) {
 // Decide qué panel mostrar según la cuenta: VISARKA (admin), tienda o domiciliario.
 export default function PanelMx() {
   const s = useSesionMx();
+  const [lento, setLento] = useState(false);
+  useEffect(() => {
+    if (!s.cargando) return undefined;
+    const t = setTimeout(() => setLento(true), 15000);
+    return () => clearTimeout(t);
+  }, [s.cargando]);
+  if (s.cargando && lento) {
+    return (
+      <Pantalla icono={WifiOff} tono="bg-slate-700" titulo="Está tardando más de lo normal" texto="No pudimos cargar tu cuenta. Revisa tu conexión a internet e intenta de nuevo.">
+        <button type="button" onClick={() => window.location.reload()} className="vk-presion bg-white text-slate-950 font-extrabold py-3 rounded-xl cursor-pointer">Reintentar</button>
+        <button type="button" onClick={() => signOut(auth)} className="vk-presion bg-white/10 ring-1 ring-white/15 font-extrabold py-3 rounded-xl cursor-pointer">Cerrar sesión</button>
+      </Pantalla>
+    );
+  }
   if (s.cargando) return <CargandoVista texto="Cargando Mensajería Express…" />;
   if (!s.user) return <Navigate to="/mensajeria/acceso" replace />;
 

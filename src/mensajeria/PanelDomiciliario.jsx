@@ -118,7 +118,7 @@ function ModalEntrega({ pedido, abierto, onCerrar, onEntregado }) {
         ) : (
           <label className="block rounded-2xl ring-1 ring-slate-200 bg-slate-50 aspect-video overflow-hidden relative cursor-pointer">
             {foto ? <img src={foto} alt="Evidencia" className="w-full h-full object-cover" /> : <span className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 text-sm font-bold gap-2"><Camera size={28} /> Toma la foto del paquete entregado</span>}
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setFoto(await comprimirImagen(f, { max: 900, calidad: 0.65 })); }} />
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setFoto(await comprimirImagen(f, { max: 900, calidad: 0.65, maxBytes: 200000 })); }} />
           </label>
         )}
         <Campo etiqueta={modo === 'foto' ? '¿Quién recibió?' : '¿Quién recibió? (opcional)'}><input value={recibio} onChange={(e) => setRecibio(e.target.value)} placeholder="Nombre o portería" className={claseCampo} /></Campo>
