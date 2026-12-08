@@ -12,6 +12,7 @@ on:
       - 'app-domiciliario.html'
       - 'vite.domiciliario.config.js'
       - 'capacitor.config.json'
+      - 'scripts/iconos-android.py'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/apk-domiciliarios.yml'
@@ -24,14 +25,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -51,13 +52,12 @@ jobs:
       - name: Compilar la app web de domiciliarios
         run: npm run build:domiciliario
 
-      - name: Icono de la app
+      - name: Icono y pantalla de carga
         continue-on-error: true
         run: |
-          mkdir -p assets
-          curl -fsSL -o assets/icon-only.png "https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png"
-          cp assets/icon-only.png assets/icon-foreground.png
-          npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#0b0f1e' --splashBackgroundColor '#0b0f1e' --splashBackgroundColorDark '#0b0f1e'
+          curl -fsSL -o logo.png "https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png"
+          pip install --quiet pillow
+          python3 scripts/iconos-android.py logo.png
 
       - name: Copiar la app al proyecto Android
         run: npx cap sync android
