@@ -54,6 +54,7 @@ export function BotonMx({ children, cargando, variante = 'primario', className =
     peligro: 'bg-rose-600 text-white hover:bg-rose-500',
     exito: 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-lg shadow-emerald-600/25',
     fantasma: 'bg-transparent text-slate-600 hover:bg-slate-100',
+    libre: '',
   }[variante];
   return (
     <button type="button" {...props} disabled={props.disabled || cargando}

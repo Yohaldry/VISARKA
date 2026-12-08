@@ -94,6 +94,8 @@ export default function App() {
             {/* VISARKA Mensajería Express */}
             <Route path="/mensajeria" element={<LandingMensajeria />} />
             <Route path="/mensajeria/acceso" element={<AccesoMensajeria />} />
+            <Route path="/mensajeria/tiendas" element={<AccesoMensajeria rolFijo="tienda" />} />
+            <Route path="/mensajeria/domiciliarios" element={<AccesoMensajeria rolFijo="domiciliario" />} />
             <Route path="/mensajeria/panel" element={<PanelMx />} />
             <Route path="/mensajeria/seguimiento/:id" element={<SeguimientoMx />} />
 

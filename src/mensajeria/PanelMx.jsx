@@ -4,7 +4,7 @@ import { signOut } from 'firebase/auth';
 import { Clock3, ShieldAlert, LogOut, Store, Bike, LayoutDashboard, WifiOff } from 'lucide-react';
 import { auth } from '../components/firebase';
 import CargandoVista from '../components/CargandoVista.jsx';
-import useSesionMx, { leerRolPreferido, guardarRolPreferido } from './useSesionMx';
+import useSesionMx, { leerRolPreferido, guardarRolPreferido, URL_ACCESO } from './useSesionMx';
 import { LogoMx } from './ui';
 
 const PanelTienda = lazy(() => import('./PanelTienda.jsx'));
@@ -43,11 +43,14 @@ export default function PanelMx() {
     );
   }
   if (s.cargando) return <CargandoVista texto="Cargando Mensajería Express…" />;
-  if (!s.user) return <Navigate to="/mensajeria/acceso" replace />;
+  const preferido = leerRolPreferido();
+  // Sin sesión vuelve al inicio de sesión del último perfil usado.
+  if (!s.user) return <Navigate to={URL_ACCESO[preferido] || '/mensajeria'} replace />;
 
   const disponibles = [s.esAdmin && 'admin', s.tienda && 'tienda', s.domiciliario && 'domiciliario'].filter(Boolean);
-  if (!disponibles.length) return <Navigate to="/mensajeria/acceso?modo=registro" replace />;
-  const preferido = leerRolPreferido();
+  if (!disponibles.length) {
+    return <Navigate to={preferido === 'tienda' || preferido === 'domiciliario' ? `${URL_ACCESO[preferido]}?modo=registro` : '/mensajeria'} replace />;
+  }
   const rol = disponibles.includes(preferido) ? preferido : disponibles[0];
   const cambiar = disponibles.length > 1 ? (r) => { guardarRolPreferido(r); window.location.reload(); } : null;
   const otros = cambiar ? disponibles.filter((r) => r !== rol) : [];

@@ -22,10 +22,11 @@ export default function LandingMensajeria() {
     <div className="min-h-dvh bg-slate-50 text-slate-900">
       <header className="absolute top-0 inset-x-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
-          <Link to="/mensajeria" aria-label="Inicio de Mensajería Express"><LogoMx claro /></Link>
+          <Link to="/mensajeria" aria-label="Inicio de Mensajería Express"><span className="sm:hidden"><LogoMx claro compacto /></span><span className="hidden sm:block"><LogoMx claro /></span></Link>
           <div className="flex items-center gap-2">
             <Link to="/" className="hidden sm:inline text-sm font-bold text-white/70 hover:text-white px-3 py-2">VISARKA Barbería</Link>
-            <Link to="/mensajeria/acceso" className="vk-presion bg-white text-slate-950 text-sm font-extrabold px-4 py-2.5 rounded-xl">Ingresar</Link>
+            <Link to="/mensajeria/tiendas" className="vk-presion bg-white text-slate-950 text-sm font-extrabold px-3.5 sm:px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5"><Store size={15} /> Tiendas</Link>
+            <Link to="/mensajeria/domiciliarios" className="vk-presion bg-amber-400 text-slate-950 text-sm font-extrabold px-3.5 sm:px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5"><Bike size={15} /> Domiciliarios</Link>
           </div>
         </div>
       </header>
@@ -45,8 +46,8 @@ export default function LandingMensajeria() {
               La red de mensajería de VISARKA conecta tiendas y emprendimientos con domiciliarios verificados, con despacho inteligente y seguimiento en vivo.
             </p>
             <div className="flex flex-wrap gap-3 mt-7">
-              <Link to="/mensajeria/acceso?rol=tienda&modo=registro" className="vk-presion inline-flex items-center gap-2 bg-mx text-white font-extrabold px-5 py-3.5 rounded-2xl shadow-xl shadow-orange-600/30">Quiero enviar pedidos <ArrowRight size={18} /></Link>
-              <Link to="/mensajeria/acceso?rol=domiciliario&modo=registro" className="vk-presion inline-flex items-center gap-2 bg-white/10 ring-1 ring-white/20 text-white font-extrabold px-5 py-3.5 rounded-2xl hover:bg-white/15">Quiero ser domiciliario</Link>
+              <Link to="/mensajeria/tiendas?modo=registro" className="vk-presion inline-flex items-center gap-2 bg-mx text-white font-extrabold px-5 py-3.5 rounded-2xl shadow-xl shadow-orange-600/30">Quiero enviar pedidos <ArrowRight size={18} /></Link>
+              <Link to="/mensajeria/domiciliarios?modo=registro" className="vk-presion inline-flex items-center gap-2 bg-white/10 ring-1 ring-white/20 text-white font-extrabold px-5 py-3.5 rounded-2xl hover:bg-white/15">Quiero ser domiciliario</Link>
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-2 mt-8 text-sm text-white/65">
               {['Domiciliarios verificados', 'Tarifa clara antes de enviar', 'Pago contraentrega'].map((t) => (
@@ -112,7 +113,7 @@ export default function LandingMensajeria() {
             <p className="text-xs font-black tracking-[0.2em] uppercase text-orange-600">Despacho inteligente</p>
             <h2 className="text-2xl sm:text-4xl font-black mt-2 tracking-tight">Pensado para mover cientos de pedidos al día</h2>
             <p className="text-slate-500 mt-3">Un centro de control recibe los pedidos de todas las tiendas, los aprueba y los reparte entre los domiciliarios más cercanos, agrupando los que van a la misma zona.</p>
-            <Link to="/mensajeria/acceso?rol=admin" className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-900 mt-5 hover:text-orange-600"><LayoutDashboard size={16} /> Acceso al panel VISARKA</Link>
+            <Link to="/mensajeria/acceso" className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-900 mt-5 hover:text-orange-600"><LayoutDashboard size={16} /> Acceso al panel VISARKA</Link>
           </div>
           <div className="grid grid-cols-2 gap-3">
             {VENTAJAS.map(({ Icono, t, d }) => (
@@ -133,8 +134,8 @@ export default function LandingMensajeria() {
               <p className="text-white/65 mt-1.5">Regístrate, sube tus documentos y nuestro equipo habilita tu cuenta.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link to="/mensajeria/acceso?rol=tienda&modo=registro" className="vk-presion inline-flex items-center gap-2 bg-mx font-extrabold px-5 py-3 rounded-xl"><Store size={17} /> Soy tienda</Link>
-              <Link to="/mensajeria/acceso?rol=domiciliario&modo=registro" className="vk-presion inline-flex items-center gap-2 bg-white text-slate-950 font-extrabold px-5 py-3 rounded-xl"><Bike size={17} /> Soy domiciliario</Link>
+              <Link to="/mensajeria/tiendas?modo=registro" className="vk-presion inline-flex items-center gap-2 bg-mx font-extrabold px-5 py-3 rounded-xl"><Store size={17} /> Soy tienda</Link>
+              <Link to="/mensajeria/domiciliarios?modo=registro" className="vk-presion inline-flex items-center gap-2 bg-white text-slate-950 font-extrabold px-5 py-3 rounded-xl"><Bike size={17} /> Soy domiciliario</Link>
             </div>
           </div>
         </section>

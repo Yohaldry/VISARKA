@@ -5,7 +5,6 @@ import {
   Wallet, Users, LineChart, UserRound,
 } from 'lucide-react';
 
-import BannersMx from '../../mensajeria/BannersMx.jsx';
 
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -246,17 +245,6 @@ export default function HomePrincipal() {
             </div>
           </section>
 
-          {/* Publicidad: VISARKA Mensajería Express */}
-          <section aria-labelledby="titulo-mx">
-            <div className="flex items-end justify-between gap-3 mb-3">
-              <div>
-                <p className="text-xs font-black tracking-[0.2em] uppercase text-orange-600">Nuevo</p>
-                <h2 id="titulo-mx" className="text-xl sm:text-2xl font-black text-slate-900">VISARKA Mensajería Express</h2>
-              </div>
-              <a href="/mensajeria" className="text-sm font-extrabold text-orange-600 whitespace-nowrap">Conocer más</a>
-            </div>
-            <BannersMx />
-          </section>
         </div>
       </main>
 

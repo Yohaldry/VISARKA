@@ -1,25 +1,48 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   Store, Bike, LayoutDashboard, Eye, EyeOff, ArrowLeft, ArrowRight, Mail, Lock, CheckCircle2, LocateFixed,
-  ShieldCheck, Camera, Loader2, Sparkles, BadgeCheck,
+  ShieldCheck, Camera, Loader2, Sparkles, BadgeCheck, Package, Zap, Wallet, Route as IconoRuta, Clock3,
 } from 'lucide-react';
 import { auth, db } from '../components/firebase';
-import { LogoMx, Campo, claseCampo, BotonMx } from './ui';
+import { LogoMx, Campo, claseCampo as claseCampoBase, BotonMx } from './ui';
 import EscanerDocumento from './EscanerDocumento';
 import {
   CIUDADES, coordsZona, CATEGORIAS_TIENDA, TIPOS_DOC, VEHICULOS, comprimirImagen, conLimite, esCorreoAdminMx, nombreDesdeDocumento, soloDigitos,
 } from './mx';
-import useSesionMx, { guardarRolPreferido } from './useSesionMx';
+import useSesionMx, { guardarRolPreferido, URL_ACCESO } from './useSesionMx';
 
 const ROLES = {
   tienda: { Icono: Store, txt: 'Tienda', titulo: 'Tú vendes, nosotros entregamos', texto: 'Crea envíos en segundos, sigue cada pedido en vivo y comparte el seguimiento con tus clientes.', puntos: ['Tarifa clara antes de enviar', 'Cobro contraentrega', 'Historial y reportes'] },
   domiciliario: { Icono: Bike, txt: 'Domiciliario', titulo: 'Conéctate y genera ingresos', texto: 'Recibe pedidos cerca de ti, arma rutas de hasta 3 entregas y ve tus ganancias del día.', puntos: ['Tú eliges tu horario', 'Pedidos cerca de ti', 'Ganancias claras por pedido'] },
   admin: { Icono: LayoutDashboard, txt: 'Panel VISARKA', titulo: 'Centro de control', texto: 'Aprueba pedidos, despacha a los domiciliarios más cercanos y gestiona tiendas y domiciliarios.', puntos: ['Pedidos en tiempo real', 'Habilitar e inhabilitar cuentas', 'Mapa de la operación'] },
+};
+
+// Cada acceso tiene su propia identidad visual: tiendas (índigo, claro, comercial),
+// domiciliarios (asfalto y ámbar, de calle) y panel VISARKA (naranja de la marca).
+const TEMAS = {
+  tienda: {
+    boton: 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 hover:bg-indigo-500',
+    campo: claseCampoBase.replace('focus:ring-orange-500', 'focus:ring-indigo-500'),
+    barra: 'bg-indigo-600', texto: 'text-indigo-600 hover:text-indigo-700', check: 'accent-indigo-600',
+    sugerir: 'bg-indigo-50 ring-indigo-200', icono: 'bg-indigo-600 text-white', aviso: 'text-indigo-900 bg-indigo-50',
+  },
+  domiciliario: {
+    boton: 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/30 hover:bg-amber-300',
+    campo: claseCampoBase.replace('focus:ring-orange-500', 'focus:ring-amber-400'),
+    barra: 'bg-amber-400', texto: 'text-amber-600 hover:text-amber-700', check: 'accent-amber-500',
+    sugerir: 'bg-amber-50 ring-amber-200', icono: 'bg-amber-400 text-slate-950', aviso: 'text-amber-900 bg-amber-50',
+  },
+  admin: {
+    boton: 'bg-slate-950 text-white hover:bg-slate-800',
+    campo: claseCampoBase,
+    barra: 'bg-mx', texto: 'text-orange-600 hover:text-orange-700', check: 'accent-orange-600',
+    sugerir: 'bg-orange-50 ring-orange-200', icono: 'bg-mx text-white', aviso: 'text-sky-800 bg-sky-50',
+  },
 };
 
 const ERRORES = {
@@ -42,36 +65,166 @@ const PASOS_REGISTRO = {
 const vacioTienda = { nombreComercial: '', categoria: CATEGORIAS_TIENDA[0], nit: '', telefono: '', ciudad: 'Bogotá D.C.', zona: 'Chapinero', direccion: '', indicaciones: '', coords: null, repNombre: '', repTipoDoc: 'CC', repDocumento: '', acepta: false };
 const vacioDomi = { nombre: '', telefono: '', ciudad: 'Bogotá D.C.', zona: 'Chapinero', foto: '', tipoDoc: 'CC', documento: '', nacimiento: '', vehiculo: 'moto', placa: '', marca: '', soatVence: '', licencia: '', acepta: false };
 
-function PanelMarca({ rol }) {
-  const r = ROLES[rol];
+// ───────── Diseños de cada acceso ─────────
+function Volver({ claro }) {
   return (
-    <div className="hidden lg:flex relative flex-col justify-between bg-mx-noche text-white p-10 xl:p-14 overflow-hidden">
-      <div className="absolute inset-0 mx-rejilla pointer-events-none [mask-image:radial-gradient(ellipse_at_30%_40%,black,transparent_80%)]" />
-      <svg className="absolute right-[-60px] bottom-[-40px] w-[520px] opacity-80 pointer-events-none" viewBox="0 0 400 300" fill="none" aria-hidden="true">
-        <path className="mx-ruta" d="M20 280 C 140 280, 100 140, 210 160 S 330 60, 390 30" stroke="url(#gA)" strokeWidth="3" strokeLinecap="round" />
-        <circle r="9" fill="#ff4d2e" stroke="white" strokeWidth="3"><animateMotion dur="6s" repeatCount="indefinite" path="M20 280 C 140 280, 100 140, 210 160 S 330 60, 390 30" /></circle>
-        <defs><linearGradient id="gA" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#ff8a00" /><stop offset="1" stopColor="#e11d74" /></linearGradient></defs>
-      </svg>
-      <Link to="/mensajeria" className="relative"><LogoMx claro /></Link>
-      <div key={rol} className="relative max-w-md mx-lado">
-        <span className="inline-flex items-center gap-2 bg-white/10 ring-1 ring-white/15 text-xs font-bold px-3 py-1.5 rounded-full"><r.Icono size={14} className="text-orange-300" /> {r.txt}</span>
-        <h2 className="text-4xl xl:text-5xl font-black leading-[1.05] tracking-tight mt-4">{r.titulo}</h2>
-        <p className="text-white/65 mt-3 text-lg">{r.texto}</p>
-        <ul className="mt-6 space-y-2.5">
-          {r.puntos.map((p) => <li key={p} className="flex items-center gap-2.5 text-white/85"><CheckCircle2 size={18} className="text-orange-400" /> {p}</li>)}
-        </ul>
+    <Link to="/mensajeria" aria-label="Volver a Mensajería Express"
+      className={`w-9 h-9 lg:w-auto lg:h-auto lg:px-3.5 lg:py-2 rounded-full flex items-center justify-center gap-1.5 text-sm font-bold transition ${claro ? 'bg-white/10 hover:bg-white/15 text-white' : 'bg-white ring-1 ring-slate-200 text-slate-600 hover:text-slate-900'}`}>
+      <ArrowLeft size={16} /> <span className="hidden lg:inline">Volver</span>
+    </Link>
+  );
+}
+
+// Tiendas: claro, comercial, índigo. Formulario a la izquierda y vitrina a la derecha.
+function DisenoTienda({ children }) {
+  return (
+    <div className="min-h-dvh grid lg:grid-cols-[1fr_1.05fr] bg-[#f5f6fb]">
+      <div className="flex flex-col min-h-dvh">
+        <div className="lg:hidden bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 text-white px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-16 relative overflow-hidden">
+          <div className="absolute inset-0 opacity-25 pointer-events-none [background-image:radial-gradient(white_1px,transparent_1px)] [background-size:18px_18px]" />
+          <div className="relative flex items-center justify-between"><Link to="/mensajeria"><LogoMx claro /></Link><Volver claro /></div>
+          <div className="relative mt-6 mx-lado">
+            <span className="inline-flex items-center gap-1.5 bg-white/15 text-[11px] font-extrabold tracking-wide uppercase px-2.5 py-1 rounded-full"><Store size={13} /> Acceso para tiendas</span>
+            <h1 className="text-[1.7rem] font-black leading-tight mt-3">Tú vendes, nosotros entregamos</h1>
+            <p className="text-sm text-white/75 mt-1">Crea envíos en segundos y sigue cada pedido en vivo.</p>
+          </div>
+        </div>
+        <div className="hidden lg:flex items-center justify-between px-10 xl:px-14 pt-8">
+          <Link to="/mensajeria"><LogoMx /></Link><Volver />
+        </div>
+        <div className="relative flex-1 flex items-start lg:items-center justify-center px-4 sm:px-8 -mt-10 lg:mt-0 pb-6 lg:py-10">
+          <div className="w-full max-w-md bg-white text-slate-900 rounded-3xl shadow-2xl shadow-indigo-950/10 ring-1 ring-slate-200/70 p-5 sm:p-8">
+            <span className="hidden lg:inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-700 text-[11px] font-extrabold tracking-wide uppercase px-2.5 py-1 rounded-full mb-4"><Store size={13} /> Acceso para tiendas</span>
+            {children}
+          </div>
+        </div>
+        <p className="text-center text-sm text-slate-500 pb-[max(2rem,env(safe-area-inset-bottom))]">¿Eres domiciliario? <Link to="/mensajeria/domiciliarios" className="font-extrabold text-indigo-600 hover:text-indigo-700">Ingresa aquí</Link></p>
       </div>
-      <p className="relative text-xs text-white/40">© {new Date().getFullYear()} VISARKA · Mensajería Express · Colombia</p>
+
+      <aside className="hidden lg:flex relative flex-col justify-center bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-700 text-white p-12 xl:p-16 overflow-hidden lg:rounded-l-[2.5rem]">
+        <div className="absolute inset-0 opacity-20 pointer-events-none [background-image:radial-gradient(white_1px,transparent_1px)] [background-size:22px_22px]" />
+        <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-violet-400/30 blur-3xl pointer-events-none" />
+        <div className="relative max-w-lg mx-lado">
+          <p className="text-xs font-black tracking-[0.22em] uppercase text-indigo-200">Para tiendas y emprendimientos</p>
+          <h2 className="text-4xl xl:text-5xl font-black leading-[1.05] tracking-tight mt-3">Vende más.<br />Nosotros nos encargamos de entregar.</h2>
+          <p className="text-indigo-100/80 mt-4 text-lg">Tarifa clara antes de enviar, cobro contraentrega y seguimiento para compartir con tus clientes.</p>
+        </div>
+        {/* Vitrina: un envío de ejemplo */}
+        <div className="relative mt-10 max-w-md" aria-hidden="true">
+          <div className="bg-white text-slate-900 rounded-3xl p-5 shadow-2xl shadow-indigo-950/40">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2.5"><span className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center"><Package size={19} /></span>
+                <span><b className="block text-sm">Envío VX-2481</b><span className="text-xs text-slate-500">Chapinero → Usaquén</span></span></span>
+              <span className="text-[11px] font-extrabold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">En camino</span>
+            </div>
+            <div className="mt-4 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full w-2/3 rounded-full bg-indigo-600" /></div>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              {[['Tarifa', '$8.900'], ['Llega en', '18 min'], ['Cobro', '$64.000']].map(([a, b]) => (
+                <span key={a} className="bg-slate-50 rounded-xl py-2"><span className="block text-[10px] font-bold text-slate-400 uppercase">{a}</span><b className="text-sm">{b}</b></span>
+              ))}
+            </div>
+          </div>
+          <div className="absolute -right-6 -bottom-7 bg-white text-slate-900 rounded-2xl px-4 py-3 shadow-xl flex items-center gap-2.5 mx-flotar">
+            <span className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center"><CheckCircle2 size={17} /></span>
+            <span className="text-xs"><b className="block text-sm">Entregado</b>Pedido VX-2479</span>
+          </div>
+        </div>
+        <ul className="relative mt-14 flex flex-wrap gap-2">
+          {['Tarifa antes de enviar', 'Cobro contraentrega', 'Historial y reportes'].map((p) => <li key={p} className="bg-white/10 ring-1 ring-white/15 text-sm font-bold px-3.5 py-2 rounded-full">{p}</li>)}
+        </ul>
+      </aside>
     </div>
   );
 }
 
-function Progreso({ pasos, actual }) {
+// Domiciliarios: oscuro, de calle, ámbar. Pantalla completa con la vía de fondo.
+function DisenoDomi({ children }) {
+  return (
+    <div className="min-h-dvh bg-[#0b0d12] text-white relative overflow-hidden">
+      <div className="absolute -left-32 top-1/3 w-[28rem] h-[28rem] rounded-full bg-amber-400/15 blur-3xl pointer-events-none" />
+      <div className="absolute right-0 -top-24 w-80 h-80 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+      <svg className="absolute inset-x-0 bottom-0 w-full h-[55%] pointer-events-none opacity-70" viewBox="0 0 800 400" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M300 0 L500 0 L800 400 L0 400 Z" fill="#151924" />
+        <path d="M300 0 L0 400 M500 0 L800 400" stroke="#2a3040" strokeWidth="3" />
+        <path className="mx-ruta" d="M400 0 L400 400" stroke="#fbbf24" strokeWidth="6" strokeOpacity=".7" />
+      </svg>
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-8 min-h-dvh flex flex-col">
+        <header className="flex items-center justify-between pt-[max(1.25rem,env(safe-area-inset-top))] lg:pt-8">
+          <Link to="/mensajeria"><LogoMx claro /></Link><Volver claro />
+        </header>
+        <div className="flex-1 grid lg:grid-cols-[1.1fr_1fr] gap-6 lg:gap-14 items-center py-6 lg:py-10">
+          <div className="mx-lado">
+            <span className="inline-flex items-center gap-1.5 bg-amber-400 text-slate-950 text-[11px] font-black tracking-wide uppercase px-2.5 py-1 rounded-full"><Bike size={13} /> Acceso para domiciliarios</span>
+            <h1 className="text-[2rem] sm:text-5xl xl:text-6xl font-black leading-[1.02] tracking-tight mt-4">Conéctate, entrega <span className="text-amber-400">y gana.</span></h1>
+            <p className="text-white/60 mt-3 text-sm sm:text-lg max-w-md">Recibe pedidos cerca de ti, arma rutas de hasta 3 entregas y mira tus ganancias del día.</p>
+            <div className="hidden sm:grid grid-cols-3 gap-2.5 mt-8 max-w-lg">
+              {[[Zap, 'Pedidos cerca de ti'], [IconoRuta, 'Rutas de hasta 3'], [Wallet, 'Ganancias claras']].map(([I, t]) => (
+                <span key={t} className="bg-white/[0.06] ring-1 ring-white/10 rounded-2xl p-3.5 text-sm font-bold"><I size={18} className="text-amber-400 mb-2" />{t}</span>
+              ))}
+            </div>
+            <p className="hidden lg:flex items-center gap-2 text-white/45 text-sm mt-6"><Clock3 size={15} /> Tú eliges cuándo conectarte.</p>
+          </div>
+          <div className="w-full max-w-md mx-auto lg:mr-0 bg-white text-slate-900 rounded-3xl shadow-2xl shadow-black/50 border-t-4 border-amber-400 p-5 sm:p-8">
+            {children}
+          </div>
+        </div>
+        <p className="text-center text-sm text-white/50 pb-[max(2rem,env(safe-area-inset-bottom))]">¿Tienes una tienda? <Link to="/mensajeria/tiendas" className="font-extrabold text-amber-400 hover:text-amber-300">Ingresa aquí</Link></p>
+      </div>
+    </div>
+  );
+}
+
+// Panel VISARKA (equipo de operaciones): la identidad naranja de Mensajería Express.
+function DisenoAdmin({ children }) {
+  return (
+    <div className="min-h-dvh grid lg:grid-cols-[1.05fr_1fr] bg-white">
+      <div className="hidden lg:flex relative flex-col justify-between bg-mx-noche text-white p-10 xl:p-14 overflow-hidden">
+        <div className="absolute inset-0 mx-rejilla pointer-events-none [mask-image:radial-gradient(ellipse_at_30%_40%,black,transparent_80%)]" />
+        <svg className="absolute right-[-60px] bottom-[-40px] w-[520px] opacity-80 pointer-events-none" viewBox="0 0 400 300" fill="none" aria-hidden="true">
+          <path className="mx-ruta" d="M20 280 C 140 280, 100 140, 210 160 S 330 60, 390 30" stroke="url(#gA)" strokeWidth="3" strokeLinecap="round" />
+          <circle r="9" fill="#ff4d2e" stroke="white" strokeWidth="3"><animateMotion dur="6s" repeatCount="indefinite" path="M20 280 C 140 280, 100 140, 210 160 S 330 60, 390 30" /></circle>
+          <defs><linearGradient id="gA" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#ff8a00" /><stop offset="1" stopColor="#e11d74" /></linearGradient></defs>
+        </svg>
+        <Link to="/mensajeria" className="relative"><LogoMx claro /></Link>
+        <div className="relative max-w-md mx-lado">
+          <span className="inline-flex items-center gap-2 bg-white/10 ring-1 ring-white/15 text-xs font-bold px-3 py-1.5 rounded-full"><LayoutDashboard size={14} className="text-orange-300" /> Panel VISARKA</span>
+          <h2 className="text-4xl xl:text-5xl font-black leading-[1.05] tracking-tight mt-4">Centro de control</h2>
+          <p className="text-white/65 mt-3 text-lg">Aprueba pedidos, despacha a los domiciliarios más cercanos y gestiona tiendas y domiciliarios.</p>
+          <ul className="mt-6 space-y-2.5">
+            {['Pedidos en tiempo real', 'Habilitar e inhabilitar cuentas', 'Mapa de la operación'].map((p) => <li key={p} className="flex items-center gap-2.5 text-white/85"><CheckCircle2 size={18} className="text-orange-400" /> {p}</li>)}
+          </ul>
+        </div>
+        <p className="relative text-xs text-white/40">© {new Date().getFullYear()} VISARKA · Mensajería Express · Colombia</p>
+      </div>
+
+      <div className="flex flex-col min-h-dvh">
+        <div className="lg:hidden bg-mx-noche text-white px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-16 relative overflow-hidden">
+          <div className="absolute inset-0 mx-rejilla opacity-60 pointer-events-none" />
+          <div className="relative flex items-center justify-between"><Link to="/mensajeria"><LogoMx claro /></Link><Volver claro /></div>
+          <div className="relative mt-6 mx-lado">
+            <h1 className="text-[1.7rem] font-black leading-tight">Centro de control</h1>
+            <p className="text-sm text-white/65 mt-1">Acceso exclusivo del equipo de operaciones de VISARKA.</p>
+          </div>
+        </div>
+        <div className="flex-1 flex items-start lg:items-center justify-center px-4 sm:px-8 -mt-10 lg:mt-0 pb-10 lg:py-10 relative">
+          <div className="w-full max-w-md bg-white rounded-3xl lg:rounded-none shadow-2xl shadow-slate-900/10 lg:shadow-none ring-1 ring-slate-200/70 lg:ring-0 p-5 sm:p-7 lg:p-0">
+            <div className="hidden lg:block mb-8"><Volver /></div>
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const DISENOS = { tienda: DisenoTienda, domiciliario: DisenoDomi, admin: DisenoAdmin };
+
+function Progreso({ pasos, actual, barra }) {
   return (
     <div className="flex items-center gap-1.5 mb-5" aria-label={`Paso ${actual + 1} de ${pasos.length}`}>
       {pasos.map((p, i) => (
         <div key={p} className="flex-1">
-          <div className={`h-1.5 rounded-full transition-all duration-500 ${i <= actual ? 'bg-mx' : 'bg-slate-200'}`} />
+          <div className={`h-1.5 rounded-full transition-all duration-500 ${i <= actual ? barra : 'bg-slate-200'}`} />
           <p className={`text-[10px] font-bold mt-1.5 truncate ${i === actual ? 'text-slate-900' : 'text-slate-400'}`}>{p}</p>
         </div>
       ))}
@@ -79,7 +232,7 @@ function Progreso({ pasos, actual }) {
   );
 }
 
-function SelectorZona({ ciudad, zona, onCiudad, onZona }) {
+function SelectorZona({ ciudad, zona, onCiudad, onZona, claseCampo }) {
   return (
     <div className="grid grid-cols-2 gap-2.5">
       <Campo etiqueta="Ciudad">
@@ -96,11 +249,27 @@ function SelectorZona({ ciudad, zona, onCiudad, onZona }) {
   );
 }
 
-export default function AccesoMensajeria() {
+// /mensajeria/tiendas, /mensajeria/domiciliarios y /mensajeria/acceso (panel VISARKA).
+// Los enlaces antiguos (/mensajeria/acceso?rol=tienda…) llevan a la URL propia de cada perfil.
+export default function AccesoMensajeria({ rolFijo }) {
+  const [params] = useSearchParams();
+  const pedido = params.get('rol');
+  if (!rolFijo && (pedido === 'tienda' || pedido === 'domiciliario')) {
+    const n = new URLSearchParams(params);
+    n.delete('rol');
+    const q = n.toString();
+    return <Navigate to={`${URL_ACCESO[pedido]}${q ? `?${q}` : ''}`} replace />;
+  }
+  return <Acceso key={rolFijo || 'admin'} rol={rolFijo || 'admin'} />;
+}
+
+function Acceso({ rol }) {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const sesion = useSesionMx();
-  const rol = ROLES[params.get('rol')] ? params.get('rol') : 'tienda';
+  const tema = TEMAS[rol];
+  const claseCampo = tema.campo;
+  const conTema = (c = '') => `${tema.boton} ${c}`;
   const [modo, setModo] = useState(params.get('modo') === 'registro' && rol !== 'admin' ? 'registro' : 'ingresar');
   const [email, setEmail] = useState('');
   const [clave, setClave] = useState('');
@@ -119,17 +288,10 @@ export default function AccesoMensajeria() {
   // Con sesión iniciada, el paso "Cuenta" se salta.
   const primerPaso = usuario ? 1 : 0;
 
-  useEffect(() => { setError(''); setInfo(''); }, [rol, modo]);
+  // Los avisos se limpian al cambiar de pantalla con los botones; los que se ponen
+  // junto con el cambio (cuenta sin perfil, correo ya registrado) se conservan.
+  const cambiarModo = (m) => { setError(''); setInfo(''); setModo(m); };
   useEffect(() => { if (modo === 'registro') setPaso((p) => Math.max(p, primerPaso)); }, [modo, primerPaso]);
-
-  const cambiarRol = (r) => {
-    const n = new URLSearchParams(params);
-    n.set('rol', r);
-    n.delete('modo');
-    setParams(n, { replace: true });
-    if (r === 'admin') setModo('ingresar');
-    setPaso(0);
-  };
 
   const yaTienePerfil = useMemo(() => {
     if (!usuario) return false;
@@ -322,11 +484,11 @@ export default function AccesoMensajeria() {
               <Campo etiqueta="NIT (opcional)"><input value={t.nit} onChange={(e) => setT({ ...t, nit: e.target.value })} inputMode="numeric" placeholder="900123456-7" className={claseCampo} /></Campo>
             </div>
             <Campo etiqueta="Teléfono / WhatsApp de la tienda"><input type="tel" inputMode="tel" value={t.telefono} onChange={(e) => setT({ ...t, telefono: e.target.value })} placeholder="300 000 0000" className={claseCampo} /></Campo>
-            <SelectorZona ciudad={t.ciudad} zona={t.zona} onCiudad={(c) => setT((x) => ({ ...x, ciudad: c }))} onZona={(z) => setT((x) => ({ ...x, zona: z }))} />
+            <SelectorZona claseCampo={claseCampo} ciudad={t.ciudad} zona={t.zona} onCiudad={(c) => setT((x) => ({ ...x, ciudad: c }))} onZona={(z) => setT((x) => ({ ...x, zona: z }))} />
             <Campo etiqueta="Dirección de recogida"><input value={t.direccion} onChange={(e) => setT({ ...t, direccion: e.target.value })} placeholder="Calle 72 # 10-34, local 2" className={claseCampo} /></Campo>
             <Campo etiqueta="Indicaciones (opcional)"><input value={t.indicaciones} onChange={(e) => setT({ ...t, indicaciones: e.target.value })} placeholder="Frente al parque, timbre azul" className={claseCampo} /></Campo>
-            <button type="button" onClick={usarUbicacion} className={`vk-presion w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-left ring-1 cursor-pointer ${t.coords ? 'bg-emerald-50 ring-emerald-200' : 'bg-orange-50 ring-orange-200'}`}>
-              <span className={`w-9 h-9 rounded-lg flex items-center justify-center ${t.coords ? 'bg-emerald-600' : 'bg-mx'} text-white`}>{ubicando ? <Loader2 size={17} className="animate-spin" /> : t.coords ? <CheckCircle2 size={17} /> : <LocateFixed size={17} />}</span>
+            <button type="button" onClick={usarUbicacion} className={`vk-presion w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-left ring-1 cursor-pointer ${t.coords ? 'bg-emerald-50 ring-emerald-200' : tema.sugerir}`}>
+              <span className={`w-9 h-9 rounded-lg flex items-center justify-center ${t.coords ? 'bg-emerald-600 text-white' : tema.icono}`}>{ubicando ? <Loader2 size={17} className="animate-spin" /> : t.coords ? <CheckCircle2 size={17} /> : <LocateFixed size={17} />}</span>
               <span className="text-xs"><b className="block text-sm text-slate-900">{t.coords ? 'Ubicación exacta guardada' : 'Usar mi ubicación actual'}</b><span className="text-slate-500">{t.coords ? 'Los domiciliarios llegarán al punto exacto.' : 'Hazlo desde la tienda: así enviamos al domiciliario más cercano.'}</span></span>
             </button>
           </div>
@@ -335,7 +497,7 @@ export default function AccesoMensajeria() {
       if (paso === 2) {
         return (
           <div className="space-y-3.5">
-            <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-600 flex gap-2"><ShieldCheck size={16} className="text-orange-600 shrink-0" /> Verificamos la identidad del representante legal o dueño. Tus documentos solo los ve el equipo de VISARKA.</div>
+            <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-600 flex gap-2"><ShieldCheck size={16} className={`${tema.texto} shrink-0`} /> Verificamos la identidad del representante legal o dueño. Tus documentos solo los ve el equipo de VISARKA.</div>
             <EscanerDocumento valor={docFotos} onCambiar={setDocFotos} onDatosLeidos={datosDocumento} />
             <Campo etiqueta="Nombre completo del representante"><input value={t.repNombre} onChange={(e) => setT({ ...t, repNombre: e.target.value })} className={claseCampo} /></Campo>
             <div className="grid grid-cols-[1fr_1.3fr] gap-2.5">
@@ -353,7 +515,7 @@ export default function AccesoMensajeria() {
             ))}
           </div>
           <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
-            <input type="checkbox" checked={t.acepta} onChange={(e) => setT({ ...t, acepta: e.target.checked })} className="mt-0.5 w-4 h-4 accent-orange-600" />
+            <input type="checkbox" checked={t.acepta} onChange={(e) => setT({ ...t, acepta: e.target.checked })} className={`mt-0.5 w-4 h-4 ${tema.check}`} />
             Acepto los términos del servicio y autorizo a VISARKA a verificar mis datos y documentos.
           </label>
         </div>
@@ -372,7 +534,7 @@ export default function AccesoMensajeria() {
           </div>
           <Campo etiqueta="Nombre completo"><input value={d.nombre} onChange={(e) => setD({ ...d, nombre: e.target.value })} autoComplete="name" className={claseCampo} /></Campo>
           <Campo etiqueta="Celular / WhatsApp"><input type="tel" inputMode="tel" value={d.telefono} onChange={(e) => setD({ ...d, telefono: e.target.value })} placeholder="300 000 0000" className={claseCampo} /></Campo>
-          <SelectorZona ciudad={d.ciudad} zona={d.zona} onCiudad={(c) => setD((x) => ({ ...x, ciudad: c }))} onZona={(z) => setD((x) => ({ ...x, zona: z }))} />
+          <SelectorZona claseCampo={claseCampo} ciudad={d.ciudad} zona={d.zona} onCiudad={(c) => setD((x) => ({ ...x, ciudad: c }))} onZona={(z) => setD((x) => ({ ...x, zona: z }))} />
         </div>
       );
     }
@@ -408,51 +570,23 @@ export default function AccesoMensajeria() {
           </>
         )}
         <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
-          <input type="checkbox" checked={d.acepta} onChange={(e) => setD({ ...d, acepta: e.target.checked })} className="mt-0.5 w-4 h-4 accent-orange-600" />
+          <input type="checkbox" checked={d.acepta} onChange={(e) => setD({ ...d, acepta: e.target.checked })} className={`mt-0.5 w-4 h-4 ${tema.check}`} />
           Acepto los términos para domiciliarios y autorizo a VISARKA a verificar mis documentos y antecedentes.
         </label>
       </div>
     );
   };
 
+  const Diseno = DISENOS[rol];
+  const TITULO_INGRESO = { tienda: ['Ingresa a tu tienda', 'Gestiona tus envíos y sigue cada pedido.'], domiciliario: ['Hola de nuevo', 'Ingresa y conéctate para recibir pedidos.'], admin: ['Panel VISARKA', 'Acceso exclusivo del equipo de operaciones.'] }[rol];
   return (
-    <div className="min-h-dvh grid lg:grid-cols-[1.05fr_1fr] bg-white">
-      <PanelMarca rol={rol} />
-
-      <div className="flex flex-col min-h-dvh">
-        {/* Cabecera en teléfono */}
-        <div className="lg:hidden bg-mx-noche text-white px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-16 relative overflow-hidden">
-          <div className="absolute inset-0 mx-rejilla opacity-60 pointer-events-none" />
-          <div className="relative flex items-center justify-between">
-            <Link to="/mensajeria"><LogoMx claro /></Link>
-            <Link to="/mensajeria" aria-label="Volver" className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center"><ArrowLeft size={17} /></Link>
-          </div>
-          <div key={rol} className="relative mt-6 mx-lado">
-            <h1 className="text-[1.7rem] font-black leading-tight">{R.titulo}</h1>
-            <p className="text-sm text-white/65 mt-1">{R.texto}</p>
-          </div>
-        </div>
-
-        <div className="flex-1 flex items-start lg:items-center justify-center px-4 sm:px-8 -mt-10 lg:mt-0 pb-10 lg:py-10 relative">
-          <div className="w-full max-w-md bg-white rounded-3xl lg:rounded-none shadow-2xl shadow-slate-900/10 lg:shadow-none ring-1 ring-slate-200/70 lg:ring-0 p-5 sm:p-7 lg:p-0">
-            <Link to="/mensajeria" className="hidden lg:inline-flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 mb-8"><ArrowLeft size={16} /> Volver</Link>
-
-            {/* Selector de perfil */}
-            <div role="tablist" aria-label="Tipo de cuenta" className="grid grid-cols-3 bg-slate-100 p-1 rounded-2xl mb-6 relative">
-              {Object.entries(ROLES).map(([k, v]) => (
-                <button key={k} type="button" role="tab" aria-selected={rol === k} onClick={() => cambiarRol(k)}
-                  className={`relative z-10 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all duration-300 cursor-pointer ${rol === k ? 'bg-white text-slate-950 shadow-md' : 'text-slate-500 hover:text-slate-800'}`}>
-                  <v.Icono size={16} className={rol === k ? 'text-orange-600' : ''} /> {k === 'admin' ? 'VISARKA' : v.txt}
-                </button>
-              ))}
-            </div>
-
+    <Diseno>
             {usuario && yaTienePerfil && modo !== 'registro' ? (
               <div className="text-center mx-entrar">
-                <span className="w-14 h-14 rounded-2xl bg-mx text-white flex items-center justify-center mx-auto"><BadgeCheck size={26} /></span>
+                <span className={`w-14 h-14 rounded-2xl ${tema.icono} flex items-center justify-center mx-auto`}><BadgeCheck size={26} /></span>
                 <p className="font-black text-xl mt-3">Ya iniciaste sesión</p>
                 <p className="text-sm text-slate-500 mt-1">{usuario.email}</p>
-                <BotonMx className="w-full mt-5 py-3.5" onClick={() => entrarAlPanel(rol)}>Ir a mi panel de {R.txt.toLowerCase()} <ArrowRight size={16} /></BotonMx>
+                <BotonMx variante="libre" className={conTema('w-full mt-5 py-3.5')} onClick={() => entrarAlPanel(rol)}>Ir a mi panel de {R.txt.toLowerCase()} <ArrowRight size={16} /></BotonMx>
                 <button type="button" onClick={() => signOut(auth)} className="text-sm font-bold text-slate-500 mt-4 hover:text-slate-900 cursor-pointer">Usar otra cuenta</button>
               </div>
             ) : modo === 'recuperar' ? (
@@ -461,30 +595,30 @@ export default function AccesoMensajeria() {
                 <Campo etiqueta="Correo electrónico"><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={claseCampo} /></Campo>
                 {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
                 {info && <p className="text-sm text-emerald-700 bg-emerald-50 rounded-xl px-3 py-2.5 font-semibold">{info}</p>}
-                <BotonMx type="submit" cargando={cargando} className="w-full py-3.5">Enviar enlace</BotonMx>
-                <button type="button" onClick={() => setModo('ingresar')} className="w-full text-sm font-bold text-slate-500 hover:text-slate-900 cursor-pointer">Volver a ingresar</button>
+                <BotonMx type="submit" variante="libre" cargando={cargando} className={conTema('w-full py-3.5')}>Enviar enlace</BotonMx>
+                <button type="button" onClick={() => cambiarModo('ingresar')} className="w-full text-sm font-bold text-slate-500 hover:text-slate-900 cursor-pointer">Volver a ingresar</button>
               </form>
             ) : modo === 'registro' && rol !== 'admin' ? (
               <div className="mx-entrar" key={`reg-${rol}`}>
                 <h2 className="text-2xl font-black">{rol === 'tienda' ? 'Registra tu tienda' : 'Regístrate como domiciliario'}</h2>
                 <p className="text-sm text-slate-500 mt-1 mb-5">{usuario ? `Con la cuenta ${usuario.email}` : 'Tardas menos de 3 minutos.'}</p>
-                <Progreso pasos={pasos} actual={paso} />
-                {info && <p className="text-xs text-sky-800 bg-sky-50 rounded-xl px-3 py-2.5 font-semibold mb-3">{info}</p>}
+                <Progreso pasos={pasos} actual={paso} barra={tema.barra} />
+                {info && <p className={`text-xs ${tema.aviso} rounded-xl px-3 py-2.5 font-semibold mb-3`}>{info}</p>}
                 <div key={paso} className="mx-lado">{pasoRegistro()}</div>
                 {error && <p role="alert" className="text-sm text-rose-600 font-semibold mt-3">{error}</p>}
                 <div className="flex gap-2 mt-5">
                   {paso > primerPaso && <BotonMx variante="claro" onClick={() => { setError(''); setPaso(paso - 1); }}><ArrowLeft size={16} /></BotonMx>}
-                  <BotonMx className="flex-1 py-3.5" cargando={cargando} onClick={siguiente}>
+                  <BotonMx variante="libre" className={conTema('flex-1 py-3.5')} cargando={cargando} onClick={siguiente}>
                     {paso === pasos.length - 1 ? <><Sparkles size={16} /> Enviar registro</> : <>Continuar <ArrowRight size={16} /></>}
                   </BotonMx>
                 </div>
-                {!usuario && <p className="text-sm text-center text-slate-500 mt-5">¿Ya tienes cuenta? <button type="button" onClick={() => setModo('ingresar')} className="font-extrabold text-orange-600 cursor-pointer">Ingresa</button></p>}
+                {!usuario && <p className="text-sm text-center text-slate-500 mt-5">¿Ya tienes cuenta? <button type="button" onClick={() => cambiarModo('ingresar')} className={`font-extrabold ${tema.texto} cursor-pointer`}>Ingresa</button></p>}
               </div>
             ) : (
               <form onSubmit={ingresar} className="space-y-4 mx-entrar" key={`in-${rol}`}>
                 <div>
-                  <h2 className="text-2xl font-black">{rol === 'admin' ? 'Panel VISARKA' : 'Bienvenido de nuevo'}</h2>
-                  <p className="text-sm text-slate-500 mt-1">{rol === 'admin' ? 'Acceso exclusivo del equipo de operaciones.' : `Ingresa a tu cuenta de ${R.txt.toLowerCase()}.`}</p>
+                  <h2 className="text-2xl font-black">{TITULO_INGRESO[0]}</h2>
+                  <p className="text-sm text-slate-500 mt-1">{TITULO_INGRESO[1]}</p>
                 </div>
                 <Campo etiqueta="Correo electrónico">
                   <div className="relative"><Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -495,22 +629,19 @@ export default function AccesoMensajeria() {
                     <input type={verClave ? 'text' : 'password'} required autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} className={`${claseCampo} pl-10 pr-11`} />
                     <button type="button" onClick={() => setVerClave(!verClave)} aria-label={verClave ? 'Ocultar contraseña' : 'Ver contraseña'} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 cursor-pointer">{verClave ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>
                 </Campo>
-                <div className="flex justify-end -mt-1"><button type="button" onClick={() => setModo('recuperar')} className="text-xs font-bold text-orange-600 hover:text-orange-700 cursor-pointer">¿Olvidaste tu contraseña?</button></div>
+                <div className="flex justify-end -mt-1"><button type="button" onClick={() => cambiarModo('recuperar')} className={`text-xs font-bold ${tema.texto} cursor-pointer`}>¿Olvidaste tu contraseña?</button></div>
                 {error && <p role="alert" className="text-sm text-rose-600 font-semibold">{error}</p>}
-                <BotonMx type="submit" cargando={cargando} variante={rol === 'admin' ? 'oscuro' : 'primario'} className="w-full py-3.5">Ingresar <ArrowRight size={16} /></BotonMx>
+                <BotonMx type="submit" cargando={cargando} variante="libre" className={conTema('w-full py-3.5')}>Ingresar <ArrowRight size={16} /></BotonMx>
                 {rol !== 'admin' && (
                   <div className="pt-2">
                     <div className="flex items-center gap-3 text-[11px] font-bold text-slate-400"><span className="h-px flex-1 bg-slate-200" /> ¿ERES NUEVO? <span className="h-px flex-1 bg-slate-200" /></div>
-                    <BotonMx variante="claro" className="w-full mt-3 py-3.5" onClick={() => { setModo('registro'); setPaso(usuario ? 1 : 0); }}>
+                    <BotonMx variante="claro" className="w-full mt-3 py-3.5" onClick={() => { cambiarModo('registro'); setPaso(usuario ? 1 : 0); }}>
                       <R.Icono size={16} /> {rol === 'tienda' ? 'Registrar mi tienda' : 'Quiero ser domiciliario'}
                     </BotonMx>
                   </div>
                 )}
               </form>
             )}
-          </div>
-        </div>
-      </div>
-    </div>
+    </Diseno>
   );
 }

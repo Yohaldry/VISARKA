@@ -6,7 +6,7 @@ import { Store, Bike, ArrowRight, Wallet, Clock3, PackageCheck } from 'lucide-re
 export default function BannersMx({ compacto = false }) {
   return (
     <div className="grid md:grid-cols-2 gap-3 sm:gap-4">
-      <Link to="/mensajeria/acceso?rol=tienda&modo=registro" className="group relative overflow-hidden rounded-[1.75rem] bg-mx-noche text-white p-5 sm:p-7 min-h-[13rem] flex flex-col justify-between ring-1 ring-white/10 shadow-xl shadow-slate-900/20 vk-presion">
+      <Link to="/mensajeria/tiendas?modo=registro" className="group relative overflow-hidden rounded-[1.75rem] bg-mx-noche text-white p-5 sm:p-7 min-h-[13rem] flex flex-col justify-between ring-1 ring-white/10 shadow-xl shadow-slate-900/20 vk-presion">
         <div className="absolute inset-0 mx-rejilla opacity-60 pointer-events-none" />
         <div className="absolute -right-10 -bottom-12 w-52 h-52 rounded-full bg-mx opacity-30 blur-2xl pointer-events-none group-hover:opacity-45 transition-opacity" />
         <svg className="absolute right-4 top-4 w-28 sm:w-36 opacity-90 mx-flotar pointer-events-none" viewBox="0 0 140 110" fill="none" aria-hidden="true">
@@ -28,7 +28,7 @@ export default function BannersMx({ compacto = false }) {
         </div>
       </Link>
 
-      <Link to="/mensajeria/acceso?rol=domiciliario&modo=registro" className="group relative overflow-hidden rounded-[1.75rem] bg-mx text-white p-5 sm:p-7 min-h-[13rem] flex flex-col justify-between shadow-xl shadow-orange-600/25 vk-presion">
+      <Link to="/mensajeria/domiciliarios?modo=registro" className="group relative overflow-hidden rounded-[1.75rem] bg-mx text-white p-5 sm:p-7 min-h-[13rem] flex flex-col justify-between shadow-xl shadow-orange-600/25 vk-presion">
         <div className="absolute inset-0 mx-rejilla opacity-40 pointer-events-none" />
         <div className="absolute -left-12 -top-16 w-56 h-56 rounded-full bg-white/15 pointer-events-none" />
         <svg className="absolute right-3 bottom-3 w-32 sm:w-40 mx-flotar pointer-events-none" viewBox="0 0 160 100" fill="none" aria-hidden="true">

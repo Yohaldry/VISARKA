@@ -37,3 +37,6 @@ export default function useSesionMx() {
 
   return s;
 }
+
+// Página de inicio de sesión de cada perfil.
+export const URL_ACCESO = { tienda: '/mensajeria/tiendas', domiciliario: '/mensajeria/domiciliarios', admin: '/mensajeria/acceso' };
