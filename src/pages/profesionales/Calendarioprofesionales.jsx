@@ -8,6 +8,7 @@ import {
   enlaceLlamada, enlaceWhatsApp, enlaceGoogleMaps, enlaceWaze,
 } from './agenda/agendaUtils';
 import { ocultarCorreo, ocultarTelefono } from '../../barberias/clientesBarberia';
+import { horaEnTurnoBarberia, limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
 import { HojaInferior, DeslizarParaConfirmar, Insignia, EstadoVacio, Icono, EstilosAgenda } from './agenda/componentesBase';
 import MapaSolicitudes from './agenda/MapaSolicitudes';
 
@@ -94,6 +95,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   const [ahora, setAhora] = useState(Date.now());
   const [avanzandoEtapa, setAvanzandoEtapa] = useState(null);
 
+  const [vinculo, setVinculo] = useState('');
+  const [estVinculado, setEstVinculado] = useState(null);
   const horariosBoxRef = useRef(null);
   const switchDragRef = useRef({ startX: 0, moved: false, pointerId: null });
   const audioRef = useRef(null);
@@ -137,9 +140,30 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       if (typeof d?.activodomicilios === 'boolean') setEnLinea(d.activodomicilios);
       const zonas = Array.isArray(d?.zonasTrabajo) ? d.zonasTrabajo : [d?.localidad, d?.zona].filter(Boolean);
       setZonasProfesional(zonas);
+      setVinculo(d?.establecimientoId && d?.estadoVinculacion === 'aceptado' ? d.establecimientoId : '');
     }, (e) => console.error(e));
     return () => unsub();
   }, [barberoId]);
+
+  // Barbería vinculada: sus horas no se pueden habilitar para domicilios.
+  useEffect(() => {
+    if (!vinculo) { setEstVinculado(null); return undefined; }
+    return onSnapshot(doc(db, 'establecimientos', vinculo), (snap) => setEstVinculado(snap.exists() ? { id: snap.id, ...snap.data() } : null), () => setEstVinculado(null));
+  }, [vinculo]);
+  useEffect(() => {
+    if (estVinculado && barberoId) limpiarHorasEnBarberia(barberoId, estVinculado).catch((e) => console.error(e));
+  }, [estVinculado, barberoId]);
+  const enBarberia = (fecha, h) => Boolean(estVinculado && fecha && horaEnTurnoBarberia(estVinculado, barberoId, fecha, h));
+  const diasModal = (() => {
+    if (!modalIni) return [];
+    const res = [];
+    const a = new Date(`${modalIni}T12:00:00`);
+    const b = modoRango && modalFin ? new Date(`${modalFin}T12:00:00`) : new Date(a);
+    for (let d = new Date(a); d <= b && res.length < 62; d.setDate(d.getDate() + 1)) res.push(fechaLocal(d));
+    return res;
+  })();
+  // Bloqueada si choca con el horario de la barbería en todos los días elegidos.
+  const horaModalBloqueada = (h) => diasModal.length > 0 && diasModal.every((f) => enBarberia(f, h));
 
   // Horarios disponibles y citas del profesional, en tiempo real.
   useEffect(() => {
@@ -473,7 +497,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       let start = new Date(modalIni), end = modoRango && modalFin ? new Date(modalFin) : new Date(modalIni);
       while (start <= end) {
         const fStr = start.toISOString().split('T')[0];
-        for (const h of horasModal) await setDoc(doc(db, 'calendarioprofesionales', `${barberoId}_${fStr}_${h.replace(/\s+/g, '_')}`), { barberoId, fecha: fStr, hora: h, ocupado: false }, { merge: true });
+        for (const h of horasModal) if (!enBarberia(fStr, h)) await setDoc(doc(db, 'calendarioprofesionales', `${barberoId}_${fStr}_${h.replace(/\s+/g, '_')}`), { barberoId, fecha: fStr, hora: h, ocupado: false }, { merge: true });
         start.setDate(start.getDate() + 1);
       }
       setIsModalOpen(false); setHorasModal([]);
@@ -484,6 +508,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   const handleUpdateHora = async (e) => {
     e.preventDefault();
     if (!nuevaHoraEdit) return;
+    if (enBarberia(editarHoraModal.fecha, nuevaHoraEdit)) return mostrarAviso('Esa hora está dentro de tu horario en la barbería.', 'error');
     try {
       await deleteDoc(doc(db, 'calendarioprofesionales', editarHoraModal.id));
       await setDoc(doc(db, 'calendarioprofesionales', `${barberoId}_${editarHoraModal.fecha}_${nuevaHoraEdit.replace(/\s+/g, '_')}`), { barberoId, fecha: editarHoraModal.fecha, hora: nuevaHoraEdit, ocupado: false });
@@ -1390,12 +1415,25 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
         <div>
           <div className="flex justify-between items-center mb-2">
             <p className="text-xs font-bold text-slate-500">Horas disponibles</p>
-            <button type="button" onClick={() => setHorasModal(horasModal.length === HORAS.length ? [] : [...HORAS])} className="text-xs font-bold text-slate-900 cursor-pointer">{horasModal.length === HORAS.length ? 'Quitar todas' : 'Elegir todas'}</button>
+            {(() => {
+              const libres = HORAS.filter((h) => !horaModalBloqueada(h));
+              const todas = libres.length > 0 && libres.every((h) => horasModal.includes(h));
+              return <button type="button" onClick={() => setHorasModal(todas ? [] : libres)} className="text-xs font-bold text-slate-900 cursor-pointer">{todas ? 'Quitar todas' : 'Elegir todas'}</button>;
+            })()}
           </div>
+          {estVinculado && (
+            <p className="mb-2 text-[11px] font-semibold text-violet-800 bg-violet-50 ring-1 ring-violet-200 rounded-xl px-3 py-2">💈 Estás vinculado a {estVinculado.nombre || 'una barbería'}: las horas de tu horario allí no se pueden habilitar para domicilios.</p>
+          )}
           <div className="grid grid-cols-3 gap-2">
             {HORAS.map(h => {
-              const sel = horasModal.includes(h);
-              return <button key={h} type="button" onClick={() => setHorasModal(sel ? horasModal.filter(i => i !== h) : [...horasModal, h])} className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${sel ? 'bg-blue-600 text-white' : 'bg-slate-50 ring-1 ring-slate-200 text-slate-700'}`}>{h}</button>;
+              const bloqueada = horaModalBloqueada(h);
+              const sel = !bloqueada && horasModal.includes(h);
+              return (
+                <button key={h} type="button" disabled={bloqueada} onClick={() => setHorasModal(sel ? horasModal.filter(i => i !== h) : [...horasModal, h])}
+                  className={`py-2 rounded-xl text-xs font-bold transition flex flex-col items-center leading-tight ${bloqueada ? 'bg-slate-100 text-slate-400 line-through cursor-not-allowed' : sel ? 'bg-blue-600 text-white cursor-pointer' : 'bg-slate-50 ring-1 ring-slate-200 text-slate-700 cursor-pointer'}`}>
+                  {h}{bloqueada && <span className="no-underline text-[9px] font-extrabold text-violet-500" style={{ textDecoration: 'none' }}>Barbería</span>}
+                </button>
+              );
             })}
           </div>
         </div>
@@ -1415,7 +1453,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
         <label className="text-xs font-bold text-slate-500">Nueva hora
           <select value={nuevaHoraEdit} onChange={e => setNuevaHoraEdit(e.target.value)} required className="mt-1 w-full bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3 py-3 text-sm text-slate-900">
             <option value="">Selecciona la nueva hora</option>
-            {HORAS.map(h => <option key={h} value={h}>{h}</option>)}
+            {HORAS.map(h => <option key={h} value={h} disabled={enBarberia(editarHoraModal.fecha, h)}>{h}{enBarberia(editarHoraModal.fecha, h) ? ' · barbería' : ''}</option>)}
           </select>
         </label>
       </form>

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc } from 'firebase/firestore';
+import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
@@ -228,6 +229,12 @@ export default function PanelProfesionales() {
       const profRef = doc(db, 'profesionales', authUser.uid);
       await updateDoc(profRef, { estadoVinculacion: 'aceptado', vinculadoDesde: new Date().toISOString() });
       setSuccessMsg('¡Te has vinculado exitosamente al establecimiento!');
+      // Las horas de domicilio que chocan con el horario de la barbería dejan de estar disponibles.
+      if (barberData?.establecimientoId) {
+        getDoc(doc(db, 'establecimientos', barberData.establecimientoId))
+          .then((e) => e.exists() && limpiarHorasEnBarberia(authUser.uid, { id: e.id, ...e.data() }))
+          .catch((e) => console.error(e));
+      }
     } catch (err) {
       console.error("Error al aceptar:", err);
     }

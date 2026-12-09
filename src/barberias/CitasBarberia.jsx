@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import {
-  CalendarDays, CheckCircle2, Clock, Loader2, Phone, Play, Scissors, Trash2, UserX, XCircle, MessageCircle, Pencil, Check,
+  CalendarDays, CheckCircle2, Loader2, Phone, Play, Scissors, Trash2, UserX, XCircle, MessageCircle, Pencil, Check, Star, UserPlus,
 } from 'lucide-react';
+import FichaCita from './FichaCita';
+import { segmentosDe } from '../pages/profesionales/agendaBarberia/utilAgenda';
 import { db } from '../components/firebase';
 import {
   ESTADOS, METODOS_PAGO, barberoDe, clienteDe, duracionDe, estadoDe, fechaDe, fechaLarga, hhmm, hora12, minutosDe,
-  nombreBarbero, pesos, porcentajeBarbero, precioDe, servicioDe, turnoBarbero,
+  nombreBarbero, pesos, porcentajeBarbero, precioDe, turnoBarbero,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Campo, Modal, claseInput } from './ui';
 import {
@@ -116,7 +118,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
         const nuevo = { nombre: f.nombre, apellido: f.apellido, email: f.email, telefono: f.telefono };
         cliente = { ...nuevo, id: await crearCliente(uid, nuevo) };
       }
-      const lista = servicios.filter((x) => f.elegidos.includes(x.nombre)).map((s) => ({ nombre: s.nombre, precio: Number(s.precio) || 0, duracion: Number(s.duracion) || 30 }));
+      const lista = servicios.filter((x) => f.elegidos.includes(x.nombre)).map((s) => ({ nombre: s.nombre, precio: Number(s.precio) || 0, duracion: Number(s.duracion) || 30, ...(s.color ? { color: s.color } : {}) }));
       const precio = Number(f.precio) || 0;
       const datos = {
         establecimientoId: uid,
@@ -189,7 +191,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
 }
 
 // ---------- Detalle de una cita con todas sus acciones ----------
-export function DetalleCita({ cita, equipo, clientes, establecimiento, onCerrar, onEditar, onAviso }) {
+export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, onCerrar, onEditar, onAviso }) {
   const [paso, setPaso] = useState('');
   const [metodo, setMetodo] = useState(cita.metodoPago || 'efectivo');
   const [precioFinal, setPrecioFinal] = useState(String(precioDe(cita) || ''));
@@ -232,36 +234,60 @@ export function DetalleCita({ cita, equipo, clientes, establecimiento, onCerrar,
 
   const abierta = !['finalizada', 'cancelada', 'inasistente', 'bloqueado'].includes(est);
 
+  const ini = inicio ?? 0;
+  const dur = duracionDe(cita);
+  const nombreB = barbero ? nombreBarbero(barbero) : cita.barberoName || '';
+  const listaServ = Array.isArray(cita.servicios) ? cita.servicios : [];
+  const segmentos = segmentosDe(cita, ini, dur, establecimiento?.servicios)
+    .map((sg) => ({ ...sg, barbero: nombreB, precio: sg.precio || (listaServ.length <= 1 ? precioDe(cita) : 0) }));
+  const historial = ficha ? (citas || []).filter((c) => c.clienteBarberiaId === ficha.id && estadoDe(c) === 'finalizada') : [];
+  const ultima = historial.map((c) => fechaDe(c)).sort().pop();
+  const gastado = historial.reduce((a, c) => a + precioDe(c), 0);
+  const etiquetas = [
+    historial.length >= 5 ? { texto: 'Fiel', clase: 'bg-violet-600 text-white' } : historial.length >= 2 ? { texto: 'Recurrente', clase: 'bg-blue-600 text-white' } : { texto: 'Nuevo', clase: 'bg-emerald-600 text-white' },
+    ...(cita.origen === 'barberia' ? [] : [{ texto: cita.origen === 'serviciosenlinea' ? 'Domicilio' : 'Reserva en línea', clase: 'bg-slate-200 text-slate-700' }]),
+  ];
+  const wa = tel ? `https://wa.me/${tel.length === 10 ? `57${tel}` : tel}?text=${encodeURIComponent(`Hola ${clienteDe(cita)}, te escribimos de ${establecimiento?.nombre || 'la barbería'} por tu cita del ${fechaLarga(fechaDe(cita))} a las ${cita.hora}.`)}` : '';
+  const cliente = {
+    nombre: ficha ? nombreCompleto(ficha) : clienteDe(cita),
+    contacto: [correo, tel ? tel.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : ''],
+    etiquetas,
+    acciones: tel ? (
+      <div className="grid grid-cols-2 gap-2">
+        <a href={`tel:${tel}`} className="vk-presion rounded-full ring-1 ring-slate-200 bg-white py-2 text-sm font-extrabold text-slate-700 flex items-center justify-center gap-1.5"><Phone size={14} /> Llamar</a>
+        <a href={wa} target="_blank" rel="noreferrer" className="vk-presion rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 py-2 text-sm font-extrabold flex items-center justify-center gap-1.5"><MessageCircle size={14} /> WhatsApp</a>
+      </div>
+    ) : null,
+    datos: [
+      { Icono: CalendarDays, titulo: 'Última visita', texto: ultima ? fechaLarga(ultima) : 'Primera visita' },
+      { Icono: Star, titulo: `${historial.length} ${historial.length === 1 ? 'visita' : 'visitas'}`, texto: `${pesos(gastado)} en servicios` },
+      ...(ficha?.creadoEn || ficha?.createdAt ? [{ Icono: UserPlus, titulo: 'Cliente desde', texto: fechaLarga(String(ficha.creadoEn || ficha.createdAt).slice(0, 10)) }] : []),
+      { Icono: Scissors, titulo: 'Comisión del barbero', texto: pesos(precioDe(cita) * (cita.porcentajeBarbero ?? porcentajeBarbero(barbero)) / 100) },
+    ],
+  };
+  const origenTexto = cita.origen === 'barberia' ? 'Agendada en la barbería' : '';
+
   return (
-    <Modal titulo={clienteDe(cita)} subtitulo={`${fechaLarga(fechaDe(cita))} · ${inicio != null ? hora12(inicio) : cita.hora}`} onCerrar={onCerrar}>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`text-xs font-extrabold px-2.5 py-1 rounded-full ring-1 ${ESTADOS[est].chip}`}>{ESTADOS[est].texto}</span>
-          {cita.origen && <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">{cita.origen === 'barberia' ? 'Agendada en la barbería' : cita.origen === 'serviciosenlinea' ? 'Domicilio' : 'Reserva en línea'}</span>}
-          {cita.metodoPago && est === 'finalizada' && <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">{METODOS_PAGO.find((m) => m.id === cita.metodoPago)?.texto || cita.metodoPago}</span>}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="bg-slate-50 rounded-2xl p-3 col-span-2 flex items-center gap-3">
-            <AvatarBarbero b={barbero || { nombre: cita.barberoName }} />
-            <div className="min-w-0"><p className="text-[11px] text-slate-500 font-bold">Barbero</p><p className="font-extrabold text-slate-900 truncate">{barbero ? nombreBarbero(barbero) : cita.barberoName || '—'}</p></div>
-          </div>
-          <div className="bg-slate-50 rounded-2xl p-3"><p className="text-[11px] text-slate-500 font-bold flex items-center gap-1"><Scissors size={12} /> Servicio</p><p className="font-bold text-slate-900">{servicioDe(cita)}</p></div>
-          <div className="bg-slate-50 rounded-2xl p-3"><p className="text-[11px] text-slate-500 font-bold flex items-center gap-1"><Clock size={12} /> Duración</p><p className="font-bold text-slate-900">{duracionDe(cita)} min</p></div>
-          <div className="bg-slate-50 rounded-2xl p-3"><p className="text-[11px] text-slate-500 font-bold">Valor</p><p className="font-black text-slate-900">{pesos(precioDe(cita))}</p></div>
-          <div className="bg-slate-50 rounded-2xl p-3"><p className="text-[11px] text-slate-500 font-bold">Comisión barbero</p><p className="font-bold text-slate-900">{pesos(precioDe(cita) * (cita.porcentajeBarbero ?? porcentajeBarbero(barbero)) / 100)}</p></div>
-        </div>
-        {cita.notas && <p className="text-sm text-slate-600 bg-amber-50/60 rounded-2xl px-3 py-2">📝 {cita.notas}</p>}
-        {cita.motivoCancelacion && <p className="text-sm text-rose-700 bg-rose-50 rounded-2xl px-3 py-2">Motivo: {cita.motivoCancelacion}</p>}
-
-        {(tel || correo) && <p className="text-xs text-slate-500 font-semibold">📱 {tel || '—'}{correo ? ` · ✉️ ${correo}` : ''}</p>}
-        {tel && (
-          <div className="grid grid-cols-2 gap-2">
-            <a href={`tel:${tel}`} className="vk-presion bg-white ring-1 ring-slate-200 rounded-xl py-2.5 text-sm font-extrabold text-slate-700 flex items-center justify-center gap-1.5"><Phone size={15} /> Llamar</a>
-            <a href={`https://wa.me/${tel.length === 10 ? `57${tel}` : tel}?text=${encodeURIComponent(`Hola ${clienteDe(cita)}, te escribimos de ${establecimiento?.nombre || 'la barbería'} por tu cita del ${fechaLarga(fechaDe(cita))} a las ${cita.hora}.`)}`} target="_blank" rel="noreferrer" className="vk-presion bg-emerald-50 text-emerald-700 rounded-xl py-2.5 text-sm font-extrabold flex items-center justify-center gap-1.5"><MessageCircle size={15} /> WhatsApp</a>
-          </div>
-        )}
-
+    <FichaCita
+      cliente={cliente}
+      fecha={fechaDe(cita)}
+      ini={ini}
+      fin={ini + dur}
+      origen={origenTexto}
+      estado={{ texto: ESTADOS[est].texto }}
+      servicios={segmentos}
+      total={precioDe(cita)}
+      onAnadir={abierta ? () => onEditar(cita) : null}
+      textoAnadir="Añadir o cambiar servicios"
+      onCerrar={onCerrar}
+      pie={paso ? null : abierta ? (
+        <button type="button" onClick={() => setPaso('finalizar')} className="vk-presion w-full py-3.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"><CheckCircle2 size={17} /> Cobrar y finalizar</button>
+      ) : cita.metodoPago && est === 'finalizada' ? (
+        <p className="text-center text-sm font-bold text-emerald-700">Pagado · {METODOS_PAGO.find((m) => m.id === cita.metodoPago)?.texto || cita.metodoPago}</p>
+      ) : null}
+    >
+      {cita.notas && <p className="text-sm text-slate-700 bg-amber-50 ring-1 ring-amber-100 rounded-2xl px-3 py-2">📝 {cita.notas}</p>}
+      {cita.motivoCancelacion && <p className="text-sm text-rose-700 bg-rose-50 rounded-2xl px-3 py-2">Motivo: {cita.motivoCancelacion}</p>}
         {paso === 'finalizar' ? (
           <div className="vk-aparecer bg-emerald-50/70 ring-1 ring-emerald-200 rounded-2xl p-4 space-y-3">
             <p className="font-black text-emerald-900">Cobrar y finalizar</p>
@@ -301,19 +327,21 @@ export function DetalleCita({ cita, equipo, clientes, establecimiento, onCerrar,
               <Boton variante="oscuro" onClick={eliminar} disabled={ocupado} className="flex-1 !bg-rose-600"><Trash2 size={15} /> Eliminar</Boton>
             </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-2">
+        ) : null}
+      {!paso && (
+        <div className="rounded-3xl bg-white ring-1 ring-slate-200/70 p-3">
+          <p className="text-xs font-black text-slate-500 uppercase tracking-wide px-1 mb-2">Acciones</p>
+          <div className="flex flex-wrap gap-2">
             {abierta && est === 'pendiente' && <Boton onClick={() => actualizar({ estado: 'confirmada' }, 'Cita confirmada')} disabled={ocupado}><Check size={16} /> Confirmar</Boton>}
             {abierta && est !== 'en_servicio' && <Boton variante="oscuro" onClick={() => actualizar({ estado: 'en_servicio', etapa: 'en_servicio', iniciadaEn: ahora() }, 'Servicio en curso')} disabled={ocupado}><Play size={15} /> Iniciar servicio</Boton>}
-            {abierta && <Boton variante="exito" onClick={() => setPaso('finalizar')} className="col-span-2 py-3"><CheckCircle2 size={17} /> Cobrar y finalizar</Boton>}
             {abierta && <Boton variante="borde" onClick={() => onEditar(cita)}><Pencil size={15} /> Editar / mover</Boton>}
             {abierta && <Boton variante="borde" onClick={() => actualizar({ estado: 'inasistente' }, 'Marcada como no asistió')} disabled={ocupado}><UserX size={15} /> No asistió</Boton>}
             {abierta && <Boton variante="peligro" onClick={() => setPaso('cancelar')}><XCircle size={15} /> Cancelar</Boton>}
             {!abierta && est !== 'bloqueado' && <Boton variante="borde" onClick={() => actualizar({ estado: 'confirmada', etapa: '' }, 'Cita reabierta')} disabled={ocupado}><CalendarDays size={15} /> Reabrir</Boton>}
             <Boton variante="peligro" onClick={() => setPaso('eliminar')}><Trash2 size={15} /> Eliminar</Boton>
           </div>
-        )}
-      </div>
-    </Modal>
+        </div>
+      )}
+    </FichaCita>
   );
 }

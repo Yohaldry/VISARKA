@@ -1,7 +1,8 @@
 // Historial de vinculaciones barbero ↔ barbería (colección "vinculaciones").
 // Al desvincularse (lo haga la barbería o el barbero) se guarda el periodo [desde, hasta]:
 // la barbería sigue contando lo facturado en ese periodo y nada de lo que venga después.
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { hoyISO, minutosDe, turnoBarbero } from './utilBarberia';
 import { db } from '../components/firebase';
 
 export const COL_VINCULACIONES = 'vinculaciones';
@@ -45,4 +46,24 @@ export function dentroDeVinculacion(item, desde, hasta) {
     if (f === h && creado.includes('T') && creado > hasta) return false;
   }
   return true;
+}
+
+// ¿La hora ("09:00 AM", bloque de 1 hora) cae dentro del turno del barbero en su barbería ese día?
+export function horaEnTurnoBarberia(est, barberoId, fecha, hora) {
+  const ini = minutosDe(hora);
+  if (ini == null) return false;
+  const t = turnoBarbero(est, barberoId, fecha);
+  return Boolean(t.trabaja && ini < t.fin && ini + 60 > t.inicio);
+}
+
+// Quita las horas libres de domicilio (de hoy en adelante) que chocan con el horario de la barbería.
+export async function limpiarHorasEnBarberia(barberoId, est) {
+  const hoy = hoyISO();
+  const snap = await getDocs(query(collection(db, 'calendarioprofesionales'), where('barberoId', '==', barberoId)));
+  const quitar = snap.docs.filter((d) => {
+    const x = d.data();
+    return !x.ocupado && String(x.fecha || '') >= hoy && horaEnTurnoBarberia(est, barberoId, x.fecha, x.hora);
+  });
+  await Promise.all(quitar.map((d) => deleteDoc(d.ref)));
+  return quitar.length;
 }

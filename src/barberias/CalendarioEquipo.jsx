@@ -4,7 +4,7 @@ import { CalendarDays, Lock, Users } from 'lucide-react';
 import { db } from '../components/firebase';
 import { barberoDe, hhmm, hora12, nombreBarbero, turnoBarbero } from './utilBarberia';
 import { AvatarBarbero, Vacio } from './ui';
-import { PPM, PX_HORA, aEvento, ajustar, enCarriles, horaCorta } from '../pages/profesionales/agendaBarberia/utilAgenda';
+import { PPM, PX_HORA, aEvento, ajustar, enCarriles, horaCorta, segmentosDe } from '../pages/profesionales/agendaBarberia/utilAgenda';
 import { Evento } from '../pages/profesionales/agendaBarberia/AgendaBarberiaPro';
 import { ModalBloqueo, Ventana } from '../pages/profesionales/agendaBarberia/ModalesAgenda';
 
@@ -58,7 +58,8 @@ export default function CalendarioEquipo({ uid, establecimiento, barberos: equip
       const editable = ev.tipo === 'bloqueo' || (ev.tipo === 'cita' && ['pendiente', 'confirmada'].includes(ev.estado));
       // Las citas personales del barbero se muestran como horario ocupado, sin datos del cliente.
       const cita = ev.tipo === 'personal' ? { ...c, clienteNombre: 'Ocupado', servicios: [], servicio: '' } : c;
-      return { ...ev, cita, icono: '', editable, barbero: barberoDe(c) };
+      const segmentos = ev.tipo === 'cita' ? segmentosDe(c, ev.ini, ev.dur, establecimiento?.servicios) : null;
+      return { ...ev, cita, icono: '', editable, segmentos, barbero: barberoDe(c) };
     })
     .filter(Boolean), [citas, fecha, ids, uid]);
 

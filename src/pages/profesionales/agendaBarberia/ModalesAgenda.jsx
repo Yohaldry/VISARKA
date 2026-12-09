@@ -1,14 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
-import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Phone, Mail, Lock } from 'lucide-react';
+import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock } from 'lucide-react';
 import { db } from '../../../components/firebase';
 import {
-  ESTADOS, fechaLarga, hhmm, hora12, minutosDe, pesos, precioDe, servicioDe, turnoBarbero,
+  ESTADOS, hhmm, hora12, minutosDe, pesos, precioDe, turnoBarbero,
 } from '../../../barberias/utilBarberia';
 import {
   asegurarClienteComoBarbero, correoValido, datosClienteEnCita, normTexto as normalizarTexto, ocultarCorreo, ocultarTelefono, telLocal,
 } from '../../../barberias/clientesBarberia';
-import { horaCorta } from './utilAgenda';
+import { segmentosDe } from './utilAgenda';
+import FichaCita from '../../../barberias/FichaCita';
 
 export const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none transition';
 const ahora = () => new Date().toISOString();
@@ -84,7 +85,7 @@ export function SelectorServicios({ servicios, elegidos, onCambiar }) {
 }
 
 const resumenServicios = (servicios, elegidos) => {
-  const lista = servicios.filter((s) => elegidos.includes(s.nombre)).map((s) => ({ nombre: s.nombre, precio: Number(s.precio) || 0, duracion: Number(s.duracion) || 30 }));
+  const lista = servicios.filter((s) => elegidos.includes(s.nombre)).map((s) => ({ nombre: s.nombre, precio: Number(s.precio) || 0, duracion: Number(s.duracion) || 30, ...(s.color ? { color: s.color } : {}) }));
   return { lista, precio: lista.reduce((a, s) => a + s.precio, 0), duracion: lista.reduce((a, s) => a + s.duracion, 0) };
 };
 
@@ -298,62 +299,61 @@ export function DetalleEvento({ ev, est, onCerrar, onAviso }) {
   const aviso = ev.tipo === 'personal'
     ? 'Cita de tu agenda personal: gestiónala desde Agenda.'
     : !editable ? `${ESTADOS[ev.estado]?.texto || 'Cerrada'}: solo la barbería puede modificarla.` : '';
+  const segmentos = segmentosDe(c, ev.ini, ev.dur, servicios)
+    .map((sg) => ({ ...sg, barbero: c.barberoName || '', precio: sg.precio || ((c.servicios || []).length <= 1 ? precioDe(c) : 0) }));
+  const cliente = {
+    nombre: c.clienteNombre || c.nombreCliente || c.cliente || 'Cliente',
+    contacto: [correo, tel],
+    etiquetas: ev.tipo === 'cita'
+      ? [{ texto: `💈 ${est.nombre || 'Barbería'}`, clase: 'bg-violet-600 text-white' }, { texto: 'Cliente de la barbería', clase: 'bg-slate-200 text-slate-700' }]
+      : [{ texto: 'Personal', clase: 'bg-slate-200 text-slate-700' }],
+    datos: [
+      { Icono: Lock, titulo: 'Datos protegidos', texto: 'El contacto completo lo tiene la barbería.' },
+      { Icono: Clock, titulo: 'Duración', texto: `${ev.dur} min` },
+    ],
+  };
 
   return (
-    <Ventana titulo={c.clienteNombre || c.nombreCliente || c.cliente || 'Cliente'} subtitulo={`${fechaLarga(ev.fecha)} · ${horaCorta(ev.ini, true)} – ${horaCorta(ev.fin, true)}`} onCerrar={onCerrar}
+    <FichaCita
+      cliente={cliente}
+      fecha={ev.fecha}
+      ini={ev.ini}
+      fin={ev.fin}
+      origen={ev.tipo === 'cita' ? (est.nombre || 'Barbería') : 'Personal'}
+      estado={{ texto: ESTADOS[ev.estado]?.texto || '' }}
+      servicios={segmentos}
+      total={precioDe(c)}
+      onAnadir={editable && !cambiandoServicios ? () => setCambiandoServicios(true) : null}
+      textoAnadir="Añadir o cambiar servicios"
+      onCerrar={onCerrar}
       pie={editable && !cambiandoServicios && cambioHorario ? (
-        <button type="button" onClick={guardarHorario} disabled={ocupado} className="vk-presion w-full py-3 rounded-2xl bg-vk text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">{ocupado ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Guardar cambios</button>
-      ) : null}>
-      <div className="space-y-3.5">
-        <div className="flex flex-wrap gap-1.5">
-          <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ring-1 ${ESTADOS[ev.estado]?.chip || ''}`}>{ESTADOS[ev.estado]?.texto}</span>
-          {ev.tipo === 'cita' && <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-violet-100 text-violet-700">💈 {est.nombre || 'Barbería'}</span>}
-          {ev.tipo === 'personal' && <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Personal</span>}
-        </div>
-        {aviso && <p className="text-xs font-semibold text-slate-600 bg-slate-50 rounded-xl px-3 py-2">{aviso}</p>}
-
-        <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="rounded-2xl bg-slate-50 p-3 min-w-0"><p className="text-[11px] font-bold text-slate-500 flex items-center gap-1"><Phone size={12} /> Celular</p><p className="font-bold text-slate-900 break-words">{tel || '—'}</p></div>
-          <div className="rounded-2xl bg-slate-50 p-3 min-w-0"><p className="text-[11px] font-bold text-slate-500 flex items-center gap-1"><Mail size={12} /> Correo</p><p className="font-bold text-slate-900 break-all">{correo || '—'}</p></div>
-        </div>
-
-        {editable ? (
-          <div className="rounded-2xl ring-1 ring-slate-200 p-3 space-y-2.5">
-            <p className="text-xs font-black text-slate-900 flex items-center gap-1.5"><CalendarDays size={14} /> Fecha, hora y duración</p>
-            <div className="grid grid-cols-2 gap-2">
-              <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} aria-label="Fecha" className={claseCampo} />
-              <input type="time" step={300} value={hora} onChange={(e) => setHora(e.target.value)} aria-label="Hora" className={claseCampo} />
-            </div>
-            <Duracion valor={duracion} onCambiar={setDuracion} />
-            <p className="text-[11px] text-slate-500">También puedes dejar presionada la cita en la agenda y arrastrarla; desde su borde inferior cambias la duración.</p>
+        <button type="button" onClick={guardarHorario} disabled={ocupado} className="vk-presion w-full py-3.5 rounded-full bg-slate-900 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">{ocupado ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Guardar cambios</button>
+      ) : null}
+    >
+      {aviso && <p className="text-xs font-semibold text-slate-600 bg-white ring-1 ring-slate-200/70 rounded-2xl px-3 py-2">{aviso}</p>}
+      {cambiandoServicios && (
+        <div className="rounded-3xl bg-white ring-1 ring-slate-200/70 p-3 space-y-2">
+          <p className="text-xs font-black text-slate-900 flex items-center gap-1.5"><Scissors size={14} /> Servicios de {est.nombre || 'la barbería'}</p>
+          <SelectorServicios servicios={servicios} elegidos={elegidos} onCambiar={setElegidos} />
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => { setCambiandoServicios(false); setElegidos(elegidosIni); }} className="py-2.5 rounded-xl bg-slate-100 text-sm font-bold cursor-pointer">Cancelar</button>
+            <button type="button" onClick={guardarServicios} disabled={ocupado} className="py-2.5 rounded-xl bg-slate-900 text-white text-sm font-extrabold cursor-pointer">Guardar · {pesos(resumenServicios(servicios, elegidos).precio)}</button>
           </div>
-        ) : (
-          <div className="rounded-2xl bg-slate-50 p-3 text-sm flex items-center gap-2"><Clock size={15} className="text-slate-500" /><span className="font-bold text-slate-900">{ev.dur} min</span></div>
-        )}
-
-        <div className="rounded-2xl ring-1 ring-slate-200 p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-black text-slate-900 flex items-center gap-1.5"><Scissors size={14} /> Servicios</p>
-            {editable && !cambiandoServicios && <button type="button" onClick={() => setCambiandoServicios(true)} className="text-xs font-extrabold text-indigo-700 bg-indigo-50 rounded-full px-3 py-1.5 cursor-pointer">Cambiar servicios</button>}
-          </div>
-          {cambiandoServicios ? (
-            <>
-              <SelectorServicios servicios={servicios} elegidos={elegidos} onCambiar={setElegidos} />
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => { setCambiandoServicios(false); setElegidos(elegidosIni); }} className="py-2.5 rounded-xl bg-slate-100 text-sm font-bold cursor-pointer">Cancelar</button>
-                <button type="button" onClick={guardarServicios} disabled={ocupado} className="py-2.5 rounded-xl bg-slate-900 text-white text-sm font-extrabold cursor-pointer">Guardar · {pesos(resumenServicios(servicios, elegidos).precio)}</button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-sm font-semibold text-slate-800 break-words">{servicioDe(c)}</p>
-              <p className="text-sm font-black text-slate-900">{pesos(precioDe(c))}</p>
-            </>
-          )}
         </div>
-        {c.notas && <p className="text-sm text-slate-700 bg-amber-50 rounded-xl px-3 py-2">📝 {c.notas}</p>}
-        {error && <p role="alert" className="text-sm font-semibold text-rose-600">{error}</p>}
-      </div>
-    </Ventana>
+      )}
+      {editable && !cambiandoServicios && (
+        <div className="rounded-3xl bg-white ring-1 ring-slate-200/70 p-3 space-y-2.5">
+          <p className="text-xs font-black text-slate-900 flex items-center gap-1.5"><CalendarDays size={14} /> Fecha, hora y duración</p>
+          <div className="grid grid-cols-2 gap-2">
+            <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} aria-label="Fecha" className={claseCampo} />
+            <input type="time" step={300} value={hora} onChange={(e) => setHora(e.target.value)} aria-label="Hora" className={claseCampo} />
+          </div>
+          <Duracion valor={duracion} onCambiar={setDuracion} />
+          <p className="text-[11px] text-slate-500">También puedes dejar presionada la cita en la agenda y arrastrarla; desde su borde inferior cambias la duración.</p>
+        </div>
+      )}
+      {c.notas && <p className="text-sm text-slate-700 bg-amber-50 rounded-2xl px-3 py-2">📝 {c.notas}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-rose-600">{error}</p>}
+    </FichaCita>
   );
 }

@@ -96,6 +96,8 @@ export default function PanelBarberia() {
   const props = { uid, establecimiento, equipo, activos, exBarberos, citas, registros, gastos, onAviso: mostrarAviso };
   const abrirNueva = (inicial) => setNueva({ fecha: hoyISO(), ...inicial });
   const actual = SECCIONES.find((s) => s.id === seccion);
+  // En la agenda el menú lateral se reduce a iconos para dar todo el ancho al calendario.
+  const angosta = seccion === 'agenda';
 
   const contenido = (
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
@@ -112,32 +114,32 @@ export default function PanelBarberia() {
   );
 
   return (
-    <div className="min-h-dvh bg-slate-100/70 text-slate-800 lg:pl-64">
+    <div className={`min-h-dvh bg-slate-100/70 text-slate-800 ${angosta ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}`}>
       {/* Barra lateral (computador) */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 bg-[#0a1124] text-white flex-col z-40">
-        <div className="px-5 pt-6 pb-5 flex items-center gap-3">
+      <aside className={`hidden lg:flex fixed inset-y-0 left-0 ${angosta ? 'w-[4.5rem]' : 'w-64'} bg-[#0a1124] text-white flex-col z-40`}>
+        <div className={`${angosta ? 'px-3.5 justify-center' : 'px-5'} pt-6 pb-5 flex items-center gap-3`}>
           <span className="w-11 h-11 rounded-2xl bg-white p-1.5 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
-          <div className="min-w-0">
+          <div className={`min-w-0 ${angosta ? 'hidden' : ''}`}>
             <p className="font-black truncate">{establecimiento.nombre || 'Mi barbería'}</p>
             <p className="text-[11px] font-bold text-cyan-300 tracking-widest">VISARKA BARBERÍAS</p>
           </div>
         </div>
-        <div className="mx-4 mb-3 flex items-center justify-between gap-2 rounded-2xl bg-white/5 ring-1 ring-white/10 pl-3 pr-1.5 py-1.5">
+        <div className={`mx-4 mb-3 flex items-center justify-between gap-2 rounded-2xl bg-white/5 ring-1 ring-white/10 pl-3 pr-1.5 py-1.5 ${angosta ? 'hidden' : ''}`}>
           <span className="text-xs font-bold text-white/70">{tema === 'oscuro' ? 'Modo noche' : 'Modo día'}</span>
           <InterruptorTema tema={tema} onAlternar={alternarTema} />
         </div>
-        <button type="button" onClick={() => abrirNueva({})} className="vk-presion mx-4 mb-3 bg-vk text-white font-extrabold text-sm py-3 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20 cursor-pointer"><Plus size={17} /> Nueva cita</button>
+        <button type="button" onClick={() => abrirNueva({})} title="Nueva cita" aria-label="Nueva cita" className={`vk-presion ${angosta ? 'mx-3' : 'mx-4'} mb-3 bg-vk text-white font-extrabold text-sm py-3 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20 cursor-pointer`}><Plus size={17} /> {!angosta && 'Nueva cita'}</button>
         <nav className="flex-1 overflow-y-auto px-3 space-y-0.5" aria-label="Secciones">
           {SECCIONES.map(({ id, texto, Icono }) => (
-            <button key={id} type="button" onClick={() => setSeccion(id)} aria-current={seccion === id ? 'page' : undefined}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition-colors ${seccion === id ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'}`}>
-              <Icono size={18} className={seccion === id ? 'text-cyan-300' : ''} /> {texto}
-              {id === 'equipo' && equipo.some((b) => b.estadoVinculacion === 'pendiente') && <span className="ml-auto w-2 h-2 rounded-full bg-amber-400" />}
+            <button key={id} type="button" onClick={() => setSeccion(id)} aria-current={seccion === id ? 'page' : undefined} title={texto} aria-label={texto}
+              className={`relative w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition-colors ${seccion === id ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'}`}>
+              <Icono size={18} className={seccion === id ? 'text-cyan-300' : ''} /> {!angosta && texto}
+              {id === 'equipo' && equipo.some((b) => b.estadoVinculacion === 'pendiente') && <span className={`${angosta ? 'absolute top-2 right-2' : 'ml-auto'} w-2 h-2 rounded-full bg-amber-400`} />}
             </button>
           ))}
         </nav>
         <div className="p-3 border-t border-white/10">
-          <button type="button" onClick={salir} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/55 hover:text-white hover:bg-white/5 cursor-pointer"><LogOut size={18} /> Cerrar sesión</button>
+          <button type="button" onClick={salir} title="Cerrar sesión" aria-label="Cerrar sesión" className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/55 hover:text-white hover:bg-white/5 cursor-pointer`}><LogOut size={18} /> {!angosta && 'Cerrar sesión'}</button>
         </div>
       </aside>
 
@@ -154,7 +156,7 @@ export default function PanelBarberia() {
         </div>
       </header>
 
-      <main className="px-4 sm:px-6 lg:px-8 pt-4 lg:pt-8 pb-28 lg:pb-10 max-w-[90rem] mx-auto">{contenido}</main>
+      <main className={angosta ? 'px-2 sm:px-3 lg:px-4 pt-3 lg:pt-4 pb-28 lg:pb-4' : 'px-4 sm:px-6 lg:px-8 pt-4 lg:pt-8 pb-28 lg:pb-10 max-w-[90rem] mx-auto'}>{contenido}</main>
 
       {/* Barra inferior (celular) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" aria-label="Secciones">
@@ -195,6 +197,7 @@ export default function PanelBarberia() {
           cita={citas.find((c) => c.id === citaAbierta.id) || citaAbierta}
           equipo={activos}
           clientes={clientes}
+          citas={citas}
           establecimiento={establecimiento}
           onCerrar={() => setCitaAbierta(null)}
           onEditar={(c) => { setCitaAbierta(null); setEditar(c); }}

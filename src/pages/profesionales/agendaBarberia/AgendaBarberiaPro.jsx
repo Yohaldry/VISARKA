@@ -7,7 +7,7 @@ import { db } from '../../../components/firebase';
 import { deISO, hoyISO, hora12, sumarDias, turnoBarbero } from '../../../barberias/utilBarberia';
 import { cerrarVinculacion } from '../../../barberias/vinculaciones';
 import {
-  COLOR_EVENTO, PPM, PX_HORA, VISTAS, aEvento, ajustar, diaCorto, diasVisibles, enCarriles, horaCorta, tituloRango,
+  COLOR_EVENTO, PPM, PX_HORA, VISTAS, aEvento, segmentosDe, ajustar, diaCorto, diasVisibles, enCarriles, horaCorta, tituloRango,
 } from './utilAgenda';
 import { DetalleEvento, ModalBloqueo, ModalNuevaCita, Ventana } from './ModalesAgenda';
 
@@ -73,7 +73,8 @@ export default function AgendaBarberiaPro({ uid, barbero }) {
   }, []);
 
   const dias = useMemo(() => diasVisibles(vista, cursor), [vista, cursor]);
-  const eventos = useMemo(() => (citas || []).map((c) => aEvento(c, { uid, estId })).filter(Boolean), [citas, uid, estId]);
+  const eventos = useMemo(() => (citas || []).map((c) => aEvento(c, { uid, estId })).filter(Boolean)
+    .map((ev) => (ev.tipo === 'cita' ? { ...ev, segmentos: segmentosDe(ev.cita, ev.ini, ev.dur, est?.servicios) } : ev)), [citas, uid, estId, est]);
   const turnos = useMemo(() => dias.map((iso) => (est ? turnoBarbero(est, uid, iso) : { trabaja: true, inicio: 480, fin: 1200 })), [dias, est, uid]);
 
   // Rango de horas visible: el turno más amplio de los días visibles y lo que haya agendado, con una hora de margen.
@@ -411,6 +412,33 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
   const servicio = ev.tipo === 'bloqueo' ? '' : (Array.isArray(c.servicios) && c.servicios.length ? c.servicios.map((s) => (typeof s === 'string' ? s : s?.nombre)).join(', ') : c.servicio || '');
   const alto = Math.max(ev.dur * PPM, 18);
   const ancho = 100 / (ev.carriles || 1);
+  const posicion = { top: (ev.ini - rIni) * PPM + 1, height: alto - 2, left: `calc(${ev.carril * ancho}% + 1px)`, width: `calc(${ancho}% - 2px)` };
+  if (ev.tipo === 'cita' && ev.segmentos?.length) {
+    const marca = { pendiente: ['bg-amber-400', 'Pendiente'], en_servicio: ['bg-teal-500', 'En servicio'], finalizada: ['bg-emerald-500', 'Finalizada'], inasistente: ['bg-slate-400', 'No asistió'] }[ev.estado];
+    const texto = compacto ? 'text-[10px]' : unDia ? 'text-[13px]' : 'text-[11px]';
+    return (
+      <div role="button" tabIndex={-1} aria-label={`${nombre}, ${horaCorta(ev.ini, true)}`} onPointerDown={onPointerDown} onClick={(e) => e.stopPropagation()}
+        className={`absolute rounded-lg overflow-hidden ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : 'z-10 shadow-sm ring-1 ring-black/5'} ${tenue ? 'opacity-30' : ''} ${ev.estado === 'finalizada' || ev.estado === 'inasistente' ? 'saturate-50' : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation bg-white`}
+        style={posicion}>
+        {ev.segmentos.map((sg, i) => {
+          const h = sg.dur * PPM;
+          return (
+            <div key={i} className={`absolute inset-x-0 overflow-hidden border-l-[3px] ${texto} leading-tight text-slate-900`}
+              style={{ top: (sg.ini - ev.ini) * PPM, height: Math.max(h - (i < ev.segmentos.length - 1 ? 1 : 0), 4), borderColor: sg.color, background: `linear-gradient(135deg, ${sg.color}40, ${sg.color}22)` }}>
+              <div className={`${unDia ? 'px-2' : 'px-1'} pt-0.5`}>
+                {(i === 0 ? h >= 14 : h >= 26) && <p className="font-bold tabular-nums opacity-75 whitespace-nowrap overflow-hidden">{horaCorta(sg.ini)}{!compacto && ` – ${horaCorta(sg.ini + sg.dur)}`}</p>}
+                {i === 0 && h >= 28 && <p className={`font-extrabold ${compacto ? 'whitespace-nowrap overflow-hidden' : 'break-words'}`}>{nombreVisible}</p>}
+                {h >= (i === 0 ? 42 : 12) && <p className={`font-semibold ${compacto ? 'whitespace-nowrap overflow-hidden' : 'break-words'}`} style={{ color: sg.color, filter: 'brightness(.55)' }}>{sg.nombre}</p>}
+              </div>
+            </div>
+          );
+        })}
+        {marca && <span title={marca[1]} className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ring-2 ring-white ${marca[0]}`} />}
+        {flotante && <span className="absolute right-1 bottom-0.5 text-[10px] font-black bg-white/90 text-indigo-700 rounded px-1 tabular-nums">{horaCorta(ev.ini)}–{horaCorta(ev.fin)}</span>}
+        {ev.editable && !flotante && alto >= 28 && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-6 h-1 rounded-full bg-slate-900 opacity-25 pointer-events-none" />}
+      </div>
+    );
+  }
   return (
     <div
       role="button"
@@ -419,7 +447,7 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
       onPointerDown={onPointerDown}
       onClick={(e) => e.stopPropagation()}
       className={`absolute rounded-lg border-l-[3px] overflow-hidden ${color} ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : 'z-10 shadow-sm'} ${tenue ? 'opacity-30' : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation`}
-      style={{ top: (ev.ini - rIni) * PPM + 1, height: alto - 2, left: `calc(${ev.carril * ancho}% + 1px)`, width: `calc(${ancho}% - 2px)` }}
+      style={posicion}
     >
       <div className={`px-1 pt-0.5 leading-tight ${compacto ? 'text-[10px]' : unDia ? 'text-[13px] px-2' : 'text-[11px]'}`}>
         <p className="font-bold tabular-nums opacity-80 whitespace-nowrap overflow-hidden">{horaCorta(ev.ini)}{!compacto && ` – ${horaCorta(ev.fin)}`}</p>

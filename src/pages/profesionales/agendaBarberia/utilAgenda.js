@@ -93,3 +93,48 @@ export const COLOR_EVENTO = {
   bloqueo: 'bg-slate-200 text-slate-700 border-slate-400',
   personal: 'bg-white text-slate-700 border-slate-300',
 };
+
+// ---------- Colores por servicio ----------
+const normaliza = (t = '') => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+// Colores de reserva por tipo de servicio (mismos grupos que la carta de precios).
+const POR_PALABRA = [
+  [/asesor|visag|consult/, '#8b5cf6'],
+  [/c&b|c & b|corte y barba|combo|paquete|boda|honor|supremo|especial/, '#10b981'],
+  [/ceja|facial|mask|mascarilla|depila|limpieza|skin|magnetic|hidroplast|ritual|oreja|nariz/, '#eab308'],
+  [/color|keratina|alisado|ondulado|trenz|matiz|decolor|tinte/, '#ef4444'],
+  [/mano|pie|semiperm|unas/, '#14b8a6'],
+  [/barba|bigote|moustache|rasura|afeit/, '#f59e0b'],
+  [/corte|peinado|freestyle|blower|cabello|capilar/, '#7c3aed'],
+];
+const PALETA = ['#7c3aed', '#0ea5e9', '#f59e0b', '#10b981', '#ec4899', '#ef4444', '#14b8a6', '#6366f1'];
+
+// Color del servicio: el que la barbería le asignó; si no tiene, uno según el tipo de servicio.
+export function colorDeServicio(nombre, catalogo = []) {
+  const n = normaliza(nombre);
+  const def = (catalogo || []).find((s) => normaliza(s?.nombre) === n);
+  if (def?.color && /^#[0-9a-f]{6}$/i.test(def.color)) return def.color;
+  const hit = POR_PALABRA.find(([re]) => re.test(n));
+  if (hit) return hit[1];
+  let h = 0;
+  for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 997;
+  return PALETA[h % PALETA.length];
+}
+
+// Divide una cita en un recuadro por servicio, uno debajo del otro, con su color.
+export function segmentosDe(c, ini, dur, catalogo = []) {
+  const lista = (Array.isArray(c.servicios) ? c.servicios : [])
+    .map((s) => (typeof s === 'string' ? { nombre: s } : s))
+    .filter((s) => s?.nombre);
+  const base = lista.length ? lista : [{ nombre: c.servicio || 'Servicio', duracion: dur }];
+  const durs = base.map((s) => Number(s.duracion) || 0);
+  const suma = durs.reduce((a, b) => a + b, 0);
+  // Si las duraciones no cuadran con la cita, se reparten en proporción (o por partes iguales).
+  const escala = suma > 0 ? dur / suma : 0;
+  let t = ini;
+  return base.map((s, i) => {
+    const d = i === base.length - 1 ? ini + dur - t : Math.max(5, Math.round(escala ? durs[i] * escala : dur / base.length));
+    const seg = { nombre: s.nombre, ini: t, dur: d, color: s.color && /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : colorDeServicio(s.nombre, catalogo), precio: Number(s.precio) || 0 };
+    t += d;
+    return seg;
+  });
+}
