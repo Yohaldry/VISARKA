@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#06060a;font-family:Inter,sans-serif;color:#fff}
+#stage{position:absolute;inset:0;overflow:hidden;background:#06060a}
+.glow{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+#lines{position:absolute;inset:0}
+.scene{position:absolute;left:0;top:0;width:720px;height:1280px;opacity:0}
+.gold{background:linear-gradient(100deg,#fff1b8 0%,#f5c542 35%,#c9930e 65%,#ffe38a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand{background:linear-gradient(90deg,#a78bfa,#60a5fa 50%,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.glass{position:absolute;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);border-radius:26px;box-shadow:0 30px 80px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(14px)}
+.lab{font:600 13px 'DejaVu Sans Mono',monospace;letter-spacing:.18em;color:rgba(255,255,255,.5);text-transform:uppercase}
+.big{font:900 64px Poppins;letter-spacing:-.03em;line-height:1.02}
+#top{position:absolute;left:34px;right:34px;top:34px;display:flex;align-items:center;justify-content:space-between}
+#kicker{font:600 13px 'DejaVu Sans Mono';letter-spacing:.2em;color:#f5c542;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+#kicker i{width:22px;height:1px;background:#f5c542;display:inline-block}
+#cap{position:absolute;left:0;right:0;top:770px;text-align:center}
+#capPill{display:inline-block;padding:10px 24px 12px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);font:800 38px Poppins;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#capPill .w{display:inline-block;margin:0 6px;color:rgba(255,255,255,.92)}
+#capPill .on{background:linear-gradient(100deg,#fff1b8,#f5c542 45%,#d4a017);-webkit-background-clip:text;background-clip:text;color:transparent}
+#capPill .vk{background:linear-gradient(90deg,#a78bfa,#60a5fa 50%,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+#mascot{position:absolute;right:14px;top:925px;width:230px;height:310px}
+#bubble{position:absolute;top:1010px;background:rgba(20,20,30,.85);border:1px solid rgba(245,197,66,.45);border-radius:18px;padding:15px 22px;font:700 21px Inter;white-space:nowrap;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5);transform-origin:100% 50%}
+#bubble:after{content:'';position:absolute;right:-15px;top:20px;border:10px solid transparent;border-left:15px solid rgba(245,197,66,.6)}
+.chat{position:absolute;padding:14px 18px;border-radius:20px;font:600 21px Inter;max-width:420px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.chat small{display:block;font:500 12px Inter;opacity:.55;margin-top:4px;text-align:right}
+.row{display:flex;justify-content:space-between;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font:800 15px Inter}
+.tile{position:absolute;width:300px;height:420px;border-radius:28px;overflow:hidden;background:linear-gradient(165deg,#16161f,#0c0c12);border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 70px rgba(0,0,0,.6)}
+</style></head><body><div id="stage">
+<div class="glow" id="g1" style="width:520px;height:520px;background:#6d28d9"></div>
+<div class="glow" id="g2" style="width:480px;height:480px;background:#0891b2"></div>
+<div class="glow" id="g3" style="width:360px;height:360px;background:#b45309;opacity:.25"></div>
+<svg id="lines" width="720" height="1280"></svg>
+<div id="sweep" style="position:absolute;top:-200px;width:180px;height:1700px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);transform:rotate(18deg)"></div>
+
+<!-- S1 intro -->
+<div class="scene" id="s1">
+  <div class="big" id="s1a" style="position:absolute;left:40px;top:150px;font-size:112px">BARBERO<span class="gold">,</span></div>
+  <div class="big" id="s1b" style="position:absolute;left:40px;top:280px;font-size:58px;color:rgba(255,255,255,.85)">esto es <span class="gold">para ti.</span></div>
+  <div id="s1line" style="position:absolute;left:40px;top:362px;height:4px;width:0;background:linear-gradient(90deg,#f5c542,transparent);border-radius:2px"></div>
+  <div class="glass" id="s1card" style="left:120px;top:430px;width:480px;height:230px;padding:26px">
+    <div class="row"><div style="display:flex;gap:16px;align-items:center"><div style="width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#d9a07a,#8d5a3b);border:3px solid #f5c542"></div>
+      <div><div style="font:900 30px Poppins">Andrés R.</div><div style="font:600 16px Inter;color:rgba(255,255,255,.6)">Barbero · Bogotá</div></div></div>
+      <div class="pill" style="background:linear-gradient(100deg,#f5c542,#c9930e);color:#1a1300">★ PRO</div></div>
+    <div class="row" style="margin-top:28px;font:700 15px Inter;color:rgba(255,255,255,.6)"><span>Fades</span><span>Barba</span><span>Diseños</span><span>Domicilios</span></div>
+  </div>
+</div>
+
+<!-- S2 chaos -->
+<div class="scene" id="s2">
+  <div class="chat" id="c1" style="left:40px;top:120px;background:#1f2937">Parce, ¿cuánto te debo de la quincena? 🤔<small>Barbería · 9:41 p.m.</small></div>
+  <div class="chat" id="c2" style="left:220px;top:240px;background:#14532d">Déjame sumar… creo que eran 38 cortes<small>Tú · 9:43 p.m.</small></div>
+  <div class="chat" id="c3" style="left:40px;top:360px;background:#1f2937">Aquí me salen 31 🤷‍♂️<small>Barbería · 9:50 p.m.</small></div>
+  <div class="glass" id="calc" style="left:150px;top:150px;width:420px;height:440px;padding:28px">
+    <div class="lab">Cuentas de la quincena</div>
+    <div id="calcN" style="margin-top:18px;font:900 64px 'DejaVu Sans Mono';text-align:right;color:#fca5a5">$ 0</div>
+    <div style="margin-top:18px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px" id="keys"></div>
+  </div>
+  <div id="glitch" style="position:absolute;left:0;right:0;top:300px;text-align:center">
+    <div class="big" style="font-size:76px;position:relative"><span style="position:absolute;left:0;right:0;color:#22d3ee;opacity:.7" id="gA">LAS CUENTAS</span><span style="position:absolute;left:0;right:0;color:#f43f5e;opacity:.7" id="gB">LAS CUENTAS</span><span style="position:relative">LAS CUENTAS</span></div>
+    <div class="big" style="font-size:76px;color:#f43f5e;margin-top:6px" id="gC">NO CUADRAN</div>
+  </div>
+</div>
+
+<!-- S3 reveal -->
+<div class="scene" id="s3">
+  <div id="ring" style="position:absolute;left:360px;top:380px;width:10px;height:10px;border-radius:50%;border:3px solid #f5c542;transform:translate(-50%,-50%)"></div>
+  <div id="ring2" style="position:absolute;left:360px;top:380px;width:10px;height:10px;border-radius:50%;border:2px solid #60a5fa;transform:translate(-50%,-50%)"></div>
+  <img id="s3icon" src="logo_icon.png" style="position:absolute;left:210px;top:240px;width:300px;filter:drop-shadow(0 0 40px rgba(96,165,250,.6))">
+  <img id="s3word" src="logo_word_white.png" style="position:absolute;left:135px;top:560px;width:450px">
+  <div id="s3t" class="lab" style="position:absolute;left:0;right:0;top:630px;text-align:center;color:#f5c542;font-size:16px">Panel para barberos</div>
+</div>
+
+<!-- S4 vinculación -->
+<div class="scene" id="s4">
+  <div class="glass" id="n1" style="left:40px;top:120px;width:250px;height:150px;padding:20px"><div class="lab">Barbería</div><div style="font:900 26px Poppins;margin-top:8px">Élite Barber</div><div class="pill" style="margin-top:10px;background:rgba(34,197,94,.15);color:#4ade80;font-size:13px">● Vinculado · 50%</div></div>
+  <div class="glass" id="n2" style="left:430px;top:120px;width:250px;height:150px;padding:20px"><div class="lab">Barbero</div><div style="font:900 26px Poppins;margin-top:8px">Andrés R.</div><div class="pill" style="margin-top:10px;background:rgba(245,197,66,.15);color:#f5c542;font-size:13px">★ Tu panel</div></div>
+  <svg id="link" width="720" height="400" style="position:absolute;left:0;top:0"></svg>
+  <div class="glass" id="cita" style="left:190px;top:310px;width:340px;height:120px;padding:18px 22px">
+    <div class="row"><div><div style="font:800 21px Inter">Corte + barba</div><div style="font:600 14px Inter;color:rgba(255,255,255,.55)">Sáb · 3:00 p.m.</div></div><div style="font:900 24px Inter">$45.000</div></div>
+    <div class="pill" id="fin" style="margin-top:10px;background:rgba(34,197,94,.18);color:#4ade80;font-size:13px">✓ Finalizada</div>
+  </div>
+  <div class="glass" id="wal" style="left:60px;top:470px;width:600px;height:220px;padding:26px;background:linear-gradient(140deg,rgba(124,58,237,.35),rgba(37,99,235,.25) 50%,rgba(34,211,238,.18))">
+    <div class="row"><div class="lab" style="color:rgba(255,255,255,.75)">Tu billetera · 1ra quincena</div><img src="logo_icon.png" style="width:40px"></div>
+    <div id="walN" style="margin-top:14px;font:900 66px Inter;letter-spacing:-.02em">$ 1.215.000</div>
+    <div class="row" style="margin-top:6px"><span style="font:600 15px Inter;color:rgba(255,255,255,.6)">Calculado automáticamente</span><span class="pill" id="plus" style="background:#f5c542;color:#1a1300">+ $22.500</span></div>
+  </div>
+</div>
+
+<!-- S5 billetera -->
+<div class="scene" id="s5">
+  <div class="glass" id="b0" style="left:30px;top:100px;width:660px;height:330px;padding:24px">
+    <div class="row"><div><div class="lab">Producido · 1ra quincena</div><div id="bN" class="gold" style="font:900 60px Inter;letter-spacing:-.02em;margin-top:6px">$ 0</div></div>
+      <div class="pill" style="background:rgba(34,197,94,.15);color:#4ade80">▲ 18%</div></div>
+    <div id="bars" style="position:absolute;left:24px;right:24px;bottom:22px;height:170px"></div>
+  </div>
+  <div class="glass mc" style="left:30px;top:452px;width:206px;height:150px;padding:18px"><div style="font-size:28px">💸</div><div class="lab" style="margin-top:8px;font-size:11px">Propinas</div><div class="mv" data-v="186000" style="font:900 26px Inter;margin-top:4px">$ 0</div></div>
+  <div class="glass mc" style="left:257px;top:452px;width:206px;height:150px;padding:18px"><div style="font-size:28px">🧾</div><div class="lab" style="margin-top:8px;font-size:11px">Egresos</div><div class="mv" data-v="-64000" style="font:900 26px Inter;margin-top:4px;color:#fca5a5">$ 0</div></div>
+  <div class="glass mc" style="left:484px;top:452px;width:206px;height:150px;padding:18px"><div style="font-size:28px">🧴</div><div class="lab" style="margin-top:8px;font-size:11px">Productos</div><div class="mv" data-v="95000" style="font:900 26px Inter;margin-top:4px;color:#67e8f9">$ 0</div></div>
+  <div id="rt" style="position:absolute;left:0;right:0;top:640px;text-align:center"><span class="pill" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#fff"><b id="dot" style="width:10px;height:10px;border-radius:50%;background:#4ade80;display:inline-block"></b> En tiempo real</span></div>
+</div>
+
+<!-- S6 agenda + domicilios -->
+<div class="scene" id="s6">
+  <div id="ph" style="position:absolute;left:36px;top:100px;width:300px;height:600px;border-radius:44px;background:#000;border:2px solid #2a2a35;padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.7)">
+    <div style="position:relative;width:100%;height:100%;border-radius:33px;background:#0e0e15;overflow:hidden;padding:26px 16px">
+      <div class="row"><img src="logo_word_white.png" style="height:12px"><img src="logo_icon.png" style="width:26px"></div>
+      <div style="font:900 22px Poppins;margin-top:14px">Agenda · Élite</div>
+      <div style="font:600 13px Inter;color:rgba(255,255,255,.5)">Hoy · tus citas</div>
+      <div id="ag" style="position:absolute;left:16px;right:16px;top:120px;bottom:16px"></div>
+    </div>
+  </div>
+  <div class="glass" id="map" style="left:356px;top:100px;width:330px;height:600px;padding:0;overflow:hidden">
+    <svg width="330" height="600" id="mapsvg" style="position:absolute;inset:0"></svg>
+    <div style="position:absolute;left:18px;top:18px;right:18px" class="row"><div><div class="lab" style="font-size:11px">Domicilios</div><div style="font:900 20px Poppins;margin-top:2px">Tu zona</div></div>
+      <div id="tog" style="width:64px;height:36px;border-radius:18px;background:#334155;position:relative"><div id="knob" style="position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff"></div></div></div>
+    <div class="glass" id="req" style="left:16px;right:16px;bottom:16px;height:140px;padding:16px;background:rgba(10,10,16,.88)">
+      <div class="lab" style="font-size:11px;color:#f5c542">Nueva solicitud</div>
+      <div style="font:800 19px Inter;margin-top:6px">Corte + barba · Chapinero</div>
+      <div style="font:600 13px Inter;color:rgba(255,255,255,.55);margin-top:2px">a 1,2 km · hoy 6:00 p.m.</div>
+      <div id="acc" style="margin-top:10px;border-radius:12px;padding:9px;text-align:center;font:800 15px Inter;background:linear-gradient(100deg,#f5c542,#c9930e);color:#1a1300">Aceptar</div>
+    </div>
+  </div>
+</div>
+
+<!-- S7 extras coverflow -->
+<div class="scene" id="s7" style="perspective:1100px">
+  <div class="tile" id="t0"><div style="height:200px;background:radial-gradient(circle at 50% 60%,rgba(96,165,250,.45),transparent 70%);display:flex;align-items:center;justify-content:center;font-size:96px">👥</div>
+    <div style="padding:22px"><div class="lab" style="color:#60a5fa">Clientes</div><div style="font:900 28px Poppins;margin-top:8px">Tu cartera, siempre contigo</div><div style="font:600 15px Inter;color:rgba(255,255,255,.55);margin-top:8px">Teléfono, correo e historial</div></div></div>
+  <div class="tile" id="t1"><div style="height:200px;background:radial-gradient(circle at 50% 60%,rgba(167,139,250,.5),transparent 70%);display:flex;align-items:center;justify-content:center;font-size:96px">🧔🏻</div>
+    <div style="padding:22px"><div class="lab" style="color:#a78bfa">Asesoría visagista</div><div style="font:900 28px Poppins;margin-top:8px">El corte ideal para cada rostro</div><div style="font:600 15px Inter;color:rgba(255,255,255,.55);margin-top:8px">Con ficha técnica</div></div></div>
+  <div class="tile" id="t2"><div style="height:200px;background:radial-gradient(circle at 50% 60%,rgba(245,197,66,.45),transparent 70%);display:flex;align-items:center;justify-content:center;font-size:96px">🏆</div>
+    <div style="padding:22px"><div class="lab" style="color:#f5c542">Ranking</div><div style="font:900 28px Poppins;margin-top:8px">Top del mes en VISARKA</div><div style="font:600 15px Inter;color:rgba(255,255,255,.55);margin-top:8px">Compite con los mejores</div></div></div>
+</div>
+
+<!-- S8 statement -->
+<div class="scene" id="s8">
+  <div class="big" id="s8a" style="position:absolute;left:44px;top:170px;font-size:70px">Tu talento es<br><span class="gold">de alto nivel.</span></div>
+  <div class="big" id="s8b" style="position:absolute;left:44px;top:420px;font-size:52px;color:rgba(255,255,255,.85)">Tus cuentas,<br><span class="brand">también.</span></div>
+</div>
+
+<!-- S9 CTA -->
+<div class="scene" id="s9">
+  <img id="s9icon" src="logo_icon.png" style="position:absolute;left:265px;top:110px;width:190px;filter:drop-shadow(0 0 40px rgba(96,165,250,.6))">
+  <img id="s9word" src="logo_word_white.png" style="position:absolute;left:185px;top:305px;width:350px">
+  <div class="glass" id="box" style="left:44px;top:420px;width:632px;height:96px;border-radius:48px;display:flex;align-items:center;padding:0 14px 0 30px">
+    <div id="ph9" style="font:600 23px Inter;color:rgba(255,255,255,.45)">Añade un comentario…</div><div id="typed" style="font:800 28px Inter"></div><div id="caret" style="width:3px;height:34px;background:#f5c542;margin-left:3px"></div>
+    <div id="send" style="margin-left:auto;width:68px;height:68px;border-radius:50%;background:linear-gradient(100deg,#f5c542,#c9930e);display:flex;align-items:center;justify-content:center"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z" fill="#1a1300"/></svg></div>
+  </div>
+  <div id="arr" style="position:absolute;left:0;right:0;top:560px;text-align:center;font:900 30px Poppins">👆 Comenta <span class="gold">VISARKA</span> 👆</div>
+  <div id="sparks" style="position:absolute;inset:0"></div>
+</div>
+
+<div id="top"><div style="display:flex;align-items:center;gap:10px"><img src="logo_icon.png" style="width:40px"><img src="logo_word_white.png" style="height:16px"></div><div id="kicker"><i></i><span></span></div></div>
+<div id="cap"><div id="capPill"></div></div>
+<div id="bubble"></div>
+<svg id="mascot" viewBox="0 0 220 300">
+  <defs>
+    <radialGradient id="skin" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#e7b48c"/><stop offset="1" stop-color="#b9805a"/></radialGradient>
+    <linearGradient id="au" x1="0" x2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#b8860b"/></linearGradient>
+  </defs>
+  <g id="mBody">
+    <ellipse cx="110" cy="292" rx="70" ry="8" fill="rgba(0,0,0,.5)"/>
+    <rect x="80" y="252" width="22" height="36" rx="10" fill="#1f1f29"/><rect x="118" y="252" width="22" height="36" rx="10" fill="#1f1f29"/>
+    <path d="M45 190 Q45 150 110 150 Q175 150 175 190 L175 240 Q175 268 110 268 Q45 268 45 240Z" fill="#15151d" stroke="#2c2c3a" stroke-width="2"/>
+    <path d="M84 156 Q110 182 136 156" fill="none" stroke="url(#au)" stroke-width="4"/>
+    <circle cx="110" cy="214" r="24" fill="#0b0b12" stroke="rgba(245,197,66,.6)" stroke-width="2"/><image href="logo_icon.png" x="92" y="197" width="36" height="33"/>
+    <g id="mArm">
+      <path d="M168 180 Q196 170 204 140" stroke="#15151d" stroke-width="20" fill="none" stroke-linecap="round"/>
+      <circle cx="204" cy="136" r="12" fill="#c48e66"/>
+      <g transform="translate(204 112) rotate(-20)"><circle cx="-6" cy="16" r="6" fill="none" stroke="url(#au)" stroke-width="3.5"/><circle cx="6" cy="16" r="6" fill="none" stroke="url(#au)" stroke-width="3.5"/><path d="M-3 10 L4 -18 M3 10 L-4 -18" stroke="#f5c542" stroke-width="4" stroke-linecap="round"/></g>
+    </g>
+    <path d="M52 185 Q28 205 40 232" stroke="#15151d" stroke-width="20" fill="none" stroke-linecap="round"/><circle cx="41" cy="236" r="11" fill="#c48e66"/>
+    <g id="mHead">
+      <ellipse cx="110" cy="98" rx="70" ry="66" fill="url(#skin)"/>
+      <path d="M38 96 Q32 18 112 14 Q180 14 184 80 Q176 52 150 50 Q120 36 96 46 Q60 48 44 92Z" fill="#141414"/>
+      <path d="M60 40 Q110 -6 168 36 Q130 22 100 30 Q78 32 60 40Z" fill="#2a2a2a"/>
+      <ellipse cx="38" cy="102" rx="10" ry="14" fill="#b9805a"/><ellipse cx="182" cy="102" rx="10" ry="14" fill="#b9805a"/>
+      <path d="M44 110 Q50 160 110 166 Q170 160 176 110 Q168 140 140 138 Q110 152 80 138 Q52 140 44 110Z" fill="#141414"/>
+      <path id="bL" d="M72 74 L94 71" stroke="#141414" stroke-width="6" stroke-linecap="round"/><path id="bR" d="M126 71 L148 74" stroke="#141414" stroke-width="6" stroke-linecap="round"/>
+      <g id="mEyes"><ellipse cx="84" cy="94" rx="8" ry="10" fill="#111"/><ellipse cx="136" cy="94" rx="8" ry="10" fill="#111"/><circle cx="87" cy="90" r="3" fill="#fff"/><circle cx="139" cy="90" r="3" fill="#fff"/></g>
+      <ellipse id="mMouth" cx="110" cy="134" rx="10" ry="3" fill="#5b1414"/>
+      <path id="mSweat" d="M170 60 Q176 72 170 78 Q164 72 170 60Z" fill="#7dd3fc" opacity="0"/>
+    </g>
+  </g>
+</svg>
+</div>
+<script>
+const LINES=__LINES__;
+const GAP=[0.55,0.55,0.55,0.3,0.3,0.3,0.55,0.55,0.3];
+let tt=0.4; LINES.forEach((l,i)=>{l.s=tt;l.e=tt+l.dur;tt+=l.dur+GAP[i];
+ const ws=l.text.split(' ');const tot=ws.reduce((a,w)=>a+w.length+1.2,0);let acc=l.s;
+ l.words=ws.map(w=>{const d=(w.length+1.2)/tot*l.dur;const o={w,s:acc,e:acc+d};acc+=d;return o;});});
+const CUTS=LINES.map((l,i)=>i===0?0:l.s-0.15); CUTS.push(LINES[8].e+2.1); window.CUTS=CUTS;
+const META=[['Para ti','¿Listo?','A'],['La quincena','¿Y mi plata? 😩','A'],['La solución','¡Por fin!','B'],['Vinculación','Se suma solo 💸','B'],['Billetera','Todo claro','B'],['Agenda + domicilios','Un solo botón','B'],['Y más','Nivel pro 🏆','B'],['Alto nivel','Así es','B'],['Tu turno','¡Comenta! 👇','B']];
+const $=id=>document.getElementById(id), Q=s=>document.querySelectorAll(s);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), p=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, ex=x=>x===1?1:1-Math.pow(2,-10*x);
+const back=x=>{const c1=1.6,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,x)=>a+(b-a)*x;
+const fmt=n=>(n<0?'- ':'')+'$ '+Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+// build
+(function(){
+ let k='';['7','8','9','÷','4','5','6','×','1','2','3','−','C','0','=','+'].forEach(x=>k+=`<div style="height:58px;border-radius:14px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;font:800 24px Inter">${x}</div>`);$('keys').innerHTML=k;
+ let b='';const H=[.45,.62,.38,.8,.7,.55,.92,.66,.74,.5,.85,.6,.95,.7];H.forEach((h,i)=>b+=`<div class="bar" data-h="${h}" style="position:absolute;bottom:0;left:${i*44}px;width:30px;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,#22d3ee,#3b82f6 60%,#7c3aed)"></div>`);
+ b+=`<div id="meta" style="position:absolute;left:0;right:0;bottom:${.68*170}px;border-top:2px dashed #4ade80"><span style="position:absolute;right:0;top:-24px;font:800 12px Inter;color:#4ade80">Meta diaria $ 90.000</span></div>`;$('bars').innerHTML=b;
+ const ag=[['9:00','Corte · Juan P.','#3b82f6'],['10:30','Barba · Camilo','#7c3aed'],['12:00','Fade · Sebas','#0891b2'],['3:00','Corte + barba','#c9930e'],['4:30','Diseño · Mateo','#3b82f6']];
+ $('ag').innerHTML=ag.map(a=>`<div class="agi" style="display:flex;gap:10px;margin-bottom:10px;align-items:stretch"><div style="width:44px;font:700 12px Inter;color:rgba(255,255,255,.5);padding-top:10px">${a[0]}</div><div style="flex:1;border-radius:12px;padding:12px;background:${a[2]};font:800 14px Inter;box-shadow:0 8px 18px rgba(0,0,0,.35)">${a[1]}</div></div>`).join('');
+ let m='';for(let i=0;i<9;i++)m+=`<path d="M${-20+i*45} 0 L${60+i*30} 600" stroke="rgba(255,255,255,.06)" stroke-width="${i%3?2:6}"/>`;for(let i=0;i<8;i++)m+=`<path d="M0 ${80+i*70} L330 ${40+i*75}" stroke="rgba(255,255,255,.06)" stroke-width="${i%2?2:5}"/>`;
+ m+=`<g id="radar"></g><circle cx="165" cy="300" r="10" fill="#f5c542"/><circle cx="165" cy="300" r="4" fill="#1a1300"/><g id="pin" ><path d="M240 210 q0 -26 -18 -26 q-18 0 -18 26 q0 16 18 34 q18 -18 18 -34z" fill="#22d3ee"/><circle cx="222" cy="210" r="7" fill="#0e0e15"/></g>`;$('mapsvg').innerHTML=m;
+ let sp='';for(let i=0;i<14;i++)sp+=`<div class="spk" style="position:absolute;width:6px;height:6px;border-radius:50%;background:${['#f5c542','#60a5fa','#a78bfa','#22d3ee'][i%4]};box-shadow:0 0 12px currentColor"></div>`;$('sparks').innerHTML=sp;
+})();
+// background particles
+const PT=[];(function(){let s=11;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};for(let i=0;i<40;i++)PT.push({x:r()*720,y:r()*1280,v:8+r()*22,z:.5+r()*1.5,ph:r()*6});})();
+function setScene(i,t){const a=CUTS[i],b=CUTS[i+1],s=$('s'+(i+1));const fi=p(t,a,a+.4),fo=p(t,b-.3,b);
+ s.style.opacity=(t>=a&&t<b)?Math.min(fi,1-fo):0; s.style.filter=`blur(${(1-fi)*10+fo*8}px)`; s.style.transform=`scale(${1.06-0.06*eo(fi)+fo*0.04})`; return t-a;}
+function render(t){
+ // bg
+ $('g1').style.transform=`translate(${-180+Math.sin(t*.3)*80}px,${-120+Math.cos(t*.25)*60}px)`;
+ $('g2').style.transform=`translate(${380+Math.cos(t*.27)*70}px,${700+Math.sin(t*.33)*80}px)`;
+ $('g3').style.transform=`translate(${200+Math.sin(t*.2)*120}px,${380+Math.cos(t*.4)*90}px)`;
+ $('sweep').style.left=(((t*160)%1600)-400)+'px';
+ let svg='';PT.forEach((q,i)=>{const y=((q.y-q.v*t)%1280+1280)%1280;svg+=`<circle cx="${q.x+Math.sin(t*.8+q.ph)*10}" cy="${y}" r="${q.z}" fill="${i%5===0?'#f5c542':'#fff'}" opacity="${.25+.25*Math.sin(t*2+q.ph)}"/>`});$('lines').innerHTML=svg;
+ let si=0;for(let i=0;i<9;i++){if(t>=CUTS[i])si=i;}
+ const L=[];for(let i=0;i<9;i++)L.push(setScene(i,t));
+ $('kicker').querySelector('span').textContent=META[si][0];
+ // S1
+ {const l=L[0];const a=$('s1a');a.style.clipPath=`inset(0 ${100-ex(p(l,.1,.7))*100}% 0 0)`;a.style.transform=`translateX(${(1-eo(p(l,.1,.7)))*-40}px)`;
+  $('s1b').style.opacity=p(l,.5,.9);$('s1b').style.transform=`translateY(${(1-eo(p(l,.5,1)))*30}px)`;$('s1line').style.width=eo(p(l,.9,1.5))*380+'px';
+  $('s1card').style.transform=`perspective(900px) rotateX(${lerp(40,8,eo(p(l,.6,1.4)))}deg) rotateY(${Math.sin(l*1.2)*8}deg) translateY(${(1-eo(p(l,.6,1.4)))*120}px)`;$('s1card').style.opacity=p(l,.6,1);}
+ // S2
+ {const l=L[1];['c1','c2','c3'].forEach((c,i)=>{const s=.3+i*.75;const e=$(c);e.style.opacity=p(l,s,s+.2)*(1-p(l,3.0,3.3));e.style.transform=`translateY(${(1-back(p(l,s,s+.35)))*40}px) scale(${lerp(.8,1,back(p(l,s,s+.35)))})`;});
+  const cs=3.1,ce=6.0;const c=$('calc');c.style.opacity=p(l,cs,cs+.25)*(1-p(l,ce,ce+.3));c.style.transform=`perspective(900px) rotateY(${lerp(-50,-8,eo(p(l,cs,cs+.5)))}deg) rotateX(6deg)`;
+  const scr=Math.floor((Math.sin(l*91.7)*.5+.5)*1900000);$('calcN').textContent=l<5.3?fmt(Math.round(scr/1000)*1000):'¿ ? ? ?';$('calc').style.borderColor=l>5.3?'#f43f5e':'rgba(255,255,255,.14)';
+  const gs=6.1;const g=$('glitch');g.style.opacity=p(l,gs,gs+.1);const j=l>gs&&(l*12%1)<.35;
+  $('gA').style.transform=`translate(${j?-8:-3}px,${j?2:0}px)`;$('gB').style.transform=`translate(${j?8:3}px,${j?-2:0}px)`;
+  g.style.transform=`translateX(${j?Math.sin(l*80)*6:0}px) skewX(${j?Math.sin(l*50)*6:0}deg)`;$('gC').style.clipPath=`inset(0 ${100-ex(p(l,gs+.3,gs+.8))*100}% 0 0)`;}
+ // S3
+ {const l=L[2];const r=eo(p(l,.05,1.2));$('ring').style.width=$('ring').style.height=r*900+'px';$('ring').style.opacity=1-r;
+  const r2=eo(p(l,.25,1.5));$('ring2').style.width=$('ring2').style.height=r2*900+'px';$('ring2').style.opacity=(1-r2)*.8;
+  const ic=$('s3icon');const rv=p(l,.1,.8);ic.style.clipPath=rv>=1?'none':`polygon(-20% -20%, ${ex(rv)*240-20}% -20%, ${ex(rv)*240-140}% 120%, -20% 120%)`;ic.style.transform=`scale(${lerp(1.25,1,eo(p(l,.1,1)))})`;
+  $('s3word').style.opacity=p(l,.6,1);$('s3word').style.transform=`translateY(${(1-eo(p(l,.6,1.1)))*20}px)`;$('s3word').style.clipPath=`inset(0 ${100-ex(p(l,.6,1.2))*100}% 0 0)`;
+  $('s3t').style.opacity=p(l,1.0,1.3);$('s3t').style.letterSpacing=lerp(.6,.25,eo(p(l,1,1.6)))+'em';}
+ // S4
+ {const l=L[3];$('n1').style.transform=`translateX(${(1-eo(p(l,.1,.6)))*-300}px)`;$('n2').style.transform=`translateX(${(1-eo(p(l,.25,.75)))*300}px)`;
+  const lk=eo(p(l,.6,1.3));let s=`<defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#f5c542"/></linearGradient></defs>`;
+  s+=`<line x1="290" y1="195" x2="${290+140*lk}" y2="195" stroke="url(#lg)" stroke-width="5" stroke-linecap="round"/>`;
+  for(let i=0;i<3;i++){const q=((l*0.9+i/3)%1);if(lk>=1)s+=`<circle cx="${290+140*q}" cy="195" r="6" fill="#fff" opacity="${Math.sin(q*Math.PI)}"/>`;}
+  s+=`<circle cx="360" cy="195" r="${18*back(p(l,1.2,1.6))}" fill="#0e0e15" stroke="#f5c542" stroke-width="3"/><text x="360" y="203" text-anchor="middle" font-size="20" opacity="${p(l,1.3,1.5)}">🔗</text>`;$('link').innerHTML=s;
+  const cs=1.8;const c=$('cita');c.style.opacity=p(l,cs,cs+.2)*(1-p(l,4.1,4.35));
+  c.style.transform=`translateY(${(1-back(p(l,cs,cs+.4)))*40 + eio(p(l,3.7,4.3))*220}px) scale(${1-eio(p(l,3.7,4.3))*.5})`;
+  $('fin').style.transform=`scale(${back(p(l,2.7,3.0))})`;
+  $('wal').style.opacity=p(l,.9,1.2);$('wal').style.transform=`perspective(1000px) rotateX(${lerp(30,0,eo(p(l,.9,1.6)))}deg) scale(${1+Math.max(0,Math.sin(p(l,4.2,4.6)*Math.PI))*.03})`;
+  $('walN').textContent=fmt(1192500+22500*eo(p(l,4.25,5.0)));$('plus').style.transform=`scale(${back(p(l,4.3,4.6))})`;$('plus').style.opacity=p(l,4.3,4.4);}
+ // S5
+ {const l=L[4];$('b0').style.transform=`perspective(1000px) rotateX(${lerp(25,0,eo(p(l,0,.7)))}deg)`;$('bN').textContent=fmt(Math.round(2430000*eo(p(l,.2,2.4))/1000)*1000);
+  Q('.bar').forEach((e,i)=>e.style.height=eo(p(l,.4+i*.07,1.1+i*.07))*e.dataset.h*170+'px');$('meta').style.opacity=p(l,1.4,1.7);
+  Q('.mc').forEach((e,i)=>{e.style.opacity=p(l,2.0+i*.35,2.3+i*.35);e.style.transform=`perspective(800px) rotateY(${lerp(-70,0,eo(p(l,2.0+i*.35,2.6+i*.35)))}deg)`;});
+  Q('.mv').forEach((e,i)=>e.textContent=fmt(e.dataset.v*eo(p(l,2.2+i*.35,3.4+i*.35))));
+  $('rt').style.opacity=p(l,4.2,4.5);$('dot').style.boxShadow=`0 0 ${8+Math.sin(l*8)*6}px #4ade80`;}
+ // S6
+ {const l=L[5];$('ph').style.transform=`translateY(${(1-eo(p(l,0,.6)))*160}px) rotate(${-2+Math.sin(l)*.8}deg)`;
+  Q('.agi').forEach((e,i)=>{e.style.opacity=p(l,.4+i*.22,.6+i*.22);e.style.transform=`translateX(${(1-eo(p(l,.4+i*.22,.8+i*.22)))*60}px)`;});
+  $('map').style.opacity=p(l,2.6,2.9);$('map').style.transform=`translateX(${(1-eo(p(l,2.6,3.2)))*200}px)`;
+  const on=l>3.4;$('tog').style.background=on?'linear-gradient(90deg,#22c55e,#4ade80)':'#334155';$('knob').style.left=lerp(4,32,eo(p(l,3.4,3.6)))+'px';
+  let rd='';if(on)for(let i=0;i<3;i++){const q=((l-3.4)*.6+i/3)%1;rd+=`<circle cx="165" cy="300" r="${q*170}" fill="none" stroke="#f5c542" stroke-width="2" opacity="${(1-q)*.8}"/>`;}$('radar').innerHTML=rd;
+  $('pin').setAttribute('transform',`translate(0 ${(1-back(p(l,4.0,4.4)))*-60})`);$('pin').setAttribute('opacity',p(l,4.0,4.1));
+  $('req').style.transform=`translateY(${(1-eo(p(l,4.3,4.8)))*200}px)`;$('acc').style.transform=`scale(${l>5.6&&l<5.8?.92:1})`;$('acc').style.boxShadow=`0 0 ${10+Math.sin(l*6)*8}px rgba(245,197,66,.6)`;}
+ // S7 coverflow
+ {const l=L[6];const n=3;const prog=eio(p(l,.2,1.0))*0+ (l<1.9?0:(l<3.8?eio(p(l,1.9,2.4)):1+eio(p(l,3.8,4.3))));
+  for(let i=0;i<n;i++){const e=$('t'+i);const d=i-prog;const x=360-150+d*250, rot=-d*38, z=-Math.abs(d)*220;
+   e.style.left='0px';e.style.top='170px';e.style.transform=`translateX(${x}px) translateZ(${z}px) rotateY(${rot}deg) translateY(${(1-eo(p(l,0,.6)))*300}px)`;e.style.opacity=cl(1-Math.abs(d)*.45)*p(l,0,.4);e.style.zIndex=10-Math.round(Math.abs(d)*2);}}
+ // S8
+ {const l=L[7];const a=$('s8a');a.style.clipPath=`inset(0 0 ${100-ex(p(l,.1,.8))*100}% 0)`;a.style.transform=`translateY(${(1-eo(p(l,.1,.8)))*40}px)`;
+  const b=$('s8b');b.style.clipPath=`inset(0 0 ${100-ex(p(l,1.6,2.3))*100}% 0)`;b.style.transform=`translateY(${(1-eo(p(l,1.6,2.3)))*40}px)`;}
+ // S9
+ {const l=L[8];$('s9icon').style.transform=`scale(${back(p(l,.1,.6))}) rotate(${(1-eo(p(l,.1,.8)))*-90}deg)`;$('s9word').style.clipPath=`inset(0 ${100-ex(p(l,.4,1))*100}% 0 0)`;
+  $('box').style.opacity=p(l,.6,.9);$('box').style.transform=`translateY(${(1-eo(p(l,.6,1.1)))*40}px)`;
+  const w=[...'VISARKA 🔥'];const n=Math.floor(cl((l-1.2)/.13,0,w.length));$('typed').textContent=w.slice(0,n).join('');$('ph9').style.display=n?'none':'block';
+  $('caret').style.opacity=(n<w.length||Math.floor(l*3)%2)?1:0;$('send').style.boxShadow=n>=w.length?`0 0 ${20+Math.sin(l*6)*12}px rgba(245,197,66,.8)`:'none';
+  $('arr').style.opacity=p(l,2.4,2.7);$('arr').style.transform=`translateY(${Math.sin(l*6)*-8}px)`;
+  Q('.spk').forEach((e,i)=>{const s=2.5+i*.12,k=((l-s)%1.8+1.8)%1.8/1.8;const on=l>s;const ang=i*0.9;e.style.opacity=on?1-k:0;e.style.left=(624+Math.cos(ang)*k*120)+'px';e.style.top=(468+Math.sin(ang)*k*120)+'px';});}
+ // caption
+ let ln=null;for(const X of LINES){if(t>=X.s-.05&&t<=X.e+.25){ln=X;break;}}
+ const pill=$('capPill');
+ if(ln){let wi=ln.words.findIndex(w=>t>=w.s&&t<w.e);if(wi<0)wi=t<ln.s?0:ln.words.length-1;const g=Math.floor(wi/3)*3;const grp=ln.words.slice(g,g+3);
+  pill.innerHTML=grp.map((w,j)=>`<span class="w ${/VISARKA/.test(w.w)?'vk':(g+j===wi?'on':'')}">${w.w}</span>`).join('');
+  const gs=ln.words[g].s;pill.style.opacity=1;pill.style.transform=`translateY(${(1-eo(p(t,gs,gs+.15)))*14}px)`;pill.style.filter=`blur(${(1-p(t,gs,gs+.12))*6}px)`;}
+ else pill.style.opacity=0;
+ // mascot
+ const talking=LINES.some(X=>t>=X.s&&t<=X.e);$('mMouth').setAttribute('ry',talking?(2+Math.abs(Math.sin(t*16))*8+Math.abs(Math.sin(t*23))*3):3);
+ const worried=META[si][2]==='A'&&si===1;
+ $('bL').setAttribute('d',worried?'M72 68 L94 76':'M72 72 L94 68');$('bR').setAttribute('d',worried?'M126 76 L148 68':'M126 68 L148 72');
+ $('mSweat').setAttribute('opacity',worried?.9:0);
+ $('mEyes').setAttribute('transform',(t%3.3)<.12?'translate(0 94) scale(1 .15) translate(0 -94)':'');
+ const bob=Math.sin(t*3.5)*4;$('mBody').setAttribute('transform',`translate(0 ${bob})`);
+ $('mArm').setAttribute('transform',`rotate(${Math.sin(t*(worried?8:2.6))*(worried?5:9)} 170 185)`);$('mHead').setAttribute('transform',`rotate(${Math.sin(t*2)*3.5} 110 150)`);
+ $('mascot').style.transform=`translateY(${(1-eo(p(t,.2,.9)))*320}px)`;
+ const bb=$('bubble');bb.textContent=META[si][1];const bs=back(p(t,CUTS[si]+.25,CUTS[si]+.6));bb.style.transform=`scale(${t<CUTS[si]+.25?0:bs})`;bb.style.left=(492-bb.offsetWidth)+'px';
+}
+window.render=render;render(0);
+</script></body></html>

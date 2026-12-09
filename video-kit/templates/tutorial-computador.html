@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:720px;height:1280px;overflow:hidden;font-family:Inter,sans-serif;color:#0f172a}
+#stage{position:absolute;inset:0;overflow:hidden;background:linear-gradient(165deg,#eef2ff 0%,#e0f2fe 50%,#ecfeff 100%)}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55}
+#hdr{position:absolute;left:28px;right:28px;top:28px;display:flex;align-items:center;justify-content:space-between}
+#chap{display:flex;align-items:center;gap:10px;background:#0f172a;color:#fff;border-radius:999px;padding:8px 16px 8px 8px;font:800 16px Inter;white-space:nowrap}
+#chap b{background:linear-gradient(135deg,#7c3aed,#3b82f6 50%,#22d3ee);border-radius:999px;padding:4px 11px;font:900 14px Inter}
+#prog{position:absolute;left:28px;right:28px;top:86px;height:5px;border-radius:3px;background:rgba(15,23,42,.08);overflow:hidden}
+#progf{height:100%;background:linear-gradient(90deg,#7c3aed,#3b82f6,#22d3ee);width:0}
+#view{position:absolute;left:0;top:104px;width:720px;height:896px;overflow:hidden}
+#cam{position:absolute;left:0;top:0;width:720px;height:896px;transform-origin:0 0}
+#lap{position:absolute;left:17px;top:200px;width:686px;height:437px;background:#111827;border-radius:18px 18px 6px 6px;padding:10px;box-shadow:0 30px 70px rgba(30,41,59,.35)}
+#lapbase{position:absolute;left:-30px;right:-30px;bottom:-22px;height:22px;background:linear-gradient(#d1d5db,#9ca3af);border-radius:0 0 26px 26px}
+#lapbase:after{content:'';position:absolute;left:50%;top:0;width:110px;height:8px;margin-left:-55px;background:#6b7280;border-radius:0 0 8px 8px}
+#scrw{position:absolute;left:10px;top:10px;width:1280px;height:800px;transform:scale(.52);transform-origin:0 0;overflow:hidden;border-radius:6px}
+#scr{position:relative;width:1280px;height:800px;overflow:hidden;background:#f8fafc}
+#cap{position:absolute;left:0;right:0;top:1020px;text-align:center}
+#capPill{display:inline-block;background:#0f172a;color:#fff;font:800 34px Poppins;padding:8px 20px 10px;border-radius:14px;white-space:nowrap;box-shadow:0 10px 26px rgba(15,23,42,.25)}
+#capPill .w{display:inline-block;margin:0 5px}
+#capPill .on{color:#fde047}
+#capPill .vk{background:linear-gradient(90deg,#a78bfa,#60a5fa,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+#ins{position:absolute;left:50%;top:1120px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#fff;border-radius:20px;padding:14px 22px;box-shadow:0 14px 34px rgba(30,41,59,.15);font:800 22px Inter;white-space:nowrap}
+#ins i{font-style:normal;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#7c3aed,#3b82f6 50%,#22d3ee);color:#fff;font-size:20px}
+/* desktop app */
+.sb{position:absolute;left:0;top:0;bottom:0;width:236px;background:#0b1220;color:#fff;padding:22px 14px;display:flex;flex-direction:column}
+.sbn{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font:700 15px Inter;color:rgba(255,255,255,.6);margin-top:2px}
+.sbn.on{background:rgba(255,255,255,.08);color:#fff}.sbn.on i{color:#67e8f9}
+.sbn i{font-style:normal;width:22px;text-align:center}
+.mn{position:absolute;left:236px;top:0;right:0;bottom:0;padding:26px 30px;overflow:hidden}
+.h1{font:900 28px Inter;letter-spacing:-.02em}.h1s{font:600 14px Inter;color:#64748b;margin-top:2px}
+.card{background:#fff;border-radius:22px;border:1px solid #e2e8f0;box-shadow:0 2px 10px rgba(15,23,42,.04)}
+.vk{background:linear-gradient(135deg,#7c3aed,#3b82f6 50%,#22d3ee);color:#fff}
+.vki{background:linear-gradient(135deg,#312e81 0%,#1d4ed8 45%,#0284c7 80%,#06b6d4 100%);color:#fff}
+.bt{display:inline-flex;align-items:center;gap:8px;border-radius:14px;padding:11px 18px;font:800 14px Inter;white-space:nowrap}
+.bt.dk{background:#0f172a;color:#fff}.bt.br{background:#fff;border:1px solid #e2e8f0;color:#0f172a}.bt.sv{background:#f1f5f9;color:#0f172a}.bt.rd{background:#fff1f2;color:#e11d48;border:1px solid #fecdd3}
+.row{display:flex;align-items:center;justify-content:space-between}
+.lb{font:800 11px Inter;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font:800 12px Inter;white-space:nowrap}
+.inp{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:11px 13px;font:700 15px Inter;min-height:44px}
+.fl{margin-top:12px}.fl .lb{margin-bottom:5px;text-transform:none;letter-spacing:0;font-size:13px;color:#475569}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:900 15px Inter;flex-shrink:0}
+.ov{position:absolute;inset:0;background:rgba(2,6,23,.45);z-index:30}
+.md{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;background:#fff;border-radius:26px;box-shadow:0 30px 80px rgba(0,0,0,.35);padding:24px;z-index:31}
+.mdt{font:900 20px Inter}.mds{font:600 13px Inter;color:#64748b;margin-top:2px}
+.kpi{padding:16px 18px}.kpi .t{font:700 13px Inter;color:#64748b}.kpi .v{font:900 28px Inter;margin-top:6px;letter-spacing:-.02em}.kpi .d{font:600 12px Inter;color:#94a3b8;margin-top:3px}
+.sw{width:40px;height:24px;border-radius:12px;padding:4px;display:flex;align-items:center;flex-shrink:0}
+.sw span{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.toast{position:absolute;right:24px;top:20px;z-index:40;background:#0f172a;color:#fff;border-radius:14px;padding:12px 16px;font:800 14px Inter;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+.tbl{width:100%;border-collapse:collapse;font:600 13px Inter}
+.tbl th{text-align:left;font:800 11px Inter;color:#64748b;text-transform:uppercase;padding:10px 12px;border-bottom:1px solid #e2e8f0}
+.tbl td{padding:10px 12px;border-bottom:1px solid #f1f5f9}
+#hl{position:absolute;border-radius:16px;border:4px solid #fbbf24;z-index:55;pointer-events:none}
+#tap{position:absolute;inset:0;z-index:58;pointer-events:none}
+#cur{position:absolute;z-index:59;pointer-events:none;width:34px;height:34px}
+#intro{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,255,255,.94)}
+/* phones */
+.ph{position:absolute;width:404px;height:824px;border-radius:52px;background:#0b0b10;padding:12px;box-shadow:0 40px 90px rgba(30,41,59,.4)}
+.phs{position:relative;width:380px;height:800px;border-radius:40px;overflow:hidden;background:#f8fafc}
+.notch{position:absolute;left:50%;top:10px;width:110px;height:28px;margin-left:-55px;border-radius:16px;background:#0b0b10;z-index:60}
+.ah{position:absolute;left:0;right:0;top:0;height:64px;padding:24px 16px 0;display:flex;align-items:center;gap:8px;background:#fff;border-bottom:1px solid #e2e8f0}
+.nv{position:absolute;left:0;right:0;bottom:0;height:68px;background:#fff;border-top:1px solid #e2e8f0;display:grid}
+.nv div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:700 10.5px Inter;color:#94a3b8}
+.nv div span{width:48px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.nv .on{color:#1d4ed8}.nv .on span{background:linear-gradient(135deg,#eff6ff,#e0f2fe)}
+</style></head><body><div id="stage">
+<div class="blob" style="left:-120px;top:120px;width:420px;height:420px;background:#c4b5fd" id="b1"></div>
+<div class="blob" style="right:-120px;top:620px;width:440px;height:440px;background:#a5f3fc" id="b2"></div>
+<div id="hdr"><div style="display:flex;align-items:center;gap:10px"><img src="logo_icon.png" style="width:40px"><img src="logo_word_dark.png" style="height:16px"></div><div id="chap"><b id="chapN">1/14</b><span id="chapT"></span></div></div>
+<div id="prog"><div id="progf"></div></div>
+<div id="view"><div id="cam">
+ <div id="lap"><div id="lapbase"></div><div id="scrw"><div id="scr"><div id="app"></div><div id="hl"></div><div id="tap"></div>
+  <svg id="cur" viewBox="0 0 24 24"><path d="M4 2 L4 20 L9 15 L12.5 22 L15.5 20.6 L12 13.8 L19 13.8 Z" fill="#0f172a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  <div id="intro"><img src="logo_icon.png" style="width:220px" id="inI"><img src="logo_word_dark.png" style="width:360px;margin-top:24px" id="inW"><div style="margin-top:26px;font:900 46px Poppins;text-align:center;line-height:1.1" id="inT"></div><div id="inS" style="margin-top:14px;font:700 22px Inter;color:#64748b"></div></div>
+ </div></div></div>
+ <div class="ph" id="bph" style="left:420px;top:230px;transform-origin:0 0"><div class="phs" id="bphs"><div class="notch"></div><div id="bapp"></div></div></div>
+ <div class="ph" id="mph" style="left:158px;top:36px"><div class="phs"><div class="notch"></div><div id="mapp"></div><div id="mtap" style="position:absolute;inset:0;pointer-events:none;z-index:50"></div></div></div>
+</div></div>
+<div id="cap"><div id="capPill"></div></div>
+<div id="ins"><i>🖱️</i><span id="insT"></span></div>
+</div>
+<script>
+const LINES=__LINES__;
+let tt=0.5;LINES.forEach((l,i)=>{l.s=tt;l.e=tt+l.dur;tt+=l.dur+0.5;const ws=l.text.split(' ');const tot=ws.reduce((a,w)=>a+w.length+1.2,0);let acc=l.s;l.words=ws.map(w=>{const d=(w.length+1.2)/tot*l.dur;const o={w,s:acc,e:acc+d};acc+=d;return o;});});
+const CUTS=LINES.map((l,i)=>i===0?0:l.s-0.2);CUTS.push(LINES[LINES.length-1].e+2.3);window.CUTS=CUTS;
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),p=(t,a,b)=>cl((t-a)/(b-a)),eo=x=>1-Math.pow(1-x,3),eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,lerp=(a,b,x)=>a+(b-a)*x;
+const back=x=>{const c1=1.7,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const fmt=n=>'$ '+Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const typ=(s,k)=>{const a=[...s];return a.slice(0,Math.round(a.length*cl(k))).join('')};
+const SC=.52;
+const CH=[[0,'Bienvenida'],[1,'Acceso y menú'],[3,'Ajustes'],[7,'Servicios'],[8,'Vincular barberos'],[12,'Turnos y comisión'],[15,'Agenda y citas'],[21,'Atender y cobrar'],[25,'Resumen'],[27,'Finanzas'],[30,'Clientes'],[31,'Inventario y tienda'],[33,'Desvincular'],[36,'Desde el teléfono'],[37,'Final']];
+const INS=['Tutorial completo','Registro como establecimiento','Menú lateral · Nueva cita','Ajustes ➜ Tu barbería','Ajustes ➜ Usar mi ubicación','Ajustes ➜ Horario de atención','Ajustes ➜ Enlace de reservas','Servicios ➜ Nuevo servicio','Equipo ➜ Vincular barbero','Correo del barbero ➜ Buscar','Comisión ➜ Enviar invitación','El barbero acepta en su panel','Equipo ➜ Turnos y comisión','Días y horario de trabajo','Días libres ➜ Guardar turnos','Agenda: una columna por barbero','Nueva cita o espacio vacío','Celular ➜ cliente nuevo o existente','Barbero · Servicios · Agendar cita','Arrastra para mover o alargar','Bloquear horario','Detalle ➜ Confirmar ➜ Iniciar','Cobrar y finalizar','Se suma a finanzas y al barbero','No asistió · Cancelar · Editar','Resumen del día','Próximas citas · Caja · Alertas','Finanzas ➜ Periodo','Liquidación ➜ Pagar','Gastos ➜ Exportar','Clientes','Inventario ➜ Entradas y salidas','Marketplace','Equipo ➜ Desvincular','Confirmar ➜ Desvincular','Números congelados','También desde el teléfono','¿Dudas? Comenta 👇'];
+// ---------------- desktop shell ----------------
+const SEC=[['resumen','📊','Resumen'],['agenda','📅','Agenda'],['clientes','📇','Clientes'],['equipo','👥','Equipo'],['finanzas','💰','Finanzas'],['servicios','✂️','Servicios'],['inventario','📦','Inventario'],['marketplace','🛍️','Marketplace'],['ajustes','⚙️','Ajustes']];
+const AVC={Leo:'#2563eb',Juan:'#7c3aed',Mateo:'#0891b2',Santi:'#ea580c'};
+const av=(n,s=40)=>`<div class="av" style="width:${s}px;height:${s}px;background:${AVC[n]||'#64748b'};font-size:${s*.38}px">${n[0]}</div>`;
+function desk(act,main){return `<div class="sb"><div style="display:flex;align-items:center;gap:10px;padding:0 6px"><img src="logo_icon.png" style="width:36px"><img src="logo_word_white.png" style="height:13px"></div>
+ <div style="display:flex;align-items:center;gap:10px;margin-top:22px;padding:10px;border-radius:14px;background:rgba(255,255,255,.05)"><div class="av vk" style="width:40px;height:40px;border-radius:12px">✂</div><div><div style="font:900 15px Inter">Élite Barber</div><div style="font:600 11px Inter;color:rgba(255,255,255,.5)">Panel de barbería</div></div></div>
+ <div data-k="nueva" class="bt vk" style="justify-content:center;margin-top:16px;padding:13px">＋ Nueva cita</div>
+ <div style="margin-top:14px">${SEC.map(([id,i,t])=>`<div data-k="sb-${id}" class="sbn ${act===id?'on':''}"><i>${i}</i>${t}</div>`).join('')}</div>
+ <div style="margin-top:auto" class="sbn"><i>⎋</i>Cerrar sesión</div></div><div class="mn">${main}</div>`;}
+const enc=(t,s,btn='')=>`<div class="row" style="margin-bottom:18px"><div><div class="h1">${t}</div><div class="h1s">${s}</div></div><div style="display:flex;gap:10px">${btn}</div></div>`;
+const toast=t=>`<div class="toast">✅ ${t}</div>`;
+const modal=(inner,w=520)=>`<div class="ov"></div><div class="md" style="width:${w}px">${inner}</div>`;
+// ---------------- screens ----------------
+function login(k){return `<div style="position:absolute;inset:0;background:linear-gradient(135deg,#eef2ff,#e0f2fe,#ecfeff);display:flex;align-items:center;justify-content:center">
+ <div class="card" style="width:460px;padding:32px"><div style="display:flex;align-items:center;gap:10px;justify-content:center"><img src="logo_icon.png" style="width:44px"><img src="logo_word_dark.png" style="height:16px"></div>
+ <div style="text-align:center;font:900 24px Inter;margin-top:16px">Portal de barberos y barberías</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#f1f5f9;border-radius:14px;margin-top:18px"><div style="padding:10px;text-align:center;border-radius:10px;font:800 14px Inter;color:#64748b">Iniciar sesión</div><div style="padding:10px;text-align:center;border-radius:10px;font:800 14px Inter;background:#fff">Registrarme</div></div>
+ <div class="fl"><div class="lb">Tipo de cuenta</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="inp" style="text-align:center;color:#64748b">✂️ Barbero</div><div data-k="tipoest" class="inp" style="text-align:center;${k>.25?'border:2px solid #3b82f6;background:#eff6ff;color:#1d4ed8':''}">🏢 Establecimiento</div></div></div>
+ <div class="fl"><div class="lb">Correo</div><div class="inp">${typ('elitebarber@gmail.com',p(k,.35,.6))}</div></div>
+ <div class="fl"><div class="lb">Contraseña</div><div class="inp">${typ('••••••••',p(k,.62,.75))}</div></div>
+ <div data-k="entrar" class="bt vk" style="width:100%;justify-content:center;margin-top:18px;padding:14px">Crear cuenta de barbería</div></div></div>`;}
+function resumen(o={}){const sc=o.scroll||0;
+ return desk('resumen',`<div style="transform:translateY(${-sc}px)">${enc('Resumen','Sábado 12 de diciembre',`<div class="bt vk">＋ Nueva cita</div>`)}
+ <div data-k="kpis" style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr;gap:12px">
+  <div class="card kpi vki" style="border:none"><div class="t" style="color:#bae6fd">💰 Producido del día</div><div class="v">${fmt(o.prod??1280000)}</div><div class="d" style="color:#e0f2fe">Utilidad barbería $ 640.000</div></div>
+  <div class="card kpi"><div class="t">📅 Citas hoy</div><div class="v">26</div><div class="d">4 por atender</div></div>
+  <div class="card kpi"><div class="t">✅ Finalizadas</div><div class="v" style="color:#059669">22</div><div class="d">Ticket prom. $ 58.000</div></div>
+  <div class="card kpi"><div class="t">❌ Canceladas</div><div class="v" style="color:#e11d48">1</div><div class="d">0 no asistieron</div></div>
+  <div class="card kpi"><div class="t">📈 Comisiones</div><div class="v" style="color:#7c3aed">$ 640.000</div><div class="d">A pagar a barberos</div></div></div>
+ <div data-k="alertas" style="display:flex;gap:10px;margin-top:14px"><div class="chip" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;padding:9px 14px;font-size:13px">⏳ 1 barbero(s) aún no aceptan tu invitación.</div><div class="chip" style="background:#fff1f2;color:#be123c;border:1px solid #fecdd3;padding:9px 14px;font-size:13px">📦 2 producto(s) con stock bajo.</div></div>
+ <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-top:14px">
+  <div data-k="proximas" class="card" style="padding:18px"><div class="row"><b style="font:900 17px Inter">Próximas citas</b><span style="font:800 13px Inter;color:#2563eb">Ver agenda →</span></div>
+   ${[['4:00 p. m.','Sebastián Díaz','Corte + barba','Leo','Confirmada','#eff6ff','#1d4ed8'],['4:30 p. m.','Andrés Mora','Fade','Juan','Pendiente','#fffbeb','#b45309'],['5:00 p. m.','Camilo Ruiz','Barba','Mateo','Confirmada','#eff6ff','#1d4ed8'],['5:30 p. m.','Felipe Gómez','Corte clásico','Leo','Pendiente','#fffbeb','#b45309']].map(c=>`<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #f1f5f9"><div style="width:84px;font:800 13px Inter">${c[0]}</div>${av(c[3],34)}<div style="flex:1"><div style="font:800 14px Inter">${c[1]}</div><div style="font:600 12px Inter;color:#64748b">${c[2]} · ${c[3]}</div></div><span class="chip" style="background:${c[5]};color:${c[6]}">${c[4]}</span></div>`).join('')}</div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+   <div data-k="turnoshoy" class="card" style="padding:18px"><b style="font:900 17px Inter">Barberos hoy</b>${[['Leo','8:00 a. m. – 6:00 p. m.'],['Juan','10:00 a. m. – 8:00 p. m.'],['Mateo','9:00 a. m. – 5:00 p. m.']].map(b=>`<div style="display:flex;align-items:center;gap:10px;margin-top:10px">${av(b[0],32)}<div style="flex:1;font:800 13px Inter">${b[0]}</div><span class="chip" style="background:#ecfdf5;color:#047857">${b[1]}</span></div>`).join('')}</div>
+   <div data-k="caja" class="card" style="padding:18px"><b style="font:900 17px Inter">Caja de hoy por método</b>${[['Efectivo',520000,'#22c55e'],['Nequi / Daviplata',410000,'#a855f7'],['Transferencia',230000,'#3b82f6'],['Tarjeta',120000,'#f59e0b']].map(m=>`<div style="margin-top:9px"><div class="row" style="font:700 13px Inter"><span>${m[0]}</span><b>${fmt(m[1])}</b></div><div style="height:7px;border-radius:4px;background:#f1f5f9;margin-top:4px"><div style="height:100%;width:${m[1]/5200}%;border-radius:4px;background:${m[2]}"></div></div></div>`).join('')}</div>
+  </div></div></div>`);}
+function ajustes(o={}){const k=o.k??1,sc=o.scroll||0;
+ const dias=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+ return desk('ajustes',`<div style="transform:translateY(${-sc}px)">${enc('Ajustes','Datos de tu barbería, horario de atención y enlace de reservas.',`<div class="bt vk">Guardar</div>`)}
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div data-k="tubarb" class="card" style="padding:20px"><b style="font:900 17px Inter">🏢 Tu barbería</b>
+   <div style="display:flex;gap:14px;align-items:center;margin-top:12px"><div data-k="foto" style="width:78px;height:78px;border-radius:20px;${o.logo?'background:linear-gradient(135deg,#7c3aed,#3b82f6,#22d3ee);color:#fff':'background:#f1f5f9;border:2px dashed #cbd5e1;color:#94a3b8'};display:flex;align-items:center;justify-content:center;font:900 28px Inter">${o.logo?'✂':'＋'}</div><div style="font:700 13px Inter;color:#475569">Foto o logo<br><span style="color:#94a3b8;font-weight:600">PNG o JPG</span></div></div>
+   <div class="fl"><div class="lb">Nombre</div><div class="inp">${o.nom??'Élite Barber'}</div></div>
+   <div class="fl"><div class="lb">WhatsApp</div><div class="inp">${o.wa??'300 123 4567'}</div><div style="font:600 11px Inter;color:#94a3b8;margin-top:3px">Lo usan los clientes para pedir tus productos.</div></div>
+   <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px"><div class="fl"><div class="lb">Ciudad</div><div class="inp">${o.ciu??'Bogotá'}</div></div><div class="fl"><div class="lb">Dirección</div><div class="inp">${o.dir??'Cra 15 # 85-20'}</div></div></div>
+   <div data-k="ubic" style="margin-top:14px;border-radius:14px;padding:12px;${o.ub?'background:#ecfdf5;border:1px solid #a7f3d0;color:#047857':'background:#f8fafc;border:1px solid #e2e8f0;color:#475569'};font:700 13px Inter" class="row"><span>${o.ub?'📍 Ubicación en el mapa guardada. Apareces en “Barberías cerca de ti”.':'📍 Guarda la ubicación (estando en la barbería) para aparecer a los clientes cercanos.'}</span><span data-k="usarubic" class="bt dk" style="padding:8px 12px;font-size:12px;margin-left:8px">${o.ub?'Actualizar ubicación':'Usar mi ubicación'}</span></div></div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+   <div data-k="horario" class="card" style="padding:18px"><b style="font:900 17px Inter">🕒 Horario de atención</b><div style="font:600 12px Inter;color:#64748b;margin-top:2px">Es el horario base. Los turnos de cada barbero se ajustan en Equipo.</div>
+    ${dias.map((d,i)=>{const ab=i<6||o.dom;const fin=i===5&&o.sab?'6:00 p. m.':'8:00 p. m.';return `<div class="row" style="margin-top:7px;padding:6px 10px;border-radius:12px;background:${ab?'#f0fdf4':'#f8fafc'}"><span style="display:flex;align-items:center;gap:10px;font:800 13px Inter"><span class="sw" style="background:${ab?'#22c55e':'#cbd5e1'};justify-content:${ab?'flex-end':'flex-start'}"><span></span></span>${d}</span>${ab?`<span style="font:700 13px Inter">${i===6?'9:00 a. m.':'8:00 a. m.'} a ${i===6?'2:00 p. m.':fin}</span>`:'<span style="font:700 12px Inter;color:#94a3b8">Cerrado</span>'}</div>`}).join('')}</div>
+   <div data-k="enlace" class="card" style="padding:18px"><b style="font:900 17px Inter">🔗 Enlace de reservas</b><div style="font:600 12px Inter;color:#64748b;margin-top:2px">Compártelo en Instagram o WhatsApp para que tus clientes agenden.</div>
+    <div style="display:flex;gap:8px;margin-top:10px;align-items:center"><div class="inp" style="flex:1;font-size:13px">visarka.com/reservar/elite-barber</div><div data-k="copiar" class="bt vk" style="padding:11px 14px">Copiar</div><div class="bt dk" style="padding:11px 14px">↗</div></div></div>
+  </div></div></div>`);}
+function servicios(o={}){const sv=[['Corte clásico',30000,45,'#3b82f6'],['Corte + barba',45000,60,'#7c3aed'],['Fade + diseño',50000,60,'#0891b2'],['Barba premium',25000,30,'#059669'],['Cejas',10000,15,'#f59e0b']].concat(o.nuevo?[['Corte + mascarilla',55000,70,'#e11d48']]:[]);
+ return desk('servicios',`${enc('Gestión de Servicios','Administra los servicios, tarifas y tiempos de tu establecimiento.',`<div class="bt br">☐ Seleccionar Todos</div><div data-k="nuevoserv" class="bt vk">＋ Nuevo Servicio</div>`)}
+ <div data-k="lserv" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">${sv.map((s,i)=>`<div class="card" style="padding:18px;border-left:6px solid ${s[3]};${o.nuevo&&i===5?`transform:scale(${o.pop??1})`:''}"><div class="row"><b style="font:900 16px Inter">${s[0]}</b><span style="color:#94a3b8">✏️ 🗑️</span></div><div style="display:flex;gap:8px;margin-top:12px"><span class="chip" style="background:#f1f5f9">⏱ ${s[2]} min</span><span class="chip" style="background:#ecfdf5;color:#047857">${fmt(s[1])}</span></div></div>`).join('')}</div>`);}
+const mdServ=(k)=>modal(`<div class="row"><div class="mdt">Nuevo Servicio</div><span>✕</span></div>
+ <div class="fl"><div class="lb">Nombre</div><div class="inp">${typ('Corte + mascarilla',p(k,.05,.25))}</div></div>
+ <div class="fl"><div class="lb">Precio ($)</div><div class="inp">${k>.3?'55.000':''}</div></div>
+ <div class="fl"><div class="lb">Duración</div><div style="display:flex;flex-wrap:wrap;gap:6px">${['15','30','45','60','70','80','90','100','120'].map(m=>`<span data-k="dur${m}" class="chip" style="padding:8px 12px;${m==='70'&&k>.45?'background:#2563eb;color:#fff':'background:#f1f5f9'}">${m} Min</span>`).join('')}</div></div>
+ <div class="fl"><div class="lb">Descripción</div><div class="inp" style="font-weight:600">${typ('Incluye lavado, corte y mascarilla.',p(k,.5,.65))}</div></div>
+ <div class="fl"><div class="lb">Color</div><div style="display:flex;gap:8px">${['#3b82f6','#7c3aed','#0891b2','#059669','#e11d48','#f59e0b'].map((c,i)=>`<span data-k="col${i}" style="width:30px;height:30px;border-radius:50%;background:${c};${i===4&&k>.72?'outline:3px solid #0f172a;outline-offset:2px':''}"></span>`).join('')}</div></div>
+ <div data-k="guardar" class="bt vk" style="width:100%;justify-content:center;margin-top:18px">Guardar</div>`);
+const BARB=[['Leo','Leo Martínez','Fades y diseños',50,[1,1,1,1,1,1,0],'8:00 a. m. – 6:00 p. m.'],['Juan','Juan Pérez','Barba y clásicos',45,[0,1,1,1,1,1,1],'10:00 a. m. – 8:00 p. m.'],['Mateo','Mateo Ríos','Cortes modernos',50,[1,1,1,0,1,1,0],'9:00 a. m. – 5:00 p. m.']];
+function equipo(o={}){let list=BARB.slice();if(o.sinMateo)list=list.filter(b=>b[0]!=='Mateo');
+ const extra=o.santi?[['Santi','Santiago López','Fades',o.com||50,[1,1,1,1,1,1,0],'9:00 a. m. – 7:00 p. m.',o.santi]]:[];
+ return desk('equipo',`${enc('Equipo','Tus barberos, sus días de trabajo y su comisión.',`<div data-k="vincular" class="bt vk">👤＋ Vincular barbero</div>`)}
+ <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">${list.concat(extra).map((b,i)=>{const pend=b[6]==='pend';const rm=o.rm&&b[0]==='Mateo';return `<div data-k="card-${b[0]}" class="card" style="padding:18px;${rm?`opacity:${1-o.rm};transform:scale(${1-o.rm*.1})`:''};${b[6]==='new'?`transform:scale(${o.pop??1})`:''}">
+  <div style="display:flex;align-items:center;gap:12px">${av(b[0],56).replace('class="av"',`class="av" style2`).replace('style2','')}<div style="flex:1"><div style="font:900 16px Inter">${b[1]}</div><div style="font:600 12px Inter;color:#64748b">${b[2]}</div>
+   ${pend?'<span class="chip" style="margin-top:5px;background:#fffbeb;color:#b45309">Invitación pendiente</span>':`<span class="chip" style="margin-top:5px;background:#ecfdf5;color:#047857">Hoy ${b[5]}</span>`}</div>
+   <div style="text-align:right"><div style="font:900 22px Inter">${b[3]}%</div><div style="font:700 11px Inter;color:#94a3b8">comisión</div></div></div>
+  <div style="display:flex;gap:4px;margin-top:12px">${['L','M','X','J','V','S','D'].map((d,j)=>`<span style="flex:1;text-align:center;padding:5px 0;border-radius:8px;font:800 11px Inter;${b[4][j]?'background:#ecfdf5;color:#047857':'background:#f1f5f9;color:#94a3b8;text-decoration:line-through'}">${d}</span>`).join('')}</div>
+  ${b[0]==='Leo'&&o.libre?'<div style="font:700 12px Inter;color:#b45309;margin-top:8px">🗓️ Libre: vie 18 dic, sáb 26 dic</div>':''}
+  <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px"><div data-k="turnos-${b[0]}" class="bt br" style="justify-content:center;${pend?'opacity:.45':''}">🕒 Turnos y comisión</div><div data-k="unlink-${b[0]}" class="bt rd">⛓️‍💥</div></div></div>`}).join('')}</div>`);}
+const mdVinc=(k)=>{const found=k>.5;return modal(`<div class="row"><div><div class="mdt">Vincular barbero</div><div class="mds">Busca a un barbero que ya tenga cuenta en VISARKA</div></div><span>✕</span></div>
+ <div style="display:flex;gap:8px;margin-top:16px"><div class="inp" style="flex:1">✉️ ${typ('santiago.lopez@gmail.com',p(k,.05,.35))||'<span style="color:#94a3b8">correo@del-barbero.com</span>'}</div><div data-k="buscar" class="bt dk">🔍 Buscar</div></div>
+ ${found?`<div data-k="encontrado" style="margin-top:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:16px"><div style="display:flex;align-items:center;gap:12px">${av('Santi',48)}<div><div style="font:900 16px Inter">Santiago López</div><div style="font:600 12px Inter;color:#64748b">Fades · santiago.lopez@gmail.com</div></div></div>
+  <div class="fl"><div class="lb">Comisión del barbero (%)</div><div data-k="comision" class="inp">${k>.7?'55':'50'}</div><div style="font:600 11px Inter;color:#94a3b8;margin-top:3px">Porcentaje de cada servicio que le corresponde al barbero.</div></div>
+  <div data-k="enviar" class="bt vk" style="width:100%;justify-content:center;margin-top:14px">👤＋ Enviar invitación</div></div>`:`<div style="margin-top:12px;font:600 13px Inter;color:#475569;background:#f8fafc;border-radius:12px;padding:10px 12px">Si no aparece: pídele que se registre como barbero en el portal profesional.</div>`}`)};
+const mdTurnos=(k,phase)=>{const dias=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];const on=[1,1,1,1,1,1,0];if(phase>=1&&k>.3)on[0]=0;if(phase>=1&&k>.5)on[6]=1;
+ return modal(`<div class="row"><div><div class="mdt">Turnos de Leo Martínez</div><div class="mds">Marca los días que trabaja y su horario</div></div><span>✕</span></div>
+ <div class="lb" style="margin-top:14px">Semana</div>
+ ${dias.map((d,i)=>`<div data-k="dia${i}" class="row" style="margin-top:5px;padding:6px 10px;border-radius:14px;${on[i]?'background:#f0fdf4;border:1px solid #bbf7d0':'background:#f8fafc;border:1px solid #e2e8f0'}"><span style="display:flex;align-items:center;gap:10px;font:800 13px Inter"><span class="sw" style="background:${on[i]?'#22c55e':'#cbd5e1'};justify-content:${on[i]?'flex-end':'flex-start'}"><span></span></span>${d.slice(0,3)}</span>${on[i]?`<span style="font:700 13px Inter"><span class="inp" style="padding:4px 8px;min-height:0;font-size:12px">${i===6?'09:00':'08:00'}</span> a <span class="inp" style="padding:4px 8px;min-height:0;font-size:12px">${i===6?'14:00':(phase>=1&&i===5&&k>.7?'16:00':'18:00')}</span></span>`:'<span style="font:700 12px Inter;color:#94a3b8">Descansa</span>'}</div>`).join('')}
+ <div class="lb" style="margin-top:12px">Días libres, vacaciones o permisos</div>
+ <div style="display:flex;gap:8px;margin-top:5px"><div class="inp" style="flex:1;font-size:13px">${phase>=2&&k>.15?'18/12/2026':'dd/mm/aaaa'}</div><div class="inp" style="flex:1;font-size:13px">${phase>=2&&k>.25?'Vacaciones':'Día libre'} ▾</div><div data-k="addlibre" class="bt dk" style="padding:10px 14px">＋</div></div>
+ <div style="display:flex;gap:6px;margin-top:7px">${phase>=2&&k>.35?'<span class="chip" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a">Vie 18 dic · Vacaciones 🗑</span>':''}${phase>=2&&k>.45?'<span class="chip" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a">Sáb 26 dic · Permiso 🗑</span>':''}</div>
+ <div class="fl"><div class="lb">Comisión del barbero (%)</div><div data-k="comT" class="inp">${phase>=2&&k>.62?'55':'50'}</div></div>
+ <div data-k="guardarT" class="bt vk" style="width:100%;justify-content:center;margin-top:12px">✓ Guardar turnos</div>`,560)};
+// agenda
+const HH=[8,9,10,11,12,1,2,3,4,5,6,7];const ROW=52,TOP=96,RAIL=60,COLW=300;
+const EST={pend:['#fbbf24','#fffbeb','#92400e'],conf:['#3b82f6','#eff6ff','#1e40af'],serv:['#8b5cf6','#f5f3ff','#5b21b6'],fin:['#10b981','#ecfdf5','#065f46'],canc:['#fb7185','#fff1f2','#9f1239'],nos:['#94a3b8','#f1f5f9','#334155'],blq:['#94a3b8','#e2e8f0','#475569']};
+function blk(c,i,j,dur,txt,sub,st,extra=''){const e=EST[st];return `<div data-k="${extra}" style="position:absolute;left:${RAIL+c*COLW+6}px;width:${COLW-12}px;top:${TOP+(j)*ROW+2}px;height:${dur*ROW-4}px;border-radius:12px;background:${e[1]};border-left:5px solid ${e[0]};padding:7px 10px;color:${e[2]};overflow:hidden;${st==='blq'?'background:repeating-linear-gradient(45deg,#e2e8f0 0 8px,#f1f5f9 8px 16px);':''}"><div style="font:800 13px Inter">${txt}</div><div style="font:600 11px Inter;opacity:.8">${sub}</div></div>`;}
+function agenda(o={}){const cols=o.sinMateo?['Leo','Juan']:['Leo','Juan','Mateo'];
+ let b='';
+ b+=blk(0,0,1,2,'Corte · Diego R.','8:00 – 9:00 · Confirmada','conf');
+ b+=blk(0,0,3,2,'Fade · Andrés M.','9:00 – 10:00 · Finalizada','fin');
+ b+=blk(1,0,4,2,'Barba · Camilo','10:30 – 11:30 · Pendiente','pend','c-camilo');
+ b+=blk(1,0,7,2,'Corte + barba · Luis','12:00 – 1:00 · En servicio','serv');
+ if(!o.sinMateo){b+=blk(2,0,2,2,'Cejas · Pablo','9:00 – 10:00 · Cancelada','canc');b+=blk(2,0,6,3,'Cita personal del barbero','11:30 – 1:00','nos','personal');}
+ if(o.nueva)b+=`<div style="transform:scale(${o.nueva});transform-origin:center">${blk(0,0,10,2,'Corte + barba · Sebastián D.','4:00 – 5:00 · Pendiente','pend','c-sebas')}</div>`;
+ if(o.drag){const d=o.drag;b+=`<div data-k="drag" style="position:absolute;left:${RAIL+d.x*COLW+6}px;top:${TOP+d.y*ROW+2}px;width:${COLW-12}px;height:${d.h*ROW-4}px;border-radius:12px;background:#eff6ff;border:2px dashed #3b82f6;box-shadow:0 18px 30px rgba(37,99,235,.3);padding:7px 10px;color:#1e40af"><div style="font:800 13px Inter">Corte + barba · Sebastián D.</div><div style="font:600 11px Inter">${d.lbl}</div><div style="position:absolute;left:40%;right:40%;bottom:3px;height:4px;border-radius:2px;background:#93c5fd"></div></div>`;}
+ if(o.bloq)b+=blk(1,0,10,2,'🚫 Bloqueo','4:00 – 5:00 · No disponible','blq','bloqueo');
+ return desk('agenda',`${enc('Agenda','Hoy · sábado 12 de diciembre',`<div class="bt br">‹</div><div class="bt br">Hoy</div><div class="bt br">›</div><div class="bt br">👥 Todos los barberos ▾</div><div class="bt vk">＋ Nueva cita</div>`)}
+ <div data-k="cal" class="card" style="position:relative;height:${TOP+12*ROW+10}px;overflow:hidden">
+  ${cols.map((c,i)=>`<div data-k="col-${c}" style="position:absolute;left:${RAIL+i*COLW}px;top:0;width:${COLW}px;height:100%;border-left:1px solid #f1f5f9"></div><div style="position:absolute;left:${RAIL+i*COLW+12}px;top:14px;display:flex;align-items:center;gap:10px">${av(c,40)}<div><div style="font:900 15px Inter">${c}</div><div style="font:700 11px Inter;color:#047857">${BARB.find(b=>b[0]===c)[5]}</div></div></div>`).join('')}
+  ${HH.map((h,i)=>`<div style="position:absolute;left:0;right:0;top:${TOP+i*ROW*2/2*1}px;border-top:1px solid #f1f5f9"></div><div style="position:absolute;left:10px;top:${TOP+i*ROW-7}px;font:700 11px Inter;color:#94a3b8">${h}:00</div>`).join('')}
+  <div style="position:absolute;left:${RAIL}px;right:0;top:${TOP+6.4*ROW}px;border-top:2px solid #ef4444"><span style="position:absolute;left:-6px;top:-6px;width:10px;height:10px;border-radius:50%;background:#ef4444"></span></div>
+  ${o.hueco?`<div data-k="hueco" style="position:absolute;left:${RAIL+COLW+6}px;top:${TOP+10*ROW+2}px;width:${COLW-12}px;height:${2*ROW-4}px;border-radius:12px;border:2px dashed #3b82f6;background:rgba(59,130,246,.06)"></div><div style="position:absolute;left:${RAIL+COLW+40}px;top:${TOP+8*ROW-10}px;background:#fff;border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.18);padding:8px;display:flex;gap:6px;z-index:5"><div class="bt vk" style="padding:9px 14px">＋ Nueva cita</div><div data-k="bloquear" class="bt sv" style="padding:9px 14px">🚫 Bloquear</div></div>`:''}
+  ${b}
+  ${o.tipP?`<div style="position:absolute;left:${RAIL+2*COLW-250}px;top:${TOP+9.3*ROW}px;width:300px;background:#0f172a;color:#fff;border-radius:14px;padding:12px 14px;font:600 12px Inter;z-index:6;opacity:${o.tipP}"><b style="font:900 13px Inter">🔒 Cita personal del barbero</b><br>Este horario lo ocupa una cita que el barbero agendó por su cuenta. Solo él puede modificarla.</div>`:''}
+ </div><div style="font:700 12px Inter;color:#94a3b8;margin-top:8px">Haz clic en un espacio vacío para agendar</div>`);}
+const mdNueva=(k,ph)=>{const nuevo=ph===0&&k>.45;const ser=[['Corte',25000,30],['Corte + barba',35000,45],['Barba',15000,20],['Mascarilla',10000,15]];const selS=[ph>=1&&k>.3?1:0,ph>=1&&k>.4?1:0];
+ const tot=(selS[0]?35000:0)+(selS[1]?10000:0),dur=(selS[0]?45:0)+(selS[1]?15:0);
+ return modal(`<div class="row"><div class="mdt">Nueva cita</div><span>✕</span></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:6px"><div>
+ <div class="fl"><div class="lb">Celular del cliente</div><div data-k="cel" class="inp">${ph>=1?'311 456 7788':typ('311 456 7788',p(k,.05,.35))}</div><div style="font:600 11px Inter;color:#94a3b8;margin-top:3px">Escribe el celular: si ya es tu cliente, lo encontramos.</div></div>
+ ${nuevo||ph>=1?`<div class="chip" style="margin-top:10px;background:#eff6ff;color:#1d4ed8">✨ Cliente nuevo</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="fl"><div class="lb">Nombre</div><div class="inp">${ph>=1?'Sebastián':typ('Sebastián',p(k,.5,.65))}</div></div><div class="fl"><div class="lb">Apellido</div><div class="inp">${ph>=1?'Díaz':typ('Díaz',p(k,.66,.75))}</div></div></div><div class="fl"><div class="lb">Correo electrónico</div><div class="inp" style="font-weight:600;color:#94a3b8">${ph>=1?'sebas@correo.com':typ('sebas@correo.com',p(k,.78,.92))||'cliente@correo.com'}</div></div>`:''}
+ <div class="fl"><div class="lb">Barbero</div><div style="display:flex;gap:8px">${['Leo','Juan','Mateo'].map(n=>`<span data-k="bb-${n}" class="chip" style="padding:6px 12px 6px 6px;${ph>=1&&k>.12&&n==='Leo'?'background:#0f172a;color:#fff':'background:#f1f5f9'}">${av(n,24)}${n}</span>`).join('')}</div></div></div><div>
+ <div class="fl"><div class="lb">Servicios</div><div style="display:flex;flex-wrap:wrap;gap:6px">${ser.map((s,i)=>{const on=(i===1&&selS[0])||(i===3&&selS[1]);return `<span data-k="sv${i}" class="chip" style="padding:8px 12px;${on?'background:#10b981;color:#fff':'background:#f1f5f9'}">${s[0]}</span>`}).join('')}</div><div style="font:600 11px Inter;color:#94a3b8;margin-top:4px">Toca para sumar varios; el precio y la duración se calculan solos.</div></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="fl"><div class="lb">Precio (COP)</div><div class="inp">${tot?fmt(tot):''}</div></div><div class="fl"><div class="lb">Duración (min)</div><div class="inp">${dur||''}</div></div></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="fl"><div class="lb">Fecha</div><div class="inp">${ph>=1&&k>.55?'12/12/2026':''}</div></div><div class="fl"><div class="lb">Hora</div><div class="inp">${ph>=1&&k>.65?'4:00 p. m.':''}</div></div></div>
+ <div class="fl"><div class="lb">Notas (opcional)</div><div class="inp" style="font-weight:600;color:#94a3b8">Prefiere degradado bajo</div></div>
+ <div data-k="agendar" class="bt vk" style="width:100%;justify-content:center;margin-top:14px">Agendar cita</div></div></div>`,860)};
+const mdDet=(st)=>{const E={pend:['Pendiente','#fffbeb','#b45309'],conf:['Confirmada','#eff6ff','#1d4ed8'],serv:['En servicio','#f5f3ff','#6d28d9']}[st];
+ return `<div class="ov"></div><div class="md" style="left:auto;right:0;top:0;bottom:0;transform:none;width:460px;border-radius:26px 0 0 26px;padding:26px">
+ <div class="row"><span class="chip" style="background:${E[1]};color:${E[2]};font-size:13px">${E[0]}</span><span>✕</span></div>
+ <div style="font:900 22px Inter;margin-top:12px">Corte + barba · Mascarilla</div><div style="font:600 14px Inter;color:#64748b">Sáb 12 dic · 4:00 – 5:00 p. m. · con Leo</div>
+ <div class="card" style="margin-top:16px;padding:16px;box-shadow:none"><div style="display:flex;align-items:center;gap:12px"><div class="av" style="width:44px;height:44px;background:#0f172a">S</div><div style="flex:1"><div style="font:900 16px Inter">Sebastián Díaz</div><div style="font:600 12px Inter;color:#64748b">311 456 7788 · Primera visita</div></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><div data-k="llamar" class="bt br" style="justify-content:center">📞 Llamar</div><div data-k="wa" class="bt" style="justify-content:center;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0">💬 WhatsApp</div></div></div>
+ <div class="row" style="margin-top:14px;font:700 14px Inter"><span style="color:#64748b">Precio</span><b style="font:900 20px Inter">$ 45.000</b></div>
+ <div class="lb" style="margin-top:16px">Acciones</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+  <div data-k="confirmar" class="bt" style="justify-content:center;background:#eff6ff;color:#1d4ed8;${st!=='pend'?'opacity:.4':''}">✓ Confirmar</div>
+  <div data-k="iniciar" class="bt" style="justify-content:center;background:#f5f3ff;color:#6d28d9;${st==='serv'?'opacity:.4':''}">▶ Iniciar servicio</div>
+  <div data-k="cobrar" class="bt vk" style="justify-content:center;grid-column:span 2;padding:14px">💵 Cobrar y finalizar</div>
+  <div data-k="editar" class="bt br" style="justify-content:center">✏️ Editar / mover</div>
+  <div data-k="noasis" class="bt br" style="justify-content:center">🙈 No asistió</div>
+  <div data-k="cancelar" class="bt rd" style="justify-content:center">✕ Cancelar</div>
+  <div data-k="eliminar" class="bt rd" style="justify-content:center">🗑 Eliminar</div></div></div>`;};
+const mdCobrar=(k)=>modal(`<div class="row"><div class="mdt">Cobrar y finalizar</div><span>✕</span></div><div class="mds">Sebastián Díaz · Corte + barba · Mascarilla</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="fl"><div class="lb">Valor cobrado</div><div data-k="valor" class="inp" style="font-size:20px;font-weight:900">$ 45.000</div></div><div class="fl"><div class="lb">Propina</div><div data-k="propina" class="inp" style="font-size:20px;font-weight:900">${k>.3?'$ 5.000':'$ 0'}</div></div></div>
+ <div class="fl"><div class="lb">Método de pago</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${['Efectivo','Transferencia','Tarjeta','Nequi / Daviplata'].map((m,i)=>`<div data-k="met${i}" class="bt" style="justify-content:center;padding:11px 4px;font-size:12px;${(i===3&&k>.55)||(i===0&&k<=.55)?'background:#0f172a;color:#fff':'background:#f1f5f9'}">${m}</div>`).join('')}</div></div>
+ <div class="row" style="margin-top:16px;padding:12px 14px;border-radius:14px;background:#f8fafc;font:700 13px Inter"><span>Comisión del barbero (50%)</span><b>$ 22.500</b></div>
+ <div data-k="cobrarOK" class="bt vk" style="width:100%;justify-content:center;margin-top:14px;padding:14px">💵 Cobrar y finalizar</div>`,560);
+const mdCancel=(k)=>modal(`<div class="mdt">Cancelar la cita</div><div class="mds">Sebastián Díaz · 4:00 p. m.</div>
+ <div class="fl"><div class="lb">Motivo</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${['El cliente canceló','El barbero no puede','Reprogramada','Otro'].map((m,i)=>`<div data-k="mot${i}" class="bt" style="justify-content:center;${i===0&&k>.4?'background:#e11d48;color:#fff':'background:#fff;border:1px solid #e2e8f0'}">${m}</div>`).join('')}</div></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px"><div class="bt sv" style="justify-content:center">Volver</div><div data-k="confCanc" class="bt" style="justify-content:center;background:#e11d48;color:#fff">Confirmar cancelación</div></div>`,520);
+function finanzas(o={}){const per=o.per||'Quincena',sc=o.scroll||0;
+ const lq=[['Leo',18,820000,410000,o.paid?410000:180000],['Juan',15,690000,310500,310500],['Mateo',12,540000,270000,100000]];
+ return desk('finanzas',`<div style="transform:translateY(${-sc}px)">${enc('Finanzas','1 – 15 de diciembre de 2026',`<div data-k="exportar" class="bt br">⬇ Exportar</div><div data-k="regGasto" class="bt vk">＋ Registrar gasto</div>`)}
+ <div data-k="periodos" style="display:flex;gap:6px;margin-bottom:14px">${['Hoy','Semana','Quincena','Mes','Rango'].map(x=>`<span data-k="per-${x}" class="chip" style="padding:9px 16px;font-size:13px;${x===per?'background:#0f172a;color:#fff':'background:#fff;border:1px solid #e2e8f0'}">${x}</span>`).join('')}</div>
+ <div data-k="resfin" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">${[['Ingresos por servicios',o.ing??2050000,'#0f172a'],['Comisiones de barberos',990500,'#7c3aed'],['Otros gastos',o.gas??1240000,'#e11d48'],['Utilidad',(o.ing??2050000)-990500-(o.gas??1240000)+1000000,'#059669']].map((c,i)=>`<div class="card kpi ${i===0?'':''}"><div class="t">${c[0]}</div><div class="v" style="color:${c[2]}">${fmt(c[1])}</div></div>`).join('')}</div>
+ <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:14px;margin-top:14px">
+  <div class="card" style="padding:18px"><b style="font:900 16px Inter">📊 Producido por día</b><div style="display:flex;align-items:flex-end;gap:10px;height:120px;margin-top:12px">${[.5,.7,.4,.85,.6,.95,.75,.55,.8,.65,.9,.7].map((h,i)=>`<div style="flex:1;height:${h*100}%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#22d3ee,#3b82f6,#7c3aed)"></div>`).join('')}</div></div>
+  <div class="card" style="padding:18px"><b style="font:900 16px Inter">💳 Caja por método de pago</b>${[['Efectivo','$ 820.000'],['Nequi / Daviplata','$ 610.000'],['Transferencia','$ 420.000'],['Tarjeta','$ 200.000']].map(m=>`<div class="row" style="margin-top:9px;font:700 13px Inter"><span>${m[0]}</span><b>${m[1]}</b></div>`).join('')}</div></div>
+ <div data-k="liq" class="card" style="margin-top:14px;padding:18px"><div class="row"><b style="font:900 16px Inter">🧾 Liquidación de barberos</b><span style="font:700 12px Inter;color:#64748b">Comisión − pagado = saldo</span></div>
+  <table class="tbl" style="margin-top:8px"><tr><th>Barbero</th><th>Servicios</th><th>Producido</th><th>Comisión</th><th>Pagado</th><th>Saldo</th><th></th></tr>
+  ${lq.map(r=>{const fz=o.congelado&&r[0]==='Mateo';const sal=r[3]-r[4];return `<tr data-k="lq-${r[0]}" style="${fz?'background:#f8fafc':''}"><td><span style="display:flex;align-items:center;gap:10px">${av(r[0],30)}<span><b>${r[0]}</b>${fz?'<br><span class="chip" style="background:#f1f5f9;color:#64748b;font-size:10px;padding:2px 8px">🔒 Desvinculado · números congelados</span>':''}</span></span></td><td>${r[1]}</td><td>${fmt(r[2])}</td><td><b>${fmt(r[3])}</b></td><td>${fmt(r[4])}</td><td style="color:${sal>0?'#e11d48':'#059669'};font-weight:900">${fmt(sal)}</td><td>${sal>0&&!fz?`<span data-k="pagar-${r[0]}" class="bt br" style="padding:6px 12px;font-size:12px">Pagar</span>`:''}</td></tr>`}).join('')}</table></div>
+ <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:14px;margin-top:14px">
+  <div data-k="gastos" class="card" style="padding:18px"><b style="font:900 16px Inter">💸 Gastos y pagos</b>${(o.nuevoGasto?[['Productos e insumos','Ceras y cuchillas','$ 180.000']]:[]).concat([['Arriendo','Local diciembre','$ 900.000'],['Pago a barberos','Pago a Juan','$ 310.500'],['Servicios públicos','Luz y agua','$ 160.000']]).map(g=>`<div class="row" style="padding:9px 0;border-bottom:1px solid #f1f5f9"><div><div style="font:800 13px Inter">${g[1]}</div><div style="font:600 11px Inter;color:#64748b">${g[0]}</div></div><b style="font:900 13px Inter">${g[2]}</b></div>`).join('')}</div>
+  <div class="card" style="padding:18px"><b style="font:900 16px Inter">🏆 Servicios más vendidos</b>${[['Corte + barba',18],['Fade + diseño',12],['Corte clásico',9]].map(s=>`<div class="row" style="margin-top:9px;font:700 13px Inter"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>
+  <div class="card" style="padding:18px"><b style="font:900 16px Inter">📉 Cancelaciones</b><div class="row" style="margin-top:9px;font:700 13px Inter"><span>Canceladas</span><b>3</b></div><div class="row" style="margin-top:9px;font:700 13px Inter"><span>No asistieron</span><b>1</b></div></div></div></div>`);}
+const mdPagar=(k)=>modal(`<div class="row"><div><div class="mdt">Pagar a Leo Martínez</div><div class="mds">Saldo pendiente del periodo: $ 230.000</div></div><span>✕</span></div>
+ <div class="fl"><div class="lb">Valor</div><div class="inp" style="font-size:20px;font-weight:900">$ 230.000</div></div><div class="fl"><div class="lb">Método</div><div class="inp">Nequi / Daviplata ▾</div></div>
+ <div data-k="regPago" class="bt vk" style="width:100%;justify-content:center;margin-top:16px">Registrar pago</div>`,480);
+const mdGasto=(k)=>modal(`<div class="row"><div><div class="mdt">Registrar gasto</div><div class="mds">Arriendo, insumos, servicios, publicidad…</div></div><span>✕</span></div>
+ <div class="fl"><div class="lb">Concepto</div><div class="inp">${typ('Ceras y cuchillas',p(k,.05,.3))}</div></div>
+ <div class="fl"><div class="lb">Categoría</div><div style="display:flex;flex-wrap:wrap;gap:6px">${['Arriendo','Servicios públicos','Productos e insumos','Pago a barberos','Nómina','Publicidad','Mantenimiento','Impuestos','Otros'].map((c,i)=>`<span data-k="cat${i}" class="chip" style="padding:7px 11px;${i===2&&k>.4?'background:#0f172a;color:#fff':'background:#f1f5f9'}">${c}</span>`).join('')}</div></div>
+ <div class="fl"><div class="lb">Valor</div><div class="inp">${k>.5?'$ 180.000':''}</div></div>
+ <div data-k="guardarG" class="bt vk" style="width:100%;justify-content:center;margin-top:16px">Registrar gasto</div>`,560);
+function clientes(k=1){const cs=[['Sebastián Díaz','311 456 7788',1,45000,'Primera visita'],['Andrés Mora','300 222 1144',14,812000,'Recurrente'],['Camilo Ruiz','315 778 9900',9,405000,'Recurrente'],['Diego Rojas','320 111 3344',6,270000,'Recurrente'],['Felipe Gómez','301 555 6677',3,120000,'Recurrente'],['Luis Torres','318 909 1212',2,80000,'Recurrente']];
+ return desk('clientes',`${enc('Clientes','Los clientes que agenda tu barbería. Solo tú los ves: tus barberos ven la cita, no el contacto completo.',`<div class="bt vk">＋ Nuevo cliente</div>`)}
+ <div class="inp" style="margin-bottom:14px;color:#94a3b8">🔍 Buscar por nombre, celular o correo</div>
+ <div data-k="lcli" class="card" style="padding:8px 18px"><table class="tbl"><tr><th>Cliente</th><th>Celular</th><th>Visitas</th><th>Gastado</th><th></th></tr>${cs.map((c,i)=>`<tr style="opacity:${p(k,i*.08,i*.08+.15)}"><td><b>${c[0]}</b><br><span style="font:600 11px Inter;color:#64748b">${c[4]}</span></td><td>${c[1]}</td><td><b>${c[2]}</b></td><td><b>${fmt(c[3])}</b></td><td><span class="bt vk" style="padding:6px 10px;font-size:12px">📅 Cita</span> <span class="bt br" style="padding:6px 10px;font-size:12px">✏️ Editar</span> <span class="bt rd" style="padding:6px 10px;font-size:12px">🗑</span></td></tr>`).join('')}</table></div>`);}
+function inventario(o={}){const pr=[['Cera mate','Productos',12000,28000,o.st0??24,5],['Aceite para barba','Productos',15000,32000,15,5],['Shampoo','Productos',9000,25000,2,6],['Cuchillas x100','Insumos',18000,0,3,10],['Talco','Insumos',6000,0,20,5]];
+ return desk('inventario',`${enc('Inventario','Entradas, salidas y stock mínimo de tus productos.',`<div class="bt vk">＋ Nuevo Producto</div>`)}
+ <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px"><div class="card kpi"><div class="t">Productos</div><div class="v">5</div></div><div class="card kpi"><div class="t">Valor Total</div><div class="v">$ 1.026.000</div></div><div data-k="stockbajo" class="card kpi" style="background:#fff1f2;border-color:#fecdd3"><div class="t" style="color:#be123c">⚠️ Stock Bajo</div><div class="v" style="color:#e11d48">2</div><div class="d">Revisar</div></div></div>
+ <div data-k="linv" class="card" style="padding:8px 18px"><table class="tbl"><tr><th>Producto</th><th>Categoría</th><th>Costo</th><th>Precio Venta</th><th>Stock</th><th>Stock Mínimo</th><th>Acciones</th></tr>${pr.map((r,i)=>{const low=r[4]<r[5];return `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${fmt(r[2])}</td><td>${r[3]?fmt(r[3]):'—'}</td><td><span class="chip" style="${low?'background:#fff1f2;color:#e11d48':'background:#ecfdf5;color:#047857'}">${r[4]} u</span></td><td>${r[5]}</td><td><span data-k="in${i}" class="bt" style="padding:6px 9px;background:#ecfdf5;color:#047857">📥</span> <span data-k="out${i}" class="bt" style="padding:6px 9px;background:#fff7ed;color:#c2410c">📤</span> <span class="bt br" style="padding:6px 9px">✏️</span></td></tr>`}).join('')}</table></div>`);}
+const mdMov=(k)=>modal(`<div class="mdt">📥 Ingreso Stock</div><div class="mds">Cera mate · Stock actual: 24</div>
+ <div class="fl"><div class="lb">Cantidad</div><div class="inp">${k>.2?'12':''}</div></div><div class="fl"><div class="lb">Motivo</div><div class="inp">${typ('Compra a proveedor',p(k,.3,.6))||'<span style="color:#94a3b8">Ej. Compra / Venta</span>'}</div></div>
+ <div data-k="guardarM" class="bt vk" style="width:100%;justify-content:center;margin-top:16px">Guardar</div>`,460);
+function market(o={}){const pr=[['🫙','Cera mate','$ 28.000',1,'#dbeafe'],['🧴','Aceite para barba','$ 32.000',1,'#cffafe'],['🧼','Shampoo','$ 25.000',o.oc?0:1,'#ede9fe'],['🪮','Peine de madera','$ 18.000',1,'#fef3c7']];
+ return desk('marketplace',`${enc('Marketplace','Publica tus productos en la página principal de VISARKA. Los clientes te los piden por WhatsApp.',`<div class="bt vk">＋ Agregar producto</div>`)}
+ <div data-k="lmk" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">${pr.map((x,i)=>`<div class="card" style="overflow:hidden;${x[3]?'':'opacity:.55'}"><div style="height:150px;background:${x[4]};display:flex;align-items:center;justify-content:center;font-size:70px">${x[0]}</div><div style="padding:14px"><div class="row"><b style="font:900 15px Inter">${x[1]}</b>${x[3]?'':'<span class="chip" style="background:#f1f5f9;color:#64748b">Oculto</span>'}</div><div style="font:900 18px Inter;color:#0284c7;margin-top:4px">${x[2]}</div><div style="display:flex;gap:6px;margin-top:10px"><span data-k="mo${i}" class="bt br" style="flex:1;justify-content:center;padding:8px;font-size:12px">${x[3]?'🙈 Ocultar':'👁 Mostrar'}</span><span class="bt br" style="padding:8px 10px;font-size:12px">✏️</span></div></div></div>`).join('')}</div>
+ <div data-k="mkpreview" class="card" style="margin-top:16px;padding:16px;display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#eff6ff,#ecfeff)"><div style="font-size:36px">🛍️</div><div style="flex:1"><b style="font:900 15px Inter">Así lo ven tus clientes en VISARKA</b><div style="font:600 13px Inter;color:#475569">“Productos de nuestras barberías” → el cliente toca el producto y te escribe a tu WhatsApp.</div></div><div class="bt" style="background:#16a34a;color:#fff">💬 Pedir por WhatsApp</div></div>`);}
+const mdDesv=()=>modal(`<div class="mdt">¿Desvincular barbero?</div><div style="font:600 15px Inter;color:#475569;margin-top:10px;line-height:1.5"><b style="color:#0f172a">Mateo Ríos</b> deja de aparecer en tu equipo y en tu agenda. Lo facturado hasta hoy queda congelado en tus finanzas; desde este momento sus números ya no se suman aquí y él sigue con sus propias finanzas.</div>
+ <div style="display:flex;gap:8px;margin-top:18px"><div class="bt sv" style="flex:1;justify-content:center">Volver</div><div data-k="desvOK" class="bt" style="flex:1;justify-content:center;background:#e11d48;color:#fff">⛓️‍💥 Desvincular</div></div>`,520);
+// barber phone mini screens
+const bNotif=(acc)=>`<div class="ah"><img src="logo_icon.png" style="width:30px"><img src="logo_word_dark.png" style="height:11px"><div style="margin-left:auto;width:34px;height:34px;border-radius:50%;background:#f1f5f9;display:flex;align-items:center;justify-content:center;position:relative">🔔${acc?'':'<span style="position:absolute;top:-2px;right:-2px;width:16px;height:16px;border-radius:50%;background:#ef4444;color:#fff;font:900 9px Inter;display:flex;align-items:center;justify-content:center">1</span>'}</div></div>
+ <div style="position:absolute;left:12px;right:12px;top:74px;background:#fff;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.15);border:1px solid #e2e8f0;padding:10px"><b style="font:900 14px Inter">Notificaciones</b>
+ ${acc?'<div style="margin-top:10px;padding:12px;border-radius:14px;background:#ecfdf5;border:1px solid #a7f3d0;font:800 13px Inter;color:#047857">✅ Ahora estás vinculado a Élite Barber</div>':`<div style="margin-top:10px;padding:10px;border-radius:14px;background:linear-gradient(90deg,#eff6ff,#f0f9ff);border:1px solid #bfdbfe;display:flex;align-items:center;gap:8px"><div style="font-size:20px">🏢</div><div style="flex:1"><div style="font:900 12px Inter;color:#172554">Solicitud de Vinculación</div><div style="font:600 11px Inter;color:#475569"><b>Élite Barber</b> te invitó.</div></div><div style="width:30px;height:30px;border-radius:8px;background:#059669;color:#fff;display:flex;align-items:center;justify-content:center;font:900 14px Inter">✓</div><div style="width:30px;height:30px;border-radius:8px;background:#ffe4e6;color:#e11d48;display:flex;align-items:center;justify-content:center;font:900 14px Inter">✕</div></div>`}</div>
+ <div style="position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(90deg,#7c3aed,#3b82f6,#22d3ee);color:#fff;display:flex;align-items:center;justify-content:center;font:900 15px Inter">Vista del barbero · Santiago</div>`;
+const bWallet=(a)=>`<div class="ah"><img src="logo_icon.png" style="width:30px"><img src="logo_word_dark.png" style="height:11px"></div>
+ <div style="position:absolute;left:12px;right:12px;top:76px"><div style="border-radius:20px;padding:14px;background:linear-gradient(135deg,#312e81,#1d4ed8 45%,#0284c7 80%,#06b6d4);color:#fff"><div style="font:800 10px Inter;letter-spacing:.06em;color:#bae6fd">CAJA DEL PERÍODO</div><div style="font:900 30px Inter">${fmt(1192500+22500*a)}</div></div>
+ <div style="font:900 14px Inter;margin:12px 2px 6px">Movimientos</div>
+ <div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;transform:translateX(${(1-a)*360}px)"><div style="width:34px;height:34px;border-radius:10px;background:#f5f3ff;display:flex;align-items:center;justify-content:center">✂️</div><div style="flex:1"><div style="font:800 13px Inter">Corte + barba <span class="chip" style="background:#ede9fe;color:#6d28d9;padding:2px 6px;font-size:9px">💈 Élite Barber</span></div><div style="font:600 11px Inter;color:#64748b">Hoy 4:00 p. m. · 50%</div></div><b style="color:#059669;font:900 13px Inter">+ $22.500</b></div>
+ ${[['Fade','+ $25.000'],['Barba','+ $10.000']].map(m=>`<div style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:10px 12px;margin-top:6px;display:flex;justify-content:space-between;font:800 13px Inter"><span>${m[0]}</span><span style="color:#059669">${m[1]}</span></div>`).join('')}</div>
+ <div style="position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(90deg,#7c3aed,#3b82f6,#22d3ee);color:#fff;display:flex;align-items:center;justify-content:center;font:900 15px Inter">Vista del barbero · Leo</div>`;
+// mobile barbería screens for ending
+const mNav=(a)=>`<div class="nv" style="grid-template-columns:repeat(5,1fr)">${[['resumen','📊','Resumen'],['agenda','📅','Agenda'],['equipo','👥','Equipo'],['finanzas','💰','Finanzas'],['mas','⋯','Más']].map(([k,i,t])=>`<div class="${a===k?'on':''}"><span>${i}</span>${t}</div>`).join('')}</div>`;
+const mHead=`<div class="ah"><img src="logo_icon.png" style="width:30px"><div><div style="font:900 14px Inter">Élite Barber</div><div style="font:600 10px Inter;color:#64748b">Panel de barbería</div></div><div style="margin-left:auto;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#3b82f6,#22d3ee);color:#fff;display:flex;align-items:center;justify-content:center;font:900 20px Inter">＋</div></div>`;
+function mResumen(){return mHead+`<div style="position:absolute;left:12px;right:12px;top:76px"><div style="font:900 20px Inter">Resumen</div>
+ <div style="margin-top:8px;border-radius:20px;padding:14px;background:linear-gradient(135deg,#312e81,#1d4ed8 45%,#0284c7 80%,#06b6d4);color:#fff"><div style="font:700 12px Inter;color:#bae6fd">💰 Producido del día</div><div style="font:900 30px Inter">$ 1.280.000</div><div style="font:600 11px Inter;color:#e0f2fe">Utilidad barbería $ 640.000</div></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${[['📅 Citas hoy','26'],['✅ Finalizadas','22'],['❌ Canceladas','1'],['📈 Comisiones','$ 640.000']].map(c=>`<div class="card" style="padding:12px"><div style="font:700 11px Inter;color:#64748b">${c[0]}</div><div style="font:900 20px Inter;margin-top:3px">${c[1]}</div></div>`).join('')}</div>
+ <div class="card" style="margin-top:8px;padding:12px"><b style="font:900 14px Inter">Próximas citas</b>${[['4:00','Sebastián D.','Leo'],['4:30','Andrés M.','Juan']].map(c=>`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;font:700 12px Inter"><span style="width:40px">${c[0]}</span>${av(c[2],26)}<span>${c[1]}</span></div>`).join('')}</div></div>`+mNav('resumen');}
+function mAgenda(){let b='';[[0,1,2,'Corte','#3b82f6'],[0,4,2,'Fade','#10b981'],[1,2,2,'Barba','#fbbf24'],[1,6,2,'Corte+barba','#8b5cf6'],[2,3,3,'Cejas','#3b82f6']].forEach(c=>b+=`<div style="position:absolute;left:${44+c[0]*108}px;width:102px;top:${60+c[1]*40}px;height:${c[2]*40-4}px;border-radius:10px;background:#fff;border-left:4px solid ${c[4]};box-shadow:0 2px 6px rgba(0,0,0,.08);padding:5px 7px;font:800 11px Inter">${c[3]}</div>`);
+ return mHead+`<div style="position:absolute;left:8px;right:8px;top:72px;bottom:72px;background:#fff;border-radius:18px;border:1px solid #e2e8f0;overflow:hidden">
+ ${['Leo','Juan','Mateo'].map((n,i)=>`<div style="position:absolute;left:${44+i*108}px;top:10px;display:flex;align-items:center;gap:5px;font:900 12px Inter">${av(n,26)}${n}</div>`).join('')}
+ ${[8,9,10,11,12,1,2,3,4,5,6,7,8,9,10].map((h,i)=>`<div style="position:absolute;left:6px;top:${54+i*40}px;font:700 9px Inter;color:#94a3b8">${h}:00</div><div style="position:absolute;left:40px;right:0;top:${60+i*40}px;border-top:1px solid #f1f5f9"></div>`).join('')}${b}</div>`+mNav('agenda');}
+function mMas(){return mResumen()+`<div style="position:absolute;inset:0;background:rgba(2,6,23,.45)"></div><div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:16px 16px 24px"><div style="display:flex;justify-content:space-between"><b style="font:900 16px Inter">Más secciones</b><span>✕</span></div>
+ <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px">${[['📇','Clientes'],['✂️','Servicios'],['📦','Inventario'],['🛍️','Marketplace'],['⚙️','Ajustes']].map(s=>`<div style="border-radius:18px;background:#f8fafc;border:1px solid #e2e8f0;padding:14px 0;text-align:center;font:800 12px Inter"><div style="font-size:24px">${s[0]}</div>${s[1]}</div>`).join('')}</div></div>`;}
+// ---------------- steps ----------------
+const S=[
+ (k)=>({html:resumen(),intro:1}),
+ (k)=>({html:login(k),hl:k<.3?'tipoest':k<.8?null:'entrar',taps:[[.25,'tipoest'],[.85,'entrar']],zoom:[1.9,640,400]}),
+ (k)=>{const order=['resumen','agenda','clientes','equipo','finanzas','servicios','inventario','marketplace','ajustes'];const j=Math.min(8,Math.floor(p(k,.08,.8)*9));return {html:resumen(),hl:k<.82?'sb-'+order[j]:'nueva',zoom:[2.2,140,330]};},
+ (k)=>({html:ajustes({logo:k>.2,nom:typ('Élite Barber',p(k,.3,.45)),wa:typ('300 123 4567',p(k,.47,.6)),ciu:typ('Bogotá',p(k,.62,.7)),dir:typ('Cra 15 # 85-20',p(k,.72,.9))}),hl:k<.25?'foto':'tubarb',taps:[[.15,'foto']],zoom:[2.0,460,420]}),
+ (k)=>({html:ajustes({logo:1,ub:k>.55}),hl:'ubic',taps:[[.45,'usarubic']],zoom:[2.3,520,640]}),
+ (k)=>({html:ajustes({logo:1,ub:1,dom:k>.45,sab:k>.7}),hl:'horario',zoom:[2.0,1000,360]}),
+ (k)=>({html:ajustes({logo:1,ub:1,dom:1,sab:1})+(k>.55&&k<.95?toast('Enlace copiado'):''),hl:'enlace',taps:[[.5,'copiar']],zoom:[2.3,1000,690]}),
+ (k)=>({html:servicios({nuevo:k>.92,pop:back(p(k,.92,1))})+(k>.15&&k<.9?mdServ(p(k,.15,.88)):''),hl:k<.15?'nuevoserv':null,taps:[[.12,'nuevoserv'],[.55,'dur70'],[.75,'col4'],[.88,'guardar']],zoom:k<.15?[2.0,900,120]:[1.45,640,400]}),
+ (k)=>({html:equipo(),hl:k<.35?'sb-equipo':'vincular',taps:[[.3,'sb-equipo'],[.75,'vincular']],zoom:[1.6,640,250]}),
+ (k)=>({html:equipo()+mdVinc(p(k,0,.85)),hl:k<.4?null:k<.55?'buscar':'encontrado',taps:[[.42,'buscar']],zoom:[1.6,640,400]}),
+ (k)=>({html:equipo({santi:k>.75?'pend':null,pop:back(p(k,.75,.9))})+(k<.72?mdVinc(1).replace("k>.7?'55':'50'","'55'"):'')+(k>.75?toast('Invitación enviada. El barbero debe aceptarla desde su panel.'):''),hl:k<.4?'comision':k<.72?'enviar':null,taps:[[.3,'comision'],[.66,'enviar']],zoom:k<.72?[1.8,640,470]:[1.4,640,300]}),
+ (k)=>({html:equipo({santi:k>.75?'new':'pend',pop:1}),hl:k<.2?'card-Santi':null,bph:k>.2&&k<.85?{html:bNotif(k>.55),a:eo(p(k,.2,.32))*(1-eo(p(k,.78,.85)))}:null,zoom:k>.2&&k<.85?null:[1.6,640,300]}),
+ (k)=>({html:equipo({santi:'new'}),hl:k<.6?'card-Leo':'turnos-Leo',taps:[[.75,'turnos-Leo']],zoom:[1.9,420,300]}),
+ (k)=>({html:equipo({santi:'new'})+mdTurnos(k,1),hl:k<.6?'dia0':'dia5',taps:[[.3,'dia0'],[.5,'dia6']],zoom:[1.6,640,380]}),
+ (k)=>({html:equipo({santi:'new',libre:k>.95})+(k<.92?mdTurnos(k,2):'')+(k>.93?toast('Turnos de Leo guardados'):''),hl:k<.5?'addlibre':k<.8?'comT':'guardarT',taps:[[.3,'addlibre'],[.42,'addlibre'],[.88,'guardarT']],zoom:k<.92?[1.6,640,560]:[1.4,640,300]}),
+ (k)=>({html:agenda(),hl:k<.5?'cal':'col-Juan',taps:[[.12,'sb-agenda']],zoom:[1.45,700,420]}),
+ (k)=>({html:agenda({hueco:k>.5}),hl:k<.45?'nueva':'hueco',taps:[[.3,'nueva'],[.6,'col-Juan']],zoom:k<.45?[2.2,130,140]:[1.6,800,560]}),
+ (k)=>({html:agenda()+mdNueva(p(k,0,.95),0),hl:k<.4?'cel':null,zoom:[1.55,640,380]}),
+ (k)=>({html:agenda({nueva:k>.9?back(p(k,.9,1)):0})+(k<.88?mdNueva(p(k,0,.88),1):''),hl:k<.25?'bb-Leo':k<.5?'sv1':k<.82?null:'agendar',taps:[[.12,'bb-Leo'],[.3,'sv1'],[.4,'sv3'],[.55,'agendar'],[.8,'agendar']],zoom:k<.88?[1.5,640,400]:[1.5,500,620]}),
+ (k)=>{const a=eio(p(k,.1,.5)),b2=eio(p(k,.6,.85));const y=lerp(10,8,a),x=lerp(0,1,a);return {html:agenda({drag:{x,y,h:2+b2,lbl:b2>0?`Duración: ${60+Math.round(b2*30)} min`:`${x>.5?'Juan':'Leo'} · ${y<9?'3:00':'4:00'} p. m.`}}),zoom:[1.5,560,560]};},
+ (k)=>({html:agenda({hueco:k<.4,bloq:k>.38,tipP:k>.62?p(k,.62,.72):0}),hl:k<.38?'bloquear':k<.62?'bloqueo':'personal',taps:[[.32,'bloquear']],zoom:k<.62?[1.6,600,600]:[1.6,800,500]}),
+ (k)=>({html:agenda({nueva:1})+mdDet(k<.4?'pend':k<.75?'conf':'serv'),hl:k<.35?'confirmar':k<.6?'wa':'iniciar',taps:[[.33,'confirmar'],[.5,'llamar'],[.6,'wa'],[.75,'iniciar']],zoom:[1.8,1060,440]}),
+ (k)=>({html:agenda({nueva:1})+(k<.15?mdDet('serv'):mdCobrar(p(k,.15,1))),hl:k<.15?'cobrar':k<.45?'propina':k<.7?'met3':'cobrarOK',taps:[[.12,'cobrar'],[.4,'propina'],[.62,'met3'],[.9,'cobrarOK']],zoom:k<.15?[1.8,1060,440]:[1.7,640,420]}),
+ (k)=>({html:agenda({nueva:1})+(k<.95?toast('Servicio finalizado y cobrado'):''),bph:{html:bWallet(eo(p(k,.3,.5))),a:eo(p(k,.1,.25))*(1-eo(p(k,.9,1)))},zoom:null}),
+ (k)=>({html:agenda({nueva:1})+(k<.25?mdDet('conf'):k<.75?mdCancel(p(k,.25,.75)):mdDet('conf')),hl:k<.25?'noasis':k<.75?'mot0':'editar',taps:[[.18,'noasis'],[.25,'cancelar'],[.45,'mot0'],[.68,'confCanc'],[.85,'editar']],zoom:[1.7,800,440]}),
+ (k)=>({html:resumen({prod:Math.round(1280000*eo(p(k,0,.5))/1000)*1000}),hl:'kpis',taps:[[.05,'sb-resumen']],zoom:[1.5,740,200]}),
+ (k)=>({html:resumen(),hl:k<.3?'proximas':k<.5?'turnoshoy':k<.7?'caja':'alertas',zoom:k<.7?[1.4,740,500]:[2,600,330]}),
+ (k)=>{const per=k<.3?'Quincena':['Hoy','Semana','Quincena','Mes','Rango'][Math.min(4,Math.floor(p(k,.3,.6)*5))];return {html:finanzas({per}),hl:k<.6?'periodos':'resfin',taps:[[.05,'sb-finanzas'],[.36,'per-Hoy'],[.42,'per-Semana'],[.48,'per-Quincena'],[.54,'per-Mes'],[.6,'per-Rango']],zoom:[1.5,700,250]};},
+ (k)=>({html:finanzas({scroll:eio(p(k,0,.2))*240,paid:k>.9})+(k>.55&&k<.88?mdPagar(p(k,.55,.88)):'')+(k>.9?toast('Pago al barbero registrado'):''),hl:k<.55?'liq':null,taps:[[.5,'pagar-Leo'],[.84,'regPago']],zoom:[1.4,740,420]}),
+ (k)=>({html:finanzas({scroll:k<.6?400:0,nuevoGasto:k>.55})+(k>.1&&k<.55?mdGasto(p(k,.1,.55)):'')+(k>.8?toast('Reporte descargado'):''),hl:k<.1?null:k<.55?null:k<.75?'gastos':'exportar',taps:[[.05,'regGasto'],[.42,'cat2'],[.52,'guardarG'],[.75,'exportar']],zoom:k<.6?[1.45,640,400]:[1.9,950,120]}),
+ (k)=>({html:clientes(p(k,.1,.6)),hl:'lcli',taps:[[.05,'sb-clientes']],zoom:[1.45,740,380]}),
+ (k)=>({html:inventario({st0:k>.7?36:24})+(k>.3&&k<.7?mdMov(p(k,.3,.7)):'')+(k>.72&&k<.98?toast('¡Producto actualizado con éxito!'):''),hl:k<.3?'linv':k<.7?null:'stockbajo',taps:[[.05,'sb-inventario'],[.26,'in0'],[.66,'guardarM']],zoom:k<.7?[1.45,740,400]:[2,1050,180]}),
+ (k)=>({html:market({oc:k>.5}),hl:k<.5?'lmk':'mkpreview',taps:[[.05,'sb-marketplace'],[.45,'mo2']],zoom:[1.45,740,400]}),
+ (k)=>({html:equipo({santi:'new'}),hl:k<.5?'card-Mateo':'unlink-Mateo',taps:[[.3,'sb-equipo'],[.8,'unlink-Mateo']],zoom:[1.7,1000,300]}),
+ (k)=>({html:equipo({santi:'new',rm:p(k,.6,.8),sinMateo:k>.8})+(k<.6?mdDesv():'')+(k>.62?toast('Barbero desvinculado'):''),hl:k<.6?'desvOK':null,taps:[[.5,'desvOK']],zoom:[1.5,640,400]}),
+ (k)=>({html:finanzas({scroll:240,congelado:1}),hl:'lq-Mateo',taps:[[.05,'sb-finanzas']],zoom:[1.6,740,400]}),
+ (k)=>({html:resumen(),mobile:k<.33?'res':k<.66?'age':'mas'}),
+ (k)=>({html:resumen(),outro:1}),
+];
+const POS={};
+function q(sel){return $('app').querySelector(`[data-k="${sel}"]`);}
+function rectOf(sel){const e=q(sel);if(!e)return null;const r=e.getBoundingClientRect(),sr=$('scr').getBoundingClientRect();if(r.width===0)return null;return [(r.left-sr.left)/SC,(r.top-sr.top)/SC,r.width/SC,r.height/SC];}
+function prewarm(){$('cam').style.transform='none';
+ for(let i=0;i<S.length;i++){POS[i]={};
+  for(let k=0;k<=1.0001;k+=0.01){const st=S[i](Math.min(k,1));$('app').innerHTML=st.html;
+   const sels=new Set();if(typeof st.hl==='string')sels.add(st.hl);(st.taps||[]).forEach(t=>sels.add(t[1]));
+   sels.forEach(sl=>{const r=rectOf(sl);if(r)(POS[i][sl]=POS[i][sl]||[]).push([k,r]);});}}
+ return true;}
+window.prewarm=prewarm;
+function look(i,sel,k){const a=POS[i]&&POS[i][sel];if(!a||!a.length)return null;let best=a[0];for(const e of a){if(Math.abs(e[0]-k)<Math.abs(best[0]-k))best=e;}return best[1];}
+function render(t){
+ $('b1').style.transform=`translate(${Math.sin(t*.3)*40}px,${Math.cos(t*.25)*50}px)`;$('b2').style.transform=`translate(${Math.cos(t*.27)*40}px,${Math.sin(t*.33)*50}px)`;
+ let i=0;for(let j=0;j<S.length;j++)if(t>=CUTS[j])i=j;
+ const d=CUTS[i+1]-CUTS[i],l=t-CUTS[i],k=cl(l/d);const st=S[i](k);
+ let ch=0;CH.forEach((c,j)=>{if(i>=c[0])ch=j;});$('chapN').textContent=(ch+1)+'/'+CH.length;$('chapT').textContent=CH[ch][1];
+ $('progf').style.width=(t/CUTS[CUTS.length-1]*100)+'%';
+ $('app').innerHTML=st.html;
+ // camera
+ const zoomOf=s=>(s.zoom&&!s.intro&&!s.outro&&!s.mobile)?s.zoom:[1,640,400];
+ const z=zoomOf(st);let zp=[1,640,400];if(i>0)zp=zoomOf(S[i-1](1));
+ // within-step zoom change smoothing
+ const zA=zoomOf(S[i](Math.max(0,k-0.06)));const zq=eio(p(l,0,.8));
+ let s=lerp(zp[0],z[0],zq),cx=lerp(zp[1],z[1],zq),cy=lerp(zp[2],z[2],zq);
+ if(l>.8&&(zA[0]!==z[0]||zA[1]!==z[1])){/* jump mid-step: ease */ s=lerp(zA[0],z[0],.5);cx=lerp(zA[1],z[1],.5);cy=lerp(zA[2],z[2],.5);}
+ const vx=17+10+cx*SC, vy=200+10+cy*SC; let tx=360-vx*s, ty=448-vy*s;
+ if(s<=1.001){tx=0;ty=0;s=1;}else{tx=Math.min(0,Math.max(720-720*s,tx));ty=Math.min(0,Math.max(896-896*s,ty));}
+ $('cam').style.transform=`translate(${tx}px,${ty}px) scale(${s})`;
+ // highlight
+ const hl=$('hl');let H=st.hl;if(typeof H==='string'){const r=look(i,H,k);H=r?[r[0]-6,r[1]-6,r[2]+12,r[3]+12]:null;}
+ if(H&&!st.intro&&!st.outro&&!st.mobile){hl.style.display='block';const a=p(l,.15,.45);hl.style.left=H[0]+'px';hl.style.top=H[1]+'px';hl.style.width=H[2]+'px';hl.style.height=H[3]+'px';hl.style.opacity=a*(1-p(l,d-.25,d));hl.style.boxShadow=`0 0 0 3000px rgba(2,6,23,${.2*a}),0 0 ${22+Math.sin(t*6)*8}px rgba(251,191,36,.9)`;}else hl.style.display='none';
+ // cursor & clicks
+ const taps=(st.taps||[]).map(([tk,sl])=>{const r=look(i,sl,tk);return r?[tk,r[0]+r[2]/2,r[1]+r[3]/2]:null;}).filter(Boolean);
+ let tp='';taps.forEach(([tk,x,y])=>{const q=p(l,tk*d,tk*d+.5);if(q>0&&q<1)tp+=`<div style="position:absolute;left:${x-40*q-6}px;top:${y-40*q-6}px;width:${12+80*q}px;height:${12+80*q}px;border-radius:50%;border:4px solid rgba(59,130,246,${1-q});background:rgba(59,130,246,${.2*(1-q)})"></div>`;});
+ $('tap').innerHTML=tp;
+ let fx=1180,fy=740;const nxt=taps.find(([tk])=>l<tk*d+.25);const prv=[...taps].reverse().find(([tk])=>l>=tk*d+.25);
+ if(nxt){const [tk,x,y]=nxt;const from=prv?[prv[1],prv[2]]:[1180,740];const t0=Math.max(prv?prv[0]*d+.25:0,tk*d-.8);const qq=eio(p(l,t0,tk*d-.05));fx=lerp(from[0],x,qq);fy=lerp(from[1],y,qq);}else if(prv){fx=prv[1];fy=prv[2];}
+ const press=taps.some(([tk])=>l>tk*d-.06&&l<tk*d+.1);
+ const cv=taps.length&&!st.intro&&!st.outro;$('cur').style.display=cv?'block':'none';$('cur').style.left=(fx-6)+'px';$('cur').style.top=(fy-4)+'px';$('cur').style.transform=`scale(${press?.82:1})`;
+ // intro/outro
+ const io=$('intro');
+ if(st.intro){io.style.display='flex';io.style.opacity=1-p(l,d-.5,d);$('inI').style.transform=`scale(${back(p(l,.1,.6))})`;$('inW').style.opacity=p(l,.4,.8);$('inT').style.opacity=p(l,.7,1.1);$('inT').innerHTML='Tutorial completo<br><span style="background:linear-gradient(90deg,#7c3aed,#3b82f6,#06b6d4);-webkit-background-clip:text;background-clip:text;color:transparent">Panel de barberías</span>';$('inS').textContent='De vincular a desvincular barberos';$('inS').style.opacity=p(l,1.1,1.4);}
+ else if(st.outro){io.style.display='flex';io.style.opacity=p(l,0,.4);$('inI').style.transform=`scale(${back(p(l,.1,.6))})`;$('inW').style.opacity=1;$('inT').style.opacity=1;$('inT').innerHTML='¿Tienes dudas?<br><span style="background:linear-gradient(90deg,#7c3aed,#3b82f6,#06b6d4);-webkit-background-clip:text;background-clip:text;color:transparent">Comenta 👇</span>';$('inS').textContent='Te ayudo a configurar tu barbería';$('inS').style.opacity=p(l,.6,1);}
+ else io.style.display='none';
+ // barber phone overlay
+ const bp=$('bph');if(st.bph){bp.style.display='block';$('bapp').innerHTML=st.bph.html;bp.style.opacity=st.bph.a;bp.style.transform=`translate(${(1-st.bph.a)*300}px,0) scale(.62)`;}else bp.style.display='none';
+ // mobile ending
+ const mp=$('mph');if(st.mobile){mp.style.display='block';const a=eo(p(l,0,.6));mp.style.transform=`translateY(${(1-a)*900}px)`;$('lap').style.transform=`translateY(${-a*900}px)`;
+  $('mapp').innerHTML=st.mobile==='res'?mResumen():st.mobile==='age'?mAgenda():mMas();
+  const tx2=k<.33?null:k<.66?[114,766]:[342,766];let mt='';if(k>.28&&k<.36){const q=p(k,.3,.36);mt=`<div style="position:absolute;left:${114-30*q}px;top:${766-30*q}px;width:${60*q}px;height:${60*q}px;border-radius:50%;border:3px solid rgba(59,130,246,${1-q})"></div>`;}
+  if(k>.61&&k<.69){const q=p(k,.63,.69);mt=`<div style="position:absolute;left:${342-30*q}px;top:${766-30*q}px;width:${60*q}px;height:${60*q}px;border-radius:50%;border:3px solid rgba(59,130,246,${1-q})"></div>`;}
+  $('mtap').innerHTML=mt;}else{mp.style.display='none';$('lap').style.transform='none';}
+ $('insT').textContent=INS[i];$('ins').style.opacity=p(l,.1,.4);$('ins').style.transform=`translateX(-50%) translateY(${(1-eo(p(l,.1,.4)))*14}px)`;$('ins').querySelector('i').textContent=st.mobile?'📱':'🖱️';
+ // caption
+ let ln=null;for(const X of LINES){if(t>=X.s-.05&&t<=X.e+.25){ln=X;break;}}
+ const pill=$('capPill');
+ if(ln){let wi=ln.words.findIndex(w=>t>=w.s&&t<w.e);if(wi<0)wi=t<ln.s?0:ln.words.length-1;const g=Math.floor(wi/3)*3;const grp=ln.words.slice(g,g+3);
+  pill.innerHTML=grp.map((w,j)=>`<span class="w ${/VISARKA/.test(w.w)?'vk':(g+j===wi?'on':'')}">${w.w}</span>`).join('');pill.style.opacity=1;const gs=ln.words[g].s;pill.style.transform=`scale(${lerp(.9,1,back(p(t,gs,gs+.15)))})`;}
+ else pill.style.opacity=0;
+}
+window.render=render;
+</script></body></html>

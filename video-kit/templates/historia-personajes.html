@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:720px;height:1280px;overflow:hidden;font-family:Inter,Poppins,sans-serif;color:#0f172a}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:0}
+#bgA{background:linear-gradient(160deg,#ece7e1,#ddd6ce)}
+#bgB{background:linear-gradient(160deg,#eff6ff 0%,#e0f2fe 55%,#ecfeff 100%)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(15,23,42,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(15,23,42,.045) 1px,transparent 1px);background-size:36px 36px}
+#confetti{position:absolute;inset:0}
+.kicker{position:absolute;left:34px;top:40px;font:600 15px 'DejaVu Sans Mono',monospace;letter-spacing:.14em;color:#334155;text-transform:uppercase;white-space:nowrap}
+.kicker b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px;vertical-align:1px}
+#logoMark{position:absolute;right:30px;top:28px;display:flex;align-items:center;gap:8px}
+.licon{border-radius:28%;background:linear-gradient(135deg,#7c3aed 0%,#3b82f6 50%,#22d3ee 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(14,165,233,.35);position:relative}
+.licon svg{display:none}
+.licon{background:url(logo_icon.png) center/contain no-repeat!important;box-shadow:none!important;border-radius:0!important;filter:drop-shadow(0 4px 10px rgba(59,130,246,.35))}
+.lword{font:900 20px Inter;letter-spacing:.2em;color:#0f172a}
+.scene{position:absolute;left:0;top:0;width:720px;height:1280px;opacity:0}
+.card{position:absolute;background:#fff;border-radius:22px;box-shadow:0 18px 50px rgba(15,23,42,.16),0 2px 6px rgba(15,23,42,.06);overflow:hidden}
+.cardbar{height:38px;background:#f1f5f9;display:flex;align-items:center;padding:0 16px;gap:7px;font:600 13px 'DejaVu Sans Mono';color:#64748b}
+.cardbar i{width:10px;height:10px;border-radius:50%;background:#cbd5e1;display:inline-block}
+.cardbar span{margin-left:auto;margin-right:auto}
+/* caption */
+#cap{position:absolute;left:0;right:0;top:770px;text-align:center}
+#capPill{display:inline-block;background:#0b1220;color:#fff;font:800 38px Poppins;padding:8px 22px 10px;border-radius:14px;letter-spacing:-.01em;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap}
+#capPill .w{display:inline-block;margin:0 6px}
+#capPill .on{color:#fde047}
+#capPill .vk{background:linear-gradient(90deg,#38bdf8,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* mascot */
+#mascot{position:absolute;right:18px;top:930px;width:220px;height:300px}
+#bubble{position:absolute;left:34px;top:1010px;background:#fff;border-radius:18px;padding:16px 22px;font:700 22px Inter;box-shadow:0 10px 30px rgba(15,23,42,.14);white-space:nowrap;transform-origin:100% 50%}
+#bubble:after{content:'';position:absolute;right:-14px;top:22px;border:10px solid transparent;border-left:16px solid #fff}
+.h1{position:absolute;font:900 62px Poppins;letter-spacing:-.03em;line-height:1}
+.chip{display:inline-flex;align-items:center;gap:8px;background:#0b1220;color:#fff;font:700 15px Inter;padding:9px 15px;border-radius:999px}
+.person{position:absolute;width:46px;height:70px}
+.person .hd{position:absolute;left:9px;top:0;width:28px;height:28px;border-radius:50%;background:#f2c8a5}
+.person .bd{position:absolute;left:0;top:30px;width:46px;height:40px;border-radius:22px 22px 8px 8px}
+.notebook{background:#fffbea;background-image:repeating-linear-gradient(#fffbea 0 43px,#cfe3f5 43px 45px)}
+.hand{font:700 30px 'Comic Relief',cursive;color:#1e3a8a;position:absolute;left:70px;white-space:nowrap}
+.strike{position:absolute;height:4px;background:#dc2626;border-radius:2px;left:62px}
+.stamp{position:absolute;border:6px solid #dc2626;color:#dc2626;font:900 40px Poppins;padding:6px 20px;border-radius:12px;letter-spacing:.04em;background:rgba(255,255,255,.85)}
+.say{position:absolute;background:#fff;border-radius:16px;padding:12px 16px;font:800 22px Inter;box-shadow:0 8px 20px rgba(0,0,0,.15);white-space:nowrap}
+.kpi{position:absolute;background:#fff;border-radius:20px;padding:18px 20px;box-shadow:0 12px 30px rgba(15,23,42,.10)}
+.kpi .t{font:700 15px Inter;color:#64748b}
+.kpi .v{font:900 38px Inter;letter-spacing:-.02em;margin-top:6px}
+.kpi .d{font:600 14px Inter;color:#94a3b8;margin-top:4px}
+.mono{font-family:'DejaVu Sans Mono',monospace}
+</style></head>
+<body><div id="stage">
+<div class="bg" id="bgA"></div><div class="bg" id="bgB"></div><div class="grid"></div>
+<svg id="confetti" width="720" height="1280"></svg>
+
+<!-- ============ S1: dos barberías ============ -->
+<div class="scene" id="s1">
+  <div class="h1" id="s1t" style="left:34px;top:92px;width:660px">Misma calle.<br><span style="color:#64748b">¿Mismo resultado?</span></div>
+  <div class="card" id="s1L" style="left:34px;top:270px;width:315px;height:440px;background:#d6d0c8">
+    <div style="position:absolute;left:0;right:0;top:0;height:70px;background:repeating-linear-gradient(90deg,#9ca3af 0 30px,#e5e7eb 30px 60px)"></div>
+    <div style="position:absolute;left:24px;right:24px;top:88px;height:54px;background:#57534e;border-radius:10px;color:#e7e5e4;font:900 22px Poppins;display:flex;align-items:center;justify-content:center;letter-spacing:.05em">DON RAMIRO</div>
+    <div style="position:absolute;left:24px;right:24px;top:160px;height:250px;background:#a8a29e;border-radius:12px;overflow:hidden">
+      <div style="position:absolute;left:0;right:0;bottom:0;height:60px;background:#78716c"></div>
+      <div id="s1Lchair" style="position:absolute;left:90px;bottom:40px;width:90px;height:110px">
+        <div style="position:absolute;left:10px;top:0;width:70px;height:70px;border-radius:16px;background:#44403c"></div>
+        <div style="position:absolute;left:0;top:60px;width:90px;height:22px;border-radius:8px;background:#292524"></div>
+        <div style="position:absolute;left:40px;top:80px;width:10px;height:30px;background:#292524"></div>
+      </div>
+      <div id="s1Lfly" style="position:absolute;left:40px;top:40px;font-size:26px">🪰</div>
+    </div>
+  </div>
+  <div class="card" id="s1R" style="left:371px;top:270px;width:315px;height:440px;background:#e0f2fe">
+    <div style="position:absolute;left:0;right:0;top:0;height:70px;background:repeating-linear-gradient(90deg,#2563eb 0 30px,#22d3ee 30px 60px)"></div>
+    <div style="position:absolute;left:24px;right:24px;top:88px;height:54px;background:#0b1220;border-radius:10px;color:#fff;font:900 22px Poppins;display:flex;align-items:center;justify-content:center;gap:10px;letter-spacing:.05em">
+      <div class="licon" style="width:30px;height:30px"><svg viewBox="0 0 24 24"><path d="M4 4l8 16 8-16" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>LA DE ENFRENTE</div>
+    <div id="s1Rwin" style="position:absolute;left:24px;right:24px;top:160px;height:250px;background:linear-gradient(160deg,#bae6fd,#7dd3fc);border-radius:12px;overflow:hidden">
+      <div style="position:absolute;left:0;right:0;bottom:0;height:60px;background:#0ea5e9;opacity:.5"></div>
+    </div>
+  </div>
+  <div id="s1vs" style="position:absolute;left:326px;top:450px;width:68px;height:68px;border-radius:50%;background:#0b1220;color:#fde047;font:900 26px Poppins;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.3)">VS</div>
+</div>
+
+<!-- ============ S2: caos ============ -->
+<div class="scene" id="s2">
+  <div class="card notebook" id="s2nb" style="left:34px;top:110px;width:430px;height:470px">
+    <div style="position:absolute;left:50px;top:0;bottom:0;width:3px;background:#fca5a5"></div>
+    <div class="hand" style="top:26px;font-size:24px;color:#9a3412">Citas — sábado</div>
+    <div class="hand" id="e0" style="top:80px">10:00 Felipe</div>
+    <div class="hand" id="e1" style="top:125px">11:30 Santi ??</div>
+    <div class="strike" id="k1" style="top:146px;width:0"></div>
+    <div class="hand" id="e2" style="top:170px">3:00 Carlos</div>
+    <div class="hand" id="e3" style="top:215px">3:00 Andrés</div>
+    <div class="hand" id="e4" style="top:260px;color:#b91c1c">4:?? el del fade</div>
+    <div class="strike" id="k4" style="top:281px;width:0"></div>
+    
+  </div>
+  <div class="card" id="s2ph" style="left:452px;top:170px;width:220px;height:400px;background:#0b1220;border-radius:34px;padding:12px">
+    <div style="position:absolute;inset:12px;border-radius:24px;background:linear-gradient(170deg,#1e293b,#0f172a);color:#fff;text-align:center">
+      <div style="margin-top:46px;font:600 15px Inter;color:#94a3b8">Llamada entrante</div>
+      <div style="margin-top:8px;font:800 24px Inter">Cliente 📞</div>
+      <div id="s2cnt" style="margin:22px auto 0;width:74px;height:74px;border-radius:50%;background:#dc2626;font:900 34px Inter;display:flex;align-items:center;justify-content:center">1</div>
+      <div style="margin-top:14px;font:600 14px Inter;color:#94a3b8">perdidas</div>
+      <div style="position:absolute;left:26px;bottom:34px;width:54px;height:54px;border-radius:50%;background:#ef4444"></div>
+      <div style="position:absolute;right:26px;bottom:34px;width:54px;height:54px;border-radius:50%;background:#22c55e"></div>
+    </div>
+  </div>
+  <!-- conflict -->
+  <div id="s2cl" style="position:absolute;left:0;top:0;width:720px;height:1280px">
+    <div class="person" id="pA" style="top:610px;transform:scale(1.6)"><div class="hd"></div><div class="bd" style="background:#f97316"></div></div>
+    <div class="person" id="pB" style="top:610px;transform:scale(1.6)"><div class="hd" style="background:#8d5a3b"></div><div class="bd" style="background:#7c3aed"></div></div>
+    <div class="say" id="sayA" style="left:40px;top:470px">¡Yo tenía las 3!</div>
+    <div class="say" id="sayB" style="left:420px;top:470px">¡No, era yo!</div>
+    <div class="stamp" id="s2st" style="left:150px;top:300px">CITA DUPLICADA</div>
+  </div>
+</div>
+
+<!-- ============ S3: cierre del día ============ -->
+<div class="scene" id="s3">
+  <div class="card" id="s3c" style="left:34px;top:100px;width:652px;height:560px">
+    <div class="cardbar"><i></i><i></i><i></i><span>cierre del día · 8:47 p.m.</span></div>
+    <div style="position:absolute;left:30px;top:70px;font:900 34px Poppins">¿Cuánto se hizo hoy?</div>
+    <div id="s3rows"></div>
+    <div id="s3bills" style="position:absolute;inset:0;pointer-events:none"></div>
+  </div>
+  <div id="s3q" style="position:absolute;left:0;top:0;width:720px;height:720px"></div>
+</div>
+
+<!-- ============ S4: reveal VISARKA ============ -->
+<div class="scene" id="s4">
+  <svg id="s4rays" width="720" height="760" style="position:absolute;left:0;top:0"></svg>
+  <div id="s4logo" style="position:absolute;left:210px;top:190px;width:300px;height:300px">
+    <div class="licon" style="width:320px;height:300px;filter:drop-shadow(0 20px 40px rgba(99,102,241,.45))"><svg viewBox="0 0 24 24"><path d="M4 4l8 16 8-16" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  </div>
+  <div id="s4word" style="position:absolute;left:0;right:0;top:540px;text-align:center"><img src="logo_word_dark.png" style="width:520px"></div>
+  <div id="s4sub" style="position:absolute;left:0;right:0;top:640px;text-align:center;font:700 18px 'DejaVu Sans Mono';letter-spacing:.2em;color:#0369a1">PANEL PARA BARBERÍAS</div>
+</div>
+
+<!-- ============ S5: enlace de reservas ============ -->
+<div class="scene" id="s5">
+  <div id="s5ph" style="position:absolute;left:190px;top:92px;width:340px;height:640px;border-radius:46px;background:#0b1220;padding:13px;box-shadow:0 30px 70px rgba(15,23,42,.35)">
+    <div style="position:relative;width:100%;height:100%;border-radius:34px;background:#fff;overflow:hidden">
+      <!-- profile screen -->
+      <div id="s5a" style="position:absolute;inset:0;padding:40px 22px">
+        <div style="display:flex;gap:14px;align-items:center">
+          <div style="width:72px;height:72px;border-radius:50%;background:conic-gradient(#2563eb,#22d3ee,#2563eb);padding:4px"><div style="width:100%;height:100%;border-radius:50%;background:#0b1220;color:#fff;font:900 22px Poppins;display:flex;align-items:center;justify-content:center">✂</div></div>
+          <div><div style="font:800 19px Inter">barberia.pro</div><div style="font:500 14px Inter;color:#64748b">Barbería · Bogotá</div></div>
+        </div>
+        <div style="margin-top:20px;font:500 15px Inter;line-height:1.45">Cortes, barba y visagismo ✨<br>Agenda tu cita aquí 👇</div>
+        <div id="s5link" style="margin-top:12px;display:inline-block;font:700 15px Inter;color:#0369a1;background:#e0f2fe;padding:8px 12px;border-radius:10px">🔗 visarka.com/reserva/barberia-pro</div>
+        <div style="margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px">
+          <div style="aspect-ratio:1;background:#cbd5e1"></div><div style="aspect-ratio:1;background:#94a3b8"></div><div style="aspect-ratio:1;background:#e2e8f0"></div>
+          <div style="aspect-ratio:1;background:#94a3b8"></div><div style="aspect-ratio:1;background:#e2e8f0"></div><div style="aspect-ratio:1;background:#cbd5e1"></div>
+        </div>
+      </div>
+      <!-- booking screen -->
+      <div id="s5b" style="position:absolute;inset:0;padding:34px 20px;background:#fff">
+        <div style="display:flex;align-items:center;gap:8px"><div class="licon" style="width:28px;height:28px"><svg viewBox="0 0 24 24"><path d="M4 4l8 16 8-16" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><img src="logo_word_dark.png" style="height:12px"></div>
+        <div style="margin-top:16px;font:900 24px Poppins">Reserva tu cita</div>
+        <div style="margin-top:12px;font:700 13px Inter;color:#64748b">SERVICIO</div>
+        <div id="svc" style="margin-top:6px;border:2px solid #e2e8f0;border-radius:14px;padding:12px;font:700 16px Inter;display:flex;justify-content:space-between"><span>Corte + barba</span><span>$35.000</span></div>
+        <div style="margin-top:12px;font:700 13px Inter;color:#64748b">BARBERO</div>
+        <div style="margin-top:6px;display:flex;gap:10px" id="barbs">
+          <div class="bb" style="text-align:center;font:700 13px Inter"><div style="width:52px;height:52px;border-radius:50%;background:#f2c8a5;border:3px solid transparent;margin:0 auto 4px"></div>Leo</div>
+          <div class="bb" style="text-align:center;font:700 13px Inter"><div style="width:52px;height:52px;border-radius:50%;background:#8d5a3b;border:3px solid transparent;margin:0 auto 4px"></div>Juan</div>
+          <div class="bb" style="text-align:center;font:700 13px Inter"><div style="width:52px;height:52px;border-radius:50%;background:#d9a07a;border:3px solid transparent;margin:0 auto 4px"></div>Mateo</div>
+        </div>
+        <div style="margin-top:12px;font:700 13px Inter;color:#64748b">HORA</div>
+        <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap" id="hrs">
+          <div class="hr">2:00</div><div class="hr">3:00</div><div class="hr">4:30</div><div class="hr">5:00</div>
+        </div>
+        <div id="s5btn" style="margin-top:18px;border-radius:16px;padding:15px;text-align:center;color:#fff;font:800 17px Inter;background:linear-gradient(135deg,#7c3aed,#3b82f6 50%,#22d3ee)">Confirmar cita</div>
+      </div>
+      <!-- confirmed -->
+      <div id="s5c" style="position:absolute;inset:0;background:linear-gradient(160deg,#eff6ff,#ecfeff);display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div id="s5chk" style="width:120px;height:120px;border-radius:50%;background:#22c55e;display:flex;align-items:center;justify-content:center;box-shadow:0 14px 40px rgba(34,197,94,.45)"><svg width="64" height="64" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div style="margin-top:22px;font:900 26px Poppins">¡Cita confirmada!</div>
+        <div style="margin-top:6px;font:600 15px Inter;color:#475569">Sáb · 3:00 p.m. · con Juan</div>
+      </div>
+    </div>
+  </div>
+  <div class="chip" id="s5ig" style="position:absolute;left:30px;top:250px;background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af)">📸 Instagram</div>
+  <div class="chip" id="s5wa" style="position:absolute;left:545px;top:420px;background:#16a34a">💬 WhatsApp</div>
+  <div id="finger" style="position:absolute;font-size:56px;left:0;top:0;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))">👆</div>
+</div>
+
+<!-- ============ S6: agenda del equipo ============ -->
+<div class="scene" id="s6">
+  <div class="card" id="s6c" style="left:24px;top:96px;width:672px;height:620px;display:flex">
+    <div style="width:150px;background:#0b1220;color:#fff;padding:22px 14px">
+      <div style="display:flex;align-items:center;gap:8px"><div class="licon" style="width:30px;height:30px"><svg viewBox="0 0 24 24"><path d="M4 4l8 16 8-16" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><img src="logo_word_white.png" style="height:10px"></div>
+      <div style="margin-top:18px;border-radius:12px;padding:10px;text-align:center;font:800 13px Inter;background:linear-gradient(135deg,#7c3aed,#3b82f6 50%,#22d3ee)">+ Nueva cita</div>
+      <div id="s6nav" style="margin-top:16px;font:700 14px Inter;color:rgba(255,255,255,.6);line-height:2.3"></div>
+    </div>
+    <div style="flex:1;position:relative;padding:20px 18px">
+      <div style="font:900 26px Poppins">Agenda · Hoy</div>
+      <div style="font:600 14px Inter;color:#64748b">Sábado · 3 barberos</div>
+      <div id="s6cal" style="position:absolute;left:18px;right:18px;top:92px;bottom:18px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ S7: resumen ============ -->
+<div class="scene" id="s7">
+  <div style="position:absolute;left:34px;top:92px;font:900 40px Poppins">Resumen <span style="color:#64748b;font-weight:600;font-size:26px">· hoy</span></div>
+  <div class="kpi" id="k0" style="left:34px;top:156px;width:652px;height:170px;color:#fff;background:linear-gradient(135deg,#312e81 0%,#1d4ed8 45%,#0284c7 80%,#06b6d4 100%)">
+    <div class="t" style="color:#bae6fd">💰 Producido del día</div><div class="v" id="kv0" style="font-size:62px">$ 0</div><div class="d" id="kd0" style="color:#e0f2fe">Utilidad barbería $ 0</div></div>
+  <div class="kpi" id="k1" style="left:34px;top:344px;width:316px;height:150px"><div class="t">📅 Citas hoy</div><div class="v" id="kv1">0</div><div class="d">4 por atender</div></div>
+  <div class="kpi" id="k2" style="left:370px;top:344px;width:316px;height:150px"><div class="t">✅ Finalizadas</div><div class="v" id="kv2" style="color:#059669">0</div><div class="d">Ticket prom. $ 58.000</div></div>
+  <div class="kpi" id="k3" style="left:34px;top:512px;width:652px;height:200px">
+    <div class="t">📈 Comisiones · a pagar a barberos</div>
+    <div id="kbars" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- ============ S8: inventario + marketplace ============ -->
+<div class="scene" id="s8">
+  <div class="card" id="s8inv" style="left:34px;top:96px;width:652px;height:290px">
+    <div class="cardbar"><i></i><i></i><i></i><span>inventario</span></div>
+    <div id="s8rows" style="padding:14px 24px"></div>
+  </div>
+  <div style="position:absolute;left:34px;top:404px;font:900 26px Poppins" id="s8mt">🛍️ Marketplace VISARKA</div>
+  <div id="s8prods"></div>
+</div>
+
+<!-- ============ S9: comparación ============ -->
+<div class="scene" id="s9">
+  <div class="card" id="s9L" style="left:24px;top:100px;width:326px;height:610px;background:#e7e5e4">
+    <div style="padding:20px;font:900 22px Poppins;color:#57534e">SIN VISARKA</div>
+    <div id="s9fire" style="position:absolute;left:0;right:0;top:70px;height:300px"></div>
+    <div style="position:absolute;left:20px;right:16px;top:390px;font:700 18px Inter;line-height:1.9;color:#44403c">❌ Citas cruzadas<br>❌ Llamadas perdidas<br>❌ Cuentas a mano<br>❌ Sin control</div>
+  </div>
+  <div class="card" id="s9R" style="left:370px;top:100px;width:326px;height:610px">
+    <div style="padding:20px;font:900 22px Poppins;background:linear-gradient(90deg,#7c3aed,#3b82f6 50%,#06b6d4);-webkit-background-clip:text;background-clip:text;color:transparent">CON VISARKA</div>
+    <svg id="s9chart" width="326" height="300" style="position:absolute;left:0;top:70px"></svg>
+    <div style="position:absolute;left:20px;right:16px;top:390px;font:700 18px Inter;line-height:1.9;color:#0f172a">✅ Reservas solas<br>✅ Agenda ordenada<br>✅ Comisiones claras<br>✅ Vende productos</div>
+  </div>
+</div>
+
+<!-- ============ S10: CTA ============ -->
+<div class="scene" id="s10">
+  <div id="s10logo" style="position:absolute;left:0;right:0;top:100px;display:flex;align-items:center;justify-content:center;gap:18px">
+    <div class="licon" style="width:96px;height:96px"><svg viewBox="0 0 24 24"><path d="M4 4l8 16 8-16" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <img src="logo_word_dark.png" style="height:44px">
+  </div>
+  <div id="s10h" class="h1" style="left:0;right:0;top:250px;text-align:center;font-size:54px">Lleva tu barbería al<br><span style="background:linear-gradient(90deg,#7c3aed,#3b82f6 50%,#06b6d4);-webkit-background-clip:text;background-clip:text;color:transparent">siguiente nivel</span> 🚀</div>
+  <div class="card" id="s10box" style="left:44px;top:430px;width:632px;height:96px;border-radius:48px;display:flex;align-items:center;padding:0 14px 0 30px">
+    <div style="font:600 24px Inter;color:#94a3b8" id="s10ph">Añade un comentario…</div>
+    <div id="s10typed" style="font:800 28px Inter;color:#0f172a"></div><div id="s10caret" style="width:3px;height:34px;background:#0ea5e9;margin-left:3px"></div>
+    <div id="s10send" style="margin-left:auto;width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#3b82f6 50%,#22d3ee);display:flex;align-items:center;justify-content:center"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z" fill="#fff"/></svg></div>
+  </div>
+  <div id="s10arrow" style="position:absolute;left:0;right:0;top:560px;text-align:center;font:900 30px Poppins;color:#0f172a">👆 Comenta <span style="color:#0284c7">VISARKA</span> 👆</div>
+  <div id="s10hearts" style="position:absolute;inset:0"></div>
+</div>
+
+<div class="kicker" id="kicker"><b></b><span></span></div>
+<div id="logoMark"><div class="licon" style="width:38px;height:38px"><svg viewBox="0 0 24 24"><path d="M4 4l8 16 8-16" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><img src="logo_word_dark.png" style="height:17px"></div>
+
+<div id="cap"><div id="capPill"></div></div>
+<div id="bubble"></div>
+<svg id="mascot" viewBox="0 0 220 300">
+  <defs>
+    <linearGradient id="vkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset=".55" stop-color="#0ea5e9"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+    <radialGradient id="skin" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#ffe1c8"/><stop offset="1" stop-color="#e9b48f"/></radialGradient>
+  </defs>
+  <g id="mBody">
+    <ellipse cx="110" cy="292" rx="70" ry="8" fill="rgba(15,23,42,.18)"/>
+    <!-- legs -->
+    <rect x="80" y="252" width="22" height="36" rx="10" fill="#e9b48f"/><rect x="118" y="252" width="22" height="36" rx="10" fill="#e9b48f"/>
+    <!-- body / apron -->
+    <path d="M45 190 Q45 150 110 150 Q175 150 175 190 L175 240 Q175 268 110 268 Q45 268 45 240Z" fill="#0b1220"/>
+    <path d="M78 160 L142 160 L150 262 Q110 272 70 262Z" fill="#111827"/>
+    <circle cx="110" cy="206" r="26" fill="#fff"/><image href="logo_icon.png" x="91" y="189" width="38" height="35"/>
+    <!-- arm with scissors -->
+    <g id="mArm" transform="rotate(0 170 185)">
+      <path d="M168 180 Q196 170 204 140" stroke="#0b1220" stroke-width="20" fill="none" stroke-linecap="round"/>
+      <circle cx="204" cy="136" r="12" fill="#e9b48f"/>
+      <g transform="translate(204 112) rotate(-20)"><circle cx="-6" cy="16" r="6" fill="none" stroke="#94a3b8" stroke-width="3.5"/><circle cx="6" cy="16" r="6" fill="none" stroke="#94a3b8" stroke-width="3.5"/><path d="M-3 10 L4 -18 M3 10 L-4 -18" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/></g>
+    </g>
+    <path d="M52 185 Q28 205 40 232" stroke="#0b1220" stroke-width="20" fill="none" stroke-linecap="round"/><circle cx="41" cy="236" r="11" fill="#e9b48f"/>
+    <!-- head -->
+    <g id="mHead">
+      <ellipse cx="110" cy="96" rx="72" ry="66" fill="url(#skin)"/>
+      <path d="M40 92 Q38 30 110 28 Q182 30 180 92 Q170 58 140 56 Q112 44 84 56 Q52 60 40 92Z" fill="#1c1917"/>
+      <ellipse cx="38" cy="100" rx="10" ry="14" fill="#e9b48f"/><ellipse cx="182" cy="100" rx="10" ry="14" fill="#e9b48f"/>
+      <g id="mBrows"><path id="bL" d="M72 76 L94 74" stroke="#1c1917" stroke-width="5" stroke-linecap="round"/><path id="bR" d="M126 74 L148 76" stroke="#1c1917" stroke-width="5" stroke-linecap="round"/></g>
+      <g id="mEyes"><ellipse cx="84" cy="96" rx="9" ry="11" fill="#111"/><ellipse cx="136" cy="96" rx="9" ry="11" fill="#111"/><circle cx="87" cy="92" r="3" fill="#fff"/><circle cx="139" cy="92" r="3" fill="#fff"/></g>
+      <ellipse cx="66" cy="118" rx="11" ry="7" fill="#f9a8a8" opacity=".7"/><ellipse cx="154" cy="118" rx="11" ry="7" fill="#f9a8a8" opacity=".7"/>
+      <path d="M90 120 Q110 110 130 120 Q120 126 110 122 Q100 126 90 120Z" fill="#1c1917"/>
+      <ellipse id="mMouth" cx="110" cy="134" rx="9" ry="3" fill="#7f1d1d"/>
+      <path id="mSweat" d="M168 62 Q174 74 168 80 Q162 74 168 62Z" fill="#7dd3fc" opacity="0"/>
+    </g>
+  </g>
+</svg>
+</div>
+
+<script>
+const LINES = __LINES__;
+const SC = [
+ ['s1',0,4.4,'Dos barberías · misma calle','#64748b','¿Cuál serás tú?','A'],
+ ['s2',4.4,12.55,'Sin visarka · citas en cuaderno','#dc2626','¡Qué caos!','A'],
+ ['s3',12.55,17.05,'Sin visarka · cierre del día','#dc2626','¿Y la plata? 😬','A'],
+ ['s4',17.05,20.0,'La de enfrente','#0ea5e9','¡Mira esto!','B'],
+ ['s5',20.0,24.83,'Con visarka · enlace de reservas','#0ea5e9','Reservan solos','B'],
+ ['s6',24.83,28.82,'Con visarka · agenda del equipo','#0ea5e9','Todo en orden ✨','B'],
+ ['s7',28.82,34.69,'Con visarka · resumen','#0ea5e9','Sin calculadora','B'],
+ ['s8',34.69,39.46,'Con visarka · inventario + tienda','#0ea5e9','¡Vende más!','B'],
+ ['s9',39.46,44.4,'Antes vs después','#a855f7','¿Cuál eliges?','B'],
+ ['s10',44.4,51.0,'Tu turno','#22c55e','¡Comenta! 👇','B'],
+];
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const p=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back=x=>{const c1=1.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const pop=(t,a,d=.35)=>back(p(t,a,a+d));
+const lerp=(a,b,x)=>a+(b-a)*x;
+// line timings
+let tt=0.3; LINES.forEach((l,i)=>{l.s=tt; l.e=tt+l.dur; tt+=l.dur+([3,4,9].includes(i)?0.5:0.3);
+  const ws=l.text.split(' '); const tot=ws.reduce((a,w)=>a+w.length+1.2,0); let acc=l.s;
+  l.words=ws.map(w=>{const d=(w.length+1.2)/tot*l.dur; const o={w,s:acc,e:acc+d}; acc+=d; return o;});
+});
+// confetti
+const conf=[]; (function(){let seed=7;const r=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ const svg=$('confetti');
+ for(let i=0;i<26;i++){const k=['tri','dot','sq','bar'][i%4];
+  const el=document.createElementNS('http://www.w3.org/2000/svg',k==='dot'?'circle':(k==='tri'?'polygon':'rect'));
+  if(k==='dot')el.setAttribute('r',6+r()*5); else if(k==='tri')el.setAttribute('points','0,-12 11,9 -11,9'); else if(k==='sq'){el.setAttribute('width',14);el.setAttribute('height',14);el.setAttribute('x',-7);el.setAttribute('y',-7)} else {el.setAttribute('width',24);el.setAttribute('height',8);el.setAttribute('rx',4);el.setAttribute('x',-12);el.setAttribute('y',-4)}
+  svg.appendChild(el); conf.push({el,x:r()*720,y:r()*1280,vx:(r()-.5)*14,vy:(r()-.5)*14,rs:(r()-.5)*60,ci:i%5});}
+})();
+const CA=['#a8a29e','#d6d3d1','#f87171','#78716c','#e7e5e4'], CB=['#2563eb','#0ea5e9','#22d3ee','#a855f7','#fde047'];
+// build dynamic content
+(function(){
+ // S3 rows
+ let h='';[['Producido','¿?'],['Comisión Leo','¿?'],['Comisión Juan','¿?'],['Comisión Mateo','¿?'],['Gastos','¿?']].forEach((r,i)=>{
+  h+=`<div class="r3" style="position:absolute;left:30px;right:30px;top:${140+i*72}px;height:58px;border-radius:14px;background:#f8fafc;display:flex;align-items:center;padding:0 20px;font:700 22px Inter"><span>${r[0]}</span><span class="q" style="margin-left:auto;font:900 28px Poppins;color:#dc2626">${r[1]}</span></div>`});
+ $('s3rows').innerHTML=h;
+ let b='';for(let i=0;i<9;i++)b+=`<div class="bill" style="position:absolute;width:90px;height:44px;border-radius:6px;background:#86efac;border:3px solid #15803d;font:900 18px Inter;color:#166534;display:flex;align-items:center;justify-content:center">$</div>`;
+ $('s3bills').innerHTML=b;
+ let q='';for(let i=0;i<8;i++)q+=`<div class="qq" style="position:absolute;font:900 ${50+i%3*20}px Poppins;color:#dc2626">?</div>`; $('s3q').innerHTML=q;
+ // S6 nav
+ $('s6nav').innerHTML=['Resumen','Agenda','Clientes','Equipo','Finanzas','Servicios','Inventario','Marketplace'].map(x=>x==='Agenda'?`<div style="color:#67e8f9;background:rgba(255,255,255,.08);border-radius:8px;padding-left:8px">📅 ${x}</div>`:`<div style="padding-left:8px">${x}</div>`).join('');
+ // S6 calendar
+ const cols=['Leo','Juan','Mateo']; let c='';
+ for(let i=0;i<6;i++)c+=`<div style="position:absolute;left:0;right:0;top:${40+i*80}px;border-top:1px dashed #e2e8f0;font:600 12px Inter;color:#94a3b8">${['9','10','11','12','2','3'][i]}:00</div>`;
+ cols.forEach((n,i)=>c+=`<div style="position:absolute;left:${40+i*160}px;width:150px;top:0;text-align:center;font:800 16px Inter">${n}</div>`);
+ const ap=[[0,0,1,'Corte','#2563eb'],[1,0.5,1,'Barba','#0ea5e9'],[2,1,1.5,'Corte + barba','#06b6d4'],[0,1.5,1,'Fade','#0ea5e9'],[1,2,1,'Corte niño','#2563eb'],[2,3,1,'Cejas','#a855f7'],[0,3,1.3,'Corte + barba','#06b6d4'],[1,3.6,1.2,'Juan · 3:00','#22c55e'],[2,4.2,1,'Diseño','#2563eb']];
+ ap.forEach((a,i)=>c+=`<div class="ap" style="position:absolute;left:${44+a[0]*160}px;width:142px;top:${44+a[1]*80}px;height:${a[2]*80-8}px;border-radius:12px;background:${a[4]};color:#fff;padding:8px 10px;font:800 14px Inter;box-shadow:0 6px 14px rgba(37,99,235,.25)">${a[3]}</div>`);
+ $('s6cal').innerHTML=c;
+ // S7 bars
+ $('kbars').innerHTML=[['Leo','#2563eb',.86,'$ 230.000'],['Juan','#0ea5e9',.78,'$ 210.000'],['Mateo','#22d3ee',.74,'$ 200.000']].map(b=>`<div style="display:flex;align-items:center;gap:12px;margin-top:10px;font:800 16px Inter"><span style="width:62px">${b[0]}</span><div style="flex:1;height:22px;background:#f1f5f9;border-radius:11px;overflow:hidden"><div class="kb" data-w="${b[2]}" style="height:100%;width:0;background:${b[1]};border-radius:11px"></div></div><span style="width:110px;text-align:right">${b[3]}</span></div>`).join('');
+ // S8 rows
+ $('s8rows').innerHTML=[['Cera mate','#2563eb',.8,'24 u'],['Aceite para barba','#0ea5e9',.55,'15 u'],['Shampoo','#ef4444',.12,'2 u ⚠️ stock mínimo']].map(b=>`<div style="margin-top:12px;font:800 17px Inter;display:flex;justify-content:space-between"><span>${b[0]}</span><span style="color:${b[1]==='#ef4444'?'#dc2626':'#64748b'}">${b[3]}</span></div><div style="height:16px;background:#f1f5f9;border-radius:8px;margin-top:6px;overflow:hidden"><div class="ib" data-w="${b[2]}" style="height:100%;width:0;background:${b[1]};border-radius:8px"></div></div>`).join('');
+ $('s8prods').innerHTML=[['🫙','Cera mate','$ 28.000','#dbeafe'],['🧴','Aceite barba','$ 32.000','#cffafe'],['🧼','Shampoo','$ 25.000','#ede9fe']].map((x,i)=>`<div class="card prod" style="left:${34+i*222}px;top:452px;width:208px;height:262px"><div style="height:120px;background:${x[3]};display:flex;align-items:center;justify-content:center;font-size:64px">${x[0]}</div><div style="padding:12px 14px"><div style="font:800 18px Inter">${x[1]}</div><div style="font:900 20px Inter;color:#0284c7;margin-top:2px">${x[2]}</div><div style="margin-top:10px;background:#16a34a;color:#fff;border-radius:10px;padding:8px;text-align:center;font:800 13px Inter">💬 Pedir por WhatsApp</div></div><div class="ped" style="position:absolute;right:10px;top:10px;background:#0b1220;color:#fde047;font:900 14px Inter;padding:5px 10px;border-radius:999px">+1 pedido</div></div>`).join('');
+ // s9 fire
+ let f='';for(let i=0;i<7;i++)f+=`<div class="fl" style="position:absolute;bottom:20px;left:${30+i*40}px;width:46px;height:80px;border-radius:50% 50% 45% 45% / 65% 65% 35% 35%;background:radial-gradient(circle at 50% 75%,#fde047 0 25%,#f97316 45%,#dc2626 80%);transform-origin:50% 100%"></div>`;
+ f+=`<div style="position:absolute;left:113px;top:40px;width:100px;height:100px;border-radius:50%;background:#e9b48f;display:flex;align-items:center;justify-content:center;font-size:58px" id="s9face">😰</div>`;
+ $('s9fire').innerHTML=f;
+ let hs='';for(let i=0;i<10;i++)hs+=`<div class="ht" style="position:absolute;font-size:${30+i%3*10}px">${['💙','🩵','💬','❤️','🔥'][i%5]}</div>`; $('s10hearts').innerHTML=hs;
+})();
+
+function setScene(el,t,a,b){ // enter/exit transforms
+ const s=$(el); const fi=p(t,a,a+.35), fo=p(t,b-.3,b);
+ const vis=t>=a&&t<b+0.0001; s.style.opacity=vis?Math.min(fi,1-fo):0;
+ s.style.transform=`translateY(${(1-eo(fi))*60 - eo(fo)*40}px) scale(${0.96+0.04*eo(fi)})`;
+ return t-a;
+}
+const OLD=[0,4.4,12.55,17.05,20.0,24.83,28.82,34.69,39.46,44.4,51.0];
+const FIRST=[0,1,3,4,5,6,7,8,9,10];
+const NEW=FIRST.map((li,k)=>k===0?0:LINES[li].s-0.1); NEW.push(LINES[10].e+2.0); window.NEWCUTS=NEW;
+function warp(t){for(let k=0;k<10;k++){if(t<NEW[k+1]||k===9){return OLD[k]+(t-NEW[k])*(OLD[k+1]-OLD[k])/(NEW[k+1]-NEW[k]);}}}
+window.warp=warp;
+function render(treal){ const t=warp(treal);
+ // background
+ const mixB=p(t,16.9,17.6); $('bgB').style.opacity=eio(mixB);
+ $('bgB').style.clipPath=`circle(${eio(mixB)*1600}px at 360px 400px)`;
+ conf.forEach((c,i)=>{const x=((c.x+c.vx*t)%720+720)%720, y=((c.y+c.vy*t)%1280+1280)%1280;
+  c.el.setAttribute('transform',`translate(${x} ${y+Math.sin(t*1.3+i)*8}) rotate(${c.rs*t+i*30})`);
+  c.el.setAttribute('fill', mixB>.5?CB[c.ci]:CA[c.ci]); c.el.setAttribute('opacity', .55);});
+ // scenes
+ let cur=SC[0]; SC.forEach(s=>{ if(t>=s[1]&&t<s[2])cur=s; setScene(s[0],t,s[1],s[2]); });
+ $('kicker').querySelector('span').textContent=cur[3]; $('kicker').querySelector('b').style.background=cur[4];
+ $('kicker').style.opacity=1;
+ // ---- S1
+ {const l=t; $('s1t').style.transform=`translateY(${(1-eo(p(l,.1,.6)))*30}px)`; $('s1t').style.opacity=p(l,.1,.5);
+  $('s1L').style.transform=`translateX(${(1-eo(p(l,.2,.8)))*-380}px) rotate(-2deg)`;
+  $('s1R').style.transform=`translateX(${(1-eo(p(l,.35,.95)))*380}px) rotate(2deg)`;
+  $('s1vs').style.transform=`scale(${pop(l,.9,.4)}) rotate(${Math.sin(l*6)*6}deg)`;
+  $('s1Lfly').style.transform=`translate(${100+Math.sin(l*3)*80}px,${40+Math.sin(l*5.3)*30}px)`;
+  // people popping in right
+  let w=$('s1Rwin'); if(!w.dataset.b){let h='';const cols=['#f97316','#7c3aed','#16a34a','#e11d48','#0891b2','#ca8a04'],sk=['#f2c8a5','#8d5a3b','#d9a07a'];for(let i=0;i<6;i++)h+=`<div class="person pp" style="left:${10+i*42}px;top:${150-(i%2)*24}px"><div class="hd" style="background:${sk[i%3]}"></div><div class="bd" style="background:${cols[i]}"></div></div>`;w.innerHTML+=h;w.dataset.b=1;}
+  document.querySelectorAll('.pp').forEach((e,i)=>{const s=pop(l,1.2+i*.32,.35);e.style.transform=`translateY(${Math.abs(Math.sin(l*5+i))*-6}px) scale(${s})`;});
+ }
+ // ---- S2
+ {const l=t-4.4;
+  ['e0','e1','e2','e3','e4'].forEach((e,i)=>{const q=p(l,.3+i*.45,.6+i*.45);$(e).style.clipPath=`inset(0 ${100-q*100}% 0 0)`;});
+  $('k1').style.width=eo(p(l,2.0,2.3))*230+'px'; $('k4').style.width=eo(p(l,2.8,3.1))*260+'px';
+  
+  $('s2nb').style.transform=`rotate(${-3+Math.sin(l*1.5)}deg) translateY(${(1-eo(p(l,0,.5)))*80}px)`;
+  const ring=Math.sin(l*40)*(l%1<.5?5:0); $('s2ph').style.transform=`rotate(${6+ring}deg) translateX(${(1-eo(p(l,.2,.7)))*300}px)`;
+  $('s2cnt').textContent=Math.min(9,1+Math.floor(Math.max(0,l)/0.7));
+  const c0=4.92; // conflict start (line2 at 9.32)
+  const ca=eo(p(l,c0,c0+.5)); $('pA').style.left=lerp(-80,240,ca)+'px'; $('pB').style.left=lerp(800,420,ca)+'px';
+  $('pA').style.transform=`scale(1.6) rotate(${Math.sin(l*18)*4*ca}deg)`;$('pB').style.transform=`scale(1.6) rotate(${-Math.sin(l*18)*4*ca}deg)`;
+  $('sayA').style.transform=`scale(${pop(l,c0+.5)})`; $('sayB').style.transform=`scale(${pop(l,c0+.8)})`;
+  $('s2st').style.opacity=p(l,c0+1.6,c0+1.7); $('s2st').style.transform=`rotate(-8deg) scale(${lerp(2.2,1,eo(p(l,c0+1.6,c0+1.85)))})`;
+  $('s2nb').style.filter=l>c0?`blur(${p(l,c0,c0+.4)*2}px) brightness(${1-p(l,c0,c0+.4)*.1})`:'none';
+  $('s2ph').style.filter=$('s2nb').style.filter;
+ }
+ // ---- S3
+ {const l=t-12.55;
+  document.querySelectorAll('.r3').forEach((e,i)=>{e.style.transform=`translateX(${(1-eo(p(l,.2+i*.15,.6+i*.15)))*-700}px)`;});
+  document.querySelectorAll('.r3 .q').forEach((e,i)=>{e.style.transform=`scale(${1+Math.sin(l*9+i)*.15})`;});
+  document.querySelectorAll('.bill').forEach((e,i)=>{const s=.8+i*.25;const k=p(l,s,s+2.2);e.style.opacity=k>0&&k<1?1:0;
+   e.style.left=(60+((i*137)%520))+'px'; e.style.top=lerp(560,-80,k)+'px'; e.style.transform=`rotate(${k*360*(i%2?1:-1)}deg)`;});
+  document.querySelectorAll('.qq').forEach((e,i)=>{e.style.left=(40+(i*89)%620)+'px';e.style.top=(100+(i*173)%560)+'px';e.style.opacity=p(l,2+i*.12,2.2+i*.12)*.85;e.style.transform=`scale(${pop(l,2+i*.12)}) rotate(${Math.sin(l*4+i)*15}deg)`;});
+  $('s3c').style.transform=`rotate(${l>2?Math.sin(l*30)*.6:0}deg)`;
+ }
+ // ---- S4
+ {const l=t-17.05; const s=pop(l,.25,.55); $('s4logo').style.transform=`scale(${s}) rotate(${(1-eo(p(l,.25,.8)))*-180}deg)`;
+  $('s4word').style.opacity=p(l,.7,1); $('s4word').style.transform=`scale(${lerp(1.25,1,eo(p(l,.7,1.2)))})`;
+  $('s4sub').style.opacity=p(l,1.1,1.4);
+  let r='';for(let i=0;i<16;i++){const a=i/16*Math.PI*2+l*.6;const r1=190,r2=190+eo(p(l,.4,1))*360;r+=`<line x1="${360+Math.cos(a)*r1}" y1="${340+Math.sin(a)*r1}" x2="${360+Math.cos(a)*r2}" y2="${340+Math.sin(a)*r2}" stroke="${i%2?'#22d3ee':'#2563eb'}" stroke-width="10" stroke-linecap="round" opacity=".35"/>`;}
+  $('s4rays').innerHTML=r;
+ }
+ // ---- S5
+ {const l=t-20.0;
+  $('s5ph').style.transform=`translateY(${(1-eo(p(l,0,.5)))*200}px) rotate(${-2+Math.sin(l)*1}deg)`;
+  $('s5ig').style.transform=`scale(${pop(l,.4)}) rotate(-6deg) translateY(${Math.sin(l*2)*6}px)`;
+  $('s5wa').style.transform=`scale(${pop(l,.6)}) rotate(5deg) translateY(${Math.cos(l*2)*6}px)`;
+  const T1=1.3,T2=2.2,T3=2.75,T4=3.25,T5=3.75; // taps
+  $('s5b').style.transform=`translateX(${(1-eo(p(l,T1+.1,T1+.4)))*100}%)`;
+  $('s5c').style.transform=`translateX(${(1-eo(p(l,T5+.1,T5+.4)))*100}%)`;
+  $('s5chk').style.transform=`scale(${pop(l,T5+.35,.4)})`;
+  $('s5link').style.background=l>T1-.1&&l<T1+.2?'#7dd3fc':'#e0f2fe';
+  $('svc').style.borderColor=l>T2?'#0ea5e9':'#e2e8f0'; $('svc').style.background=l>T2?'#f0f9ff':'#fff';
+  document.querySelectorAll('#barbs .bb div').forEach((e,i)=>e.style.borderColor=(i===1&&l>T3)?'#0ea5e9':'transparent');
+  document.querySelectorAll('.hr').forEach((e,i)=>{e.style.cssText=`padding:10px 14px;border-radius:12px;font:800 15px Inter;border:2px solid ${(i===1&&l>T4)?'#0ea5e9':'#e2e8f0'};background:${(i===1&&l>T4)?'#0ea5e9':'#fff'};color:${(i===1&&l>T4)?'#fff':'#0f172a'}`;});
+  // finger path (stage coords)
+  const pts=[[0,640,1000],[T1,330,330],[T2,480,410],[T3,370,455],[T4,330,545],[T5,370,620],[T5+.6,700,1000]];
+  let fx=640,fy=1000; for(let i=0;i<pts.length-1;i++){const [a,x1,y1]=pts[i],[b,x2,y2]=pts[i+1]; if(l>=a&&l<b){const k=eio(p(l,a,Math.max(a,b-.15)));fx=lerp(x1,x2,k);fy=lerp(y1,y2,k);} } if(l>=T5+.6){fx=700;fy=1000}
+  const press=[T1,T2,T3,T4,T5].some(x=>l>x-.08&&l<x+.08);
+  $('finger').style.transform=`translate(${fx}px,${fy}px) scale(${press?.85:1})`;
+ }
+ // ---- S6
+ {const l=t-24.83; $('s6c').style.transform=`translateY(${(1-eo(p(l,0,.5)))*120}px)`;
+  document.querySelectorAll('.ap').forEach((e,i)=>{const s=pop(l,.5+i*.3,.35);e.style.transform=`scale(${s})`;e.style.opacity=p(l,.5+i*.3,.6+i*.3);});
+ }
+ // ---- S7
+ {const l=t-28.82; const ks=['k0','k1','k2','k3'];
+  ks.forEach((k,i)=>{$(k).style.transform=`translateY(${(1-eo(p(l,.1+i*.2,.6+i*.2)))*80}px)`;$(k).style.opacity=p(l,.1+i*.2,.4+i*.2);});
+  const fmt=n=>'$ '+Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  const c=eo(p(l,.4,2.6)); $('kv0').textContent=fmt(Math.round(1280000*c/1000)*1000); $('kd0').textContent='Utilidad barbería '+fmt(Math.round(640000*c/1000)*1000);
+  $('kv1').textContent=Math.round(26*eo(p(l,.7,2.2))); $('kv2').textContent=Math.round(22*eo(p(l,.9,2.4)));
+  document.querySelectorAll('.kb').forEach((e,i)=>e.style.width=eo(p(l,1.4+i*.25,2.4+i*.25))*e.dataset.w*100+'%');
+  $('k0').style.boxShadow=`0 18px ${40+Math.sin(l*4)*10}px rgba(14,165,233,.4)`;
+ }
+ // ---- S8
+ {const l=t-34.69; $('s8inv').style.transform=`translateY(${(1-eo(p(l,0,.5)))*-100}px)`;
+  document.querySelectorAll('.ib').forEach((e,i)=>e.style.width=eo(p(l,.3+i*.2,1.1+i*.2))*e.dataset.w*100+'%');
+  $('s8mt').style.opacity=p(l,1.4,1.7);
+  document.querySelectorAll('.prod').forEach((e,i)=>{e.style.opacity=p(l,1.6+i*.2,1.9+i*.2);e.style.transform=`translateY(${(1-eo(p(l,1.6+i*.2,2.1+i*.2)))*140}px) rotate(${Math.sin(l*2+i)*1.2}deg)`;});
+  document.querySelectorAll('.ped').forEach((e,i)=>e.style.transform=`scale(${pop(l,2.8+i*.35)})`);
+ }
+ // ---- S9
+ {const l=t-39.46; $('s9L').style.transform=`translateX(${(1-eo(p(l,0,.5)))*-400}px)`; $('s9R').style.transform=`translateX(${(1-eo(p(l,.15,.65)))*400}px)`;
+  document.querySelectorAll('.fl').forEach((e,i)=>e.style.transform=`scaleY(${.8+Math.abs(Math.sin(l*7+i*1.7))*.5}) scaleX(${.9+Math.sin(l*5+i)*.1})`);
+  $('s9face').style.transform=`translateX(${Math.sin(l*25)*3}px)`;
+  const k=eo(p(l,.8,2.8)); const ptsv=[[20,260],[70,235],[120,240],[170,190],[220,150],[270,90],[306,40]];
+  const n=Math.max(2,Math.ceil(k*ptsv.length)); let d=''; const used=ptsv.slice(0,n);
+  used.forEach((q,i)=>d+=(i?'L':'M')+q[0]+' '+q[1]);
+  let bars='';[0,1,2,3,4].forEach(i=>{const h=(40+i*38)*eo(p(l,.5+i*.15,1.2+i*.15));bars+=`<rect x="${30+i*56}" y="${280-h}" width="36" height="${h}" rx="8" fill="${['#bfdbfe','#93c5fd','#7dd3fc','#67e8f9','#22d3ee'][i]}"/>`;});
+  $('s9chart').innerHTML=bars+`<path d="${d}" fill="none" stroke="#2563eb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`+(k>.95?`<text x="230" y="40" font-size="34">🚀</text>`:'');
+ }
+ // ---- S10
+ {const l=t-44.4; $('s10logo').style.transform=`scale(${pop(l,.1,.45)})`;
+  $('s10h').style.opacity=p(l,.4,.8); $('s10h').style.transform=`translateY(${(1-eo(p(l,.4,.9)))*40}px)`;
+  $('s10box').style.transform=`scale(${pop(l,.7,.4)})`;
+  const word='VISARKA 🙌'; const n=Math.floor(cl((l-1.3)/0.13,0,[...word].length)); $('s10typed').textContent=[...word].slice(0,n).join('');
+  $('s10ph').style.display=n>0?'none':'block'; $('s10caret').style.opacity=(Math.floor(l*3)%2||n<[...word].length)?1:0;
+  $('s10send').style.transform=`scale(${1+Math.max(0,Math.sin(l*6))*.12*(n>=[...word].length?1:0)})`;
+  $('s10arrow').style.opacity=p(l,2.4,2.7); $('s10arrow').style.transform=`translateY(${Math.sin(l*6)*-8}px)`;
+  document.querySelectorAll('.ht').forEach((e,i)=>{const s=2.6+i*.3; const k=((l-s)%2.6+2.6)%2.6/2.6; const on=l>s;
+   e.style.opacity=on?(1-k):0; e.style.left=((i%2?600:40)+(i*23)%60+Math.sin(k*6+i)*15)+'px'; e.style.top=lerp(760,380,k)+'px';});
+ }
+ // ---- caption
+ const tv=t; {const t=treal; let ln=null; for(const L of LINES){ if(t>=L.s-0.05&&t<=L.e+0.25){ln=L;break;} }
+ const pill=$('capPill');
+ if(ln){ let wi=ln.words.findIndex(w=>t>=w.s&&t<w.e); if(wi<0) wi=t<ln.s?0:ln.words.length-1;
+  const g=Math.floor(wi/3)*3; const grp=ln.words.slice(g,g+3);
+  pill.innerHTML=grp.map((w,j)=>{const on=g+j===wi; const isV=/VISARKA/.test(w.w); return `<span class="w ${isV?'vk':(on?'on':'')}">${w.w}</span>`}).join('');
+  const gs=ln.words[g].s; pill.style.transform=`scale(${lerp(.85,1,back(p(t,gs,gs+.18)))})`; pill.style.opacity=1;
+ } else pill.style.opacity=0; }
+ // ---- mascot
+ const talking=LINES.some(L=>treal>=L.s&&treal<=L.e);
+ const mo=talking?(2+Math.abs(Math.sin(t*16))*9+Math.abs(Math.sin(t*23))*4):3;
+ $('mMouth').setAttribute('ry',mo); $('mMouth').setAttribute('rx',talking?10:9);
+ const worried=cur[6]==='A';
+ $('bL').setAttribute('d',worried?'M72 70 L94 78':'M72 74 L94 70'); $('bR').setAttribute('d',worried?'M126 78 L148 70':'M126 70 L148 74');
+ $('mSweat').setAttribute('opacity',worried&&t>4.4?.9:0); $('mSweat').setAttribute('transform',`translate(0 ${(t*20)%14})`);
+ const blink=(t%3.1)<.12; $('mEyes').setAttribute('transform',blink?'translate(0 96) scale(1 .15) translate(0 -96)':'');
+ const bob=Math.sin(t*4)*4; const sq=1+Math.sin(t*8)*.015;
+ $('mBody').setAttribute('transform',`translate(110 290) scale(${2-sq} ${sq}) translate(-110 -290) translate(0 ${bob})`);
+ $('mArm').setAttribute('transform',`rotate(${Math.sin(t*(worried?9:3))*(worried?6:10)} 170 185)`);
+ $('mHead').setAttribute('transform',`rotate(${Math.sin(t*2.2)*4} 110 150)`);
+ $('mascot').style.transform=`translateY(${(1-eo(p(t,.2,.8)))*300}px)`;
+ // bubble
+ const bt=t-cur[1]; $('bubble').textContent=cur[5]; $('bubble').style.transform=`scale(${t<cur[1]+.05?0:pop(t,cur[1]+.25,.35)})`;
+ $('bubble').style.left=(500-$('bubble').offsetWidth)+'px';
+}
+window.render=render; render(0);
+</script>
+</body></html>
