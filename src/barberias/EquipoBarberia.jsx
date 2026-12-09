@@ -8,6 +8,7 @@ import {
   DIAS, HORARIO_DEFECTO, fechaCorta, hoyISO, nombreBarbero, porcentajeBarbero, turnoBarbero, hora12,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Campo, Encabezado, Modal, Vacio, claseInput } from './ui';
+import { cerrarVinculacion } from './vinculaciones';
 
 // Buscar por correo un barbero ya registrado en VISARKA y enviarle la invitación.
 function ModalVincular({ uid, establecimiento, onCerrar, onAviso }) {
@@ -180,7 +181,7 @@ export default function EquipoBarberia({ uid, establecimiento, equipo, onAviso }
 
   const desvincular = async () => {
     try {
-      await updateDoc(doc(db, 'profesionales', quitar.id), { establecimientoId: '', establecimientoNombre: '', estadoVinculacion: '', vinculadoDesde: '' });
+      await cerrarVinculacion({ barbero: quitar, establecimientoId: uid, establecimientoNombre: establecimiento.nombre, por: 'barberia' });
       onAviso('Barbero desvinculado');
     } catch (e) { console.error(e); onAviso('No se pudo desvincular.'); }
     setQuitar(null);
@@ -239,7 +240,7 @@ export default function EquipoBarberia({ uid, establecimiento, equipo, onAviso }
       {turnosDe && <ModalTurnos uid={uid} establecimiento={establecimiento} barbero={turnosDe} onCerrar={() => setTurnosDe(null)} onAviso={onAviso} />}
       {quitar && (
         <Modal titulo="¿Desvincular barbero?" onCerrar={() => setQuitar(null)} pie={<div className="flex gap-2"><Boton variante="suave" className="flex-1" onClick={() => setQuitar(null)}>Volver</Boton><Boton variante="oscuro" className="flex-1 !bg-rose-600" onClick={desvincular}><Unlink size={15} /> Desvincular</Boton></div>}>
-          <p className="text-sm text-slate-600"><b>{nombreBarbero(quitar)}</b> dejará de aparecer en tu agenda y en tus reportes nuevos. Sus citas pasadas se conservan.</p>
+          <p className="text-sm text-slate-600"><b>{nombreBarbero(quitar)}</b> deja de aparecer en tu equipo y en tu agenda. Lo facturado hasta hoy queda congelado en tus finanzas; desde este momento sus números ya no se suman aquí y él sigue con sus propias finanzas.</p>
         </Modal>
       )}
     </div>

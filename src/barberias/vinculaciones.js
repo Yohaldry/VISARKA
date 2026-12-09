@@ -1,0 +1,48 @@
+// Historial de vinculaciones barbero ↔ barbería (colección "vinculaciones").
+// Al desvincularse (lo haga la barbería o el barbero) se guarda el periodo [desde, hasta]:
+// la barbería sigue contando lo facturado en ese periodo y nada de lo que venga después.
+import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { db } from '../components/firebase';
+
+export const COL_VINCULACIONES = 'vinculaciones';
+
+export async function cerrarVinculacion({ barbero, establecimientoId, establecimientoNombre, por }) {
+  const hasta = new Date().toISOString();
+  const desde = String(barbero.vinculadoDesde || barbero.vinculadoEn || '');
+  // Una invitación que nunca se aceptó no deja historial.
+  if (barbero.estadoVinculacion === 'aceptado' && establecimientoId) {
+    const clave = (desde || hasta).replace(/\D/g, '').slice(0, 14);
+    await setDoc(doc(db, COL_VINCULACIONES, `${establecimientoId}__${barbero.id}__${clave}`), {
+      establecimientoId,
+      establecimientoNombre: establecimientoNombre || barbero.establecimientoNombre || 'Barbería',
+      barberoId: barbero.id,
+      barberoNombre: barbero.nombre || barbero.nombreCompleto || 'Barbero',
+      foto: barbero.foto || barbero.fotoPerfil || '',
+      porcentaje: Number(barbero.porcentaje ?? barbero.comisionBarbero ?? 50) || 50,
+      desde,
+      hasta,
+      cerradaPor: por || 'barberia',
+    });
+  }
+  await updateDoc(doc(db, 'profesionales', barbero.id), {
+    establecimientoId: '', establecimientoNombre: '', estadoVinculacion: '', vinculadoDesde: '', desvinculadoEn: hasta,
+  });
+}
+
+// ¿El movimiento cae dentro del periodo [desde, hasta]? Mismo día: decide la hora de creación.
+export function dentroDeVinculacion(item, desde, hasta) {
+  const f = String(item.fecha || item.fechaStr || item.createdAt || '').slice(0, 10);
+  if (!f) return false;
+  const creado = String(item.createdAt || '');
+  if (desde) {
+    const d = desde.slice(0, 10);
+    if (f < d) return false;
+    if (f === d && creado.includes('T') && creado < desde) return false;
+  }
+  if (hasta) {
+    const h = hasta.slice(0, 10);
+    if (f > h) return false;
+    if (f === h && creado.includes('T') && creado > hasta) return false;
+  }
+  return true;
+}

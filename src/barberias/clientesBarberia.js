@@ -2,7 +2,7 @@
 // Las citas que agenda la barbería guardan el id del cliente y su contacto parcial (oculto),
 // así el barbero ve la cita pero no el teléfono ni el correo completos.
 import { useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db } from '../components/firebase';
 
 export const COL_CLIENTES = 'clientesBarberia';
@@ -53,9 +53,25 @@ const limpiar = (c) => ({
   notas: String(c.notas || '').trim(),
 });
 
-export async function crearCliente(uid, datos) {
-  const ref = await addDoc(collection(db, COL_CLIENTES), { ...limpiar(datos), establecimientoId: uid, creadoEn: new Date().toISOString() });
-  return ref.id;
+// El id del cliente es barbería + celular: así un barbero vinculado puede agendarlo
+// sin poder leer la lista de clientes de la barbería.
+export const idCliente = (establecimientoId, telefono) => `${establecimientoId}_${telLocal(telefono)}`;
+
+export async function crearCliente(uid, datos, creadoPor = 'barberia') {
+  const id = idCliente(uid, datos.telefono);
+  await setDoc(doc(db, COL_CLIENTES, id), { ...limpiar(datos), establecimientoId: uid, creadoPor, creadoEn: new Date().toISOString() });
+  return id;
+}
+
+// Desde la agenda del barbero: si el cliente ya existe, las reglas no dejan sobrescribirlo
+// (ni leerlo); se agenda con ese mismo id y la barbería conserva sus datos.
+export async function asegurarClienteComoBarbero(establecimientoId, datos) {
+  try {
+    return await crearCliente(establecimientoId, datos, 'barbero');
+  } catch (e) {
+    if (e?.code === 'permission-denied') return idCliente(establecimientoId, datos.telefono);
+    throw e;
+  }
 }
 export const editarCliente = (id, datos) => updateDoc(doc(db, COL_CLIENTES, id), { ...limpiar(datos), actualizadoEn: new Date().toISOString() });
 export const eliminarCliente = (id) => deleteDoc(doc(db, COL_CLIENTES, id));

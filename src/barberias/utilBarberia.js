@@ -53,7 +53,7 @@ export function precioDe(c) {
 export const duracionDe = (c) => Number(c.duracion) || Number(c.duracionTotal) || 30;
 export const fechaDe = (c) => String(c.fecha || c.fechaStr || '').slice(0, 10);
 export const barberoDe = (c) => c.barberoId || c.profesionalId || c.barberId || '';
-export const clienteDe = (c) => c.clienteNombre || c.cliente || c.nombreCliente || 'Cliente';
+export const clienteDe = (c) => (c.esBloqueo ? `🔒 ${c.motivo || 'Bloqueo'}` : c.clienteNombre || c.cliente || c.nombreCliente || 'Cliente');
 export const servicioDe = (c) => {
   if (Array.isArray(c.servicios) && c.servicios.length) return c.servicios.map((s) => (typeof s === 'string' ? s : s?.nombre)).filter(Boolean).join(', ');
   return c.servicio || 'Servicio';
@@ -206,7 +206,8 @@ export function calcularFinanzas({ citas, registros, gastos, equipo, rango }) {
     metodos, gastosPorCategoria,
     porServicio: Object.entries(porServicio).sort((a, b) => b[1] - a[1]),
     porDia,
-    barberos: [...porBarbero.values()].sort((a, b) => b.bruto - a.bruto),
+    // Los barberos desvinculados solo aparecen si tienen movimientos en el periodo (números congelados).
+    barberos: [...porBarbero.values()].filter((r) => !r.barbero.exVinculado || r.servicios || r.bruto || r.pagado || r.cancelaciones).sort((a, b) => b.bruto - a.bruto),
   };
 }
 
@@ -214,6 +215,12 @@ export const iniciales = (t = '') => String(t).split(' ').filter(Boolean).slice(
 export const nombreBarbero = (b) => b?.nombre || b?.nombreCompleto || b?.email?.split('@')[0] || 'Barbero';
 
 // Citas de un día, con hora de inicio, duración y estado ya calculados.
+// Bloqueos de horario de los barberos (almuerzo, llegar tarde, día libre…) de una fecha.
+export function bloqueosDelDia(citas, fecha) {
+  return citas
+    .filter((c) => fechaDe(c) === fecha && estadoDe(c) === 'bloqueado')
+    .map((c) => ({ ...c, _ini: minutosDe(c.horaInicio || c.hora) ?? 0, _dur: Number(c.duracionTotal) || duracionDe(c) }));
+}
 export function citasDelDia(citas, fecha) {
   return citas
     .filter((c) => fechaDe(c) === fecha && estadoDe(c) !== 'bloqueado')

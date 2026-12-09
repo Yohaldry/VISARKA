@@ -230,7 +230,7 @@ export function DetalleCita({ cita, equipo, clientes, establecimiento, onCerrar,
     } finally { setOcupado(false); }
   };
 
-  const abierta = !['finalizada', 'cancelada', 'inasistente'].includes(est);
+  const abierta = !['finalizada', 'cancelada', 'inasistente', 'bloqueado'].includes(est);
 
   return (
     <Modal titulo={clienteDe(cita)} subtitulo={`${fechaLarga(fechaDe(cita))} · ${inicio != null ? hora12(inicio) : cita.hora}`} onCerrar={onCerrar}>
@@ -309,7 +309,7 @@ export function DetalleCita({ cita, equipo, clientes, establecimiento, onCerrar,
             {abierta && <Boton variante="borde" onClick={() => onEditar(cita)}><Pencil size={15} /> Editar / mover</Boton>}
             {abierta && <Boton variante="borde" onClick={() => actualizar({ estado: 'inasistente' }, 'Marcada como no asistió')} disabled={ocupado}><UserX size={15} /> No asistió</Boton>}
             {abierta && <Boton variante="peligro" onClick={() => setPaso('cancelar')}><XCircle size={15} /> Cancelar</Boton>}
-            {!abierta && <Boton variante="borde" onClick={() => actualizar({ estado: 'confirmada', etapa: '' }, 'Cita reabierta')} disabled={ocupado}><CalendarDays size={15} /> Reabrir</Boton>}
+            {!abierta && est !== 'bloqueado' && <Boton variante="borde" onClick={() => actualizar({ estado: 'confirmada', etapa: '' }, 'Cita reabierta')} disabled={ocupado}><CalendarDays size={15} /> Reabrir</Boton>}
             <Boton variante="peligro" onClick={() => setPaso('eliminar')}><Trash2 size={15} /> Eliminar</Boton>
           </div>
         )}

@@ -840,7 +840,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   const avisoBarberia = (cita) => deBarberia(cita) && (
     <div className="flex items-start gap-2.5 rounded-2xl bg-violet-50 ring-1 ring-violet-200 px-3 py-2.5">
       <span className="text-lg leading-none">💈</span>
-      <p className="text-xs font-semibold text-violet-900">Cita de <strong>{cita.establecimientoNombre || 'tu barbería'}</strong>. Solo la barbería puede modificarla o finalizarla; el contacto del cliente se muestra en parte.</p>
+      <p className="text-xs font-semibold text-violet-900">Cita de <strong>{cita.establecimientoNombre || 'tu barbería'}</strong>. Muévela o cambia sus servicios desde Finanzas › Agenda; el contacto del cliente se muestra en parte.</p>
     </div>
   );
 

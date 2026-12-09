@@ -732,7 +732,7 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
     const walletMes = walletDocsRef.current
       .filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && perteneceAMes(item, anioQ, mesQ));
     const citasRawMes = citasDocsRef.current
-      .filter(item => esBarberoActual(item, uid) && perteneceAMes(item, anioQ, mesQ));
+      .filter(item => !item.esBloqueo && esBarberoActual(item, uid) && perteneceAMes(item, anioQ, mesQ));
     const citasFinalMes = citasRawMes.filter(item => !esCitaBarberia(item) && esEstadoDomicilioFinalizado(item.estado));
     return { walletMes, citasRawMes, citasFinalMes };
   };
@@ -909,7 +909,7 @@ useEffect(() => {
 
           citasDocsCache.forEach((cita) => {
             const est = (cita.estado || '').toLowerCase().trim();
-            if (est === 'cancelada' || est === 'cancelado' || !perteneceAQuincenaActual(cita)) return;
+            if (cita.esBloqueo || est === 'cancelada' || est === 'cancelado' || !perteneceAQuincenaActual(cita)) return;
             if (esCitaBarberia(cita) && !esEstadoDomicilioFinalizado(est)) return;
             const precioCita = parsearPrecioCita(cita);
             const montoCita = esCitaBarberia(cita)

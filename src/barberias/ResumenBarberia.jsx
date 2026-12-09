@@ -3,7 +3,7 @@ import {
   CalendarCheck, CheckCircle2, Clock, Wallet, XCircle, TrendingUp, ChevronRight, Plus, AlertTriangle, Coffee, Package,
 } from 'lucide-react';
 import {
-  ESTADOS, barberoDe, calcularFinanzas, citasDelDia, clienteDe, hoyISO, hora12, nombreBarbero, pesos, servicioDe, turnoBarbero, fechaLarga,
+  ESTADOS, barberoDe, bloqueosDelDia, calcularFinanzas, citasDelDia, clienteDe, hoyISO, hora12, nombreBarbero, pesos, servicioDe, turnoBarbero, fechaLarga,
 } from './utilBarberia';
 import { MapaDia } from './AgendaBarberia';
 import { AvatarBarbero, Boton, Kpi } from './ui';
@@ -16,7 +16,7 @@ export default function ResumenBarberia({ establecimiento, equipo, activos, cita
   const proximas = delDia.filter((c) => ['pendiente', 'confirmada', 'en_servicio'].includes(c._est) && c._ini + c._dur >= minAhora).slice(0, 5);
   const pendientesVinculo = equipo.filter((b) => b.estadoVinculacion === 'pendiente');
   const bajoStock = (establecimiento.inventario || []).filter((p) => Number(p.stock) <= Number(p.stockMinimo ?? 5));
-  const activas = delDia.filter((c) => !['cancelada', 'inasistente'].includes(c._est));
+  const activas = delDia.filter((c) => !['cancelada', 'inasistente', 'bloqueado'].includes(c._est));
 
   return (
     <div className="space-y-5">
@@ -64,7 +64,7 @@ export default function ResumenBarberia({ establecimiento, equipo, activos, cita
             <h2 className="font-black text-slate-900">Mapa del día</h2>
             <button type="button" onClick={() => ir('agenda')} className="text-xs font-bold text-blue-700 flex items-center gap-0.5 cursor-pointer">Abrir agenda <ChevronRight size={14} /></button>
           </div>
-          <MapaDia compacto establecimiento={establecimiento} barberos={activos} citas={delDia} fecha={hoy} onCita={onCita} onHueco={(barberoId, hora) => onNueva({ fecha: hoy, barberoId, hora })} />
+          <MapaDia compacto establecimiento={establecimiento} barberos={activos} citas={delDia} bloqueos={bloqueosDelDia(citas, hoy)} fecha={hoy} onCita={onCita} onHueco={(barberoId, hora) => onNueva({ fecha: hoy, barberoId, hora })} />
         </section>
 
         <div className="space-y-4">

@@ -91,9 +91,9 @@ export default function PanelBarberia() {
     );
   }
 
-  const { establecimiento, equipo, activos, citas, registros, gastos } = datos;
+  const { establecimiento, equipo, activos, exBarberos, citas, registros, gastos } = datos;
   if (establecimiento?.inhabilitado) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} />;
-  const props = { uid, establecimiento, equipo, activos, citas, registros, gastos, onAviso: mostrarAviso };
+  const props = { uid, establecimiento, equipo, activos, exBarberos, citas, registros, gastos, onAviso: mostrarAviso };
   const abrirNueva = (inicial) => setNueva({ fecha: hoyISO(), ...inicial });
   const actual = SECCIONES.find((s) => s.id === seccion);
 

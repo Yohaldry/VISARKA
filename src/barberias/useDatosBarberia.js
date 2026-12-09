@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db } from '../components/firebase';
+import { COL_VINCULACIONES, dentroDeVinculacion } from './vinculaciones';
 
 // Sesión de la barbería: solo entra quien tiene documento en "establecimientos".
 export function useSesionBarberia() {
@@ -36,16 +37,7 @@ const partir = (lista, n = 30) => {
   return r;
 };
 
-// ¿El movimiento es de la fecha de vinculación en adelante? Mismo día: decide la hora de creación.
-export function despuesDeVincular(item, desde) {
-  if (!desde) return true;
-  const dia = desde.slice(0, 10);
-  const f = String(item.fecha || item.fechaStr || item.createdAt || '').slice(0, 10);
-  if (!f) return false;
-  if (f !== dia) return f > dia;
-  const creado = String(item.createdAt || '');
-  return !creado.includes('T') || creado >= desde;
-}
+const cuentaEn = (periodos, item, id) => (periodos.get(id) || []).some((p) => dentroDeVinculacion(item, p.desde, p.hasta));
 
 // Todo lo que el panel necesita en tiempo real.
 export function useDatosBarberia(uid) {
@@ -54,6 +46,7 @@ export function useDatosBarberia(uid) {
   const [citasMapas, setCitasMapas] = useState({});
   const [registrosMapas, setRegistrosMapas] = useState({});
   const [gastos, setGastos] = useState([]);
+  const [historial, setHistorial] = useState([]);
 
   useEffect(() => {
     if (!uid) return undefined;
@@ -64,6 +57,8 @@ export function useDatosBarberia(uid) {
       onSnapshot(query(collection(db, 'citas'), where('establecimientoId', '==', uid)), (s) => {
         setCitasMapas((m) => ({ ...m, propias: new Map(s.docs.map((d) => [d.id, { id: d.id, ...d.data() }])) }));
       }, (e) => console.error('citas', e)),
+      onSnapshot(query(collection(db, COL_VINCULACIONES), where('establecimientoId', '==', uid)),
+        (s) => setHistorial(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('vinculaciones', e)),
       onSnapshot(query(collection(db, 'egresos'), where('establecimientoId', '==', uid)),
         (s) => setGastos(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('egresos', e)),
     ];
@@ -72,7 +67,25 @@ export function useDatosBarberia(uid) {
 
   const equipo = useMemo(() => equipoTodo || [], [equipoTodo]);
   const activos = useMemo(() => equipo.filter((b) => b.estadoVinculacion !== 'pendiente'), [equipo]);
-  const claveEquipo = activos.map((b) => b.id).sort().join(',');
+  // Periodos en que cada barbero contó para esta barbería: el actual y los ya cerrados.
+  // Lo facturado antes de vincularse o después de desvincularse no entra; lo de dentro queda congelado.
+  const periodos = useMemo(() => {
+    const m = new Map();
+    const sumar = (id, p) => m.set(id, [...(m.get(id) || []), p]);
+    activos.forEach((b) => sumar(b.id, { desde: String(b.vinculadoDesde || b.vinculadoEn || ''), hasta: '' }));
+    historial.forEach((h) => h.barberoId && sumar(h.barberoId, { desde: String(h.desde || ''), hasta: String(h.hasta || '') }));
+    return m;
+  }, [activos, historial]);
+  // Barberos que ya no están, para mostrar sus números congelados con nombre y comisión.
+  const exBarberos = useMemo(() => {
+    const ids = new Set(activos.map((b) => b.id));
+    const m = new Map();
+    [...historial].sort((a, b) => String(a.hasta).localeCompare(String(b.hasta))).forEach((h) => {
+      if (!ids.has(h.barberoId)) m.set(h.barberoId, { id: h.barberoId, nombre: h.barberoNombre || 'Barbero', foto: h.foto || '', porcentaje: h.porcentaje, exVinculado: true, desvinculadoEn: h.hasta });
+    });
+    return [...m.values()];
+  }, [activos, historial]);
+  const claveEquipo = [...periodos.keys()].sort().join(',');
 
   // Citas y servicios registrados por los barberos vinculados (aunque no traigan establecimientoId).
   useEffect(() => {
@@ -90,25 +103,23 @@ export function useDatosBarberia(uid) {
     return () => subs.forEach((u) => u());
   }, [claveEquipo]);
 
-  // Desde cuándo cuenta cada barbero para esta barbería: lo facturado antes de vincularse no entra.
-  const desdePorBarbero = useMemo(() => new Map(activos.map((b) => [b.id, String(b.vinculadoDesde || b.vinculadoEn || '')])), [activos]);
   const citas = useMemo(() => {
     return juntar(Object.values(citasMapas).filter(Boolean)).filter((c) => {
       // Las citas que agenda la propia barbería siempre son suyas.
       if (c.origen === 'barberia' && c.establecimientoId === uid) return true;
       const id = c.barberoId || c.profesionalId || c.barberId;
-      if (!desdePorBarbero.has(id)) return false;
+      if (!periodos.has(id)) return false;
       // Citas de otra barbería en la que estuvo antes: nunca.
       if (c.establecimientoId && c.establecimientoId !== uid && c.establecimientoId !== id) return false;
-      return despuesDeVincular(c, desdePorBarbero.get(id));
+      return cuentaEn(periodos, c, id);
     });
-  }, [citasMapas, desdePorBarbero, uid]);
+  }, [citasMapas, periodos, uid]);
   const registros = useMemo(() => Object.values(registrosMapas).flat()
-    .filter((w) => desdePorBarbero.has(w.barberId) && despuesDeVincular(w, desdePorBarbero.get(w.barberId))), [registrosMapas, desdePorBarbero]);
+    .filter((w) => cuentaEn(periodos, w, w.barberId)), [registrosMapas, periodos]);
 
   return {
     cargando: establecimiento === null || equipoTodo === null,
     establecimiento: establecimiento || {},
-    equipo, activos, citas, registros, gastos,
+    equipo, activos, exBarberos, citas, registros, gastos,
   };
 }

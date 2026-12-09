@@ -10,6 +10,7 @@ import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
 import Wallet from './Wallet';
+import WalletConAgenda from './agendaBarberia/WalletConAgenda';
 import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
 import Comunidad from './Comunidad';
 import CalendarioProfesionales from './Calendarioprofesionales';
@@ -1517,7 +1518,13 @@ export default function PanelProfesionales() {
         )}
 
         {activeTab === 'facturacion' && (
-          <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
+          barberData?.establecimientoId && barberData?.estadoVinculacion === 'aceptado' && authUser ? (
+            <WalletConAgenda uid={authUser.uid} barbero={barberData}>
+              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
+            </WalletConAgenda>
+          ) : (
+            <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
+          )
         )}
 
         {activeTab === 'estadisticas' && (
@@ -1853,7 +1860,7 @@ export default function PanelProfesionales() {
                       {deBarberia ? (
                         (citaSeleccionada.clienteTelefonoOculto || citaSeleccionada.clienteTelefono) && <p><strong className="text-slate-500">Teléfono:</strong> <span className="text-slate-900">{citaSeleccionada.clienteTelefonoOculto || ocultarTelefono(citaSeleccionada.clienteTelefono)}</span></p>
                       ) : citaSeleccionada.clienteTelefono && <p><strong className="text-slate-500">Teléfono:</strong> <span className="text-slate-900">{citaSeleccionada.clienteTelefono}</span></p>}
-                      {deBarberia && <p className="text-violet-700 font-bold">💈 Cita de {citaSeleccionada.establecimientoNombre || 'la barbería'}: solo la barbería puede modificarla.</p>}
+                      {deBarberia && <p className="text-violet-700 font-bold">💈 Cita de {citaSeleccionada.establecimientoNombre || 'la barbería'}: gestiónala desde Finanzas › Agenda.</p>}
                       <p><strong className="text-slate-500">Dirección:</strong> <span className="text-slate-900">{citaSeleccionada.direccion || 'No especificada'}</span></p>
                       <p><strong className="text-slate-500">Estado:</strong> <span className={`uppercase font-bold ${esCancelada ? 'text-rose-600' : esFinalizada ? 'text-slate-500' : 'text-emerald-600'}`}>{citaSeleccionada.estado}</span></p>
                     </div>

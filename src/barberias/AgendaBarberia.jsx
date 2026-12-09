@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, Plus, CalendarDays, Coffee, Users } from 'lucide-react';
 import {
-  ESTADOS, barberoDe, citasDelDia, clienteDe, fechaLarga, hhmm, hora12, horarioDia, hoyISO,
+  ESTADOS, barberoDe, bloqueosDelDia, citasDelDia, clienteDe, fechaLarga, hhmm, hora12, horarioDia, hoyISO,
   nombreBarbero, pesos, precioDe, servicioDe, sumarDias, turnoBarbero,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Encabezado, Vacio } from './ui';
@@ -18,7 +18,7 @@ function useMinutoActual() {
 }
 
 // Mapa general del día: columnas por barbero y bloques por cita.
-export function MapaDia({ establecimiento, barberos, citas, fecha, onCita, onHueco, compacto = false }) {
+export function MapaDia({ establecimiento, barberos, citas, bloqueos = [], fecha, onCita, onHueco, compacto = false }) {
   const ahoraMin = useMinutoActual();
   const esHoy = fecha === hoyISO();
   const contenedor = useRef(null);
@@ -64,7 +64,7 @@ export function MapaDia({ establecimiento, barberos, citas, fecha, onCita, onHue
                   <AvatarBarbero b={b} tam="w-9 h-9 text-xs" anillo={t.trabaja ? 'ring-2 ring-emerald-400' : 'grayscale opacity-60'} />
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-slate-900 truncate">{nombreBarbero(b).split(' ').slice(0, 2).join(' ')}</p>
-                    <p className={`text-[10px] font-bold truncate ${t.trabaja ? 'text-emerald-600' : 'text-slate-400'}`}>{t.trabaja ? `${propias.filter((c) => !['cancelada', 'inasistente'].includes(c._est)).length} citas · ${hora12(t.inicio)}` : t.motivo}</p>
+                    <p className={`text-[10px] font-bold truncate ${t.trabaja ? 'text-emerald-600' : 'text-slate-400'}`}>{t.trabaja ? `${propias.filter((c) => !['cancelada', 'inasistente', 'bloqueado'].includes(c._est)).length} citas · ${hora12(t.inicio)}` : t.motivo}</p>
                   </div>
                 </div>
                 <div
@@ -85,6 +85,12 @@ export function MapaDia({ establecimiento, barberos, citas, fecha, onCita, onHue
                     </>
                   )}
                   {!t.trabaja && <span className="absolute inset-x-2 top-4 text-center text-[11px] font-bold text-slate-400 pointer-events-none flex flex-col items-center gap-1"><Coffee size={16} /> No trabaja</span>}
+                  {bloqueos.filter((c) => barberoDe(c) === b.id).map((c) => (
+                    <span key={c.id} className="absolute left-1 right-1 rounded-xl px-2 py-1 overflow-hidden ring-1 ring-slate-200 text-[11px] font-bold text-slate-500 pointer-events-none"
+                      style={{ top: (c._ini - desde) * PX + 1, height: Math.max(c._dur * PX - 2, 18), backgroundImage: 'repeating-linear-gradient(135deg, rgba(148,163,184,.22) 0 6px, rgba(241,245,249,.9) 6px 12px)' }}>
+                      {clienteDe(c)}
+                    </span>
+                  ))}
                   {propias.map((c) => {
                     const e = ESTADOS[c._est];
                     const h = Math.max(c._dur * PX - 2, 30);
@@ -163,7 +169,7 @@ export default function AgendaBarberia({ establecimiento, activos, citas, onCita
   const visibles = filtro ? delDia.filter((c) => barberoDe(c) === filtro) : delDia;
   const barberos = filtro ? activos.filter((b) => b.id === filtro) : activos;
   const resumen = {
-    total: delDia.filter((c) => !['cancelada', 'inasistente'].includes(c._est)).length,
+    total: delDia.filter((c) => !['cancelada', 'inasistente', 'bloqueado'].includes(c._est)).length,
     finalizadas: delDia.filter((c) => c._est === 'finalizada').length,
     canceladas: delDia.filter((c) => c._est === 'cancelada').length,
   };
@@ -196,7 +202,7 @@ export default function AgendaBarberia({ establecimiento, activos, citas, onCita
       </div>
 
       {vista === 'mapa'
-        ? <MapaDia establecimiento={establecimiento} barberos={barberos} citas={visibles} fecha={fecha} onCita={onCita} onHueco={(barberoId, hora) => onNueva({ fecha, barberoId, hora })} />
+        ? <MapaDia establecimiento={establecimiento} barberos={barberos} citas={visibles} bloqueos={bloqueosDelDia(citas, fecha)} fecha={fecha} onCita={onCita} onHueco={(barberoId, hora) => onNueva({ fecha, barberoId, hora })} />
         : <ListaCitas citas={visibles} equipo={activos} onCita={onCita} />}
     </div>
   );

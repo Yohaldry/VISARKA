@@ -67,7 +67,8 @@ function descargarCSV(nombre, filas) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export default function FinanzasBarberia({ uid, establecimiento, activos, citas, registros, gastos, onAviso }) {
+export default function FinanzasBarberia({ uid, establecimiento, activos: activosHoy, exBarberos = [], citas, registros, gastos, onAviso }) {
+  const activos = useMemo(() => [...activosHoy, ...exBarberos], [activosHoy, exBarberos]);
   const [periodo, setPeriodo] = useState('quincena');
   const [desde, setDesde] = useState(sumarDias(hoyISO(), -6));
   const [hasta, setHasta] = useState(hoyISO());
@@ -199,7 +200,7 @@ export default function FinanzasBarberia({ uid, establecimiento, activos, citas,
                 const saldo = r.comision - r.pagado;
                 return (
                   <tr key={r.barbero.id}>
-                    <td className="px-4 sm:px-5 py-2.5"><span className="flex items-center gap-2.5"><AvatarBarbero b={r.barbero} tam="w-8 h-8 text-[11px]" /><span className="font-bold text-slate-900 truncate max-w-[10rem]">{nombreBarbero(r.barbero)}</span></span></td>
+                    <td className="px-4 sm:px-5 py-2.5"><span className="flex items-center gap-2.5"><AvatarBarbero b={r.barbero} tam="w-8 h-8 text-[11px]" /><span className="min-w-0"><span className="block font-bold text-slate-900 truncate max-w-[10rem]">{nombreBarbero(r.barbero)}</span>{r.barbero.exVinculado && <span className="block text-[10px] font-bold text-slate-400">Desvinculado · números congelados</span>}</span></span></td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{r.servicios}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums font-semibold">{pesos(r.bruto)}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{pesos(r.comision)}</td>

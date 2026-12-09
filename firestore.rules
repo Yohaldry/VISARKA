@@ -78,16 +78,35 @@ service cloud.firestore {
 
     // Citas: las páginas públicas las leen para calcular disponibilidad y las crean al reservar.
     // PENDIENTE: la lectura pública expone datos de clientes; ver nota en el README.
-    // Citas: las que agenda una barbería (origen 'barberia') solo las crea, cambia o borra
-    // esa barbería; el barbero las ve pero no las modifica.
+    // ¿El usuario es un barbero vinculado (aceptado) a esa barbería?
+    function vinculadoA(est) {
+      return conSesion() && est is string && est != ''
+        && get(/databases/$(database)/documents/profesionales/$(request.auth.uid)).data.get('establecimientoId', '') == est
+        && get(/databases/$(database)/documents/profesionales/$(request.auth.uid)).data.get('estadoVinculacion', '') == 'aceptado';
+    }
+    // Lo que el barbero puede cambiar en una cita de su barbería desde su agenda: horario y servicios.
+    function cambioDeAgenda() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'fecha', 'fechaStr', 'hora', 'duracion', 'servicio', 'servicios', 'precio', 'precioTotal', 'actualizadoEn'])
+        && resource.data.get('estado', '') in ['pendiente', 'confirmada'];
+    }
+
+    // Citas: las que agenda una barbería (origen 'barberia') las gestiona esa barbería; el barbero
+    // vinculado a ella las ve, puede agendar nuevas a su nombre y moverlas o cambiar sus servicios.
     match /citas/{id} {
       allow read: if true;
       allow create: if request.resource.data.get('origen', '') != 'barberia'
-        || (conSesion() && request.auth.uid == request.resource.data.get('establecimientoId', ''));
+        || (conSesion() && request.auth.uid == request.resource.data.get('establecimientoId', ''))
+        || (vinculadoA(request.resource.data.get('establecimientoId', ''))
+            && request.resource.data.get('barberoId', '') == request.auth.uid
+            && request.resource.data.get('estado', '') == 'confirmada');
       allow update: if conSesion() && (
         esAdmin()
         || (resource.data.get('origen', '') == 'barberia'
-            ? request.auth.uid == resource.data.get('establecimientoId', '')
+            ? (request.auth.uid == resource.data.get('establecimientoId', '')
+               || (request.auth.uid == resource.data.get('barberoId', '')
+                   && vinculadoA(resource.data.get('establecimientoId', ''))
+                   && cambioDeAgenda()))
             : request.resource.data.get('origen', '') != 'barberia'));
       allow delete: if conSesion() && (
         esAdmin()
@@ -95,11 +114,21 @@ service cloud.firestore {
         || request.auth.uid == resource.data.get('establecimientoId', ''));
     }
 
-    // Clientes de cada barbería: solo esa barbería los ve y los edita.
+    // Clientes de cada barbería: solo esa barbería los ve y los edita. Un barbero vinculado
+    // puede crear uno al agendar (sin leer la lista ni sobrescribir uno existente).
     match /clientesBarberia/{id} {
       allow read, update, delete: if conSesion()
         && (resource.data.establecimientoId == request.auth.uid || esAdmin());
-      allow create: if conSesion() && request.resource.data.establecimientoId == request.auth.uid;
+      allow create: if conSesion() && (request.resource.data.establecimientoId == request.auth.uid
+        || (vinculadoA(request.resource.data.establecimientoId) && request.resource.data.get('creadoPor', '') == 'barbero'));
+    }
+    // Historial de vinculaciones: lo escriben la barbería o el barbero al desvincularse; lo leen ambos.
+    match /vinculaciones/{id} {
+      allow read: if conSesion() && (resource.data.establecimientoId == request.auth.uid
+        || resource.data.barberoId == request.auth.uid || esAdmin());
+      allow create, update: if conSesion() && (request.resource.data.establecimientoId == request.auth.uid
+        || request.resource.data.barberoId == request.auth.uid);
+      allow delete: if esAdmin();
     }
     // Ajustes del barbero sobre sus propios clientes (editar o quitar de su lista).
     match /clientesProfesional/{id} {
