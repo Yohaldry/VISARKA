@@ -19,6 +19,7 @@ import EditarPerfil from './perfil/EditarPerfil';
 const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
 import { useTransicionModales } from '../../components/transicionModales';
+import { ocultarTelefono } from '../../barberias/clientesBarberia';
 
 // Horario completo de las 24 horas del día
 const horasCalendario = [
@@ -224,7 +225,7 @@ export default function PanelProfesionales() {
   const aceptarVinculacion = async () => {
     try {
       const profRef = doc(db, 'profesionales', authUser.uid);
-      await updateDoc(profRef, { estadoVinculacion: 'aceptado' });
+      await updateDoc(profRef, { estadoVinculacion: 'aceptado', vinculadoDesde: new Date().toISOString() });
       setSuccessMsg('¡Te has vinculado exitosamente al establecimiento!');
     } catch (err) {
       console.error("Error al aceptar:", err);
@@ -1768,6 +1769,8 @@ export default function PanelProfesionales() {
         const estadoActual = (citaSeleccionada.estado || '').toLowerCase();
         const esFinalizada = estadoActual === 'finalizada' || estadoActual === 'finalizado';
         const esCancelada = estadoActual === 'cancelada' || estadoActual === 'cancelado';
+        // Las citas que agenda la barbería solo las modifica la barbería.
+        const deBarberia = citaSeleccionada.origen === 'barberia';
 
         const calcularTotalDinamico = () => {
           let suma = 0;
@@ -1847,12 +1850,15 @@ export default function PanelProfesionales() {
                   <>
                     <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl space-y-1">
                       <p><strong className="text-slate-500">Cliente:</strong> <span className="text-slate-900 font-bold">{citaSeleccionada.clienteNombre || citaSeleccionada.cliente}</span></p>
-                      {citaSeleccionada.clienteTelefono && <p><strong className="text-slate-500">Teléfono:</strong> <span className="text-slate-900">{citaSeleccionada.clienteTelefono}</span></p>}
+                      {deBarberia ? (
+                        (citaSeleccionada.clienteTelefonoOculto || citaSeleccionada.clienteTelefono) && <p><strong className="text-slate-500">Teléfono:</strong> <span className="text-slate-900">{citaSeleccionada.clienteTelefonoOculto || ocultarTelefono(citaSeleccionada.clienteTelefono)}</span></p>
+                      ) : citaSeleccionada.clienteTelefono && <p><strong className="text-slate-500">Teléfono:</strong> <span className="text-slate-900">{citaSeleccionada.clienteTelefono}</span></p>}
+                      {deBarberia && <p className="text-violet-700 font-bold">💈 Cita de {citaSeleccionada.establecimientoNombre || 'la barbería'}: solo la barbería puede modificarla.</p>}
                       <p><strong className="text-slate-500">Dirección:</strong> <span className="text-slate-900">{citaSeleccionada.direccion || 'No especificada'}</span></p>
                       <p><strong className="text-slate-500">Estado:</strong> <span className={`uppercase font-bold ${esCancelada ? 'text-rose-600' : esFinalizada ? 'text-slate-500' : 'text-emerald-600'}`}>{citaSeleccionada.estado}</span></p>
                     </div>
 
-                    {!esFinalizada && !esCancelada && (
+                    {!esFinalizada && !esCancelada && !deBarberia && (
                       <div className="space-y-2.5 pt-1 border-t border-slate-100">
                         <label className="font-bold text-slate-700 uppercase text-[9px] block">Servicios Seleccionados:</label>
                         
@@ -1917,7 +1923,7 @@ export default function PanelProfesionales() {
                       </div>
                     )}
 
-                    {!esFinalizada && !esCancelada && (
+                    {!esFinalizada && !esCancelada && !deBarberia && (
                       <div className="space-y-2 pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
                         <div>
                           <label className="font-bold text-slate-700 uppercase text-[9px] block mb-1">Reprogramar Fecha:</label>
@@ -2019,7 +2025,7 @@ export default function PanelProfesionales() {
                       {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : (citaSeleccionada?.id ? '✓ GUARDAR CAMBIOS' : '✓ GUARDAR')}
                     </button>
                   </div>
-                ) : esFinalizada ? (
+                ) : (esFinalizada || deBarberia) ? (
                   <button
                     type="button"
                     onClick={() => setCitaSeleccionada(null)}

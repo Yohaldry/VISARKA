@@ -42,7 +42,7 @@ function ModalVincular({ uid, establecimiento, onCerrar, onAviso }) {
       await updateDoc(doc(db, 'profesionales', encontrado.id), {
         establecimientoId: uid, establecimientoNombre: establecimiento.nombre || 'Barbería',
         estadoVinculacion: 'pendiente', porcentaje: Number(comision) || 50, comisionBarbero: Number(comision) || 50,
-        vinculadoEn: new Date().toISOString(),
+        vinculadoEn: new Date().toISOString(), vinculadoDesde: '',
       });
       onAviso('Invitación enviada. El barbero debe aceptarla desde su panel.');
       onCerrar();
@@ -180,7 +180,7 @@ export default function EquipoBarberia({ uid, establecimiento, equipo, onAviso }
 
   const desvincular = async () => {
     try {
-      await updateDoc(doc(db, 'profesionales', quitar.id), { establecimientoId: '', establecimientoNombre: '', estadoVinculacion: '' });
+      await updateDoc(doc(db, 'profesionales', quitar.id), { establecimientoId: '', establecimientoNombre: '', estadoVinculacion: '', vinculadoDesde: '' });
       onAviso('Barbero desvinculado');
     } catch (e) { console.error(e); onAviso('No se pudo desvincular.'); }
     setQuitar(null);

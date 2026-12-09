@@ -36,6 +36,17 @@ const partir = (lista, n = 30) => {
   return r;
 };
 
+// ¿El movimiento es de la fecha de vinculación en adelante? Mismo día: decide la hora de creación.
+export function despuesDeVincular(item, desde) {
+  if (!desde) return true;
+  const dia = desde.slice(0, 10);
+  const f = String(item.fecha || item.fechaStr || item.createdAt || '').slice(0, 10);
+  if (!f) return false;
+  if (f !== dia) return f > dia;
+  const creado = String(item.createdAt || '');
+  return !creado.includes('T') || creado >= desde;
+}
+
 // Todo lo que el panel necesita en tiempo real.
 export function useDatosBarberia(uid) {
   const [establecimiento, setEst] = useState(null);
@@ -79,13 +90,21 @@ export function useDatosBarberia(uid) {
     return () => subs.forEach((u) => u());
   }, [claveEquipo]);
 
+  // Desde cuándo cuenta cada barbero para esta barbería: lo facturado antes de vincularse no entra.
+  const desdePorBarbero = useMemo(() => new Map(activos.map((b) => [b.id, String(b.vinculadoDesde || b.vinculadoEn || '')])), [activos]);
   const citas = useMemo(() => {
-    const ids = new Set(claveEquipo ? claveEquipo.split(',') : []);
-    return juntar(Object.values(citasMapas).filter(Boolean)).filter((c) => (
-      c.establecimientoId === uid || ids.has(c.barberoId)
-    ));
-  }, [citasMapas, claveEquipo, uid]);
-  const registros = useMemo(() => Object.values(registrosMapas).flat(), [registrosMapas]);
+    return juntar(Object.values(citasMapas).filter(Boolean)).filter((c) => {
+      // Las citas que agenda la propia barbería siempre son suyas.
+      if (c.origen === 'barberia' && c.establecimientoId === uid) return true;
+      const id = c.barberoId || c.profesionalId || c.barberId;
+      if (!desdePorBarbero.has(id)) return false;
+      // Citas de otra barbería en la que estuvo antes: nunca.
+      if (c.establecimientoId && c.establecimientoId !== uid && c.establecimientoId !== id) return false;
+      return despuesDeVincular(c, desdePorBarbero.get(id));
+    });
+  }, [citasMapas, desdePorBarbero, uid]);
+  const registros = useMemo(() => Object.values(registrosMapas).flat()
+    .filter((w) => desdePorBarbero.has(w.barberId) && despuesDeVincular(w, desdePorBarbero.get(w.barberId))), [registrosMapas, desdePorBarbero]);
 
   return {
     cargando: establecimiento === null || equipoTodo === null,

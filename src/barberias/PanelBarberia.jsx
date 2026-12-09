@@ -3,7 +3,7 @@ import { signOut } from 'firebase/auth';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import {
-  LayoutDashboard, CalendarDays, Users, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X,
+  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X,
 } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
@@ -12,7 +12,9 @@ import AgendaBarberia from './AgendaBarberia';
 import { DetalleCita, ModalCita } from './CitasBarberia';
 import { hoyISO } from './utilBarberia';
 import { Encabezado } from './ui';
+import { useClientesBarberia } from './clientesBarberia';
 
+const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
 const FinanzasBarberia = lazy(() => import('./FinanzasBarberia'));
 const MarketplaceBarberia = lazy(() => import('./MarketplaceBarberia'));
@@ -25,6 +27,7 @@ const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visa
 const SECCIONES = [
   { id: 'resumen', texto: 'Resumen', Icono: LayoutDashboard },
   { id: 'agenda', texto: 'Agenda', Icono: CalendarDays },
+  { id: 'clientes', texto: 'Clientes', Icono: Contact },
   { id: 'equipo', texto: 'Equipo', Icono: Users },
   { id: 'finanzas', texto: 'Finanzas', Icono: Wallet },
   { id: 'servicios', texto: 'Servicios', Icono: Scissors },
@@ -47,6 +50,7 @@ export default function PanelBarberia() {
   const sesion = useSesionBarberia();
   const uid = sesion.usuario?.uid;
   const datos = useDatosBarberia(uid);
+  const clientes = useClientesBarberia(uid);
   const [seccion, setSeccionEstado] = useState(leerSeccion);
   const [mas, setMas] = useState(false);
   const [citaAbierta, setCitaAbierta] = useState(null);
@@ -97,6 +101,7 @@ export default function PanelBarberia() {
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
       {seccion === 'resumen' && <ResumenBarberia {...props} onCita={setCitaAbierta} onNueva={abrirNueva} ir={setSeccion} />}
       {seccion === 'agenda' && <AgendaBarberia {...props} onCita={setCitaAbierta} onNueva={abrirNueva} />}
+      {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} />}
       {seccion === 'equipo' && <EquipoBarberia {...props} />}
       {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
       {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={sesion.usuario} /></div>}
@@ -189,6 +194,8 @@ export default function PanelBarberia() {
         <DetalleCita
           cita={citas.find((c) => c.id === citaAbierta.id) || citaAbierta}
           equipo={activos}
+          clientes={clientes}
+          establecimiento={establecimiento}
           onCerrar={() => setCitaAbierta(null)}
           onEditar={(c) => { setCitaAbierta(null); setEditar(c); }}
           onAviso={mostrarAviso}
@@ -199,6 +206,7 @@ export default function PanelBarberia() {
           uid={uid}
           establecimiento={establecimiento}
           equipo={activos}
+          clientes={clientes}
           inicial={nueva}
           cita={editar}
           onCerrar={() => { setNueva(null); setEditar(null); }}

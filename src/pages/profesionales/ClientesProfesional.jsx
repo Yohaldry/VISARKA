@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
-import { Search, Phone, Mail, MapPin, Building2, Landmark, Car, X, MessageCircle, CalendarDays, Users, Scissors } from 'lucide-react';
+import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+import { Search, Phone, Mail, MapPin, Building2, Landmark, Car, X, MessageCircle, CalendarDays, Users, Scissors, Pencil, Trash2, Loader2 } from 'lucide-react';
 import { db } from '../../components/firebase';
 import { iniciales } from '../../clientes/profesionalesInfo';
 
@@ -17,6 +17,10 @@ const fechaBonita = (f) => {
 const servicioTexto = (x) => (Array.isArray(x.servicios) && x.servicios.length
   ? x.servicios.map((s) => (typeof s === 'string' ? s : s.nombre)).join(', ')
   : x.servicio || 'Servicio');
+
+// Ajustes del barbero sobre sus clientes (nombre, contacto, notas o eliminado).
+const COL_AJUSTES = 'clientesProfesional';
+const idAjuste = (uid, clave) => `${uid}__${String(clave).replace(/\//g, '_')}`;
 
 // Escucha una colección por los tres nombres de campo con que se guarda el id del profesional.
 function useDocsDelProfesional(coleccion, uid) {
@@ -52,9 +56,40 @@ export default function ClientesProfesional({ uid }) {
   const [busqueda, setBusqueda] = useState('');
   const [abierto, setAbierto] = useState(null);
   const [perfilCuenta, setPerfilCuenta] = useState(null);
+  const [ajustes, setAjustes] = useState(null);
+  const [edicion, setEdicion] = useState(null);
+  const [confirmarBorrar, setConfirmarBorrar] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    if (!uid) return undefined;
+    return onSnapshot(query(collection(db, COL_AJUSTES), where('profesionalId', '==', uid)),
+      (s) => setAjustes(new Map(s.docs.map((d) => [d.data().clave, d.data()]))),
+      () => setAjustes(new Map()));
+  }, [uid]);
+
+  const guardarAjuste = async (c, cambios) => {
+    setGuardando(true);
+    try {
+      await setDoc(doc(db, COL_AJUSTES, idAjuste(uid, c.clave)), { profesionalId: uid, clave: c.clave, ...cambios, actualizadoEn: new Date().toISOString() }, { merge: true });
+      return true;
+    } catch (e) {
+      console.error(e);
+      return false;
+    } finally { setGuardando(false); }
+  };
+  const guardarEdicion = async () => {
+    if (!edicion.nombre.trim()) return;
+    const ok = await guardarAjuste(abierto, { nombre: edicion.nombre.trim(), telefono: telLocal(edicion.telefono), email: edicion.email.trim().toLowerCase(), notas: edicion.notas.trim(), eliminado: false });
+    if (ok) { setAbierto((a) => ({ ...a, nombre: edicion.nombre.trim(), telefono: telLocal(edicion.telefono), email: edicion.email.trim().toLowerCase(), notas: edicion.notas.trim() })); setEdicion(null); }
+  };
+  const eliminar = async () => {
+    const ok = await guardarAjuste(abierto, { eliminado: true, eliminadoEn: new Date().toISOString() });
+    if (ok) { setConfirmarBorrar(false); setAbierto(null); }
+  };
 
   const clientes = useMemo(() => {
-    if (!citas || !wallet) return null;
+    if (!citas || !wallet || !ajustes) return null;
     const mapa = new Map();
     const alias = new Map();
     const agregar = (x, origen) => {
@@ -77,12 +112,23 @@ export default function ClientesProfesional({ uid }) {
       if ((x.fecha || '') > c.ultima) c.ultima = x.fecha || '';
       mapa.set(clave, c);
     };
-    citas.filter(finalizada).forEach((c) => agregar(c, 'cita'));
+    // Los clientes que agenda una barbería son de la barbería, no del barbero.
+    citas.filter((c) => finalizada(c) && c.origen !== 'barberia').forEach((c) => agregar(c, 'cita'));
     wallet.filter((w) => soloDigitos(w.clienteTelefono).length >= 7 || w.clienteEmail).forEach((w) => agregar(w, 'wallet'));
     return [...mapa.values()]
-      .map((c) => ({ ...c, nombre: c.nombre || 'Cliente', visitas: c.visitas.sort((a, b) => `${b.fecha}${b.hora}`.localeCompare(`${a.fecha}${a.hora}`)) }))
+      .map((c) => {
+        const a = ajustes.get(c.clave) || {};
+        return {
+          ...c,
+          nombre: a.nombre || c.nombre || 'Cliente', telefono: a.telefono ?? c.telefono, email: a.email ?? c.email, notas: a.notas || '',
+          eliminado: Boolean(a.eliminado), eliminadoEn: a.eliminadoEn || '',
+          visitas: c.visitas.sort((x, y) => `${y.fecha}${y.hora}`.localeCompare(`${x.fecha}${x.hora}`)),
+        };
+      })
+      // Un cliente eliminado vuelve solo si regresa después de eliminarlo.
+      .filter((c) => !c.eliminado || c.ultima > c.eliminadoEn.slice(0, 10))
       .sort((a, b) => b.ultima.localeCompare(a.ultima) || a.nombre.localeCompare(b.nombre));
-  }, [citas, wallet]);
+  }, [citas, wallet, ajustes]);
 
   const filtrados = useMemo(() => {
     if (!clientes) return null;
@@ -161,10 +207,10 @@ export default function ClientesProfesional({ uid }) {
       )}
 
       {detalle && (
-        <div className="vk-capa fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setAbierto(null)} role="dialog" aria-modal="true" aria-label={detalle.nombre}>
+        <div className="vk-capa fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget) { setAbierto(null); setEdicion(null); setConfirmarBorrar(false); } }} role="dialog" aria-modal="true" aria-label={detalle.nombre}>
           <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[88dvh] overflow-y-auto">
             <div className="bg-vk-intenso text-white p-5 relative">
-              <button type="button" onClick={() => setAbierto(null)} aria-label="Cerrar" className="absolute right-4 top-4 w-9 h-9 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"><X size={17} /></button>
+              <button type="button" onClick={() => { setAbierto(null); setEdicion(null); setConfirmarBorrar(false); }} aria-label="Cerrar" className="absolute right-4 top-4 w-9 h-9 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"><X size={17} /></button>
               <span className="w-16 h-16 rounded-full bg-white text-blue-700 text-xl font-black flex items-center justify-center ring-4 ring-white/30">{iniciales(detalle.nombre)}</span>
               <h2 className="text-xl font-black mt-3">{[detalle.nombre, perfilCuenta?.apellido && !detalle.nombre.includes(perfilCuenta.apellido) ? perfilCuenta.apellido : ''].filter(Boolean).join(' ')}</h2>
               <p className="text-sm text-sky-100">{detalle.visitas.length} {detalle.visitas.length === 1 ? 'servicio' : 'servicios'} contigo · último {fechaBonita(detalle.ultima)}</p>
@@ -175,6 +221,37 @@ export default function ClientesProfesional({ uid }) {
               </div>
             </div>
             <div className="p-5 space-y-4">
+              {edicion ? (
+                <div className="space-y-2.5">
+                  {[['nombre', 'Nombre', 'text'], ['telefono', 'Celular', 'tel'], ['email', 'Correo', 'email']].map(([k, et, tipo]) => (
+                    <label key={k} className="block text-xs font-bold text-slate-500">{et}
+                      <input type={tipo} value={edicion[k]} onChange={(e) => setEdicion((x) => ({ ...x, [k]: e.target.value }))} className="mt-1 w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none" />
+                    </label>
+                  ))}
+                  <label className="block text-xs font-bold text-slate-500">Notas
+                    <textarea rows={2} value={edicion.notas} onChange={(e) => setEdicion((x) => ({ ...x, notas: e.target.value }))} className="mt-1 w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none resize-none" />
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setEdicion(null)} className="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer">Cancelar</button>
+                    <button type="button" onClick={guardarEdicion} disabled={guardando || !edicion.nombre.trim()} className="py-2.5 rounded-xl bg-vk text-white text-sm font-extrabold cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5">{guardando && <Loader2 size={14} className="animate-spin" />} Guardar</button>
+                  </div>
+                </div>
+              ) : confirmarBorrar ? (
+                <div className="rounded-2xl bg-rose-50 ring-1 ring-rose-200 p-4 space-y-3">
+                  <p className="text-sm font-extrabold text-rose-900">¿Eliminar a {detalle.nombre} de tus clientes?</p>
+                  <p className="text-xs text-rose-800">Tus servicios registrados no se borran. Si vuelve a atenderse contigo, aparece de nuevo.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setConfirmarBorrar(false)} className="py-2.5 rounded-xl bg-white ring-1 ring-slate-200 text-sm font-bold cursor-pointer">Volver</button>
+                    <button type="button" onClick={eliminar} disabled={guardando} className="py-2.5 rounded-xl bg-rose-600 text-white text-sm font-extrabold cursor-pointer flex items-center justify-center gap-1.5">{guardando && <Loader2 size={14} className="animate-spin" />} Eliminar</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setEdicion({ nombre: detalle.nombre || '', telefono: detalle.telefono || '', email: detalle.email || '', notas: detalle.notas || '' })} className="vk-presion py-2.5 rounded-xl bg-slate-100 text-slate-800 text-sm font-bold cursor-pointer flex items-center justify-center gap-1.5"><Pencil size={14} /> Editar</button>
+                  <button type="button" onClick={() => setConfirmarBorrar(true)} className="vk-presion py-2.5 rounded-xl bg-rose-50 text-rose-700 text-sm font-bold cursor-pointer flex items-center justify-center gap-1.5"><Trash2 size={14} /> Eliminar</button>
+                </div>
+              )}
+              {detalle.notas && !edicion && <p className="text-sm text-slate-700 bg-amber-50/70 rounded-2xl px-3 py-2">📝 {detalle.notas}</p>}
               <div className="space-y-2 text-sm">
                 {[
                   [Phone, detalle.telefono],

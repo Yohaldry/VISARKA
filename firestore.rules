@@ -78,10 +78,34 @@ service cloud.firestore {
 
     // Citas: las páginas públicas las leen para calcular disponibilidad y las crean al reservar.
     // PENDIENTE: la lectura pública expone datos de clientes; ver nota en el README.
+    // Citas: las que agenda una barbería (origen 'barberia') solo las crea, cambia o borra
+    // esa barbería; el barbero las ve pero no las modifica.
     match /citas/{id} {
       allow read: if true;
-      allow create: if true;
-      allow update, delete: if conSesion();
+      allow create: if request.resource.data.get('origen', '') != 'barberia'
+        || (conSesion() && request.auth.uid == request.resource.data.get('establecimientoId', ''));
+      allow update: if conSesion() && (
+        esAdmin()
+        || (resource.data.get('origen', '') == 'barberia'
+            ? request.auth.uid == resource.data.get('establecimientoId', '')
+            : request.resource.data.get('origen', '') != 'barberia'));
+      allow delete: if conSesion() && (
+        esAdmin()
+        || resource.data.get('origen', '') != 'barberia'
+        || request.auth.uid == resource.data.get('establecimientoId', ''));
+    }
+
+    // Clientes de cada barbería: solo esa barbería los ve y los edita.
+    match /clientesBarberia/{id} {
+      allow read, update, delete: if conSesion()
+        && (resource.data.establecimientoId == request.auth.uid || esAdmin());
+      allow create: if conSesion() && request.resource.data.establecimientoId == request.auth.uid;
+    }
+    // Ajustes del barbero sobre sus propios clientes (editar o quitar de su lista).
+    match /clientesProfesional/{id} {
+      allow read, update, delete: if conSesion() && resource.data.profesionalId == request.auth.uid;
+      allow create: if conSesion() && request.resource.data.profesionalId == request.auth.uid
+        && id.matches('^' + request.auth.uid + '__.*');
     }
 
     // Solicitudes a domicilio: el cliente sin sesión crea, cancela o retira la suya.

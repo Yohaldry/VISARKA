@@ -7,8 +7,15 @@ import {
   esDomicilio, nombreCliente, telefonoCliente, totalDeCita, textoServicios, estadoDe,
   enlaceLlamada, enlaceWhatsApp, enlaceGoogleMaps, enlaceWaze,
 } from './agenda/agendaUtils';
+import { ocultarCorreo, ocultarTelefono } from '../../barberias/clientesBarberia';
 import { HojaInferior, DeslizarParaConfirmar, Insignia, EstadoVacio, Icono, EstilosAgenda } from './agenda/componentesBase';
 import MapaSolicitudes from './agenda/MapaSolicitudes';
+
+// Citas que agenda la barbería: el barbero las ve, pero solo la barbería las modifica,
+// y el contacto del cliente se muestra en parte.
+const deBarberia = (c) => c?.origen === 'barberia';
+const telefonoVisible = (c) => (deBarberia(c) ? (c.clienteTelefonoOculto || ocultarTelefono(telefonoCliente(c))) : (c.telefono || telefonoCliente(c)));
+const correoVisible = (c) => (deBarberia(c) ? (c.clienteEmailOculto || ocultarCorreo(c.email || c.clienteEmail || c.correo)) : (c.email || c.clienteEmail || c.correo));
 
 const SEGUNDOS_AVISO = 45;
 const OPCIONES_LLEGADA = [15, 30, 45, 60];
@@ -830,7 +837,15 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     );
   };
 
+  const avisoBarberia = (cita) => deBarberia(cita) && (
+    <div className="flex items-start gap-2.5 rounded-2xl bg-violet-50 ring-1 ring-violet-200 px-3 py-2.5">
+      <span className="text-lg leading-none">💈</span>
+      <p className="text-xs font-semibold text-violet-900">Cita de <strong>{cita.establecimientoNombre || 'tu barbería'}</strong>. Solo la barbería puede modificarla o finalizarla; el contacto del cliente se muestra en parte.</p>
+    </div>
+  );
+
   const botonesContacto = (cita) => {
+    if (deBarberia(cita)) return avisoBarberia(cita);
     const tel = telefonoCliente(cita);
     const opciones = [
       ['Cómo llegar', Icono.ruta, enlaceGoogleMaps(cita.direccion, cita.zona)],
@@ -886,13 +901,13 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
             <span className="font-semibold text-slate-500">Total a cobrar</span>
             <span className="text-lg font-black text-slate-900">{cita.precioTotal || formatearCOP(totalDeCita(cita))}</span>
           </div>
-          {domicilio ? (
+          {deBarberia(cita) ? null : domicilio ? (
             <DeslizarParaConfirmar key={`${cita.id}-${cita.etapa}`} texto={etapa.accion} color={i === ETAPAS.length - 1 ? 'slate' : 'emerald'}
               deshabilitado={avanzandoEtapa === cita.id} onConfirmar={() => avanzarEtapa(cita)} />
           ) : (
             <DeslizarParaConfirmar key={cita.id} texto="Finalizar servicio" color="slate" onConfirmar={() => handleFinalizarCita(cita.id, cita.fecha, cita.hora)} />
           )}
-          <button type="button" onClick={() => openCita(cita)} className="w-full text-sm font-bold text-slate-500 hover:text-slate-900 py-1 cursor-pointer">Ver detalle, editar o cancelar</button>
+          <button type="button" onClick={() => openCita(cita)} className="w-full text-sm font-bold text-slate-500 hover:text-slate-900 py-1 cursor-pointer">{deBarberia(cita) ? 'Ver detalle' : 'Ver detalle, editar o cancelar'}</button>
         </div>
       </article>
     );
@@ -1203,12 +1218,13 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
 
   const detalleCita = citaModal && (() => {
     const fin = esFinalizada(citaModal);
+    const soloLectura = fin || deBarberia(citaModal);
     const iniciado = ['en_camino', 'llegue', 'en_servicio'].includes(citaModal.etapa);
     return (
       <HojaInferior abierta ancho="max-w-lg" onCerrar={cerrarDrawerCita}
         titulo={nombreCliente(citaModal)}
         subtitulo={`${citaModal.fecha || ''} · ${citaModal.hora || ''} · ${fin ? 'Finalizada' : estadoDe(citaModal)}`}
-        pie={!editandoServicios && !confirmarFinalizar && !editandoFechaHora && !fin ? (
+        pie={!editandoServicios && !confirmarFinalizar && !editandoFechaHora && !soloLectura ? (
           <div className="space-y-2">
             <DeslizarParaConfirmar texto="Desliza para finalizar" color="slate" onConfirmar={() => setConfirmarFinalizar(true)} />
             <button type="button" onClick={() => handleDeleteCita(citaModal.id, citaModal.fecha, citaModal.hora)} className="w-full py-3 rounded-2xl text-rose-600 hover:bg-rose-50 text-sm font-bold cursor-pointer">Eliminar cita</button>
@@ -1216,14 +1232,14 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
         ) : null}>
         <div className="space-y-4 text-sm">
           {esDomicilio(citaModal) && !fin && iniciado && etapasProgreso(citaModal)}
-          {!fin && botonesContacto(citaModal)}
+          {(!fin || deBarberia(citaModal)) && botonesContacto(citaModal)}
 
           <div className="flex items-center justify-between gap-2 bg-slate-50 rounded-2xl p-3">
             <div>
               <p className="text-[11px] font-bold text-slate-400 uppercase">Fecha y hora</p>
               <p className="font-bold text-slate-900">{citaModal.fecha} · {citaModal.hora}</p>
             </div>
-            {!fin && !editandoFechaHora && (
+            {!soloLectura && !editandoFechaHora && (
               <button type="button" onClick={() => { setFechaCitaEdit(citaModal.fecha || ''); setHoraCitaEdit(citaModal.hora || ''); setEditandoFechaHora(true); }} className="text-xs bg-white ring-1 ring-slate-200 text-slate-800 px-3 py-2 rounded-xl font-bold hover:bg-slate-100 cursor-pointer">Cambiar</button>
             )}
           </div>
@@ -1250,8 +1266,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
 
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
             {[
-              ['Teléfono', citaModal.telefono],
-              ['Correo', citaModal.email],
+              ['Teléfono', telefonoVisible(citaModal)],
+              ['Correo', correoVisible(citaModal)],
               ['Dirección', citaModal.direccion],
               ['Torre / Apto', citaModal.torreApto],
               ['Referencia', citaModal.referencia],
@@ -1268,7 +1284,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <p className="text-xs font-bold text-slate-500 uppercase">Servicios</p>
-                {!fin && <button type="button" onClick={() => setEditandoServicios(true)} className="text-xs font-bold text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Cambiar servicio</button>}
+                {!soloLectura && <button type="button" onClick={() => setEditandoServicios(true)} className="text-xs font-bold text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Cambiar servicio</button>}
               </div>
               <div className="rounded-2xl ring-1 ring-slate-200 divide-y divide-slate-100">
                 {Array.isArray(citaModal.servicios) && citaModal.servicios.length ? citaModal.servicios.map((s, i) => (

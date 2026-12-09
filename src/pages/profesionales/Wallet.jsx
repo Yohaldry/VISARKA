@@ -6,6 +6,9 @@ import { collection, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, quer
 import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
 
 
+// Citas que agenda una barbería: cuentan para el barbero solo al finalizar y por su comisión.
+const esCitaBarberia = (c) => c?.origen === 'barberia';
+
 const esEstadoDomicilioFinalizado = (estado) => {
   const est = (estado || '').toLowerCase().trim();
   return est === 'finalizada' || est === 'finalizado';
@@ -562,13 +565,37 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
     return srv || 'Servicio a Domicilio';
   };
 
+  const porcentajeCitaBarberia = (c) => {
+    const pct = Number(c.porcentajeBarbero ?? barberData?.porcentaje ?? barberData?.comisionBarbero ?? 50);
+    return Number.isFinite(pct) ? pct : 50;
+  };
+
   const construirIngresosDesdeCitas = (listaCitas) => {
     return (listaCitas || [])
       .filter(c => {
         const est = (c.estado || '').toLowerCase().trim();
+        if (esCitaBarberia(c)) return esEstadoDomicilioFinalizado(est);
         return est !== 'cancelada' && est !== 'cancelado';
       })
       .map(c => {
+        if (esCitaBarberia(c)) {
+          const total = parsearPrecioCita(c);
+          const pct = porcentajeCitaBarberia(c);
+          return {
+            id: c.id,
+            cliente: c.clienteNombre || c.cliente || 'Cliente',
+            servicio: formatearNombresServicios(c.servicios?.length ? c.servicios : c.servicio),
+            total,
+            ganancias: Math.round((total * pct) / 100),
+            porcentajeValor: pct,
+            fecha: c.fecha,
+            hora: c.hora || '00:00',
+            estado: 'pagado',
+            esBarberia: true,
+            establecimientoNombre: c.establecimientoNombre || barberData?.establecimientoNombre || 'Barbería',
+            esDomicilio: false
+          };
+        }
         const finalizada = esEstadoDomicilioFinalizado(c.estado);
         const montoCobrado = finalizada ? parsearPrecioCita(c) : 0;
         return {
@@ -706,7 +733,7 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
       .filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && perteneceAMes(item, anioQ, mesQ));
     const citasRawMes = citasDocsRef.current
       .filter(item => esBarberoActual(item, uid) && perteneceAMes(item, anioQ, mesQ));
-    const citasFinalMes = citasRawMes.filter(item => esEstadoDomicilioFinalizado(item.estado));
+    const citasFinalMes = citasRawMes.filter(item => !esCitaBarberia(item) && esEstadoDomicilioFinalizado(item.estado));
     return { walletMes, citasRawMes, citasFinalMes };
   };
 
@@ -883,7 +910,11 @@ useEffect(() => {
           citasDocsCache.forEach((cita) => {
             const est = (cita.estado || '').toLowerCase().trim();
             if (est === 'cancelada' || est === 'cancelado' || !perteneceAQuincenaActual(cita)) return;
-            const montoCita = parsearPrecioCita(cita);
+            if (esCitaBarberia(cita) && !esEstadoDomicilioFinalizado(est)) return;
+            const precioCita = parsearPrecioCita(cita);
+            const montoCita = esCitaBarberia(cita)
+              ? Math.round(precioCita * Number(cita.porcentajeBarbero ?? 50) / 100)
+              : precioCita;
             const idProf = resolverIdProf(cita);
             const bNombre =
               cita.barberNombre ||
@@ -891,7 +922,7 @@ useEffect(() => {
               cita.nombreBarbero ||
               cita.profesionalNombre;
             const entry = asegurarEntrada(idProf, bNombre);
-            entry.domicilio += montoCita;
+            if (esCitaBarberia(cita)) entry.manual += montoCita; else entry.domicilio += montoCita;
             entry.producido += montoCita;
           });
 
@@ -1901,6 +1932,10 @@ useEffect(() => {
                                             <span className="bg-slate-600 text-slate-100 text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-2xs">
                                               Domicilio 🛵
                                             </span>
+                                          ) : srv.esBarberia ? (
+                                            <span className="bg-violet-600 text-white text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-2xs">
+                                              💈 {srv.establecimientoNombre}
+                                            </span>
                                           ) : (
                                             <span className="bg-blue-600 text-white text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-2xs">
                                               Manual ✍️
@@ -2716,6 +2751,7 @@ useEffect(() => {
                 })
                 .map((srv, index) => {
                   const esDomicilio = Boolean(srv.esDomicilio);
+                  const esBarberia = Boolean(srv.esBarberia);
                   const estadoActual = (srv.estado || srv.estadoPago || 'pagado').toLowerCase().trim();
                   const domicilioNoFinalizado = esDomicilio && !esEstadoDomicilioFinalizado(estadoActual);
                   const esPendiente = !esDomicilio && estadoActual === 'pendiente';
@@ -2759,6 +2795,11 @@ useEffect(() => {
                           }`}>
                             {esDomicilio ? (domicilioNoFinalizado ? 'Domicilio en curso' : 'Domicilio') : esPendiente ? 'Pendiente' : esConfirmado ? 'Confirmado' : 'Pagado'}
                           </span>
+                          {esBarberia && (
+                            <span title="Registrado por la barbería: solo ella puede modificarlo" className="text-[9px] font-extrabold px-1.5 py-px rounded-full shrink-0 bg-violet-100 text-violet-700 truncate max-w-[9rem]">
+                              💈 {srv.establecimientoNombre}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-slate-500 truncate">{srv.servicio || 'Servicio sin nombre'}</p>
                         <p className="text-[10px] text-slate-400 tabular-nums">{srv.fecha || 'Sin fecha'} · {srv.hora || '--:--'}</p>
@@ -2769,7 +2810,8 @@ useEffect(() => {
                           {(esPendiente || domicilioNoFinalizado) ? '$0' : `+$${Math.round(gananciaServicio).toLocaleString('es-CO')}`}
                         </p>
                         <p className="text-[10px] text-slate-400 tabular-nums">de ${totalServicio.toLocaleString('es-CO')}</p>
-                        {!esDomicilio && (
+                        {esBarberia && <p className="text-[9px] font-bold text-violet-600 mt-1">Solo la barbería lo edita</p>}
+                        {!esDomicilio && !esBarberia && (
                           <div className="flex items-center justify-end gap-1 mt-1">
                             <button
                               onClick={() => abrirModalEditar(srv)}

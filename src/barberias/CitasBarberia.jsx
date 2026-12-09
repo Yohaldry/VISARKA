@@ -9,23 +9,77 @@ import {
   nombreBarbero, pesos, porcentajeBarbero, precioDe, servicioDe, turnoBarbero,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Campo, Modal, claseInput } from './ui';
+import {
+  buscarPorTelefono, correoValido, crearCliente, datosClienteEnCita, nombreCompleto, telLocal,
+} from './clientesBarberia';
+
+// ---------- Cliente de la cita: primero el celular; si no existe, se crea ----------
+function ClienteDeCita({ clientes, f, set }) {
+  const tel = telLocal(f.telefono);
+  const elegido = (clientes || []).find((c) => c.id === f.clienteId) || null;
+  const encontrado = elegido || buscarPorTelefono(clientes, tel);
+  const sugeridos = !encontrado && tel.length >= 3 && tel.length < 10 ? (clientes || []).filter((c) => telLocal(c.telefono).startsWith(tel)).slice(0, 4) : [];
+
+  if (encontrado) {
+    return (
+      <div className="vk-aparecer rounded-2xl bg-emerald-50/70 ring-1 ring-emerald-200 p-3 flex items-center gap-3">
+        <span className="w-10 h-10 rounded-full bg-emerald-600 text-white font-black flex items-center justify-center shrink-0">{nombreCompleto(encontrado).charAt(0).toUpperCase()}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold text-emerald-700">Cliente encontrado</p>
+          <p className="font-extrabold text-slate-900 truncate">{nombreCompleto(encontrado)}</p>
+          <p className="text-xs text-slate-500 truncate">{encontrado.telefono}{encontrado.email ? ` · ${encontrado.email}` : ''}</p>
+        </div>
+        <button type="button" onClick={() => { set('clienteId', ''); set('telefono', ''); }} className="vk-presion text-xs font-extrabold text-slate-600 bg-white ring-1 ring-slate-200 rounded-full px-3 py-1.5 cursor-pointer">Cambiar</button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2.5">
+      <Campo etiqueta="Celular del cliente" ayuda={tel.length < 10 ? 'Escribe el celular: si ya es tu cliente, lo encontramos.' : ''}>
+        <input inputMode="tel" autoFocus value={f.telefono} onChange={(e) => { set('clienteId', ''); set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16)); }} placeholder="300 123 4567" className={claseInput} />
+      </Campo>
+      {sugeridos.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {sugeridos.map((c) => (
+            <button key={c.id} type="button" onClick={() => { set('clienteId', c.id); set('telefono', c.telefono); }} className="vk-presion text-xs font-bold bg-white ring-1 ring-slate-200 rounded-full px-3 py-1.5 cursor-pointer">{nombreCompleto(c)} · {c.telefono}</button>
+          ))}
+        </div>
+      )}
+      {tel.length >= 10 && (
+        <div className="vk-aparecer rounded-2xl bg-sky-50/70 ring-1 ring-sky-200 p-3 space-y-2.5">
+          <p className="text-sm font-black text-sky-900">Cliente nuevo</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseInput} /></Campo>
+            <Campo etiqueta="Apellido"><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseInput} /></Campo>
+          </div>
+          <Campo etiqueta="Correo electrónico"><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="cliente@correo.com" className={claseInput} /></Campo>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const ahora = () => new Date().toISOString();
+const separarNombre = (n = '') => {
+  const p = String(n).trim().split(/\s+/);
+  return { nombre: p[0] || '', apellido: p.slice(1).join(' ') };
+};
 
 // ---------- Nueva cita / editar cita ----------
-export function ModalCita({ uid, establecimiento, equipo, inicial, cita, onCerrar, onListo }) {
+export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cita, onCerrar, onListo }) {
   const servicios = useMemo(() => (Array.isArray(establecimiento.servicios) ? establecimiento.servicios : []), [establecimiento.servicios]);
   const [f, setF] = useState(() => {
     if (cita) {
       return {
         barberoId: barberoDe(cita), fecha: fechaDe(cita), hora: hhmm(minutosDe(cita.hora) ?? 540),
-        cliente: clienteDe(cita), telefono: cita.clienteTelefono || cita.telefono || '', elegidos: (cita.servicios || []).map((s) => (typeof s === 'string' ? s : s?.nombre)).filter(Boolean),
+        clienteId: cita.clienteBarberiaId || '', ...separarNombre(clienteDe(cita)), email: cita.clienteEmail || cita.correo || '',
+        telefono: cita.clienteBarberiaId ? '' : (cita.clienteTelefono || cita.telefono || ''), elegidos: (cita.servicios || []).map((s) => (typeof s === 'string' ? s : s?.nombre)).filter(Boolean),
         precio: String(precioDe(cita) || ''), duracion: String(duracionDe(cita)), notas: cita.notas || '',
       };
     }
     return {
       barberoId: inicial?.barberoId || equipo[0]?.id || '', fecha: inicial?.fecha, hora: inicial?.hora || '09:00',
-      cliente: '', telefono: '', elegidos: [], precio: '', duracion: '30', notas: '',
+      clienteId: inicial?.clienteId || '', telefono: '', nombre: '', apellido: '', email: '', elegidos: [], precio: '', duracion: '30', notas: '',
     };
   });
   const [guardando, setGuardando] = useState(false);
@@ -49,22 +103,32 @@ export function ModalCita({ uid, establecimiento, equipo, inicial, cita, onCerra
     setError('');
     if (!f.barberoId) return setError('Elige el barbero.');
     if (!f.fecha || !f.hora) return setError('Elige fecha y hora.');
-    if (!f.cliente.trim()) return setError('Escribe el nombre del cliente.');
+    let cliente = (clientes || []).find((c) => c.id === f.clienteId) || buscarPorTelefono(clientes, f.telefono);
+    if (!cliente) {
+      if (telLocal(f.telefono).length < 10) return setError('Escribe el celular del cliente (10 dígitos).');
+      if (!f.nombre.trim() || !f.apellido.trim()) return setError('Escribe el nombre y el apellido del cliente nuevo.');
+      if (!correoValido(f.email)) return setError('Escribe un correo electrónico válido.');
+    }
     if (!(Number(f.precio) >= 0)) return setError('El precio no es válido.');
     setGuardando(true);
     try {
+      if (!cliente) {
+        const nuevo = { nombre: f.nombre, apellido: f.apellido, email: f.email, telefono: f.telefono };
+        cliente = { ...nuevo, id: await crearCliente(uid, nuevo) };
+      }
       const lista = servicios.filter((x) => f.elegidos.includes(x.nombre)).map((s) => ({ nombre: s.nombre, precio: Number(s.precio) || 0, duracion: Number(s.duracion) || 30 }));
       const precio = Number(f.precio) || 0;
       const datos = {
         establecimientoId: uid,
         barberoId: f.barberoId, profesionalId: f.barberoId, barberoName: nombreBarbero(barbero),
-        clienteNombre: f.cliente.trim(), cliente: f.cliente.trim(),
-        clienteTelefono: String(f.telefono).replace(/\D/g, ''), telefono: String(f.telefono).replace(/\D/g, ''),
+        // El contacto completo vive solo en la ficha del cliente de la barbería; la cita guarda una parte.
+        ...datosClienteEnCita(cliente), clienteTelefono: '', telefono: '', clienteEmail: '', correo: '',
+        establecimientoNombre: establecimiento.nombre || 'Barbería',
         servicio: lista.map((s) => s.nombre).join(', ') || 'Servicio general', servicios: lista,
         precio, precioTotal: precio, duracion: Number(f.duracion) || 30,
         fecha: f.fecha, fechaStr: f.fecha, hora: hora12(minutosDe(f.hora)), notas: f.notas.trim(),
       };
-      if (cita) await updateDoc(doc(db, 'citas', cita.id), { ...datos, actualizadoEn: ahora() });
+      if (cita) await updateDoc(doc(db, 'citas', cita.id), { ...datos, origen: cita.origen || 'barberia', actualizadoEn: ahora() });
       else await addDoc(collection(db, 'citas'), { ...datos, estado: 'confirmada', origen: 'barberia', createdAt: ahora() });
       onListo?.(cita ? 'Cita actualizada' : 'Cita agendada');
     } catch (e) {
@@ -103,10 +167,7 @@ export function ModalCita({ uid, establecimiento, equipo, inicial, cita, onCerra
           <Campo etiqueta="Fecha"><input type="date" value={f.fecha || ''} onChange={(e) => set('fecha', e.target.value)} className={claseInput} /></Campo>
           <Campo etiqueta="Hora"><input type="time" step={300} value={f.hora} onChange={(e) => set('hora', e.target.value)} className={claseInput} /></Campo>
         </div>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Campo etiqueta="Cliente"><input value={f.cliente} onChange={(e) => set('cliente', e.target.value)} placeholder="Nombre del cliente" className={claseInput} /></Campo>
-          <Campo etiqueta="Celular (opcional)"><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} placeholder="300 123 4567" className={claseInput} /></Campo>
-        </div>
+        <ClienteDeCita clientes={clientes} f={f} set={set} />
         <Campo grupo etiqueta="Servicios" ayuda={servicios.length ? 'Toca para sumar varios; el precio y la duración se calculan solos.' : 'Crea tus servicios en la sección Servicios para elegirlos aquí.'}>
           <div className="flex flex-wrap gap-1.5">
             {servicios.map((s) => (
@@ -128,7 +189,7 @@ export function ModalCita({ uid, establecimiento, equipo, inicial, cita, onCerra
 }
 
 // ---------- Detalle de una cita con todas sus acciones ----------
-export function DetalleCita({ cita, equipo, onCerrar, onEditar, onAviso }) {
+export function DetalleCita({ cita, equipo, clientes, establecimiento, onCerrar, onEditar, onAviso }) {
   const [paso, setPaso] = useState('');
   const [metodo, setMetodo] = useState(cita.metodoPago || 'efectivo');
   const [precioFinal, setPrecioFinal] = useState(String(precioDe(cita) || ''));
@@ -137,7 +198,9 @@ export function DetalleCita({ cita, equipo, onCerrar, onEditar, onAviso }) {
   const [ocupado, setOcupado] = useState(false);
   const est = estadoDe(cita);
   const barbero = equipo.find((b) => b.id === barberoDe(cita));
-  const tel = String(cita.clienteTelefono || cita.telefono || '').replace(/\D/g, '');
+  const ficha = (clientes || []).find((c) => c.id === cita.clienteBarberiaId) || null;
+  const tel = telLocal(ficha?.telefono || cita.clienteTelefono || cita.telefono || '');
+  const correo = ficha?.email || cita.clienteEmail || cita.correo || '';
   const inicio = minutosDe(cita.hora);
 
   const actualizar = async (cambios, aviso) => {
@@ -191,10 +254,11 @@ export function DetalleCita({ cita, equipo, onCerrar, onEditar, onAviso }) {
         {cita.notas && <p className="text-sm text-slate-600 bg-amber-50/60 rounded-2xl px-3 py-2">📝 {cita.notas}</p>}
         {cita.motivoCancelacion && <p className="text-sm text-rose-700 bg-rose-50 rounded-2xl px-3 py-2">Motivo: {cita.motivoCancelacion}</p>}
 
+        {(tel || correo) && <p className="text-xs text-slate-500 font-semibold">📱 {tel || '—'}{correo ? ` · ✉️ ${correo}` : ''}</p>}
         {tel && (
           <div className="grid grid-cols-2 gap-2">
             <a href={`tel:${tel}`} className="vk-presion bg-white ring-1 ring-slate-200 rounded-xl py-2.5 text-sm font-extrabold text-slate-700 flex items-center justify-center gap-1.5"><Phone size={15} /> Llamar</a>
-            <a href={`https://wa.me/${tel.length === 10 ? `57${tel}` : tel}?text=${encodeURIComponent(`Hola ${clienteDe(cita)}, te escribimos de ${'la barbería'} por tu cita del ${fechaLarga(fechaDe(cita))} a las ${cita.hora}.`)}`} target="_blank" rel="noreferrer" className="vk-presion bg-emerald-50 text-emerald-700 rounded-xl py-2.5 text-sm font-extrabold flex items-center justify-center gap-1.5"><MessageCircle size={15} /> WhatsApp</a>
+            <a href={`https://wa.me/${tel.length === 10 ? `57${tel}` : tel}?text=${encodeURIComponent(`Hola ${clienteDe(cita)}, te escribimos de ${establecimiento?.nombre || 'la barbería'} por tu cita del ${fechaLarga(fechaDe(cita))} a las ${cita.hora}.`)}`} target="_blank" rel="noreferrer" className="vk-presion bg-emerald-50 text-emerald-700 rounded-xl py-2.5 text-sm font-extrabold flex items-center justify-center gap-1.5"><MessageCircle size={15} /> WhatsApp</a>
           </div>
         )}
 
