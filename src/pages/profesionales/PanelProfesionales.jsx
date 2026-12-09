@@ -5,7 +5,7 @@ import {
   Loader2, Eye, EyeOff, LogOut, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
 } from 'lucide-react';
 import { signOut, onAuthStateChanged } from 'firebase/auth';
-import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc } from 'firebase/firestore';
+import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
@@ -84,6 +84,13 @@ export default function PanelProfesionales() {
   const [nuevoServicioCita, setNuevoServicioCita] = useState('');
   const [pestanaActiva, setPestanaActiva] = useState('externos');
   const [buscarServicio, setBuscarServicio] = useState('');
+  // Selección para eliminar varios servicios a la vez.
+  const [modoSeleccion, setModoSeleccion] = useState(false);
+  const [seleccionados, setSeleccionados] = useState(() => new Set());
+  const [confirmarBorradoMasivo, setConfirmarBorradoMasivo] = useState(false);
+  const [borrandoVarios, setBorrandoVarios] = useState(false);
+  const salirSeleccion = () => { setModoSeleccion(false); setSeleccionados(new Set()); setConfirmarBorradoMasivo(false); };
+  const alternarSeleccion = (id) => setSeleccionados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [menuHamburguesaAbierto, setMenuHamburguesaAbierto] = useState(false);
   const [asesoriaAbierta, setAsesoriaAbierta] = useState(false);
   const menuRef = useRef(null);
@@ -486,6 +493,26 @@ export default function PanelProfesionales() {
       setErrorMsg('Error al guardar el elemento');
       setTimeout(() => setErrorMsg(''), 3000);
     }
+  };
+
+  const eliminarSeleccionados = async () => {
+    const ids = [...seleccionados];
+    if (!ids.length) return;
+    setBorrandoVarios(true);
+    try {
+      for (let i = 0; i < ids.length; i += 400) {
+        const lote = writeBatch(db);
+        ids.slice(i, i + 400).forEach((id) => lote.delete(doc(db, 'servicios', id)));
+        await lote.commit();
+      }
+      setSuccessMsg(`${ids.length} ${ids.length === 1 ? 'servicio eliminado' : 'servicios eliminados'}`);
+      setTimeout(() => setSuccessMsg(''), 3000);
+      salirSeleccion();
+    } catch (e) {
+      console.error(e);
+      setErrorMsg('No se pudieron eliminar los servicios.');
+      setTimeout(() => setErrorMsg(''), 3000);
+    } finally { setBorrandoVarios(false); }
   };
 
   const eliminarServicioFirestore = async (id) => {
@@ -1240,7 +1267,7 @@ export default function PanelProfesionales() {
             <div className="flex border-b border-slate-200 gap-4">
               <button
                 type="button"
-                onClick={() => setPestanaActiva('externos')}
+                onClick={() => { setPestanaActiva('externos'); salirSeleccion(); }}
                 className={`pb-2 text-[10px] font-bold uppercase border-b-2 cursor-pointer transition-colors ${
                   pestanaActiva === 'externos' 
                     ? 'border-sky-500 text-sky-600' 
@@ -1251,7 +1278,7 @@ export default function PanelProfesionales() {
               </button>
               <button
                 type="button"
-                onClick={() => setPestanaActiva('internos')}
+                onClick={() => { setPestanaActiva('internos'); salirSeleccion(); }}
                 className={`pb-2 text-[10px] font-bold uppercase border-b-2 cursor-pointer transition-colors ${
                   pestanaActiva === 'internos' 
                     ? 'border-emerald-500 text-emerald-600' 
@@ -1281,6 +1308,49 @@ export default function PanelProfesionales() {
               </div>
             )}
 
+            {serviciosVisibles.length > 0 && (() => {
+              const idsVisibles = serviciosVisibles.map((x) => x.id);
+              const todos = idsVisibles.every((id) => seleccionados.has(id));
+              return modoSeleccion ? (
+                <div className="sticky top-[4.5rem] z-20 flex items-center gap-2 rounded-2xl bg-slate-900 text-white px-2.5 py-2 shadow-lg">
+                  <button type="button" onClick={() => setSeleccionados((sel) => { const n = new Set(sel); idsVisibles.forEach((id) => (todos ? n.delete(id) : n.add(id))); return n; })}
+                    className="vk-presion flex items-center gap-1.5 rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer">
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ring-1 ${todos ? 'bg-emerald-500 ring-emerald-500' : 'ring-white/60'}`}>{todos && <Check className="w-3 h-3" />}</span>
+                    Todos ({idsVisibles.length})
+                  </button>
+                  <span className="flex-1 text-[11px] font-bold text-white/80 truncate">{seleccionados.size} {seleccionados.size === 1 ? 'elegido' : 'elegidos'}</span>
+                  <button type="button" disabled={!seleccionados.size} onClick={() => setConfirmarBorradoMasivo(true)}
+                    className="vk-presion flex items-center gap-1 rounded-xl bg-rose-500 px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40">
+                    <Trash2 className="w-3.5 h-3.5" /> Eliminar
+                  </button>
+                  <button type="button" onClick={salirSeleccion} aria-label="Cancelar selección" className="vk-presion w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center cursor-pointer"><X className="w-4 h-4" /></button>
+                </div>
+              ) : (
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => setModoSeleccion(true)} className="vk-presion flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-slate-200 px-3 py-1.5 text-[11px] font-extrabold text-slate-700 cursor-pointer">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Seleccionar para eliminar
+                  </button>
+                </div>
+              );
+            })()}
+
+            {confirmarBorradoMasivo && (
+              <div className="vk-capa fixed inset-0 z-[9999] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Eliminar servicios"
+                onClick={(e) => e.target === e.currentTarget && !borrandoVarios && setConfirmarBorradoMasivo(false)}>
+                <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-5">
+                  <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center"><Trash2 className="w-6 h-6" /></div>
+                  <h3 className="mt-3 text-lg font-black text-slate-900">¿Eliminar {seleccionados.size} {seleccionados.size === 1 ? 'servicio' : 'servicios'}?</h3>
+                  <p className="mt-1 text-sm text-slate-500">Se borran de tus servicios {pestanaActiva === 'internos' ? 'internos' : 'externos'}. Esto no se puede deshacer; lo ya registrado en Finanzas no cambia.</p>
+                  <div className="mt-4 flex gap-2">
+                    <button type="button" disabled={borrandoVarios} onClick={() => setConfirmarBorradoMasivo(false)} className="flex-1 py-3 rounded-2xl bg-slate-100 font-bold text-slate-700 cursor-pointer">Volver</button>
+                    <button type="button" disabled={borrandoVarios} onClick={eliminarSeleccionados} className="flex-1 py-3 rounded-2xl bg-rose-600 text-white font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">
+                      {borrandoVarios ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Eliminar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               {serviciosVisibles.length === 0 ? (
                 <div className="bg-slate-50 border border-slate-200 p-6 rounded-2xl text-center text-slate-500 text-[10px]">
@@ -1296,9 +1366,14 @@ export default function PanelProfesionales() {
                     const colorServicio = serv.color || (esPaquete ? (esInterno ? '#059669' : '#3b82f6') : (esInterno ? '#10b981' : '#0ea5e9'));
                     const grupo = grupoServicio(serv.grupo);
 
+                    const marcado = seleccionados.has(serv.id);
                     return (
-                      <div key={serv.id} className="bg-slate-50 border border-slate-200/80 p-3.5 rounded-2xl flex justify-between items-start shadow-xs gap-3 relative overflow-hidden">
+                      <div key={serv.id} onClick={modoSeleccion ? () => alternarSeleccion(serv.id) : undefined} role={modoSeleccion ? 'checkbox' : undefined} aria-checked={modoSeleccion ? marcado : undefined}
+                        className={`border p-3.5 rounded-2xl flex justify-between items-start shadow-xs gap-3 relative overflow-hidden transition-colors ${modoSeleccion ? 'cursor-pointer select-none' : ''} ${marcado ? 'bg-rose-50 border-rose-300' : 'bg-slate-50 border-slate-200/80'}`}>
                         <div className="absolute left-0 top-0 bottom-0 w-1" style={{ background: colorServicio }} />
+                        {modoSeleccion && (
+                          <span className={`mt-0.5 ml-1 w-5 h-5 rounded-md shrink-0 flex items-center justify-center ring-2 ${marcado ? 'bg-rose-500 ring-rose-500 text-white' : 'bg-white ring-slate-300'}`}>{marcado && <Check className="w-3.5 h-3.5" />}</span>
+                        )}
                         
                         <div className="flex items-start gap-2.5 pl-1">
                           <div 
@@ -1326,7 +1401,7 @@ export default function PanelProfesionales() {
                         </div>
                         <div className="text-right flex flex-col items-end gap-1 shrink-0">
                           <p className={`text-[11px] font-bold bg-gradient-to-r bg-clip-text text-transparent ${esInterno ? 'from-emerald-600 to-teal-600' : 'from-sky-600 to-blue-600'}`}>{/^\d+$/.test(String(serv.precio)) ? `$${Number(serv.precio).toLocaleString('es-CO')}` : serv.precio}</p>
-                          <div className="flex items-center gap-1">
+                          <div className={`flex items-center gap-1 ${modoSeleccion ? 'hidden' : ''}`}>
                             <button 
                               type="button"
                               onClick={() => {

@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import './index.css'
+import { evitarClicFantasma } from './components/clicFantasma'
 
 // Si un traductor automático o el navegador cambian el texto de la página por dentro,
 // React puede intentar mover o quitar un nodo que ya no está donde lo dejó y la vista
@@ -21,6 +22,7 @@ if (typeof Node === 'function' && Node.prototype) {
 }
 
 
+evitarClicFantasma()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
