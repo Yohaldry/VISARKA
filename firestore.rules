@@ -52,9 +52,14 @@ service cloud.firestore {
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion());
       allow delete: if esAdmin();
     }
+    // Servicios de cada barbero: cada uno crea, edita y borra solo los suyos; VISARKA (admin)
+    // puede cargar la carta de precios a todos.
     match /servicios/{id} {
       allow read: if true;
-      allow write: if conSesion();
+      allow create: if esAdmin() || (conSesion() && request.resource.data.barberoId == request.auth.uid);
+      allow update: if esAdmin() || (conSesion() && resource.data.barberoId == request.auth.uid
+        && request.resource.data.barberoId == request.auth.uid);
+      allow delete: if esAdmin() || (conSesion() && resource.data.barberoId == request.auth.uid);
     }
     match /profesionalesactivos/{id} {
       allow read: if true;

@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, Mail, Phone, MapPin, Percent, Link2, Store, CalendarDays, ShieldCheck, ShieldOff, Bike, Scissors } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, Mail, Phone, MapPin, Percent, Link2, Store, CalendarDays, ShieldCheck, ShieldOff, Bike, Scissors, BookOpen } from 'lucide-react';
 import { AvatarBarbero, Boton, Encabezado, Modal, Vacio, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
 import { diasDeBarbero, facturacion, fechaRegistro, nombreDe, normalizar, quincenaAnterior, quincenaDe, quincenaSiguiente, ultimasQuincenas } from './datosAdmin';
 import { BarrasDias, EstadoCuenta, Filtros, ModalHabilitacion } from './uiAdmin';
+import CartaPreciosAdmin from './CartaPreciosAdmin';
 
 // Ficha completa de un barbero: datos de su cuenta, quincena actual y quincenas pasadas.
 export function FichaProfesional({ prof, datos, onCerrar, onAviso }) {
@@ -107,6 +108,7 @@ export default function ProfesionalesAdmin({ datos, filtroInicial = 'todos', onF
   const [filtro, setFiltro] = useState(filtroInicial);
   const [q, setQ] = useState(quincenaDe);
   const [habilitacion, setHabilitacion] = useState(null);
+  const [carta, setCarta] = useState(false);
   const hoy = quincenaDe();
 
   const fin = useMemo(() => facturacion(datos, [q.desde, q.hasta]), [datos, q]);
@@ -124,6 +126,7 @@ export default function ProfesionalesAdmin({ datos, filtroInicial = 'todos', onF
   return (
     <div className="space-y-4">
       <Encabezado titulo="Barberos" texto={`${datos.profesionales.length} cuentas · facturación de la quincena ${q.txt}`}>
+        <Boton variante="borde" onClick={() => setCarta(true)}><BookOpen size={15} /> Carta de precios</Boton>
         <div className="flex items-center gap-1 bg-white ring-1 ring-slate-200 rounded-xl p-1">
           <button type="button" onClick={() => setQ(quincenaAnterior(q))} aria-label="Quincena anterior" className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center cursor-pointer"><ChevronLeft size={16} /></button>
           <span className="text-xs font-extrabold text-slate-700 px-1 min-w-[6.5rem] text-center first-letter:uppercase">{q.id === hoy.id ? 'Quincena actual' : q.txt}</span>
@@ -194,6 +197,7 @@ export default function ProfesionalesAdmin({ datos, filtroInicial = 'todos', onF
         </>
       )}
       {habilitacion && <ModalHabilitacion coleccion="profesionales" item={habilitacion} nombre={nombreDe(habilitacion)} onCerrar={() => setHabilitacion(null)} onAviso={onAviso} />}
+      {carta && <CartaPreciosAdmin profesionales={datos.profesionales} onCerrar={() => setCarta(false)} onAviso={onAviso} />}
     </div>
   );
 }

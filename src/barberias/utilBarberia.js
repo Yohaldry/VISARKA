@@ -175,11 +175,13 @@ export function calcularFinanzas({ citas, registros, gastos, equipo, rango }) {
     const valor = Number(w.total) || 0;
     const com = Number(w.ganancias) || Math.round(valor * porcentajeBarbero(fila(w.barberId).barbero) / 100);
     const r = fila(w.barberId);
-    finalizadas += 1; bruto += valor; comisiones += com;
-    r.servicios += 1; r.bruto += valor; r.comision += com;
+    // Un "producido del día" trae cuántos servicios agrupa.
+    const n = Number(w.cantidadServicios) > 0 ? Number(w.cantidadServicios) : 1;
+    finalizadas += n; bruto += valor; comisiones += com;
+    r.servicios += n; r.bruto += valor; r.comision += com;
     metodos['sin registrar'] = (metodos['sin registrar'] || 0) + valor;
     const srv = w.servicio || 'Servicio';
-    porServicio[srv] = (porServicio[srv] || 0) + 1;
+    porServicio[srv] = (porServicio[srv] || 0) + n;
     porDia[f] = (porDia[f] || 0) + valor;
   });
 

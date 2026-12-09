@@ -3,6 +3,7 @@ import { Target, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calen
 import { db, auth } from '../../components/firebase';
 import NumeroAnimado from '../../components/NumeroAnimado';
 import { collection, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
+import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
 
 
 const esEstadoDomicilioFinalizado = (estado) => {
@@ -295,7 +296,7 @@ const MesCarruselItem = React.memo(({
         dia: d,
         monto: totalManualDia,
         domicilioMonto: domicilioDia,
-        serviciosCount: serviciosDia.length,
+        serviciosCount: serviciosDia.reduce((acc, s) => acc + cantidadServiciosDe(s), 0),
         tieneDomicilioFinalizado
       });
     }
@@ -374,6 +375,11 @@ const MesCarruselItem = React.memo(({
   );
 });
 
+// Un registro de "producido del día" agrupa varios servicios; los demás cuentan 1.
+const cantidadServiciosDe = (w) => (Number(w?.cantidadServicios) > 0 ? Number(w.cantidadServicios) : 1);
+
+const ORDEN_GRUPO = Object.fromEntries(GRUPOS_SERVICIO.map((g, i) => [g.id, i]));
+
 const Wallet = () => {
   const vistaTab = 'manual';
 
@@ -406,12 +412,17 @@ const Wallet = () => {
   const [mensajeExito, setMensajeExito] = useState('¡Guardado con éxito!');
   const [diaSeleccionadoModal, setDiaSeleccionadoModal] = useState(null);
   const [modalAgregarOpen, setModalAgregarOpen] = useState(false);
+  // Botón "Registrar": elegir entre un servicio suelto o el producido de todo el día.
+  const [menuRegistrarOpen, setMenuRegistrarOpen] = useState(false);
+  const [modalProducidoOpen, setModalProducidoOpen] = useState(false);
+  const [producido, setProducido] = useState({ total: '', porcentaje: 35, cantidad: '', fecha: '' });
   const [modalVerMasOpen, setModalVerMasOpen] = useState(false);
   const [servicioSeleccionado, setServicioSeleccionado] = useState(null);
   const [mostrarAlertaPerfil, setMostrarAlertaPerfil] = useState(false);
   const [modalDiaOpen, setModalDiaOpen] = useState(false);
   const [diaSeleccionadoDetalle, setDiaSeleccionadoDetalle] = useState(null);
   const [modalServicioInternoOpen, setModalServicioInternoOpen] = useState(false);
+  const [buscarServicioReg, setBuscarServicioReg] = useState('');
   const [nuevoServicioInterno, setNuevoServicioInterno] = useState({ nombre: '', precio: '', color: '#10b981' });
   const [modalCitaDetalleOpen, setModalCitaDetalleOpen] = useState(false);
   const [citaSeleccionadaDetalle, setCitaSeleccionadaDetalle] = useState(null);
@@ -1069,6 +1080,68 @@ useEffect(() => {
     return () => clearTimeout(t);
   }, [loading]);
 
+  const abrirRegistroIndependiente = () => {
+    setMenuRegistrarOpen(false);
+    setNuevoServicio(prev => ({
+      ...prev,
+      fecha: hoyStr,
+      hora: new Date().toTimeString().slice(0, 5)
+    }));
+    setModalAgregarOpen(true);
+  };
+
+  const abrirRegistroProducido = () => {
+    setMenuRegistrarOpen(false);
+    const pct = Number(barberData?.porcentaje);
+    setProducido({ total: '', porcentaje: pct > 0 ? pct : 35, cantidad: '', fecha: hoyStr });
+    setModalProducidoOpen(true);
+  };
+
+  const handleGuardarProducido = async (e) => {
+    e.preventDefault();
+    const user = auth.currentUser;
+    if (!user) {
+      alert("No hay una sesión activa.");
+      return;
+    }
+    const totalVal = Number(String(producido.total).replace(/[^0-9]/g, '')) || 0;
+    const cantidad = parseInt(producido.cantidad, 10) || 0;
+    const porcentajeVal = Number(producido.porcentaje) || 0;
+    if (totalVal <= 0 || cantidad <= 0) return;
+
+    setGuardando(true);
+    const itemAEnviar = {
+      barberId: user.uid,
+      barberEmail: user.email || '',
+      cliente: 'Producido del día',
+      servicio: `Producido total del día · ${cantidad} ${cantidad === 1 ? 'servicio' : 'servicios'}`,
+      total: totalVal,
+      ganancias: Math.round((totalVal * porcentajeVal) / 100),
+      porcentaje: true,
+      porcentajeValor: porcentajeVal,
+      cantidadServicios: cantidad,
+      esProducidoDia: true,
+      fecha: producido.fecha || hoyStr,
+      hora: new Date().toTimeString().slice(0, 5),
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const docRef = await addDoc(collection(db, 'wallet'), itemAEnviar);
+      // El listener de Firestore puede haberlo agregado ya: evitar duplicarlo.
+      setServicios(prev => [{ id: docRef.id, ...itemAEnviar }, ...prev.filter(x => x.id !== docRef.id)]);
+      setModalProducidoOpen(false);
+      setMensajeExito('¡Producido registrado!');
+      setAlertaExito(true);
+      setTimeout(() => setAlertaExito(false), 1000);
+    } catch (error) {
+      console.error("Error al guardar el producido:", error);
+      alert("No se pudo guardar el producido. Intenta de nuevo.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   const handleGuardarServicio = async (e) => {
     e.preventDefault();
     if (!nuevoServicio.cliente || !nuevoServicio.total) return;
@@ -1337,12 +1410,7 @@ useEffect(() => {
           ) : (
       <button
         onClick={() => {
-          setNuevoServicio(prev => ({
-            ...prev,
-            fecha: hoyStr,
-            hora: new Date().toTimeString().slice(0, 5)
-          }));
-          setModalAgregarOpen(true);
+          setMenuRegistrarOpen(true);
         }}
         className="vk-presion bg-vk text-white font-extrabold pl-3 pr-3.5 py-2 rounded-full flex items-center gap-1 shadow-md shadow-sky-500/30 text-xs cursor-pointer shrink-0"
       >
@@ -2616,7 +2684,7 @@ useEffect(() => {
           <div className="flex justify-between items-center mb-1.5 px-1">
             <h2 className="text-sm font-black text-slate-900">Movimientos</h2>
             <span className="text-[11px] bg-white ring-1 ring-slate-200/80 text-slate-600 px-2.5 py-0.5 rounded-full font-bold">
-              {loading ? '…' : `${serviciosFiltrados.length} servicios`}
+              {loading ? '…' : `${serviciosFiltrados.reduce((acc, s) => acc + cantidadServiciosDe(s), 0)} servicios`}
             </span>
           </div>
 
@@ -2888,6 +2956,137 @@ useEffect(() => {
         </div>
       )}
 
+      {/* Registrar: elegir tipo de registro */}
+      {menuRegistrarOpen && (
+        <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50" onClick={() => setMenuRegistrarOpen(false)}>
+          <div className="bg-white rounded-3xl p-4 max-w-sm w-full shadow-2xl space-y-2.5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center px-1 pb-1">
+              <h3 className="text-sm font-black text-slate-900 uppercase">¿Qué quieres registrar?</h3>
+              <button type="button" aria-label="Cerrar" onClick={() => setMenuRegistrarOpen(false)} className="text-slate-400 hover:text-slate-600 font-bold cursor-pointer">✕</button>
+            </div>
+            <button
+              type="button"
+              onClick={abrirRegistroIndependiente}
+              className="vk-presion w-full flex items-center gap-3 p-3.5 rounded-2xl ring-1 ring-sky-200 bg-sky-50 hover:bg-sky-100 text-left cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0"><Scissors size={18} /></span>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-black text-slate-900">Registrar servicio independiente</span>
+                <span className="block text-[11px] text-slate-500">Un cliente y los servicios que se le hicieron.</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={abrirRegistroProducido}
+              className="vk-presion w-full flex items-center gap-3 p-3.5 rounded-2xl ring-1 ring-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-left cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0"><HandCoins size={18} /></span>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-black text-slate-900">Registrar producido total del día</span>
+                <span className="block text-[11px] text-slate-500">El total del día y cuántos servicios fueron.</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Registrar el producido total del día */}
+      {modalProducidoOpen && (() => {
+        const totalP = Number(String(producido.total).replace(/[^0-9]/g, '')) || 0;
+        const pctP = Number(producido.porcentaje) || 0;
+        const gananciaP = Math.round((totalP * pctP) / 100);
+        const cantidadP = parseInt(producido.cantidad, 10) || 0;
+        return (
+          <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
+            <div className="bg-white border border-emerald-200 rounded-3xl p-5 max-w-sm w-full shadow-2xl">
+              <div className="flex justify-between items-center mb-3 border-b border-slate-100 pb-2">
+                <h3 className="text-sm font-black text-slate-900 uppercase">Producido total del día</h3>
+                <button type="button" aria-label="Cerrar" onClick={() => setModalProducidoOpen(false)} className="text-slate-400 hover:text-slate-600 font-bold cursor-pointer">✕</button>
+              </div>
+              <form onSubmit={handleGuardarProducido} className="space-y-3 text-xs">
+                <div>
+                  <label htmlFor="producido-total" className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Precio total del día</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-black text-slate-400">$</span>
+                    <input
+                      id="producido-total"
+                      inputMode="numeric"
+                      required
+                      autoFocus
+                      value={totalP ? totalP.toLocaleString('es-CO') : ''}
+                      onChange={(e) => setProducido(p => ({ ...p, total: e.target.value.replace(/[^0-9]/g, '') }))}
+                      placeholder="0"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl pl-7 pr-3 py-2.5 text-[16px] font-black tabular-nums outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="producido-cantidad" className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Cantidad de servicios</label>
+                    <input
+                      id="producido-cantidad"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      step="1"
+                      required
+                      value={producido.cantidad}
+                      onChange={(e) => setProducido(p => ({ ...p, cantidad: e.target.value }))}
+                      placeholder="Ej: 12"
+                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] font-bold tabular-nums outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="producido-pct" className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Tu porcentaje</label>
+                    <div className="relative">
+                      <input
+                        id="producido-pct"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        required
+                        value={producido.porcentaje}
+                        onChange={(e) => setProducido(p => ({ ...p, porcentaje: e.target.value }))}
+                        className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl pl-3 pr-7 py-2.5 text-[16px] font-bold tabular-nums outline-none"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 font-black text-slate-400">%</span>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="producido-fecha" className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Día</label>
+                  <input
+                    id="producido-fecha"
+                    type="date"
+                    required
+                    value={producido.fecha}
+                    onChange={(e) => setProducido(p => ({ ...p, fecha: e.target.value }))}
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] outline-none"
+                  />
+                </div>
+
+                <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-3 space-y-1">
+                  <div className="flex justify-between text-slate-600"><span>Total del día</span><span className="font-bold tabular-nums">${totalP.toLocaleString('es-CO')}</span></div>
+                  <div className="flex justify-between text-slate-600"><span>Tu parte ({pctP}%)</span><span className="text-base font-black text-emerald-700 tabular-nums">${gananciaP.toLocaleString('es-CO')}</span></div>
+                  <div className="flex justify-between text-slate-600"><span>Servicios del día</span><span className="font-bold tabular-nums">{cantidadP}</span></div>
+                  <p className="text-[10px] text-slate-500 pt-1">Tu parte se suma a la quincena y los servicios al conteo de ese día.</p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={guardando || totalP <= 0 || cantidadP <= 0}
+                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black uppercase text-xs shadow-md cursor-pointer"
+                >
+                  {guardando ? 'Guardando…' : 'Registrar producido'}
+                </button>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Modal de Registro */}
       {modalAgregarOpen && (
        <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
@@ -2978,16 +3177,30 @@ useEffect(() => {
                   </div>
 
                   {isOpenServicios && (
-                    <div className="absolute z-50 left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-2xl max-h-60 overflow-y-auto p-2 space-y-1.5">
+                    <div className="absolute z-50 left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-2xl max-h-72 overflow-y-auto p-2 space-y-1.5">
+                      {/* Buscador para asignar el servicio rápido */}
+                      <div className="sticky -top-2 -mx-2 -mt-2 px-2 pt-2 pb-1.5 bg-white z-10">
+                        <input
+                          autoFocus
+                          value={buscarServicioReg}
+                          onChange={(e) => setBuscarServicioReg(e.target.value)}
+                          onClick={(e) => e.stopPropagation()}
+                          placeholder="Buscar servicio…"
+                          aria-label="Buscar servicio interno"
+                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-3 py-2 text-[16px] sm:text-xs outline-none"
+                        />
+                      </div>
                       {Array.isArray(serviciosFirebase) && serviciosFirebase.length > 0 ? (
                         serviciosFirebase
                           .filter(serv => {
                             const duracion = serv.duracion ? String(serv.duracion).toLowerCase().trim() : '';
                             const esInterno = duracion === 'interno';
-                            const idDelBarberoActual = auth.currentUser?.uid; 
+                            const idDelBarberoActual = auth.currentUser?.uid;
                             const esDelBarbero = String(serv.barberoId || serv.barberId || serv.barberoid) === String(idDelBarberoActual);
-                            return esInterno && esDelBarbero;
+                            const coincide = !buscarServicioReg.trim() || normalizarServicio(`${serv.nombre || serv.servicio} ${grupoServicio(serv.grupo)?.nombre || ''}`).includes(normalizarServicio(buscarServicioReg));
+                            return esInterno && esDelBarbero && coincide;
                           })
+                          .sort((a, b) => (ORDEN_GRUPO[a.grupo] ?? 99) - (ORDEN_GRUPO[b.grupo] ?? 99) || (a.orden ?? 999) - (b.orden ?? 999))
                           .map(serv => {
                             const colorServicio = serv.color || serv.colorHex || '#3b82f6';
                             return (
@@ -3013,6 +3226,7 @@ useEffect(() => {
                                     });
                                   }
                                   setIsOpenServicios(false);
+                                  setBuscarServicioReg('');
                                 }}
                                 style={{ backgroundColor: `${colorServicio}15`, borderColor: `${colorServicio}40` }}
                                 className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border cursor-pointer active:scale-[0.98] transition-all group shadow-2xs"
@@ -3020,8 +3234,8 @@ useEffect(() => {
                                 <span className="font-bold text-slate-800 text-xs">
                                   {serv.nombre || serv.servicio}
                                 </span>
-                                <span className="font-extrabold text-xs px-2.5 py-1 rounded-lg text-white shadow-xs" style={{ backgroundColor: colorServicio }}>
-                                  ${serv.precio || serv.total}
+                                <span className="font-extrabold text-xs px-2.5 py-1 rounded-lg text-white shadow-xs shrink-0" style={{ backgroundColor: colorServicio }}>
+                                  ${(Number(String(serv.precio || serv.total || 0).replace(/[^0-9]/g, '')) || 0).toLocaleString('es-CO')}
                                 </span>
                               </div>
                             );

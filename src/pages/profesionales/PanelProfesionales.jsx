@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 
 import { 
   Calendar, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, LogOut, Share2, Copy, Image as Trash2, ChevronDown, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
+  Loader2, Eye, EyeOff, LogOut, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
 } from 'lucide-react';
 import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc } from 'firebase/firestore';
@@ -10,6 +10,7 @@ import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
 import Wallet from './Wallet';
+import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
 import Comunidad from './Comunidad';
 import CalendarioProfesionales from './Calendarioprofesionales';
 import ClientesProfesional from './ClientesProfesional';
@@ -71,6 +72,7 @@ export default function PanelProfesionales() {
   const [nuevoMotivoBloqueo, setNuevoMotivoBloqueo] = useState('');
   const [nuevoServicioCita, setNuevoServicioCita] = useState('');
   const [pestanaActiva, setPestanaActiva] = useState('externos');
+  const [buscarServicio, setBuscarServicio] = useState('');
   const [menuHamburguesaAbierto, setMenuHamburguesaAbierto] = useState(false);
   const [asesoriaAbierta, setAsesoriaAbierta] = useState(false);
   const menuRef = useRef(null);
@@ -178,6 +180,16 @@ export default function PanelProfesionales() {
   });
 
   const idEstablecimientoVinculado = barberData?.establecimientoId || barberData?.establecimiento || null;
+
+  // Servicios de la pestaña actual, filtrados por el buscador ("#Grupo" filtra por grupo) y
+  // ordenados como en la carta de precios.
+  const ordenGrupo = Object.fromEntries(GRUPOS_SERVICIO.map((g, i) => [g.id, i]));
+  const textoBusqueda = buscarServicio.trim();
+  const grupoBuscado = textoBusqueda.startsWith('#') ? GRUPOS_SERVICIO.find((g) => g.nombre === textoBusqueda.slice(1)) : null;
+  const serviciosVisibles = serviciosFirebase
+    .filter((serv) => (pestanaActiva === 'internos' ? serv.duracion === 'interno' : serv.duracion !== 'interno'))
+    .filter((serv) => (grupoBuscado ? serv.grupo === grupoBuscado.id : !textoBusqueda || normalizarServicio(`${serv.nombre} ${grupoServicio(serv.grupo)?.nombre || ''}`).includes(normalizarServicio(textoBusqueda))))
+    .sort((a, b) => (ordenGrupo[a.grupo] ?? 99) - (ordenGrupo[b.grupo] ?? 99) || (a.orden ?? 999) - (b.orden ?? 999) || String(a.nombre).localeCompare(String(b.nombre)));
 
   const serviciosDisponiblesParaElegir = serviciosFirebase.filter(s => {
     if (!idEstablecimientoVinculado) {
@@ -1237,24 +1249,43 @@ export default function PanelProfesionales() {
               </button>
             </div>
 
+            {/* Buscador para encontrar rápido el servicio */}
+            <label className="relative block">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={buscarServicio} onChange={(e) => setBuscarServicio(e.target.value)} placeholder={`Buscar en ${pestanaActiva === 'internos' ? 'servicios internos' : 'servicios externos'}`}
+                aria-label="Buscar servicio" className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl pl-8 pr-8 py-2 text-[16px] sm:text-xs outline-none transition" />
+              {buscarServicio && <button type="button" onClick={() => setBuscarServicio('')} aria-label="Borrar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer"><X className="w-3 h-3" /></button>}
+            </label>
+            {pestanaActiva === 'internos' && serviciosFirebase.some((s) => s.duracion === 'interno' && s.grupo) && (
+              <div className="flex flex-wrap gap-1.5">
+                {GRUPOS_SERVICIO.filter((g) => serviciosFirebase.some((s) => s.duracion === 'interno' && s.grupo === g.id)).map((g) => (
+                  <button key={g.id} type="button" onClick={() => setBuscarServicio(buscarServicio === `#${g.nombre}` ? '' : `#${g.nombre}`)}
+                    className="text-[9px] font-bold px-2 py-1 rounded-full border cursor-pointer transition"
+                    style={buscarServicio === `#${g.nombre}` ? { background: g.color, borderColor: g.color, color: '#fff' } : { background: `${g.color}14`, borderColor: `${g.color}55`, color: g.color }}>
+                    {g.nombre}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="space-y-2">
-              {serviciosFirebase.filter(serv => pestanaActiva === 'internos' ? serv.duracion === 'interno' : serv.duracion !== 'interno').length === 0 ? (
+              {serviciosVisibles.length === 0 ? (
                 <div className="bg-slate-50 border border-slate-200 p-6 rounded-2xl text-center text-slate-500 text-[10px]">
-                  {pestanaActiva === 'internos' 
+                  {buscarServicio ? `Ningún servicio coincide con «${buscarServicio.replace(/^#/, '')}».` : pestanaActiva === 'internos' 
                     ? 'No tienes servicios internos creados.' 
                     : 'No tienes servicios externos creados.'}
                 </div>
               ) : (
-                serviciosFirebase
-                  .filter(serv => pestanaActiva === 'internos' ? serv.duracion === 'interno' : serv.duracion !== 'interno')
+                serviciosVisibles
                   .map(serv => {
                     const esPaquete = serv.categoria === 'paquete';
                     const esInterno = pestanaActiva === 'internos';
                     const colorServicio = serv.color || (esPaquete ? (esInterno ? '#059669' : '#3b82f6') : (esInterno ? '#10b981' : '#0ea5e9'));
+                    const grupo = grupoServicio(serv.grupo);
 
                     return (
                       <div key={serv.id} className="bg-slate-50 border border-slate-200/80 p-3.5 rounded-2xl flex justify-between items-start shadow-xs gap-3 relative overflow-hidden">
-                        <div className={`absolute left-0 top-0 bottom-0 w-1 ${esInterno ? 'bg-gradient-to-b from-emerald-400 to-teal-600' : 'bg-gradient-to-b from-sky-400 to-blue-600'}`} />
+                        <div className="absolute left-0 top-0 bottom-0 w-1" style={{ background: colorServicio }} />
                         
                         <div className="flex items-start gap-2.5 pl-1">
                           <div 
@@ -1271,16 +1302,17 @@ export default function PanelProfesionales() {
                               }`}>
                                 {esPaquete ? 'Paquete' : 'Servicio'}
                               </span>
+                              {grupo && <span className="text-[8px] px-2 py-0.5 rounded-lg font-bold uppercase border" style={{ background: `${grupo.color}14`, borderColor: `${grupo.color}55`, color: grupo.color }}>{grupo.nombre}</span>}
                               <p className="text-[11px] font-bold text-slate-800">{serv.nombre}</p>
                               {pestanaActiva !== 'internos' && (
                                 <span className="text-[8px] bg-slate-200/70 border border-slate-300 text-slate-600 px-2 py-0.5 rounded-lg font-bold">Duración: {serv.duracion}</span>
                               )}
                             </div>
-                            <p className="text-[9px] text-slate-500 leading-snug">{serv.descripcion || 'Sin descripción detallada.'}</p>
+                            {serv.descripcion && <p className="text-[9px] text-slate-500 leading-snug">{serv.descripcion}</p>}
                           </div>
                         </div>
                         <div className="text-right flex flex-col items-end gap-1 shrink-0">
-                          <p className={`text-[11px] font-bold bg-gradient-to-r bg-clip-text text-transparent ${esInterno ? 'from-emerald-600 to-teal-600' : 'from-sky-600 to-blue-600'}`}>{serv.precio}</p>
+                          <p className={`text-[11px] font-bold bg-gradient-to-r bg-clip-text text-transparent ${esInterno ? 'from-emerald-600 to-teal-600' : 'from-sky-600 to-blue-600'}`}>{/^\d+$/.test(String(serv.precio)) ? `$${Number(serv.precio).toLocaleString('es-CO')}` : serv.precio}</p>
                           <div className="flex items-center gap-1">
                             <button 
                               type="button"
