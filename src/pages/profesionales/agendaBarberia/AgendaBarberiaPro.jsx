@@ -6,6 +6,7 @@ import {
 import { db } from '../../../components/firebase';
 import { deISO, hoyISO, hora12, minutosDe, pad, pesos, sumarDias, turnoBarbero } from '../../../barberias/utilBarberia';
 import { cerrarVinculacion, horaEnTurnoBarberia } from '../../../barberias/vinculaciones';
+import { duracionServicio, numero, registroAEvento } from './ocupacion';
 import {
   COLOR_EVENTO, PPM, PX_HORA, VISTAS, aEvento, segmentosDe, ajustar, diaCorto, diasVisibles, enCarriles, horaCorta, tituloRango,
 } from './utilAgenda';
@@ -19,31 +20,12 @@ const RAIL = 46;
 const minutoActual = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 // 600 → "10:00 AM" (formato de las horas para domicilio).
 const horaSlot = (min) => { const h = Math.floor(min / 60); return `${pad(h % 12 || 12)}:00 ${h >= 12 ? 'PM' : 'AM'}`; };
-const numero = (v) => Number(String(v ?? '').replace(/[^0-9.-]+/g, '')) || 0;
-const duracionServicio = (s) => { const n = parseInt(String(s?.duracion ?? ''), 10); return n > 0 ? n : 45; };
-
-// Registro manual de Finanzas → evento de la agenda (un recuadro por servicio).
-function registroAEvento(r, propios) {
-  const fecha = String(r.fecha || '').slice(0, 10);
-  if (!fecha || r.esProducidoDia) return null;
-  let ini = minutosDe(r.hora);
-  if (ini == null) { const d = new Date(r.createdAt || 0); ini = Number.isNaN(d.getTime()) ? 720 : d.getHours() * 60 + d.getMinutes(); }
-  const nombres = String(r.servicio || 'Servicio').split(/\s*\+\s*|\s*,\s*/).filter(Boolean);
-  const lista = nombres.map((n) => {
-    const def = propios.find((s) => String(s.nombre || '').toLowerCase() === n.toLowerCase());
-    return { nombre: n, duracion: def ? duracionServicio(def) : 30, color: def?.color };
-  });
-  const dur = Math.max(15, lista.reduce((a, b) => a + b.duracion, 0));
-  const cita = { ...r, clienteNombre: r.cliente || 'Cliente', servicios: lista };
-  return { id: `w_${r.id}`, tipo: 'registro', estado: 'finalizada', fecha, ini, dur, fin: ini + dur, cita, editable: false, segmentos: segmentosDe(cita, ini, dur, propios) };
-}
-
 /*
-  Agenda del barbero vinculado a una barbería (estilo calendario):
+  Agenda del profesional (estilo calendario), con o sin barbería:
   - Vistas Día, 3 días y Semana.
   - Tocar una cita abre su detalle; dejarla presionada y arrastrar la mueve de hora o de día;
     presionar su borde inferior y arrastrar cambia la duración.
-  - Tocar un hueco: nueva cita (a nombre de la barbería) o bloqueo de horario.
+  - Tocar un hueco: nueva cita, hora libre para domicilio o bloqueo de horario.
 */
 export default function AgendaBarberiaPro({ uid, barbero, onDomicilios }) {
   const estId = barbero?.estadoVinculacion === 'aceptado' ? barbero?.establecimientoId : null;

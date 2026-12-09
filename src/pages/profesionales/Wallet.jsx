@@ -4,6 +4,11 @@ import { db, auth } from '../../components/firebase';
 import NumeroAnimado from '../../components/NumeroAnimado';
 import { collection, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
 import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
+import { choca, duracionDeSeleccion, huecosLibres, ocupadosDelDia } from './agendaBarberia/ocupacion';
+import { horaCorta } from './agendaBarberia/utilAgenda';
+import { minutosDe } from '../../barberias/utilBarberia';
+
+const aHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 
 // Citas que agenda una barbería: cuentan para el barbero solo al finalizar y por su comisión.
@@ -1121,6 +1126,7 @@ useEffect(() => {
       fecha: hoyStr,
       hora: new Date().toTimeString().slice(0, 5)
     }));
+    setChoqueAgenda(null);
     setModalAgregarOpen(true);
   };
 
@@ -1176,8 +1182,10 @@ useEffect(() => {
     }
   };
 
-  const handleGuardarServicio = async (e) => {
-    e.preventDefault();
+  // Choque con la agenda: si la hora está ocupada, se ofrecen los huecos libres de ese día.
+  const [choqueAgenda, setChoqueAgenda] = useState(null);
+  const handleGuardarServicio = async (e, ajuste = null) => {
+    e?.preventDefault?.();
     if (!nuevoServicio.cliente || !nuevoServicio.total) return;
 
     const user = auth.currentUser;
@@ -1185,6 +1193,27 @@ useEffect(() => {
       alert("No hay una sesión activa.");
       return;
     }
+
+    const duracionPedida = duracionDeSeleccion(nuevoServicio.serviciosSeleccionados || [], serviciosFirebase);
+    const fechaReg = nuevoServicio.fecha || hoyStr;
+    const horaReg = ajuste?.hora ?? nuevoServicio.hora;
+    const duracionReg = ajuste?.duracion ?? duracionPedida;
+    const iniReg = minutosDe(horaReg);
+    if (!ajuste && iniReg != null) {
+      const ocupados = ocupadosDelDia({ fecha: fechaReg, uid: user.uid, citas: citasDocsRef.current || [], registros: walletDocsRef.current || [], propios: serviciosFirebase });
+      const conQuien = choca(ocupados, iniReg, duracionReg);
+      if (conQuien) {
+        const huecos = huecosLibres(ocupados, { cerca: iniReg }).slice(0, 8).map((h) => {
+          // Lo más cerca posible de la hora pedida, dentro del hueco.
+          const cabe = h.largo >= duracionReg;
+          const ini = cabe ? Math.min(Math.max(iniReg, h.ini), h.fin - duracionReg) : h.ini;
+          return { ...h, ini, dur: cabe ? duracionReg : h.largo, ajustado: !cabe };
+        }).sort((x, y) => x.ini - y.ini);
+        setChoqueAgenda({ con: conQuien, huecos, duracion: duracionReg });
+        return;
+      }
+    }
+    setChoqueAgenda(null);
 
     setGuardando(true);
     const totalVal = parseFloat(nuevoServicio.total);
@@ -1203,8 +1232,10 @@ useEffect(() => {
       ganancias: gananciaVal,
       porcentaje: true,
       porcentajeValor: porcentajeVal,
-      fecha: nuevoServicio.fecha,
-      hora: nuevoServicio.hora,
+      fecha: fechaReg,
+      hora: horaReg,
+      duracion: duracionReg,
+      ...(ajuste?.ajustado ? { duracionAjustada: true } : {}),
       createdAt: new Date().toISOString()
     };
 
@@ -3330,14 +3361,14 @@ useEffect(() => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5 [&>div]:min-w-0">
                 <div>
                   <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Fecha</label>
                   <input
                     type="date"
                     value={nuevoServicio.fecha || hoyStr}
-                    onChange={(e) => setNuevoServicio({ ...nuevoServicio, fecha: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
+                    onChange={(e) => { setChoqueAgenda(null); setNuevoServicio({ ...nuevoServicio, fecha: e.target.value }); }}
+                    className="block min-w-0 max-w-full appearance-none w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
                   />
                 </div>
                 <div>
@@ -3345,11 +3376,32 @@ useEffect(() => {
                   <input
                     type="time"
                     value={nuevoServicio.hora}
-                    onChange={(e) => setNuevoServicio({ ...nuevoServicio, hora: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
+                    onChange={(e) => { setChoqueAgenda(null); setNuevoServicio({ ...nuevoServicio, hora: e.target.value }); }}
+                    className="block min-w-0 max-w-full appearance-none w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
                   />
                 </div>
               </div>
+
+              {choqueAgenda && (
+                <div role="alert" className="vk-aparecer rounded-2xl bg-amber-50 ring-1 ring-amber-300 p-3 space-y-2">
+                  <p className="text-[13px] font-extrabold text-amber-900">⛔ Esa hora ya está ocupada</p>
+                  <p className="text-[12px] text-amber-900/80">
+                    {choqueAgenda.con.tipo === 'bloqueo' ? 'Tienes un bloqueo' : `Ya está ${choqueAgenda.con.texto}`} de {horaCorta(choqueAgenda.con.ini, true)} a {horaCorta(choqueAgenda.con.fin, true)} · elige un espacio libre ({choqueAgenda.duracion} min):
+                  </p>
+                  {choqueAgenda.huecos.length ? (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {choqueAgenda.huecos.map((h) => (
+                        <button key={h.ini} type="button" disabled={guardando}
+                          onClick={() => { setNuevoServicio((n) => ({ ...n, hora: aHHMM(h.ini) })); handleGuardarServicio(null, { hora: aHHMM(h.ini), duracion: h.dur, ajustado: h.ajustado }); }}
+                          className="vk-presion text-left rounded-xl bg-white ring-1 ring-amber-200 px-2.5 py-2 cursor-pointer disabled:opacity-50">
+                          <span className="block text-[13px] font-black text-slate-900">{horaCorta(h.ini, true)}</span>
+                          <span className={`block text-[11px] font-bold ${h.ajustado ? 'text-orange-600' : 'text-emerald-700'}`}>{h.ajustado ? `Se ajusta a ${h.dur} min` : `Libre hasta ${horaCorta(h.fin)}`}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : <p className="text-[12px] font-bold text-amber-900">No quedan espacios libres ese día. Cambia la fecha.</p>}
+                </div>
+              )}
 
               <div className="flex gap-2.5 pt-2">
                 <button
