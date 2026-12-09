@@ -167,7 +167,7 @@ const TIPOS = [
   { id: 'otro', texto: 'Otro', dur: 60 },
 ];
 
-export function ModalBloqueo({ uid, est, bloqueo, inicial, onCerrar, onAviso }) {
+export function ModalBloqueo({ uid, est, bloqueo, inicial, onCerrar, onAviso, subtitulo = 'La barbería ve este horario como no disponible' }) {
   const c = bloqueo?.cita;
   const [tipo, setTipo] = useState(c?.tipoBloqueo || (inicial?.todo ? 'libre' : 'otro'));
   const [fecha, setFecha] = useState(bloqueo?.fecha || inicial?.fecha);
@@ -225,7 +225,7 @@ export function ModalBloqueo({ uid, est, bloqueo, inicial, onCerrar, onAviso }) 
   };
 
   return (
-    <Ventana titulo={c ? 'Editar bloqueo' : 'Bloquear horario'} subtitulo="La barbería ve este horario como no disponible" onCerrar={onCerrar}
+    <Ventana titulo={c ? 'Editar bloqueo' : 'Bloquear horario'} subtitulo={subtitulo} onCerrar={onCerrar}
       pie={(
         <div className="flex gap-2">
           {c && <button type="button" onClick={eliminar} disabled={ocupado} className="vk-presion px-4 py-3 rounded-2xl bg-rose-50 text-rose-700 font-extrabold flex items-center gap-1.5 cursor-pointer"><Trash2 size={16} /> Eliminar</button>}

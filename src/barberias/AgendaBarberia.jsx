@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, Plus, CalendarDays, Coffee, Users } from 'lucide-react';
 import {
-  ESTADOS, barberoDe, bloqueosDelDia, citasDelDia, clienteDe, fechaLarga, hhmm, hora12, horarioDia, hoyISO,
+  ESTADOS, barberoDe, citasDelDia, clienteDe, fechaLarga, hhmm, hora12, horarioDia, hoyISO,
   nombreBarbero, pesos, precioDe, servicioDe, sumarDias, turnoBarbero,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Encabezado, Vacio } from './ui';
+import CalendarioEquipo from './CalendarioEquipo';
 
 const PX = 1.15; // píxeles por minuto en el mapa del día
 
@@ -161,9 +162,9 @@ export function ListaCitas({ citas, equipo, onCita }) {
   );
 }
 
-export default function AgendaBarberia({ establecimiento, activos, citas, onCita, onNueva }) {
+export default function AgendaBarberia({ uid, establecimiento, activos, citas, onCita, onNueva, onAviso }) {
   const [fecha, setFecha] = useState(hoyISO());
-  const [vista, setVista] = useState(() => (window.innerWidth < 640 ? 'lista' : 'mapa'));
+  const [vista, setVista] = useState(() => (localStorage.getItem('vk-agenda-equipo-vista') === 'lista' ? 'lista' : 'mapa'));
   const [filtro, setFiltro] = useState('');
   const delDia = useMemo(() => citasDelDia(citas, fecha), [citas, fecha]);
   const visibles = filtro ? delDia.filter((c) => barberoDe(c) === filtro) : delDia;
@@ -177,32 +178,36 @@ export default function AgendaBarberia({ establecimiento, activos, citas, onCita
   return (
     <div className="space-y-4">
       <Encabezado titulo="Agenda" texto={`${resumen.total} citas · ${resumen.finalizadas} finalizadas · ${resumen.canceladas} canceladas`}>
-        <Boton onClick={() => onNueva({ fecha, barberoId: filtro || undefined })}><Plus size={16} /> Nueva cita</Boton>
+        <Boton onClick={() => onNueva({ fecha, barberoId: filtro || undefined })} className="max-lg:hidden"><Plus size={16} /> Nueva cita</Boton>
       </Encabezado>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center bg-white ring-1 ring-slate-200/80 rounded-full p-1 shadow-sm">
-          <button type="button" onClick={() => setFecha(sumarDias(fecha, -1))} aria-label="Día anterior" className="vk-presion w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer"><ChevronLeft size={17} /></button>
-          <label className="relative px-2 text-sm font-extrabold text-slate-900 cursor-pointer">
-            {fechaLarga(fecha)}
-            <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Elegir fecha" />
-          </label>
-          <button type="button" onClick={() => setFecha(sumarDias(fecha, 1))} aria-label="Día siguiente" className="vk-presion w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer"><ChevronRight size={17} /></button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex-1 sm:flex-none flex items-center bg-white ring-1 ring-slate-200/80 rounded-full p-1 shadow-sm min-w-0">
+            <button type="button" onClick={() => setFecha(sumarDias(fecha, -1))} aria-label="Día anterior" className="vk-presion w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0"><ChevronLeft size={17} /></button>
+            <label className="relative flex-1 px-1 text-center text-sm font-extrabold text-slate-900 cursor-pointer whitespace-nowrap">
+              {fechaLarga(fecha)}
+              <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Elegir fecha" />
+            </label>
+            <button type="button" onClick={() => setFecha(sumarDias(fecha, 1))} aria-label="Día siguiente" className="vk-presion w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0"><ChevronRight size={17} /></button>
+          </div>
+          <button type="button" onClick={() => setFecha(hoyISO())} disabled={fecha === hoyISO()} className="vk-presion shrink-0 text-xs font-extrabold text-blue-700 bg-blue-50 px-3.5 h-10 rounded-full cursor-pointer disabled:opacity-40">Hoy</button>
         </div>
-        {fecha !== hoyISO() && <button type="button" onClick={() => setFecha(hoyISO())} className="vk-presion text-xs font-extrabold text-blue-700 bg-blue-50 px-3 py-2 rounded-full cursor-pointer">Hoy</button>}
-        <select value={filtro} onChange={(e) => setFiltro(e.target.value)} className="bg-white ring-1 ring-slate-200/80 rounded-full px-3 py-2 text-sm font-bold text-slate-700 outline-none shadow-sm">
-          <option value="">Todos los barberos</option>
-          {activos.map((b) => <option key={b.id} value={b.id}>{nombreBarbero(b)}</option>)}
-        </select>
-        <div className="ml-auto flex bg-white ring-1 ring-slate-200/80 rounded-full p-1 shadow-sm">
-          {[['mapa', LayoutGrid, 'Mapa'], ['lista', List, 'Lista']].map(([id, I, t]) => (
-            <button key={id} type="button" onClick={() => setVista(id)} className={`vk-presion px-3 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${vista === id ? 'bg-slate-900 text-white' : 'text-slate-600'}`}><I size={14} /> {t}</button>
-          ))}
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-1">
+          <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Barbero" className="flex-1 sm:flex-none min-w-0 bg-white ring-1 ring-slate-200/80 rounded-full px-3 h-10 text-sm font-bold text-slate-700 outline-none shadow-sm">
+            <option value="">Todos los barberos</option>
+            {activos.map((b) => <option key={b.id} value={b.id}>{nombreBarbero(b)}</option>)}
+          </select>
+          <div className="sm:ml-auto flex shrink-0 bg-white ring-1 ring-slate-200/80 rounded-full p-1 shadow-sm">
+            {[['mapa', LayoutGrid, 'Calendario'], ['lista', List, 'Lista']].map(([id, I, t]) => (
+              <button key={id} type="button" onClick={() => { setVista(id); localStorage.setItem('vk-agenda-equipo-vista', id); }} className={`vk-presion px-3 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${vista === id ? 'bg-slate-900 text-white' : 'text-slate-600'}`}><I size={14} /> <span className="max-sm:sr-only">{t}</span></button>
+            ))}
+          </div>
         </div>
       </div>
 
       {vista === 'mapa'
-        ? <MapaDia establecimiento={establecimiento} barberos={barberos} citas={visibles} bloqueos={bloqueosDelDia(citas, fecha)} fecha={fecha} onCita={onCita} onHueco={(barberoId, hora) => onNueva({ fecha, barberoId, hora })} />
+        ? <CalendarioEquipo uid={uid} establecimiento={establecimiento} barberos={barberos} citas={citas} fecha={fecha} hoy={hoyISO()} onCita={onCita} onNueva={onNueva} onAviso={onAviso} />
         : <ListaCitas citas={visibles} equipo={activos} onCita={onCita} />}
     </div>
   );

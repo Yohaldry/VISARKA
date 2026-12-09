@@ -403,7 +403,7 @@ export default function AgendaBarberiaPro({ uid, barbero }) {
   );
 }
 
-function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDown }) {
+export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDown }) {
   const color = COLOR_EVENTO[ev.tipo === 'cita' ? ev.estado : ev.tipo] || COLOR_EVENTO.confirmada;
   const c = ev.cita;
   const nombre = ev.tipo === 'bloqueo' ? (c.motivo || 'Bloqueo') : (c.clienteNombre || c.nombreCliente || c.cliente || 'Cliente');
@@ -423,7 +423,7 @@ function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDown }) {
     >
       <div className={`px-1 pt-0.5 leading-tight ${compacto ? 'text-[10px]' : unDia ? 'text-[13px] px-2' : 'text-[11px]'}`}>
         <p className="font-bold tabular-nums opacity-80 whitespace-nowrap overflow-hidden">{horaCorta(ev.ini)}{!compacto && ` – ${horaCorta(ev.fin)}`}</p>
-        {alto > 30 && <p className={`font-extrabold ${compacto ? 'whitespace-nowrap overflow-hidden' : 'break-words'}`}>{ev.tipo === 'personal' ? '🛵 ' : ''}{nombreVisible}</p>}
+        {alto > 30 && <p className={`font-extrabold ${compacto ? 'whitespace-nowrap overflow-hidden' : 'break-words'}`}>{ev.icono ?? (ev.tipo === 'personal' ? '🛵 ' : '')}{nombreVisible}</p>}
         {alto > 52 && servicio && <p className={`opacity-80 ${compacto ? 'whitespace-nowrap overflow-hidden' : 'break-words'}`}>{servicio}</p>}
       </div>
       {flotante && <span className="absolute right-1 bottom-0.5 text-[10px] font-black bg-white/90 text-indigo-700 rounded px-1 tabular-nums">{horaCorta(ev.ini)}–{horaCorta(ev.fin)}</span>}
