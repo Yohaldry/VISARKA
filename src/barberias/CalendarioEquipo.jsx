@@ -53,7 +53,8 @@ export default function CalendarioEquipo({ uid, establecimiento, barberos: equip
   const turnos = useMemo(() => barberos.map((b) => turnoBarbero(establecimiento, b.id, fecha)), [barberos, establecimiento, fecha]);
   const eventos = useMemo(() => citas
     .map((c) => {
-      const ev = aEvento(c, { uid: '', estId: uid });
+      const ev0 = aEvento(c, { uid: '', estId: uid });
+      const ev = ev0 && ev0.tipo === 'domicilio' ? { ...ev0, tipo: 'personal' } : ev0;
       if (!ev || ev.fecha !== fecha || !ids.includes(barberoDe(c))) return null;
       const editable = ev.tipo === 'bloqueo' || (ev.tipo === 'cita' && ['pendiente', 'confirmada'].includes(ev.estado));
       // Las citas personales del barbero se muestran como horario ocupado, sin datos del cliente.

@@ -1,30 +1,45 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { CalendarDays, Wallet as IconoWallet, Loader2 } from 'lucide-react';
+import { Bike, CalendarDays, Wallet as IconoWallet, Loader2 } from 'lucide-react';
 
 const AgendaBarberiaPro = lazy(() => import('./AgendaBarberiaPro'));
-const LLAVE = 'vk-wallet-pestana';
 
-// Barbero vinculado a una barbería: la Wallet se parte en Finanzas y la Agenda de la barbería.
-export default function WalletConAgenda({ uid, barbero, children }) {
-  const [pestana, setPestanaEstado] = useState(() => (sessionStorage.getItem(LLAVE) === 'agenda' ? 'agenda' : 'finanzas'));
-  const [agendaVista, setAgendaVista] = useState(pestana === 'agenda');
-  const setPestana = (p) => { setPestanaEstado(p); sessionStorage.setItem(LLAVE, p); if (p === 'agenda') setAgendaVista(true); };
-  const opciones = [['finanzas', 'Finanzas', IconoWallet], ['agenda', 'Agenda', CalendarDays]];
+/*
+  Pestaña «Finanzas y agenda» del profesional:
+  - Finanzas: la Wallet de siempre.
+  - Agenda › Calendario: todo en un solo calendario (barbería, clientes propios, domicilios, registros y horas libres).
+  - Agenda › Domicilios: solicitudes, servicios en curso y horas para domicilio (lo pinta el panel, porque queda montado).
+*/
+export default function WalletConAgenda({ uid, barbero, pestana, sub, onPestana, onSub, pendientes = 0, children }) {
+  const [agendaVista, setAgendaVista] = useState(pestana === 'agenda' && sub === 'calendario');
+  if (pestana === 'agenda' && sub === 'calendario' && !agendaVista) setAgendaVista(true);
+  const opciones = [['finanzas', 'Finanzas', IconoWallet, 0], ['agenda', 'Agenda', CalendarDays, pendientes]];
   return (
     <div className="space-y-3">
-      <div role="tablist" aria-label="Wallet" className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-200/70">
-        {opciones.map(([id, texto, Icono]) => (
-          <button key={id} type="button" role="tab" aria-selected={pestana === id} onClick={() => setPestana(id)}
-            className={`vk-presion py-2.5 rounded-xl text-sm font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${pestana === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>
+      <div role="tablist" aria-label="Finanzas y agenda" className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-200/70">
+        {opciones.map(([id, texto, Icono, n]) => (
+          <button key={id} type="button" role="tab" aria-selected={pestana === id} onClick={() => onPestana(id)}
+            className={`vk-presion relative py-2.5 rounded-xl text-sm font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${pestana === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>
             <Icono size={16} /> {texto}
+            {n > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center">{n}</span>}
           </button>
         ))}
       </div>
+      {pestana === 'agenda' && (
+        <div role="tablist" aria-label="Agenda" className="flex gap-1.5">
+          {[['calendario', 'Calendario', CalendarDays, 0], ['domicilios', 'Domicilios', Bike, pendientes]].map(([id, texto, Icono, n]) => (
+            <button key={id} type="button" role="tab" aria-selected={sub === id} onClick={() => onSub(id)}
+              className={`vk-presion flex-1 h-9 rounded-full text-[13px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer ring-1 transition-colors ${sub === id ? (id === 'domicilios' ? 'bg-orange-500 text-white ring-orange-500' : 'bg-indigo-600 text-white ring-indigo-600') : 'bg-white text-slate-600 ring-slate-200'}`}>
+              <Icono size={15} /> {texto}
+              {n > 0 && <span className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black flex items-center justify-center ${sub === id ? 'bg-white text-orange-600' : 'bg-emerald-500 text-white'}`}>{n}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       <div hidden={pestana !== 'finanzas'}>{children}</div>
       {agendaVista && (
-        <div hidden={pestana !== 'agenda'}>
+        <div hidden={!(pestana === 'agenda' && sub === 'calendario')}>
           <Suspense fallback={<div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-indigo-600" /></div>}>
-            <AgendaBarberiaPro uid={uid} barbero={barbero} />
+            <AgendaBarberiaPro uid={uid} barbero={barbero} onDomicilios={() => onSub('domicilios')} />
           </Suspense>
         </div>
       )}

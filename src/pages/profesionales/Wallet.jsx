@@ -574,7 +574,7 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
     return (listaCitas || [])
       .filter(c => {
         const est = (c.estado || '').toLowerCase().trim();
-        if (esCitaBarberia(c)) return esEstadoDomicilioFinalizado(est);
+        if (esCitaBarberia(c) || c.origen === 'profesional') return esEstadoDomicilioFinalizado(est);
         return est !== 'cancelada' && est !== 'cancelado';
       })
       .map(c => {
@@ -598,9 +598,11 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
         }
         const finalizada = esEstadoDomicilioFinalizado(c.estado);
         const montoCobrado = finalizada ? parsearPrecioCita(c) : 0;
+        // Citas de la agenda propia (clientes del barbero, no a domicilio).
+        const propia = c.origen === 'profesional';
         return {
           id: c.id,
-          cliente: c.clienteNombre || c.nombreCliente || 'Cliente Domicilio',
+          cliente: c.clienteNombre || c.nombreCliente || (propia ? 'Cliente' : 'Cliente Domicilio'),
           servicio: formatearNombresServicios(c.servicio || c.servicios),
           total: montoCobrado,
           ganancias: montoCobrado,
@@ -608,7 +610,8 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
           fecha: c.fecha,
           hora: c.hora || '00:00',
           estado: c.estado,
-          esDomicilio: true
+          esDomicilio: !propia,
+          esAgendaPropia: propia
         };
       });
   };
@@ -1451,44 +1454,7 @@ useEffect(() => {
         )}
       </div>
 
-      {/* Estado de domicilios (mismo interruptor que en la Agenda) */}
-      <div
-        role="status"
-        className={`relative z-10 mb-3 w-full px-3 py-2 rounded-2xl flex items-center justify-between gap-3 transition-colors duration-300 ${
-          serviciosEnLinea ? 'bg-emerald-50 ring-1 ring-emerald-200' : 'bg-white ring-1 ring-slate-200/80'
-        }`}
-      >
-        <span className="flex items-center gap-2.5 min-w-0">
-          <span className={`relative flex w-2.5 h-2.5 shrink-0`}>
-            {serviciosEnLinea && <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-60" />}
-            <span className={`relative w-2.5 h-2.5 rounded-full ${serviciosEnLinea ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-          </span>
-          <span className="min-w-0">
-            <span className={`block text-xs font-extrabold truncate ${serviciosEnLinea ? 'text-emerald-800' : 'text-slate-700'}`}>
-              {serviciosEnLinea ? 'Recibiendo servicios a domicilio' : 'Domicilios desactivados'}
-            </span>
-            <span className="block text-[10px] font-medium text-slate-500 truncate">
-              {serviciosEnLinea ? 'Los clientes pueden pedirte ahora' : 'Actívalos para recibir solicitudes'}
-            </span>
-          </span>
-        </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={serviciosEnLinea}
-          aria-label="Encender o apagar servicios a domicilio"
-          onClick={handleToggleDomicilio}
-          className={`w-10 h-6 rounded-full p-1 transition-colors duration-300 flex items-center cursor-pointer shrink-0 ${
-            serviciosEnLinea ? 'bg-emerald-500' : 'bg-slate-300'
-          }`}
-        >
-          <span
-            className={`w-4 h-4 rounded-full bg-white shadow-md transform transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
-              serviciosEnLinea ? 'translate-x-4' : 'translate-x-0'
-            }`}
-          />
-        </button>
-      </div>
+      {/* El interruptor de domicilios vive en la pestaña Agenda. */}
 
       {vistaTab === 'manual' && (() => {
         const generarPathYCoordenadas = (datos, width = 120, height = 26, maxExterno = null) => {

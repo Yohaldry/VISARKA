@@ -1,15 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
-import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock } from 'lucide-react';
+import { addDoc, collection, deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock, Phone, MessageCircle, MapPin } from 'lucide-react';
 import { db } from '../../../components/firebase';
 import {
-  ESTADOS, hhmm, hora12, minutosDe, pesos, precioDe, turnoBarbero,
+  ESTADOS, deISO, hhmm, hora12, hoyISO, minutosDe, pesos, precioDe, sumarDias, turnoBarbero,
 } from '../../../barberias/utilBarberia';
 import {
   asegurarClienteComoBarbero, correoValido, datosClienteEnCita, normTexto as normalizarTexto, ocultarCorreo, ocultarTelefono, telLocal,
 } from '../../../barberias/clientesBarberia';
 import { segmentosDe } from './utilAgenda';
 import FichaCita from '../../../barberias/FichaCita';
+import { horaEnTurnoBarberia } from '../../../barberias/vinculaciones';
+import { HORAS } from '../agenda/agendaUtils';
 
 export const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none transition';
 const ahora = () => new Date().toISOString();
@@ -55,7 +57,7 @@ export function SelectorServicios({ servicios, elegidos, onCambiar }) {
     const t = normalizarTexto(q);
     return t ? servicios.filter((s) => normalizarTexto(s.nombre).includes(t)) : servicios;
   }, [servicios, q]);
-  if (!servicios.length) return <p className="text-sm font-semibold text-amber-800 bg-amber-50 rounded-xl px-3 py-2">La barbería aún no tiene servicios creados.</p>;
+  if (!servicios.length) return <p className="text-sm font-semibold text-amber-800 bg-amber-50 rounded-xl px-3 py-2">Aún no hay servicios creados.</p>;
   const alternar = (n) => onCambiar(elegidos.includes(n) ? elegidos.filter((x) => x !== n) : [...elegidos, n]);
   return (
     <div className="space-y-2">
@@ -90,8 +92,10 @@ const resumenServicios = (servicios, elegidos) => {
 };
 
 // ---------- Nueva cita (queda a nombre de la barbería) ----------
-export function ModalNuevaCita({ uid, est, barbero, inicial, onCerrar, onAviso }) {
-  const servicios = Array.isArray(est.servicios) ? est.servicios : [];
+export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios = [], onCerrar, onAviso }) {
+  // Sin barbería: la cita y el cliente son del barbero, con sus propios servicios.
+  const personal = !est;
+  const servicios = personal ? propios : (Array.isArray(est.servicios) ? est.servicios : []);
   const [f, setF] = useState({ fecha: inicial.fecha, hora: hhmm(inicial.ini ?? 540), telefono: '', nombre: '', apellido: '', email: '', notas: '' });
   const [elegidos, setElegidos] = useState([]);
   const [duracion, setDuracion] = useState(30);
@@ -104,12 +108,34 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, onCerrar, onAviso }
   const guardar = async () => {
     setError('');
     if (!f.fecha || !f.hora) return setError('Elige la fecha y la hora.');
-    if (telLocal(f.telefono).length < 10) return setError('Escribe el celular del cliente (10 dígitos).');
-    if (!f.nombre.trim() || !f.apellido.trim()) return setError('Escribe el nombre y el apellido.');
-    if (!correoValido(f.email)) return setError('Escribe un correo electrónico válido.');
+    if (personal) {
+      if (!f.nombre.trim()) return setError('Escribe el nombre del cliente.');
+      if (f.telefono.trim() && telLocal(f.telefono).length < 10) return setError('El celular debe tener 10 dígitos (o déjalo vacío).');
+      if (f.email.trim() && !correoValido(f.email)) return setError('El correo no es válido (o déjalo vacío).');
+    } else {
+      if (telLocal(f.telefono).length < 10) return setError('Escribe el celular del cliente (10 dígitos).');
+      if (!f.nombre.trim() || !f.apellido.trim()) return setError('Escribe el nombre y el apellido.');
+      if (!correoValido(f.email)) return setError('Escribe un correo electrónico válido.');
+    }
     if (!res.lista.length) return setError('Elige al menos un servicio.');
     setGuardando(true);
     try {
+      if (personal) {
+        const ini = minutosDe(f.hora);
+        await addDoc(collection(db, 'citas'), {
+          origen: 'profesional', creadaPor: 'barbero', establecimientoId: '',
+          barberoId: uid, profesionalId: uid, barberoName: barbero?.nombre || 'Barbero',
+          clienteNombre: `${f.nombre.trim()} ${f.apellido.trim()}`.trim(),
+          clienteTelefono: telLocal(f.telefono), clienteEmail: f.email.trim().toLowerCase(),
+          servicio: res.lista.map((s) => s.nombre).join(', '), servicios: res.lista,
+          precio: res.precio, precioTotal: res.precio, duracion,
+          fecha: f.fecha, fechaStr: f.fecha, hora: hora12(ini), notas: f.notas.trim(),
+          estado: 'confirmada', createdAt: ahora(),
+        });
+        onAviso('Cita agendada');
+        onCerrar();
+        return;
+      }
       const cliente = { nombre: f.nombre, apellido: f.apellido, email: f.email, telefono: f.telefono };
       const id = await asegurarClienteComoBarbero(est.id, cliente);
       const ini = minutosDe(f.hora);
@@ -131,21 +157,21 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, onCerrar, onAviso }
   };
 
   return (
-    <Ventana titulo="Nueva cita" subtitulo={`Para ${est.nombre || 'la barbería'} · el cliente queda en la barbería`} onCerrar={onCerrar}
+    <Ventana titulo="Nueva cita" subtitulo={personal ? 'Cliente tuyo · queda en tu lista de clientes' : `Para ${est.nombre || 'la barbería'} · el cliente queda en la barbería`} onCerrar={onCerrar}
       pie={<button type="button" onClick={guardar} disabled={guardando} className="vk-presion w-full py-3 rounded-2xl bg-vk text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">{guardando ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} Agendar cita</button>}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2.5">
           <Etiqueta texto="Fecha"><input type="date" value={f.fecha} onChange={(e) => set('fecha', e.target.value)} className={claseCampo} /></Etiqueta>
           <Etiqueta texto="Hora"><input type="time" step={300} value={f.hora} onChange={(e) => set('hora', e.target.value)} className={claseCampo} /></Etiqueta>
         </div>
-        <Etiqueta texto="Celular del cliente"><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} placeholder="300 123 4567" className={claseCampo} /></Etiqueta>
+        <Etiqueta texto={personal ? 'Celular (opcional)' : 'Celular del cliente'}><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} placeholder="300 123 4567" className={claseCampo} /></Etiqueta>
         <div className="grid grid-cols-2 gap-2.5">
           <Etiqueta texto="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseCampo} /></Etiqueta>
-          <Etiqueta texto="Apellido"><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseCampo} /></Etiqueta>
+          <Etiqueta texto={personal ? 'Apellido (opcional)' : 'Apellido'}><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseCampo} /></Etiqueta>
         </div>
-        <Etiqueta texto="Correo electrónico"><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="cliente@correo.com" className={claseCampo} /></Etiqueta>
+        <Etiqueta texto={personal ? 'Correo (opcional)' : 'Correo electrónico'}><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="cliente@correo.com" className={claseCampo} /></Etiqueta>
         <div>
-          <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">Servicios de la barbería</p>
+          <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">{personal ? 'Tus servicios' : 'Servicios de la barbería'}</p>
           <SelectorServicios servicios={servicios} elegidos={elegidos} onCambiar={cambiarServicios} />
         </div>
         <div className="grid grid-cols-2 gap-2.5 items-end">
@@ -207,7 +233,7 @@ export function ModalBloqueo({ uid, est, bloqueo, inicial, onCerrar, onAviso, su
       else {
         await addDoc(collection(db, 'citas'), {
           ...datos, esBloqueo: true, estado: 'bloqueado', origen: 'bloqueo',
-          barberoId: uid, profesionalId: uid, establecimientoId: est.id, createdAt: ahora(),
+          barberoId: uid, profesionalId: uid, establecimientoId: est?.id || '', createdAt: ahora(),
         });
       }
       onAviso(c ? 'Bloqueo actualizado' : 'Horario bloqueado');
@@ -258,9 +284,11 @@ export function ModalBloqueo({ uid, est, bloqueo, inicial, onCerrar, onAviso, su
 }
 
 // ---------- Detalle de una cita ----------
-export function DetalleEvento({ ev, est, onCerrar, onAviso }) {
+export function DetalleEvento({ ev, est, servicios: propios = [], onCerrar, onAviso, onDomicilios }) {
   const c = ev.cita;
-  const servicios = Array.isArray(est.servicios) ? est.servicios : [];
+  const deBarberia = ev.tipo === 'cita';
+  // Citas de la barbería: servicios de la barbería y contacto oculto. Las propias: servicios y contacto completos.
+  const servicios = deBarberia ? (Array.isArray(est?.servicios) ? est.servicios : []) : propios;
   const elegidosIni = (c.servicios || []).map((s) => (typeof s === 'string' ? s : s?.nombre)).filter(Boolean);
   const [fecha, setFecha] = useState(ev.fecha);
   const [hora, setHora] = useState(hhmm(ev.ini));
@@ -271,8 +299,9 @@ export function DetalleEvento({ ev, est, onCerrar, onAviso }) {
   const [error, setError] = useState('');
   const editable = ev.editable;
   const cambioHorario = fecha !== ev.fecha || minutosDe(hora) !== ev.ini || duracion !== ev.dur;
-  const tel = c.clienteTelefonoOculto || ocultarTelefono(c.clienteTelefono || c.telefono);
-  const correo = c.clienteEmailOculto || ocultarCorreo(c.clienteEmail || c.email || c.correo);
+  const telCompleto = telLocal(c.clienteTelefono || c.telefono || '');
+  const tel = deBarberia ? (c.clienteTelefonoOculto || ocultarTelefono(c.clienteTelefono || c.telefono)) : (telCompleto ? telCompleto.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : '');
+  const correo = deBarberia ? (c.clienteEmailOculto || ocultarCorreo(c.clienteEmail || c.email || c.correo)) : (c.clienteEmail || c.email || c.correo || '');
 
   const guardar = async (cambios, aviso) => {
     setOcupado(true); setError('');
@@ -296,22 +325,33 @@ export function DetalleEvento({ ev, est, onCerrar, onAviso }) {
     guardar({ servicios: r.lista, servicio: r.lista.map((s) => s.nombre).join(', '), precio: r.precio, precioTotal: r.precio, duracion: r.duracion }, 'Servicios actualizados');
   };
 
-  const aviso = ev.tipo === 'personal'
-    ? 'Cita de tu agenda personal: gestiónala desde Agenda.'
-    : !editable ? `${ESTADOS[ev.estado]?.texto || 'Cerrada'}: solo la barbería puede modificarla.` : '';
+  const aviso = ev.tipo === 'domicilio'
+    ? 'Servicio a domicilio: sus etapas (en camino, llegué, finalizar) se manejan en Domicilios.'
+    : ev.tipo === 'personal' && !editable ? (['pendiente', 'confirmada'].includes(ev.estado) ? 'Reserva en línea: gestiónala desde Domicilios › Citas.' : `${ESTADOS[ev.estado]?.texto || 'Cerrada'}.`)
+      : deBarberia && !editable ? `${ESTADOS[ev.estado]?.texto || 'Cerrada'}: solo la barbería puede modificarla.` : '';
   const segmentos = segmentosDe(c, ev.ini, ev.dur, servicios)
     .map((sg) => ({ ...sg, barbero: c.barberoName || '', precio: sg.precio || ((c.servicios || []).length <= 1 ? precioDe(c) : 0) }));
   const cliente = {
     nombre: c.clienteNombre || c.nombreCliente || c.cliente || 'Cliente',
     contacto: [correo, tel],
-    etiquetas: ev.tipo === 'cita'
-      ? [{ texto: `💈 ${est.nombre || 'Barbería'}`, clase: 'bg-violet-600 text-white' }, { texto: 'Cliente de la barbería', clase: 'bg-slate-200 text-slate-700' }]
-      : [{ texto: 'Personal', clase: 'bg-slate-200 text-slate-700' }],
+    etiquetas: deBarberia
+      ? [{ texto: `💈 ${est?.nombre || 'Barbería'}`, clase: 'bg-violet-600 text-white' }, { texto: 'Cliente de la barbería', clase: 'bg-slate-200 text-slate-700' }]
+      : ev.tipo === 'domicilio'
+        ? [{ texto: '🛵 Domicilio', clase: 'bg-orange-500 text-white' }, { texto: 'Cliente tuyo', clase: 'bg-emerald-600 text-white' }]
+        : [{ texto: 'Cliente tuyo', clase: 'bg-emerald-600 text-white' }],
+    acciones: !deBarberia && telCompleto ? (
+      <div className="grid grid-cols-2 gap-2">
+        <a href={`tel:${telCompleto}`} className="vk-presion rounded-full ring-1 ring-slate-200 bg-white py-2 text-sm font-extrabold text-slate-700 flex items-center justify-center gap-1.5"><Phone size={14} /> Llamar</a>
+        <a href={`https://wa.me/57${telCompleto}`} target="_blank" rel="noreferrer" className="vk-presion rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 py-2 text-sm font-extrabold flex items-center justify-center gap-1.5"><MessageCircle size={14} /> WhatsApp</a>
+      </div>
+    ) : null,
     datos: [
-      { Icono: Lock, titulo: 'Datos protegidos', texto: 'El contacto completo lo tiene la barbería.' },
+      ...(deBarberia ? [{ Icono: Lock, titulo: 'Datos protegidos', texto: 'El contacto completo lo tiene la barbería.' }] : []),
+      ...(c.direccion ? [{ Icono: MapPin, titulo: 'Dirección', texto: [c.direccion, c.barrio || c.zona].filter(Boolean).join(' · ') }] : []),
       { Icono: Clock, titulo: 'Duración', texto: `${ev.dur} min` },
     ],
   };
+  const abiertaPropia = ev.tipo === 'personal' && editable;
 
   return (
     <FichaCita
@@ -319,7 +359,7 @@ export function DetalleEvento({ ev, est, onCerrar, onAviso }) {
       fecha={ev.fecha}
       ini={ev.ini}
       fin={ev.fin}
-      origen={ev.tipo === 'cita' ? (est.nombre || 'Barbería') : 'Personal'}
+      origen={deBarberia ? (est?.nombre || 'Barbería') : ev.tipo === 'domicilio' ? 'A domicilio' : 'Tu agenda'}
       estado={{ texto: ESTADOS[ev.estado]?.texto || '' }}
       servicios={segmentos}
       total={precioDe(c)}
@@ -328,12 +368,19 @@ export function DetalleEvento({ ev, est, onCerrar, onAviso }) {
       onCerrar={onCerrar}
       pie={editable && !cambiandoServicios && cambioHorario ? (
         <button type="button" onClick={guardarHorario} disabled={ocupado} className="vk-presion w-full py-3.5 rounded-full bg-slate-900 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">{ocupado ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Guardar cambios</button>
+      ) : abiertaPropia && !cambiandoServicios ? (
+        <div className="flex gap-2">
+          <button type="button" onClick={() => guardar({ estado: 'cancelada', canceladaEn: ahora() }, 'Cita cancelada')} disabled={ocupado} className="vk-presion px-4 py-3.5 rounded-full bg-rose-50 text-rose-700 font-extrabold cursor-pointer">Cancelar</button>
+          <button type="button" onClick={() => guardar({ estado: 'finalizada', etapa: 'finalizada', finalizadaEn: ahora() }, 'Servicio finalizado')} disabled={ocupado} className="vk-presion flex-1 py-3.5 rounded-full bg-slate-900 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"><Check size={16} /> Finalizar servicio</button>
+        </div>
+      ) : (ev.tipo === 'domicilio' || (ev.tipo === 'personal' && !editable && ['pendiente', 'confirmada'].includes(ev.estado))) && onDomicilios ? (
+        <button type="button" onClick={() => { onCerrar(); onDomicilios(); }} className="vk-presion w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold cursor-pointer">🛵 Gestionar en Domicilios</button>
       ) : null}
     >
       {aviso && <p className="text-xs font-semibold text-slate-600 bg-white ring-1 ring-slate-200/70 rounded-2xl px-3 py-2">{aviso}</p>}
       {cambiandoServicios && (
         <div className="rounded-3xl bg-white ring-1 ring-slate-200/70 p-3 space-y-2">
-          <p className="text-xs font-black text-slate-900 flex items-center gap-1.5"><Scissors size={14} /> Servicios de {est.nombre || 'la barbería'}</p>
+          <p className="text-xs font-black text-slate-900 flex items-center gap-1.5"><Scissors size={14} /> {deBarberia ? `Servicios de ${est?.nombre || 'la barbería'}` : 'Tus servicios'}</p>
           <SelectorServicios servicios={servicios} elegidos={elegidos} onCambiar={setElegidos} />
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => { setCambiandoServicios(false); setElegidos(elegidosIni); }} className="py-2.5 rounded-xl bg-slate-100 text-sm font-bold cursor-pointer">Cancelar</button>
@@ -355,5 +402,113 @@ export function DetalleEvento({ ev, est, onCerrar, onAviso }) {
       {c.notas && <p className="text-sm text-slate-700 bg-amber-50 rounded-2xl px-3 py-2">📝 {c.notas}</p>}
       {error && <p role="alert" className="text-sm font-semibold text-rose-600">{error}</p>}
     </FichaCita>
+  );
+}
+
+// ---------- Horas libres para domicilio ----------
+const idHora = (uid, fecha, h) => `${uid}_${fecha}_${h.replace(/\s+/g, '_')}`;
+const PRESETS = [
+  { texto: 'Mañana', horas: ['07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM'] },
+  { texto: 'Tarde', horas: ['02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM'] },
+  { texto: 'Noche', horas: ['06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM'] },
+];
+
+export function ModalHorasDomicilio({ uid, est, inicial, slots = [], onCerrar, onAviso }) {
+  const hoy = hoyISO();
+  const dias = useMemo(() => Array.from({ length: 21 }, (_, i) => sumarDias(hoy, i)), [hoy]);
+  const [elegidosDias, setElegidosDias] = useState(() => [inicial?.fecha && inicial.fecha >= hoy ? inicial.fecha : hoy]);
+  const unDia = elegidosDias.length === 1 ? elegidosDias[0] : '';
+  const publicadas = (f) => slots.filter((x) => x.fecha === f && !x.ocupado).map((x) => x.hora);
+  const [horas, setHoras] = useState(() => (inicial?.hora ? [...new Set([...publicadas(elegidosDias[0]), inicial.hora])] : publicadas(elegidosDias[0])));
+  const [guardando, setGuardando] = useState(false);
+  const bloqueada = (h) => Boolean(est) && elegidosDias.every((f) => horaEnTurnoBarberia(est, uid, f, h));
+  const ocupadaEn = (h) => unDia && slots.some((x) => x.fecha === unDia && x.hora === h && x.ocupado);
+
+  const cambiarDias = (f) => {
+    const n = elegidosDias.includes(f) ? elegidosDias.filter((x) => x !== f) : [...elegidosDias, f].sort();
+    if (!n.length) return;
+    setElegidosDias(n);
+    if (n.length === 1) setHoras(publicadas(n[0]));
+  };
+  const alternar = (h) => setHoras((l) => (l.includes(h) ? l.filter((x) => x !== h) : [...l, h]));
+
+  const guardar = async () => {
+    setGuardando(true);
+    try {
+      let nuevas = 0;
+      let quitadas = 0;
+      for (const f of elegidosDias) {
+        for (const h of horas) {
+          if (horaEnTurnoBarberia(est, uid, f, h) && est) continue;
+          if (slots.some((x) => x.fecha === f && x.hora === h)) continue;
+          await setDoc(doc(db, 'calendarioprofesionales', idHora(uid, f, h)), { barberoId: uid, fecha: f, hora: h, ocupado: false }, { merge: true });
+          nuevas += 1;
+        }
+      }
+      if (unDia) {
+        for (const x of slots.filter((y) => y.fecha === unDia && !y.ocupado && !horas.includes(y.hora))) {
+          await deleteDoc(doc(db, 'calendarioprofesionales', x.id));
+          quitadas += 1;
+        }
+      }
+      onAviso(nuevas || quitadas ? `Horas de domicilio: ${nuevas} nuevas${quitadas ? `, ${quitadas} quitadas` : ''}` : 'Sin cambios');
+      onCerrar();
+    } catch (e) {
+      console.error(e);
+      onAviso('No se pudieron guardar las horas.');
+    } finally { setGuardando(false); }
+  };
+
+  return (
+    <Ventana titulo="🛵 Horas para domicilio" subtitulo="Marca cuándo puedes ir a casa de tus clientes. Ellos solo podrán reservarte en esas horas." onCerrar={onCerrar}
+      pie={<button type="button" onClick={guardar} disabled={guardando} className="vk-presion w-full py-3 rounded-2xl bg-emerald-600 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">{guardando ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} Guardar horas</button>}>
+      <div className="space-y-4">
+        <div>
+          <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1.5">1 · Días {elegidosDias.length > 1 && <span className="normal-case text-emerald-700">({elegidosDias.length} elegidos)</span>}</p>
+          <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 snap-x">
+            {dias.map((f) => {
+              const sel = elegidosDias.includes(f);
+              const d = deISO(f);
+              const n = publicadas(f).length;
+              return (
+                <button key={f} type="button" onClick={() => cambiarDias(f)}
+                  className={`snap-start shrink-0 w-14 py-2 rounded-2xl flex flex-col items-center gap-0.5 cursor-pointer ring-1 ${sel ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white text-slate-700 ring-slate-200'}`}>
+                  <span className="text-[10px] font-bold uppercase">{d.toLocaleDateString('es-CO', { weekday: 'short' }).replace('.', '')}</span>
+                  <span className="text-lg font-black leading-none">{d.getDate()}</span>
+                  <span className={`text-[9px] font-bold ${sel ? 'text-emerald-100' : 'text-emerald-600'}`}>{n ? `${n} h` : ' '}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">Toca varios días para repetir las mismas horas.</p>
+        </div>
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">2 · Horas</p>
+            <div className="flex gap-1">
+              {PRESETS.map((p) => (
+                <button key={p.texto} type="button" onClick={() => setHoras((l) => [...new Set([...l, ...p.horas.filter((h) => !bloqueada(h))])])} className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 rounded-full px-2.5 py-1 cursor-pointer">+ {p.texto}</button>
+              ))}
+            </div>
+          </div>
+          {est && <p className="mb-2 text-[11px] font-semibold text-violet-800 bg-violet-50 ring-1 ring-violet-200 rounded-xl px-3 py-2">💈 Las horas de tu horario en {est.nombre || 'la barbería'} no se pueden usar para domicilios.</p>}
+          <div className="grid grid-cols-3 gap-2">
+            {HORAS.map((h) => {
+              const off = bloqueada(h);
+              const ocup = ocupadaEn(h);
+              const sel = !off && (horas.includes(h) || ocup);
+              return (
+                <button key={h} type="button" disabled={off || ocup} onClick={() => alternar(h)}
+                  className={`py-2 rounded-xl text-xs font-bold flex flex-col items-center leading-tight ${off ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : ocup ? 'bg-orange-100 text-orange-800 cursor-not-allowed' : sel ? 'bg-emerald-600 text-white cursor-pointer shadow-sm' : 'bg-white ring-1 ring-slate-200 text-slate-700 cursor-pointer'}`}>
+                  <span className={off ? 'line-through' : ''}>{h.replace(/^0/, '')}</span>
+                  {off && <span className="text-[9px] font-extrabold text-violet-500">Barbería</span>}
+                  {ocup && <span className="text-[9px] font-extrabold">Reservada</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </Ventana>
   );
 }

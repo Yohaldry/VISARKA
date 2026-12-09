@@ -51,10 +51,12 @@ export function aEvento(c, { uid, estId }) {
     dur = Number(c.duracionTotal) || Number(c.duracion) || (fin != null && fin > ini ? fin - ini : 60);
   }
   const deEsta = c.establecimientoId === estId;
-  const tipo = bloqueo ? 'bloqueo' : (c.origen === 'barberia' && deEsta ? 'cita' : 'personal');
+  const domicilio = c.origen === 'serviciosenlinea' || Boolean(c.solicitudId) || c.tipo === 'domicilio' || Boolean(c.esDomicilio);
+  const tipo = bloqueo ? 'bloqueo' : (c.origen === 'barberia' && deEsta ? 'cita' : (c.origen === 'barberia' ? 'personal' : (domicilio ? 'domicilio' : 'personal')));
+  const abierta = ['pendiente', 'confirmada'].includes(est);
   const editable = tipo === 'bloqueo'
     ? (c.barberoId === uid || c.profesionalId === uid)
-    : tipo === 'cita' && ['pendiente', 'confirmada'].includes(est);
+    : tipo === 'cita' ? abierta : (tipo === 'personal' && c.origen === 'profesional' && abierta);
   return { id: c.id, tipo, estado: est, fecha: String(c.fecha).slice(0, 10), ini, dur: Math.max(5, dur), fin: ini + Math.max(5, dur), cita: c, editable };
 }
 

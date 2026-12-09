@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { 
-  Calendar, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
+  CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
   Loader2, Eye, EyeOff, LogOut, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
 } from 'lucide-react';
@@ -59,7 +59,12 @@ export default function PanelProfesionales() {
   }, [notifUid]);
   // Solicitudes a domicilio pendientes (las reporta la agenda) para el contador de la barra inferior.
   const [pendientesDomicilio, setPendientesDomicilio] = useState(0);
-  const irAAgenda = useCallback(() => setActiveTab('agenda'), []);
+  // Pestaña «Finanzas y agenda»: Finanzas | Agenda (Calendario | Domicilios).
+  const [pestanaFin, setPestanaFinEstado] = useState(() => (sessionStorage.getItem('vk-wallet-pestana') === 'agenda' ? 'agenda' : 'finanzas'));
+  const [subAgenda, setSubAgendaEstado] = useState(() => (sessionStorage.getItem('vk-agenda-sub') === 'domicilios' ? 'domicilios' : 'calendario'));
+  const setPestanaFin = useCallback((p) => { setPestanaFinEstado(p); sessionStorage.setItem('vk-wallet-pestana', p); }, []);
+  const setSubAgenda = useCallback((p) => { setSubAgendaEstado(p); sessionStorage.setItem('vk-agenda-sub', p); }, []);
+  const irAAgenda = useCallback(() => { setActiveTab('facturacion'); setPestanaFin('agenda'); setSubAgenda('domicilios'); }, [setPestanaFin, setSubAgenda]);
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -737,10 +742,6 @@ export default function PanelProfesionales() {
         {successMsg && <div className="mb-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />{successMsg}</div>}
         {errorMsg && <div className="mb-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[10px] flex gap-1.5"><AlertCircle className="w-3.5 h-3.5 text-red-600" />{errorMsg}</div>}
 
-        {/* La agenda queda montada aunque se vea otra pestaña, para avisar de solicitudes nuevas. */}
-        <div className={activeTab === 'agenda' ? '' : 'hidden'}>
-          <CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} />
-        </div>
 
         {modalBloqueoAbierto && (
           <div className="vk-capa fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
@@ -1525,14 +1526,19 @@ export default function PanelProfesionales() {
         )}
 
         {activeTab === 'facturacion' && (
-          barberData?.establecimientoId && barberData?.estadoVinculacion === 'aceptado' && authUser ? (
-            <WalletConAgenda uid={authUser.uid} barbero={barberData}>
+          authUser ? (
+            <WalletConAgenda uid={authUser.uid} barbero={barberData} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio}>
               <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
             </WalletConAgenda>
           ) : (
             <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
           )
         )}
+
+        {/* Domicilios queda montado aunque se vea otra pestaña, para avisar de solicitudes nuevas. */}
+        <div className={activeTab === 'facturacion' && pestanaFin === 'agenda' && subAgenda === 'domicilios' ? 'mt-3' : 'hidden'}>
+          <CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} />
+        </div>
 
         {activeTab === 'estadisticas' && (
           <div className="grid grid-cols-2 gap-3">
@@ -1750,10 +1756,9 @@ export default function PanelProfesionales() {
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_24px_rgba(15,23,42,0.07)] font-sans" aria-label="Navegación principal">
-        <div className="max-w-lg md:max-w-xl mx-auto grid grid-cols-4">
+        <div className="max-w-lg md:max-w-xl mx-auto grid grid-cols-3">
           {[
-            ['agenda', 'Agenda', Calendar, pendientesDomicilio],
-            ['facturacion', 'Finanzas', FileText, 0],
+            ['facturacion', 'Finanzas y agenda', CalendarDays, pendientesDomicilio],
             ['servicios', 'Servicios', Tag, 0],
             ['perfil', 'Perfil', User, 0],
           ].map(([id, etiqueta, Icono, contador]) => {
