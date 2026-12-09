@@ -18,6 +18,7 @@ import RankingProfesionales from './RankingProfesionales';
 import EditarPerfil from './perfil/EditarPerfil';
 const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
+import { useTransicionModales } from '../../components/transicionModales';
 
 // Horario completo de las 24 horas del día
 const horasCalendario = [
@@ -36,6 +37,7 @@ const horasCalendario = [
 ];
 
 export default function PanelProfesionales() {
+  useTransicionModales();
   const [authUser, setAuthUser] = useState(auth.currentUser || null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
@@ -109,7 +111,7 @@ export default function PanelProfesionales() {
 
     const overlay = document.createElement('div');
     overlay.id = 'modal-salir-arkana';
-    overlay.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-200';
+    overlay.className = 'vk-capa fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-200';
     
     overlay.innerHTML = `
       <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-sm w-full p-5 text-slate-100 space-y-4 scale-100 animate-in zoom-in-95 duration-150">

@@ -2589,7 +2589,7 @@ useEffect(() => {
           <div className="grid grid-cols-4 gap-1.5">
             {top4Barberos.map((b, idx) => {
               const puestos = [
-                { icono: '🏆', fondo: 'bg-gradient-to-br from-amber-50 to-amber-100 ring-amber-300' },
+                { icono: '🏆', fondo: 'vk-campeon ring-emerald-300' },
                 { icono: '🥈', fondo: 'bg-white ring-slate-200/80' },
                 { icono: '🥉', fondo: 'bg-white ring-slate-200/80' },
                 { icono: '🏅', fondo: 'bg-white ring-slate-200/80' },
@@ -2602,15 +2602,22 @@ useEffect(() => {
                   style={{ animationDelay: `${idx * 60}ms` }}
                   title={`${idx + 1}.º ${b.nombre}`}
                 >
+                  {idx === 0 && (
+                    <>
+                      <span className="vk-confeti left-1 top-5" aria-hidden="true">✨</span>
+                      <span className="vk-confeti right-1 top-3" style={{ animationDelay: '0.8s' }} aria-hidden="true">🎉</span>
+                      <span className="vk-confeti left-1/2 top-8" style={{ animationDelay: '1.6s' }} aria-hidden="true">✨</span>
+                    </>
+                  )}
                   <span className="relative">
-                    <span className={`w-10 h-10 rounded-full overflow-hidden flex items-center justify-center text-xs font-black text-white bg-vk ring-2 ${idx === 0 ? 'ring-amber-400' : 'ring-white'}`}>
+                    <span className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center text-xs font-black text-white bg-vk ring-2 ring-white">
                       {b.foto ? <img src={b.foto} alt={b.nombre} loading="lazy" className="w-full h-full object-cover" /> : b.nombre.split(' ').slice(0, 2).map(t => t[0]).join('').toUpperCase()}
                     </span>
                     <span className="absolute -bottom-1 -right-1.5 text-sm leading-none" aria-hidden="true">{puesto.icono}</span>
                   </span>
-                  <span className="text-[10px] font-extrabold text-slate-900 truncate max-w-full leading-tight mt-1">{b.nombre.split(' ')[0]}</span>
-                  <span className="text-[9px] font-semibold text-slate-500 truncate max-w-full leading-tight">{b.nombre.split(' ').slice(1).join(' ') || ' '}</span>
-                  <span className="text-[9px] font-bold text-slate-400 leading-none">{idx + 1}.º</span>
+                  <span className={`text-[10px] font-extrabold truncate max-w-full leading-tight mt-1 ${idx === 0 ? 'text-white' : 'text-slate-900'}`}>{b.nombre.split(' ')[0]}</span>
+                  <span className={`text-[9px] font-semibold truncate max-w-full leading-tight ${idx === 0 ? 'text-emerald-50' : 'text-slate-500'}`}>{b.nombre.split(' ').slice(1).join(' ') || ' '}</span>
+                  <span className={`text-[9px] font-bold leading-none ${idx === 0 ? 'text-white' : 'text-slate-400'}`}>{idx + 1}.º</span>
                 </div>
               );
             })}

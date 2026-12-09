@@ -13,12 +13,11 @@ export function HojaInferior({ abierta, onCerrar, titulo, subtitulo, children, p
 
   if (!abierta) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center font-sans" role="dialog" aria-modal="true" aria-label={titulo}>
+    <div className="vk-capa2 fixed inset-0 z-[60] flex items-center justify-center p-3 font-sans" role="dialog" aria-modal="true" aria-label={titulo}>
       <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px] agenda-fade" onClick={cerrarAlTocarFondo ? onCerrar : undefined} />
-      <div className={`relative w-full ${ancho} bg-white rounded-t-[28px] sm:rounded-[28px] shadow-2xl max-h-[92vh] flex flex-col agenda-sheet`}>
-        <div className="sm:hidden flex justify-center pt-2.5"><span className="w-10 h-1.5 rounded-full bg-slate-200" /></div>
+      <div className={`vk-caja relative w-full ${ancho} bg-white rounded-[28px] shadow-2xl max-h-[88dvh] flex flex-col agenda-sheet`}>
         {(titulo || onCerrar) && (
-          <div className="flex items-start justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3">
+          <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
             <div className="min-w-0">
               {titulo && <h3 className="text-base font-extrabold text-slate-900 leading-tight">{titulo}</h3>}
               {subtitulo && <p className="text-xs text-slate-500 mt-0.5">{subtitulo}</p>}
