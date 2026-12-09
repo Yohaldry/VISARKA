@@ -228,6 +228,44 @@ service cloud.firestore {
       allow delete: if esAdminMx();
     }
 
+    // Reputación pública de cada domiciliario (la ven las tiendas): servicios finalizados y
+    // estrellas. Solo cambia junto con su pedido: +1 finalizado cuando el domiciliario entrega,
+    // + estrellas cuando la tienda califica (una vez por pedido). VISARKA puede recalcularla.
+    match /mxReputacion/{uid} {
+      function ped(pid) { return /databases/$(database)/documents/mxPedidos/$(pid); }
+      function nueva() { return request.resource.data; }
+      // El domiciliario entrega `pid` en esta misma escritura.
+      function entrega(pid) {
+        return conSesion() && request.auth.uid == uid
+          && get(ped(pid)).data.domiciliarioId == uid && get(ped(pid)).data.estado == 'recogido'
+          && getAfter(ped(pid)).data.estado == 'entregado';
+      }
+      // La tienda dueña del pedido `pid` lo califica en esta misma escritura (primera vez).
+      function califica(pid) {
+        return conSesion() && get(ped(pid)).data.tiendaId == request.auth.uid
+          && get(ped(pid)).data.domiciliarioId == uid && get(ped(pid)).data.estado == 'entregado'
+          && !('calificacion' in get(ped(pid)).data)
+          && getAfter(ped(pid)).data.calificacion is int;
+      }
+      allow read: if conSesion();
+      allow create: if esAdminMx()
+        || (nueva().keys().hasOnly(['finalizados', 'suma', 'calificaciones', 'ultimaEntrega'])
+            && nueva().finalizados == 1 && nueva().suma == 0 && nueva().calificaciones == 0
+            && entrega(nueva().ultimaEntrega))
+        || (nueva().keys().hasOnly(['finalizados', 'suma', 'calificaciones', 'ultimaCalif'])
+            && nueva().finalizados == 0 && nueva().calificaciones == 1
+            && califica(nueva().ultimaCalif) && nueva().suma == getAfter(ped(nueva().ultimaCalif)).data.calificacion);
+      allow update: if esAdminMx()
+        || (nueva().diff(resource.data).affectedKeys().hasOnly(['finalizados', 'ultimaEntrega'])
+            && nueva().finalizados == resource.data.get('finalizados', 0) + 1
+            && entrega(nueva().ultimaEntrega))
+        || (nueva().diff(resource.data).affectedKeys().hasOnly(['suma', 'calificaciones', 'ultimaCalif'])
+            && nueva().calificaciones == resource.data.get('calificaciones', 0) + 1
+            && califica(nueva().ultimaCalif)
+            && nueva().suma == resource.data.get('suma', 0) + getAfter(ped(nueva().ultimaCalif)).data.calificacion);
+      allow delete: if esAdminMx();
+    }
+
     // Pedidos de mensajería.
     match /mxPedidos/{id} {
       function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
@@ -242,9 +280,10 @@ service cloud.firestore {
         return conSesion() && resource.data.tiendaId == yo() && (
           (resource.data.estado in ['pendiente', 'buscando'] && nuevo().estado == 'cancelado'
             && cambia().hasOnly(['estado', 'canceladoEn', 'canceladoPor']))
-          || (resource.data.estado == 'entregado' && cambia().hasOnly(['calificacion'])
+          || (resource.data.estado == 'entregado' && cambia().hasOnly(['calificacion', 'comentarioCalificacion'])
             && !('calificacion' in resource.data)
-            && nuevo().calificacion is int && nuevo().calificacion >= 1 && nuevo().calificacion <= 5));
+            && nuevo().calificacion is int && nuevo().calificacion >= 1 && nuevo().calificacion <= 5
+            && (!('comentarioCalificacion' in nuevo()) || (nuevo().comentarioCalificacion is string && nuevo().comentarioCalificacion.size() <= 500))));
       }
       // Un domiciliario habilitado toma un pedido libre.
       function aceptaDomi() {

@@ -243,6 +243,12 @@ export const linkWhatsApp = (tel, texto) => {
   if (n.length === 10) n = `57${n}`;
   return `https://wa.me/${n}?text=${encodeURIComponent(texto || '')}`;
 };
+// Soporte técnico de VISARKA Mensajería Express (WhatsApp).
+export const SOPORTE_WHATSAPP = '573332548430';
+export const linkSoporte = (rol = '', guia = '') => `https://wa.me/${SOPORTE_WHATSAPP}?text=${encodeURIComponent(`Hola, necesito soporte técnico de VISARKA Mensajería Express${rol ? ` (soy ${rol})` : ''}${guia ? `. Pedido ${guia}` : ''}.`)}`;
+// Promedio de estrellas de una ficha de reputación ({ suma, calificaciones }).
+export const promedioReputacion = (r) => (r?.calificaciones ? r.suma / r.calificaciones : null);
+
 export const codigoAleatorio = () => String(Math.floor(1000 + Math.random() * 9000));
 export const numeroGuia = () => `MX${Date.now().toString(36).toUpperCase().slice(-5)}${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
 

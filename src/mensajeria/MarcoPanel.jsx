@@ -1,15 +1,27 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
-import { LogOut } from 'lucide-react';
+import { LogOut, Headset } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { LogoMx } from './ui';
 import { useBarrasSistema } from './barrasSistema';
+import { linkSoporte } from './mx';
+
+// Botón de soporte técnico por WhatsApp. `rol`: 'tienda' | 'domiciliario'.
+export function BotonSoporte({ rol, guia, oscuro = false, texto = true, className = '' }) {
+  return (
+    <a href={linkSoporte(rol, guia)} target="_blank" rel="noreferrer" aria-label="Soporte técnico por WhatsApp" title="Soporte técnico"
+      className={`vk-presion h-10 rounded-xl flex items-center justify-center gap-1.5 px-3 text-xs font-extrabold shrink-0 ${oscuro ? 'bg-white/10 text-white ring-1 ring-white/15' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'} ${className}`}>
+      <Headset size={16} />{texto && <span>Soporte</span>}
+    </a>
+  );
+}
 
 // Estructura de los paneles de Mensajería Express: barra lateral en PC y barra inferior
 // en teléfono. `pestanas`: [{ id, txt, Icono, insignia }].
 // `lleno`: el contenido ocupa todo el alto disponible, sin márgenes (mapa a pantalla completa).
-export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPestana, acciones, children, rolTxt, nombre, lleno = false }) {
+// `soporte`: rol ('tienda' | 'domiciliario') para mostrar el botón de soporte técnico.
+export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPestana, acciones, children, rolTxt, nombre, lleno = false, soporte = '' }) {
   useBarrasSistema(false);
   return (
     <div className={`bg-[#f5f6fa] text-slate-900 lg:pl-64 ${lleno ? 'h-dvh flex flex-col overflow-hidden' : 'min-h-dvh'}`}>
@@ -29,6 +41,7 @@ export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPest
         <div className="rounded-2xl bg-white/5 ring-1 ring-white/10 p-3">
           <p className="text-[10px] font-black tracking-widest uppercase text-orange-300">{rolTxt}</p>
           <p className="text-sm font-bold truncate mt-0.5">{nombre}</p>
+          {soporte && <BotonSoporte rol={soporte} oscuro className="mt-2.5 w-full !h-9" />}
           <button type="button" onClick={() => signOut(auth)} className="mt-2.5 w-full flex items-center justify-center gap-2 text-xs font-bold text-white/70 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg py-2 cursor-pointer"><LogOut size={14} /> Cerrar sesión</button>
         </div>
       </aside>
@@ -45,6 +58,7 @@ export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPest
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {acciones}
+            {soporte && <BotonSoporte rol={soporte} texto={false} className="lg:hidden w-10 !px-0" />}
             <button type="button" onClick={() => signOut(auth)} aria-label="Cerrar sesión" className="lg:hidden w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"><LogOut size={17} /></button>
           </div>
         </div>

@@ -4,14 +4,14 @@ import {
   Radar, Wallet, UserRound, Power, MapPin, Store, Navigation, Phone, MessageCircle, PackageCheck, KeyRound, Camera,
   Check, X, Star, Volume2, Banknote, Layers, ExternalLink, Undo2, BellRing, ShieldCheck, List, LocateFixed, Flame, Lock, Clock3,
 } from 'lucide-react';
-import MarcoPanel from './MarcoPanel';
+import MarcoPanel, { BotonSoporte } from './MarcoPanel';
 import { BotonMx, Hoja, Vacio, Kpi, Aviso, Avatar, claseCampo, Campo } from './ui';
 import {
   TAMANOS, EN_RUTA, cop, distanciaKm, radioOferta, OLAS, ordenarParadas, linkRutaGoogle, linkPuntoGoogle,
-  ms, esHoy, horaCorta, fechaCorta, linkWhatsApp, comprimirImagen, minutosEstimados, VEHICULOS, coordsZona,
+  ms, esHoy, horaCorta, fechaCorta, linkWhatsApp, comprimirImagen, minutosEstimados, VEHICULOS, coordsZona, promedioReputacion,
 } from './mx';
 import {
-  useConsulta, qOfertas, qPedidosDomi, aceptarPedidos, avanzarPedido, liberarPedido, actualizarDomi, posicionEnPedido, leerPrivado,
+  useConsulta, qOfertas, qPedidosDomi, aceptarPedidos, avanzarPedido, entregarPedido, liberarPedido, actualizarDomi, posicionEnPedido, leerPrivado, useReputacion,
 } from './datosMx';
 import {
   desbloquearAudio, sonarExito, parpadearTitulo, detenerTitulo, iniciarAlertaPedido, detenerAlertaPedido, sonarCampanitas, hablar,
@@ -176,7 +176,7 @@ function ModalEntrega({ pedido, abierto, onCerrar, onEntregado }) {
     if (modo === 'foto' && (!foto || recibio.trim().length < 2)) return setError('Toma la foto y escribe quién recibió.');
     setCargando(true);
     try {
-      await avanzarPedido(pedido.id, 'entregado', modo === 'codigo'
+      await entregarPedido(pedido.id, pedido.domiciliarioId, modo === 'codigo'
         ? { codigoIngresado: codigo, prueba: { tipo: 'codigo', recibio: recibio.trim() } }
         : { prueba: { tipo: 'foto', foto, recibio: recibio.trim() } });
       onEntregado();
@@ -252,6 +252,14 @@ function Parada({ parada, n, onAccion, cargando, onEntregar, onLiberar }) {
           </>
         )}
       </div>
+      {recoger && p.estado === 'en_tienda' && (
+        <div className="mt-3 rounded-2xl bg-indigo-50 ring-1 ring-indigo-200 p-3">
+          <p className="text-xs font-bold text-indigo-900 flex items-center gap-1.5"><BellRing size={14} /> Le avisamos a {p.tiendaNombre} que llegaste.</p>
+          {p.tiendaTelefono ? (
+            <a href={`tel:${p.tiendaTelefono}`} className="vk-presion mt-2 w-full bg-indigo-600 text-white text-sm font-extrabold py-3 rounded-xl flex items-center justify-center gap-2"><Phone size={16} /> Llamar a la tienda · {p.tiendaTelefono}</a>
+          ) : <p className="text-[11px] text-indigo-700 mt-1">La tienda no registró teléfono. Si no te atienden, escribe a soporte.</p>}
+        </div>
+      )}
       <div className="mt-2.5">
         {recoger && p.estado === 'asignado' && <BotonMx className="w-full py-3.5" cargando={cargando} onClick={() => onAccion(parada.ids, 'en_tienda')}><Store size={16} /> Llegué a la tienda</BotonMx>}
         {recoger && p.estado === 'en_tienda' && <BotonMx variante="oscuro" className="w-full py-3.5" cargando={cargando} onClick={() => onAccion(parada.ids, 'recogido')}><PackageCheck size={16} /> Recogí {parada.ids.length > 1 ? `los ${parada.ids.length} paquetes` : 'el paquete'}</BotonMx>}
@@ -280,9 +288,12 @@ function PantallaEntrega({ activos, pos, accionando, onAccion, onEntregar, onLib
             <p className="text-[10px] font-black uppercase tracking-widest text-orange-300 flex items-center gap-1"><Lock size={11} /> Entrega en curso</p>
             <p className="text-lg font-black leading-tight truncate">{fase}</p>
           </div>
-          <div className="text-right shrink-0">
-            <p className="text-xl font-black tabular-nums text-emerald-400">{cop(ganancia)}</p>
-            <p className="text-[10px] text-white/60 font-bold">{activos.length > 1 ? `${activos.length} pedidos` : `Guía ${activos[0].guia}`}</p>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="text-right">
+              <p className="text-xl font-black tabular-nums text-emerald-400">{cop(ganancia)}</p>
+              <p className="text-[10px] text-white/60 font-bold">{activos.length > 1 ? `${activos.length} pedidos` : `Guía ${activos[0].guia}`}</p>
+            </div>
+            <BotonSoporte rol="domiciliario" guia={activos.map((p) => p.guia).join(', ')} oscuro texto={false} className="w-10 !px-0" />
           </div>
         </div>
       </header>
@@ -296,12 +307,14 @@ function PantallaEntrega({ activos, pos, accionando, onAccion, onEntregar, onLib
         {recaudo > 0 && <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-3 flex items-center gap-3 text-sm"><Banknote className="text-emerald-600 shrink-0" /> <span>Cobra <b>{cop(recaudo)}</b> en efectivo al entregar.</span></div>}
         {paradas.map((s, i) => <Parada key={`${s.tipo}-${s.pedido.id}`} parada={s} n={i + 1} cargando={accionando} onAccion={onAccion} onEntregar={onEntregar} onLiberar={onLiberar} />)}
         <p className="text-[11px] text-slate-400 text-center font-semibold flex items-center justify-center gap-1.5"><Lock size={12} /> Cuando entregues, volverás a recibir pedidos.</p>
+        <BotonSoporte rol="domiciliario" guia={activos.map((p) => p.guia).join(', ')} className="w-full" />
       </div>
     </div>
   );
 }
 
 export default function PanelDomiciliario({ usuario, domi, selector }) {
+  const reputacion = useReputacion(usuario.uid);
   const uid = usuario.uid;
   const [pestana, setPestana] = useState('ofertas');
   const [aviso, setAviso] = useState(null);
@@ -439,7 +452,11 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
   const semana = entregados.filter((p) => Date.now() - ms(p.entregadoEn || p.creadoEn) < 7 * 86400000);
   const suma = (l, k = 'ganancia') => l.reduce((a, p) => a + (p[k] || 0), 0);
   const calif = entregados.filter((p) => p.calificacion);
-  const promedio = calif.length ? (calif.reduce((a, p) => a + p.calificacion, 0) / calif.length).toFixed(1) : '—';
+  const promCalif = promedioReputacion(reputacion) ?? (calif.length ? calif.reduce((a, p) => a + p.calificacion, 0) / calif.length : null);
+  const promedio = promCalif ? promCalif.toFixed(1) : '—';
+  const totalCalif = reputacion?.calificaciones ?? calif.length;
+  const finalizados = Math.max(reputacion?.finalizados || 0, entregados.length);
+  const comentarios = calif.filter((p) => p.comentarioCalificacion).sort((a, b) => ms(b.entregadoEn) - ms(a.entregadoEn));
 
   const modalEntrega = <ModalEntrega pedido={entregar} abierto={!!entregar} onCerrar={() => setEntregar(null)} onEntregado={() => { setEntregar(null); sonarExito(); setAviso({ texto: '¡Entrega confirmada! Ya puedes recibir pedidos.', tipo: 'ok' }); }} />;
 
@@ -472,7 +489,7 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
 
   return (
     <MarcoPanel titulo={`Hola, ${domi.nombre?.split(' ')[0] || ''}`} subtitulo={enLinea ? (pos ? 'Recibiendo pedidos cerca de ti' : 'Buscando tu ubicación…') : 'Desconectado'}
-      pestanas={pestanas} actual={pestana} onPestana={setPestana} rolTxt="Domiciliario" nombre={domi.nombre} acciones={<>{selector}{botonConexion}</>} lleno={pestana === 'ofertas'}>
+      pestanas={pestanas} actual={pestana} onPestana={setPestana} rolTxt="Domiciliario" nombre={domi.nombre} soporte="domiciliario" acciones={<>{selector}{botonConexion}</>} lleno={pestana === 'ofertas'}>
 
       {pestana === 'ofertas' && (
         <div className="absolute inset-0">
@@ -532,8 +549,8 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
           </section>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi icono={Wallet} etiqueta="Últimos 7 días" valor={cop(suma(semana))} tono="verde" detalle={`${semana.length} entregas`} />
-            <Kpi icono={PackageCheck} etiqueta="Total entregas" valor={entregados.length} />
-            <Kpi icono={Star} etiqueta="Calificación" valor={promedio} tono="ambar" detalle={`${calif.length} calificaciones`} />
+            <Kpi icono={PackageCheck} etiqueta="Servicios finalizados" valor={finalizados} />
+            <Kpi icono={Star} etiqueta="Calificación" valor={promedio} tono="ambar" detalle={`${totalCalif} calificaciones`} />
             <Kpi icono={Banknote} etiqueta="Efectivo por entregar" valor={cop(suma(hoy, 'recaudo'))} tono="azul" detalle="A las tiendas" />
           </div>
           <section>
@@ -558,13 +575,41 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
           <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 overflow-hidden">
             <div className="bg-mx-noche text-white p-5 flex items-center gap-4">
               <Avatar foto={domi.foto} nombre={domi.nombre} className="w-16 h-16" redondo="rounded-2xl" />
-              <div><p className="text-lg font-black">{domi.nombre}</p><p className="text-xs text-white/60 flex items-center gap-1"><ShieldCheck size={13} className="text-emerald-400" /> Domiciliario verificado</p><p className="text-xs text-amber-300 font-bold mt-0.5">{promedio}★</p></div>
+              <div><p className="text-lg font-black">{domi.nombre}</p><p className="text-xs text-white/60 flex items-center gap-1"><ShieldCheck size={13} className="text-emerald-400" /> Domiciliario verificado</p><p className="text-xs text-amber-300 font-bold mt-0.5">{promedio}★ · {finalizados} servicio{finalizados === 1 ? '' : 's'} finalizado{finalizados === 1 ? '' : 's'}</p></div>
             </div>
             <ul className="divide-y divide-slate-100 text-sm">
               {[['Celular', domi.telefono], ['Correo', domi.email], ['Documento', `${domi.tipoDoc} ${domi.documento}`], ['Zona base', `${domi.zona}, ${domi.ciudad}`], ['Vehículo', `${VEHICULOS[domi.vehiculo] || ''} ${domi.marca || ''} ${domi.color || ''} ${domi.placa ? `· ${domi.placa}` : ''}`], ...(domi.vehiculo === 'carro' ? [['SOAT vence', domi.soatVence || '—']] : [])].map(([k, v]) => (
                 <li key={k} className="flex justify-between gap-3 px-5 py-3"><span className="text-slate-500">{k}</span><span className="font-bold text-right">{v}</span></li>
               ))}
             </ul>
+          </section>
+          <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 p-5 lg:row-span-2">
+            <h3 className="font-black flex items-center gap-2"><Star size={17} className="text-amber-500 fill-amber-400" /> Mi calificación</h3>
+            <div className="flex items-center gap-4 mt-3">
+              <p className="text-5xl font-black tabular-nums">{promedio}</p>
+              <div>
+                <div className="flex gap-0.5" aria-label={`${promedio} de 5 estrellas`}>
+                  {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={20} className={promCalif && n <= Math.round(promCalif) ? 'fill-amber-400 text-amber-400' : 'text-slate-200'} />)}
+                </div>
+                <p className="text-xs text-slate-500 mt-1">{totalCalif} calificaci{totalCalif === 1 ? 'ón' : 'ones'} · {finalizados} servicio{finalizados === 1 ? '' : 's'} finalizado{finalizados === 1 ? '' : 's'}</p>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400 mt-2">Las tiendas ven tu calificación y tus servicios finalizados cuando tomas un pedido.</p>
+            <h4 className="font-extrabold text-sm mt-4 mb-2">Comentarios de las tiendas</h4>
+            {comentarios.length ? (
+              <ul className="space-y-2.5 max-h-96 overflow-y-auto">
+                {comentarios.slice(0, 50).map((p) => (
+                  <li key={p.id} className="rounded-2xl bg-slate-50 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-extrabold truncate">{p.tiendaNombre}</p>
+                      <span className="flex gap-0.5 shrink-0">{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={12} className={n <= p.calificacion ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />)}</span>
+                    </div>
+                    <p className="text-sm text-slate-600 mt-1">“{p.comentarioCalificacion}”</p>
+                    <p className="text-[10px] text-slate-400 mt-1">{fechaCorta(p.entregadoEn)} · Guía {p.guia}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-slate-500">Aún no tienes comentarios. Aparecen aquí cuando una tienda te califica.</p>}
           </section>
           <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 p-5 space-y-3">
             <h3 className="font-black flex items-center gap-2"><BellRing size={17} className="text-orange-600" /> Para no perder pedidos</h3>

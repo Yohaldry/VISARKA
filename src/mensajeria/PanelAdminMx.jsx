@@ -12,7 +12,7 @@ import {
 } from './mx';
 import {
   COL, useConsulta, useTarifas, qPedidosAdmin, qTiendas, qDomis, aprobarPedido, fijarLote, rechazarPedido, cancelarPedidoAdmin,
-  asignarDirecto, liberarPedido, cambiarEstadoCuenta, guardarTarifas, leerDocumentos,
+  asignarDirecto, liberarPedido, cambiarEstadoCuenta, guardarTarifas, leerDocumentos, recalcularReputaciones,
 } from './datosMx';
 import { desbloquearAudio, sonarCampana, audioListo, parpadearTitulo, detenerTitulo } from './sonidos';
 
@@ -475,6 +475,22 @@ export default function PanelAdminMx({ usuario, selector }) {
                 </>
               );
             })()}
+          </section>
+          <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 p-5 space-y-2 xl:col-start-2">
+            <h2 className="font-black flex items-center gap-2"><Star size={16} className="text-amber-500" /> Reputación de domiciliarios</h2>
+            <p className="text-xs text-slate-500">Las calificaciones y entregas nuevas se suman solas. Usa este botón una vez para contar las entregas hechas antes de esta función.</p>
+            <BotonMx variante="claro" className="w-full" cargando={cargandoId === 'reputacion'} onClick={async () => {
+              setCargandoId('reputacion');
+              try {
+                const r = await recalcularReputaciones();
+                setAviso({ texto: `Reputación recalculada: ${r.domiciliarios} domiciliarios, ${r.entregas} entregas`, tipo: 'ok' });
+              } catch (e) {
+                console.error(e);
+                setAviso({ texto: 'No se pudo recalcular la reputación', tipo: 'error' });
+              } finally {
+                setCargandoId('');
+              }
+            }}>Recalcular reputación</BotonMx>
           </section>
         </div>
       )}

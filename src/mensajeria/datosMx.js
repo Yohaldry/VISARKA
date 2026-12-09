@@ -1,12 +1,12 @@
 // Lecturas y escrituras de Mensajería Express en Firestore.
 import { useEffect, useState } from 'react';
 import {
-  collection, doc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, updateDoc, serverTimestamp, Timestamp, getDoc, deleteField,
+  collection, doc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, updateDoc, serverTimestamp, Timestamp, getDoc, getDocs, deleteField,
 } from 'firebase/firestore';
 import { db } from '../components/firebase';
 import { TARIFAS_BASE, ms, codigoAleatorio, numeroGuia, gananciaDomiciliario } from './mx';
 
-export const COL = { pedidos: 'mxPedidos', tiendas: 'mxTiendas', domis: 'mxDomiciliarios', docs: 'mxDocumentos', config: 'mxConfig' };
+export const COL = { pedidos: 'mxPedidos', tiendas: 'mxTiendas', domis: 'mxDomiciliarios', docs: 'mxDocumentos', config: 'mxConfig', reputacion: 'mxReputacion' };
 
 const conId = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
 
@@ -79,7 +79,32 @@ export async function crearPedido({ tienda, uid, envio, tarifas }) {
 }
 
 export const cancelarPedidoTienda = (id) => updateDoc(doc(db, COL.pedidos, id), { estado: 'cancelado', canceladoEn: serverTimestamp(), canceladoPor: 'tienda' });
-export const calificarPedido = (id, estrellas) => updateDoc(doc(db, COL.pedidos, id), { calificacion: estrellas });
+// La tienda califica al domiciliario (estrellas y comentario). En la misma transacción
+// suma la calificación a la reputación pública del domiciliario (firestore.rules lo verifica).
+export async function calificarPedido(pedido, estrellas, comentario = '') {
+  const ref = doc(db, COL.pedidos, pedido.id);
+  const rep = doc(db, COL.reputacion, pedido.domiciliarioId);
+  const texto = String(comentario || '').trim().slice(0, 500);
+  await runTransaction(db, async (tx) => {
+    const r = await tx.get(rep);
+    tx.update(ref, { calificacion: estrellas, ...(texto ? { comentarioCalificacion: texto } : {}) });
+    if (r.exists()) {
+      tx.update(rep, { suma: (r.data().suma || 0) + estrellas, calificaciones: (r.data().calificaciones || 0) + 1, ultimaCalif: pedido.id });
+    } else {
+      tx.set(rep, { finalizados: 0, suma: estrellas, calificaciones: 1, ultimaCalif: pedido.id });
+    }
+  });
+}
+
+// Reputación pública de un domiciliario: { finalizados, suma, calificaciones }.
+export function useReputacion(uid) {
+  const [r, setR] = useState(null);
+  useEffect(() => {
+    if (!uid) { setR(null); return undefined; }
+    return onSnapshot(doc(db, COL.reputacion, uid), (d) => setR(d.exists() ? d.data() : { finalizados: 0, suma: 0, calificaciones: 0 }), () => setR(null));
+  }, [uid]);
+  return r;
+}
 export const leerPrivado = async (id, cual) => { const d = await getDoc(doc(db, COL.pedidos, id, 'privado', cual)); return d.exists() ? d.data() : null; };
 
 // ───────── Domiciliario ─────────
@@ -110,6 +135,18 @@ export const avanzarPedido = (id, estado, extra = {}) => {
   return updateDoc(doc(db, COL.pedidos, id), { estado, ...(campo ? { [campo]: serverTimestamp() } : {}), ...extra });
 };
 
+// Entrega el pedido y suma 1 a los servicios finalizados del domiciliario, todo junto.
+export async function entregarPedido(id, uid, extra = {}) {
+  const ref = doc(db, COL.pedidos, id);
+  const rep = doc(db, COL.reputacion, uid);
+  await runTransaction(db, async (tx) => {
+    const r = await tx.get(rep);
+    tx.update(ref, { estado: 'entregado', entregadoEn: serverTimestamp(), ...extra });
+    if (r.exists()) tx.update(rep, { finalizados: (r.data().finalizados || 0) + 1, ultimaEntrega: id });
+    else tx.set(rep, { finalizados: 1, suma: 0, calificaciones: 0, ultimaEntrega: id });
+  });
+}
+
 export const liberarPedido = (id) => updateDoc(doc(db, COL.pedidos, id), {
   estado: 'buscando', domiciliarioId: null, domiciliarioNombre: deleteField(), domiciliarioTelefono: deleteField(), domiciliarioFoto: deleteField(),
   domiciliarioPlaca: deleteField(), domiciliarioVehiculo: deleteField(), aceptadoEn: deleteField(), posDomi: deleteField(), loteId: null,
@@ -129,4 +166,24 @@ export const guardarTarifas = async (t) => {
   const { setDoc } = await import('firebase/firestore');
   return setDoc(doc(db, COL.config, 'tarifas'), t, { merge: true });
 };
+// Recalcula la reputación de todos los domiciliarios a partir de los pedidos entregados
+// (sirve para contar las entregas hechas antes de existir la reputación).
+export async function recalcularReputaciones() {
+  const snap = await getDocs(query(collection(db, COL.pedidos), where('estado', '==', 'entregado')));
+  const por = {};
+  snap.forEach((d) => {
+    const p = d.data();
+    if (!p.domiciliarioId) return;
+    const r = (por[p.domiciliarioId] ||= { finalizados: 0, suma: 0, calificaciones: 0 });
+    r.finalizados += 1;
+    if (Number.isInteger(p.calificacion)) { r.suma += p.calificacion; r.calificaciones += 1; }
+  });
+  const ids = Object.keys(por);
+  for (let i = 0; i < ids.length; i += 400) {
+    const lote = writeBatch(db);
+    ids.slice(i, i + 400).forEach((id) => lote.set(doc(db, COL.reputacion, id), { ...por[id], recalculadoEn: serverTimestamp() }));
+    await lote.commit();
+  }
+  return { domiciliarios: ids.length, entregas: snap.size };
+}
 export const leerDocumentos = async (uid, rol) => { const d = await getDoc(doc(db, COL.docs, `${uid}_${rol}`)); return d.exists() ? d.data() : null; };

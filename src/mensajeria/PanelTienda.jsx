@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Home, PlusCircle, Package, UserRound, Send, PackageCheck, Clock3, Wallet, Search, ChevronRight, Store, MapPin, Phone, Mail, ShieldCheck, Star, XCircle } from 'lucide-react';
 import MarcoPanel from './MarcoPanel';
 import NuevoEnvio from './NuevoEnvio';
-import PedidoDetalle from './PedidoDetalle';
+import PedidoDetalle, { ReputacionDomi } from './PedidoDetalle';
 import { InsigniaEstado, Kpi, Vacio, BotonMx, Aviso, Avatar } from './ui';
-import { ACTIVOS, ESTADOS, TAMANOS, tramosTarifa, cop, hace, esHoy, ms, horaCorta, fechaCorta } from './mx';
+import { ACTIVOS, EN_RUTA, ESTADOS, TAMANOS, tramosTarifa, cop, hace, esHoy, ms, horaCorta, fechaCorta } from './mx';
 import { useConsulta, useTarifas, qPedidosTienda, cancelarPedidoTienda } from './datosMx';
 import { sonarExito } from './sonidos';
 
@@ -22,6 +22,9 @@ export function FilaPedido({ p, onAbrir, extra }) {
           <span className="text-[11px] text-slate-500">{hace(p.creadoEn)}</span>
           {extra}
         </div>
+        {p.domiciliarioId && EN_RUTA.includes(p.estado) && (
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500"><span className="font-bold text-slate-700 truncate">{p.domiciliarioNombre?.split(' ')[0]}</span><ReputacionDomi uid={p.domiciliarioId} /></div>
+        )}
       </div>
       <div className="text-right shrink-0">
         <p className="font-black text-sm">{cop(p.tarifa)}</p>
@@ -59,6 +62,8 @@ export default function PanelTienda({ usuario, tienda, selector }) {
           rechazado: `El pedido ${cambio.guia} fue rechazado`,
         }[cambio.estado];
         if (txt) { setAviso({ texto: txt, tipo: cambio.estado === 'rechazado' ? 'error' : 'ok' }); sonarExito(); }
+        // Al entregarse, se abre el pedido para calificar al domiciliario.
+        if (cambio.estado === 'entregado' && cambio.domiciliarioId && !cambio.calificacion) setAbierto(cambio.id);
       }
     }
     previos.current = mapa;
@@ -90,7 +95,7 @@ export default function PanelTienda({ usuario, tienda, selector }) {
   return (
     <MarcoPanel titulo={pestana === 'nuevo' ? 'Nuevo envío' : pestana === 'envios' ? 'Mis envíos' : pestana === 'perfil' ? 'Mi tienda' : `Hola, ${tienda.nombreComercial}`}
       subtitulo={pestana === 'inicio' ? 'Tú vendes, nosotros entregamos' : tienda.zona} pestanas={pestanas} actual={pestana} onPestana={setPestana}
-      rolTxt="Tienda" nombre={tienda.nombreComercial}
+      rolTxt="Tienda" nombre={tienda.nombreComercial} soporte="tienda"
       acciones={<>{selector}{pestana !== 'nuevo' && <BotonMx onClick={() => setPestana('nuevo')} className="hidden sm:inline-flex"><Send size={15} /> Nuevo envío</BotonMx>}</>}>
 
       {pestana === 'inicio' && (
