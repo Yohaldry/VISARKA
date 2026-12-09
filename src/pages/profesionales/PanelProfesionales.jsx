@@ -12,6 +12,7 @@ import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
 import Wallet from './Wallet';
 import WalletConAgenda from './agendaBarberia/WalletConAgenda';
+import { faltantesBarbero } from '../../components/perfilCompleto';
 import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
 import Comunidad from './Comunidad';
 import CalendarioProfesionales from './Calendarioprofesionales';
@@ -1549,6 +1550,16 @@ export default function PanelProfesionales() {
 
         {activeTab === 'perfil' && (
           <div className="space-y-4 pb-2">
+            {barberData && (() => {
+              const faltan = faltantesBarbero(barberData);
+              return (
+                <p className={`text-xs font-semibold rounded-2xl px-3.5 py-2.5 ${faltan.length ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'}`}>
+                  {faltan.length
+                    ? `Para salir en la página principal de VISARKA completa: ${faltan.join(', ')}. También necesitas horas libres para domicilio.`
+                    : '✓ Perfil completo. Sales en la página principal mientras tengas horas libres para domicilio en tu agenda.'}
+                </p>
+              );
+            })()}
             {/* Portada del perfil */}
             <section className="bg-white ring-1 ring-slate-200/80 rounded-[2rem] overflow-hidden shadow-sm">
               <div className="bg-vk-intenso h-28 relative overflow-hidden">

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
-import { Check, Copy, ExternalLink, Loader2, LogOut, Store, Clock3, Link2, LocateFixed } from 'lucide-react';
+import { Camera, Check, Copy, ExternalLink, Loader2, LogOut, Store, Clock3, Link2, LocateFixed } from 'lucide-react';
+import { faltantesBarberia } from '../components/perfilCompleto';
 import { db } from '../components/firebase';
 import { DIAS, HORARIO_DEFECTO } from './utilBarberia';
 import { Boton, Campo, Encabezado, claseInput } from './ui';
@@ -15,6 +16,24 @@ export default function AjustesBarberia({ uid, establecimiento, onAviso, onSalir
   const [ubicacion, setUbicacion] = useState(establecimiento.ubicacion || null);
   const [ubicando, setUbicando] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [foto, setFoto] = useState(establecimiento.foto || '');
+  // Foto o logo: se reduce a 480 px para que cargue rápido.
+  const elegirFoto = (ev) => {
+    const archivo = ev.target.files?.[0];
+    if (!archivo) return;
+    const img = new Image();
+    img.onload = () => {
+      const lado = 480;
+      const k = Math.min(1, lado / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      setFoto(c.toDataURL('image/jpeg', 0.82));
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(archivo);
+  };
+  const faltan = faltantesBarberia({ ...establecimiento, ...f, foto });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const setDia = (id, k, v) => setHorario((h) => ({ ...h, [id]: { ...h[id], [k]: v } }));
   const enlace = `${window.location.origin}/agendaestablecimiento?id=${uid}`;
@@ -24,7 +43,7 @@ export default function AjustesBarberia({ uid, establecimiento, onAviso, onSalir
     setGuardando(true);
     try {
       await updateDoc(doc(db, 'establecimientos', uid), {
-        nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(),
+        nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), foto,
         horarioBarberia: horario, ...(ubicacion ? { ubicacion } : {}),
       });
       // Los productos ya publicados toman el nombre y el WhatsApp nuevos.
@@ -62,6 +81,19 @@ export default function AjustesBarberia({ uid, establecimiento, onAviso, onSalir
 
       <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
         <h2 className="font-black text-slate-900 flex items-center gap-2"><Store size={16} className="text-blue-600" /> Tu barbería</h2>
+        <div className="flex items-center gap-3">
+          <label className="vk-presion relative w-20 h-20 rounded-2xl bg-slate-100 ring-1 ring-slate-200 overflow-hidden flex items-center justify-center cursor-pointer shrink-0">
+            {foto ? <img src={foto} alt="Foto de la barbería" className="w-full h-full object-cover" /> : <Camera size={22} className="text-slate-400" />}
+            <input type="file" accept="image/*" onChange={elegirFoto} className="sr-only" />
+          </label>
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold text-slate-900">Foto o logo</p>
+            <p className="text-xs text-slate-500">Toca el recuadro para {foto ? 'cambiarla' : 'subirla'}. Así te ven los clientes en la página principal.</p>
+          </div>
+        </div>
+        <p className={`text-xs font-semibold rounded-2xl px-3 py-2 ${faltan.length ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'}`}>
+          {faltan.length ? `Para salir en la página principal de VISARKA te falta: ${faltan.join(', ')}.` : '✓ Tu perfil está completo: sales en la página principal de VISARKA (recuerda tocar Guardar).'}
+        </p>
         <div className="grid sm:grid-cols-2 gap-3">
           <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseInput} /></Campo>
           <Campo etiqueta="WhatsApp" ayuda="Lo usan los clientes para pedir tus productos."><input inputMode="tel" value={f.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} placeholder="300 123 4567" className={claseInput} /></Campo>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { TarjetasBarberias, TarjetasBarberos, useVitrina } from './VitrinaInicio';
 import { Navigate, useNavigate } from 'react-router-dom';
 import {
   Zap, CalendarDays, ChevronRight, Scissors, MapPin, Star, ShieldCheck, Navigation, BadgeCheck,
@@ -64,11 +65,9 @@ const SISTEMA_BARBERIAS = [
   { Icono: BarChart3, titulo: 'Reportes', texto: 'Servicios más vendidos, ranking de barberos y comparativos por periodo.' },
 ];
 
-const iniciales = (t = '') => t.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || 'V';
 
 // Carga Firebase cuando el navegador está libre, para no frenar el primer pintado.
 function useDatosInicio() {
-  const [destacados, setDestacados] = useState(null);
   const [productos, setProductos] = useState(null);
   useEffect(() => {
     const cierres = [];
@@ -76,9 +75,6 @@ function useDatosInicio() {
     const cargar = async () => {
       const [{ db }, fs] = await Promise.all([import('../../components/firebase'), import('firebase/firestore')]);
       if (!vivo) return;
-      cierres.push(fs.onSnapshot(fs.query(fs.collection(db, 'profesionales'), fs.limit(12)), (s) => {
-        setDestacados(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.nombre && !p.inhabilitado).sort((a, b) => Number(!!b.foto) - Number(!!a.foto)).slice(0, 10));
-      }, () => setDestacados([])));
       cierres.push(fs.onSnapshot(fs.query(fs.collection(db, 'marketplace'), fs.where('activo', '==', true), fs.limit(24)), (s) => {
         setProductos(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.creadoEn?.toMillis?.() || 0) - (a.creadoEn?.toMillis?.() || 0)));
       }, () => setProductos([])));
@@ -87,7 +83,7 @@ function useDatosInicio() {
     const id = programar(cargar, { timeout: 1200 });
     return () => { vivo = false; cierres.forEach((c) => c()); (window.cancelIdleCallback || clearTimeout)(id); };
   }, []);
-  return { destacados, productos };
+  return { productos };
 }
 
 // ¿Hay un cliente con sesión en este dispositivo? (La sesión del cliente es independiente
@@ -153,7 +149,8 @@ function CarruselBanners({ onIr }) {
 export default function HomePrincipal() {
   const navigate = useNavigate();
   const sesion = useSesion();
-  const { destacados, productos } = useDatosInicio();
+  const { productos } = useDatosInicio();
+  const vitrina = useVitrina();
   const [menu, setMenu] = useState(false);
 
   // El cliente con sesión ya no ve la página principal: va directo a su panel.
@@ -289,34 +286,19 @@ export default function HomePrincipal() {
             </button>
           </section>
 
-          {/* Profesionales */}
+          {/* Profesionales a domicilio y barberías (aleatorio en cada visita) */}
           <section>
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900">Profesionales VISARKA</h2>
-                <p className="text-sm text-slate-500">Entra a tu cuenta para pedir con cualquiera de ellos.</p>
-              </div>
-            </div>
-            <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-4 pb-2 snap-x">
-              {destacados === null
-                ? [0, 1, 2, 3, 4].map((n) => <div key={n} className="vk-esqueleto shrink-0 w-36 h-48 rounded-3xl" />)
-                : destacados.length === 0
-                  ? <p className="text-sm text-slate-500 py-6">Pronto verás aquí a nuestros profesionales.</p>
-                  : destacados.map((p, n) => (
-                    <button key={p.id} type="button" onClick={() => ir(accesoCliente('anticipacion'))} style={{ animationDelay: `${n * 40}ms` }}
-                      className="vk-aparecer vk-presion snap-start shrink-0 w-36 sm:w-40 bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden text-left shadow-sm cursor-pointer">
-                      <span className="block h-32 bg-vk-intenso relative">
-                        {p.foto
-                          ? <img src={p.foto} alt={p.nombre} loading="lazy" className="w-full h-full object-cover" />
-                          : <span className="w-full h-full flex items-center justify-center text-3xl font-black text-white">{iniciales(p.nombre)}</span>}
-                      </span>
-                      <span className="block p-3">
-                        <span className="block text-sm font-extrabold text-slate-900 truncate">{p.nombre}</span>
-                        <span className="block text-[11px] text-slate-500 truncate">{p.especialidad || p.ciudad || 'Barbero'}</span>
-                      </span>
-                    </button>
-                  ))}
-            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-orange-700 bg-orange-50 px-2.5 py-1 rounded-full">🛵 A domicilio</span>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Barberos que van a tu casa</h2>
+            <p className="text-sm text-slate-500">Con perfil verificado y horas libres para atenderte.</p>
+            <TarjetasBarberos lista={vitrina.barberos} onElegir={(p) => ir(`/reservar/${p.id}`)} />
+          </section>
+
+          <section>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-violet-700 bg-violet-50 px-2.5 py-1 rounded-full">💈 Barberías</span>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Barberías VISARKA</h2>
+            <p className="text-sm text-slate-500">Elige una y agenda tu cita en el local.</p>
+            <TarjetasBarberias lista={vitrina.barberias} onElegir={(e) => ir(`/agendaestablecimiento?id=${e.id}`)} />
           </section>
 
           {/* Marketplace */}
