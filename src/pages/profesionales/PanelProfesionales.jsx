@@ -320,8 +320,8 @@ export default function PanelProfesionales() {
           } else {
             // Sin perfil de barbero aprobado: vuelve a su cuenta de cliente (allí ve su solicitud).
             setCorreoPerfil(userAuth.email || '');
-            window.location.href = '/cliente?cuentas=1';
-            return;
+            // Solo con la respuesta del servidor: sin conexión la caché podría decir "no existe".
+            if (!docSnap.metadata.fromCache) { window.location.href = '/cliente?cuentas=1'; return; }
           }
           setPerfilCargando(false);
         });
