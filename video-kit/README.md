@@ -56,7 +56,13 @@ Los datos "perturbadores" deben ser reales y verificables (búscalos en la web y
 - Barberos: billetera por quincena con meta diaria, propinas, egresos y comisiones por productos; servicio independiente o producido del día; vinculación con barbería (las citas finalizadas suman solas con su comisión y solo la barbería las modifica); agenda y calendario; domicilios (zonas, horarios disponibles, interruptor para recibir solicitudes, aceptar, en camino → llegué → iniciar → finalizar); clientes, ranking, comunidad, asesoría visagista; link de reservas.
 Los nombres y cifras que aparezcan en pantalla son de ejemplo.
 
+## Calendario de publicación (1 video por día)
+El usuario publica UN video por día. Se producen 3 por día para ir adelantando, así que cada video lleva asignada su fecha de publicación:
+- Lee la columna "Publicar el" de `historial.md` y toma la fecha más reciente asignada. Los 3 videos nuevos van en los 3 días siguientes a esa fecha (si el historial no tiene fechas asignadas o la última es anterior a hoy, empieza por hoy).
+- Orden dentro de esos 3 días: alterna para que nunca salgan dos videos de venta seguidos. Patrón base por día: Alcance, Comunidad, Venta, y que cada día de calendario sea distinto del anterior en tipo y formato.
+- Si una fecha cae en una fecha especial (Navidad, Año Nuevo, Día del Padre, regreso a clases, Movember), adapta ese video a la fecha.
+- Nombres de archivo con la fecha de publicación al inicio: `2026-12-12 VISARKA Alcance - <tema>.mp4` (solo letras, números, espacios, guion y punto).
+
 ## Entrega
-Por cada video: el .mp4, una descripción corta (2 o 3 líneas con gancho y "Comenta VISARKA…") y 5 hashtags. Envía los 3 mp4 con SendUserFile y luego un mensaje con las descripciones listas para copiar.
-Nombres de archivo: `VISARKA AAAA-MM-DD 1 Alcance - <tema>.mp4` (solo letras, números, espacios, guion y punto).
-Historial: antes de elegir temas, lee `video-kit/historial.md` (rama `video-kit`) y no repitas temas ni ganchos de los últimos 30 días. Al terminar, agrega una línea por video (fecha, posición, formato, tema, gancho) y haz commit y push solo de ese archivo a la rama `video-kit`. Nunca toques la rama principal ni otros archivos del proyecto.
+Por cada video: el .mp4, su fecha de publicación (día de la semana y fecha), una descripción corta (2 o 3 líneas con gancho y "Comenta VISARKA…") y 5 hashtags. Envía los 3 mp4 con SendUserFile y luego un mensaje ordenado por fecha de publicación ("📅 Viernes 12 de diciembre — …") con la descripción y los hashtags de cada uno, listos para copiar. Al final del mensaje indica hasta qué fecha queda cubierto el calendario.
+Historial: antes de elegir temas, lee `video-kit/historial.md` (rama `video-kit`) y no repitas temas ni ganchos de los últimos 30 días. Al terminar, agrega una línea por video (fecha de creación, fecha de publicación, tipo, formato, tema, gancho) y haz commit y push solo de ese archivo a la rama `video-kit`. Nunca toques la rama principal ni otros archivos del proyecto.
