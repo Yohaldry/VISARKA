@@ -17,6 +17,9 @@ import {
   desbloquearAudio, sonarExito, parpadearTitulo, detenerTitulo, iniciarAlertaPedido, detenerAlertaPedido, sonarCampanitas, hablar,
 } from './sonidos';
 import { useBarrasSistema } from './barrasSistema';
+import {
+  hayBurbuja, estadoBurbuja, activarBurbuja, apagarBurbuja, pedirPermisoBurbuja, pedirSinRestriccionBateria, avisarEnBurbuja, quitarAvisoBurbuja,
+} from './burbuja';
 
 // MapLibre pesa bastante: se carga aparte, solo en el panel del domiciliario.
 const MapaVectorial = lazy(() => import('./MapaVectorial.jsx'));
@@ -401,6 +404,42 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
     }
   }, [alerta]);
   useEffect(() => () => { detenerAlertaPedido(); detenerTitulo(); }, []);
+
+  // ── Botón flotante (APK): activo mientras está conectado, desaparece al desconectarse ──
+  const [permisoBurbuja, setPermisoBurbuja] = useState(null); // estado del permiso cuando falta
+  useEffect(() => {
+    if (!hayBurbuja()) return;
+    if (!enLinea) { apagarBurbuja(); setPermisoBurbuja(null); return; }
+    activarBurbuja().then((e) => {
+      let preguntado = false;
+      try { preguntado = !!sessionStorage.getItem('vk-burbuja-preguntado'); } catch { /* sin almacenamiento */ }
+      if (e.nativo && (!e.flotante || !e.bateria) && !preguntado) setPermisoBurbuja(e);
+    });
+  }, [enLinea]);
+  useEffect(() => () => { apagarBurbuja(); }, []);
+  // Al volver de los ajustes del teléfono se revisa otra vez el permiso.
+  useEffect(() => {
+    if (!permisoBurbuja) return undefined;
+    const revisar = () => {
+      if (document.visibilityState !== 'visible') return;
+      estadoBurbuja().then((e) => setPermisoBurbuja((a) => (a ? (e.flotante && e.bateria ? null : e) : a)));
+    };
+    document.addEventListener('visibilitychange', revisar);
+    window.addEventListener('focus', revisar);
+    return () => { document.removeEventListener('visibilitychange', revisar); window.removeEventListener('focus', revisar); };
+  }, [permisoBurbuja]);
+  const cerrarPermisoBurbuja = () => {
+    try { sessionStorage.setItem('vk-burbuja-preguntado', '1'); } catch { /* sin almacenamiento */ }
+    setPermisoBurbuja(null);
+  };
+  // Pedido nuevo con la app en segundo plano: la alerta sale encima de todo en el teléfono.
+  const textoAlerta = grupoAlerta ? (() => { const { p0, ganancia, km } = resumen(grupoAlerta, pos); return `Ganas ${cop(ganancia)} · ${km.toFixed(1)} km · ${p0.tiendaNombre || 'Tienda'}`; })() : '';
+  const textoAlertaRef = useRef('');
+  textoAlertaRef.current = textoAlerta;
+  useEffect(() => {
+    if (alerta) avisarEnBurbuja('Nuevo pedido recibido', textoAlertaRef.current || 'Toca para verlo');
+    else quitarAvisoBurbuja();
+  }, [alerta]);
   useEffect(() => { if (enEntrega) { setListaAbierta(false); setAlerta(null); } }, [enEntrega]);
   useEffect(() => { if (listaAbierta && !ofertas.length) setListaAbierta(false); }, [listaAbierta, ofertas.length]);
 
@@ -625,6 +664,24 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
           </section>
         </div>
       )}
+
+      {/* Permiso para el botón flotante encima de otras apps (APK) */}
+      <Hoja abierta={!!permisoBurbuja} onCerrar={cerrarPermisoBurbuja} titulo="Recibe pedidos aunque uses otras apps" subtitulo="Activa el botón flotante de VISARKA">
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 bg-sky-50 rounded-2xl p-3.5">
+            <span className="w-12 h-12 rounded-full bg-white ring-[3px] ring-sky-500 flex items-center justify-center shrink-0 shadow"><img src="/logo-visarka.png" alt="" className="w-10 h-10" /></span>
+            <p className="text-sm text-slate-700">Mientras estés conectado verás este botón encima de las demás apps. Cuando llegue un pedido te sale la alerta encima de todo; tócalo para volver a VISARKA.</p>
+          </div>
+          {permisoBurbuja && !permisoBurbuja.flotante && (
+            <BotonMx onClick={pedirPermisoBurbuja} className="w-full">1. Permitir «Mostrar sobre otras apps»</BotonMx>
+          )}
+          {permisoBurbuja && !permisoBurbuja.bateria && (
+            <BotonMx variante="claro" onClick={pedirSinRestriccionBateria} className="w-full">{permisoBurbuja.flotante ? '' : '2. '}Quitar la restricción de batería</BotonMx>
+          )}
+          <p className="text-xs text-slate-500 text-center">En los ajustes busca VISARKA Domiciliarios y activa el permiso; luego vuelve a la app.</p>
+          <button type="button" onClick={cerrarPermisoBurbuja} className="w-full text-sm font-bold text-slate-500 py-2 cursor-pointer">Ahora no</button>
+        </div>
+      </Hoja>
 
       {/* Pedidos disponibles para este domiciliario según la distancia */}
       <Hoja abierta={listaAbierta && !alerta} onCerrar={() => setListaAbierta(false)} titulo="Pedidos disponibles" subtitulo="Pedidos cerca de ti que aún nadie ha tomado">
