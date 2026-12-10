@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, LogOut, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { accesoCliente, cerrarTodo } from '../../clientes/pasarRol';
+import { accesoCliente, pasarACliente } from '../../clientes/pasarRol';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
 import { auth, db } from '../../components/firebase';
@@ -122,46 +122,6 @@ export default function PanelProfesionales() {
     fechaStr: new Date().toISOString().split('T')[0],
     hora: '12:00 a. m.'
   });
-
-  const handleCerrarSesion = () => {
-    if (document.getElementById('modal-salir-arkana')) return;
-
-    const overlay = document.createElement('div');
-    overlay.id = 'modal-salir-arkana';
-    overlay.className = 'vk-capa fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-200';
-    
-    overlay.innerHTML = `
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-sm w-full p-5 text-slate-100 space-y-4 scale-100 animate-in zoom-in-95 duration-150">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-red-600/20 border border-red-500/40 flex items-center justify-center text-red-400 text-lg shadow-inner">🚪</div>
-          <div>
-            <h3 class="text-xs font-black uppercase tracking-wider text-slate-200">Cerrar Sesión</h3>
-            <p class="text-[10px] text-slate-400">¿Estás seguro de que deseas salir del sistema?</p>
-          </div>
-        </div>
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
-          <button id="btn-cancelar-salir" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase transition-all duration-200 cursor-pointer active:scale-95">Cancelar</button>
-          <button id="btn-confirmar-salir" type="button" class="bg-red-600 hover:bg-red-500 text-white border border-red-500 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all duration-200 cursor-pointer shadow-lg shadow-red-900/30 active:scale-95">Sí, Salir</button>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(overlay);
-
-    document.getElementById('btn-cancelar-salir').onclick = () => overlay.remove();
-
-    document.getElementById('btn-confirmar-salir').onclick = async () => {
-      try {
-        localStorage.clear();
-        sessionStorage.clear();
-        await cerrarTodo();
-        window.location.href = '/';
-      } catch (error) {
-        console.error("Error al cerrar sesión:", error);
-        overlay.remove();
-      }
-    };
-  };
 
   const [serviciosFirebase, setServiciosFirebase] = useState([]);
   const [showServicioModal, setShowServicioModal] = useState(false);
@@ -749,14 +709,17 @@ export default function PanelProfesionales() {
                     type="button"
                     onClick={() => {
                       setMenuHamburguesaAbierto(false);
-                      handleCerrarSesion();
+                      pasarACliente();
                     }}
-                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-rose-50 flex items-center gap-3 text-rose-600 cursor-pointer"
+                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-sky-50 flex items-center gap-3 text-blue-700 cursor-pointer"
                   >
-                    <span className="w-9 h-9 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
-                      <LogOut className="w-[18px] h-[18px]" />
+                    <span className="w-9 h-9 rounded-full bg-vk text-white flex items-center justify-center shrink-0">
+                      <UserRound className="w-[18px] h-[18px]" />
                     </span>
-                    <span className="text-sm font-extrabold">Cerrar sesión</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-extrabold">Pasar a cliente</span>
+                      <span className="block text-xs text-slate-500 font-semibold">Tu cuenta y tus otros paneles</span>
+                    </span>
                   </button>
                 </div>
               </>

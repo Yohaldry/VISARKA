@@ -4,9 +4,9 @@ import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia } from '.
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import {
-  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X, Crown, Lock,
+  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock,
 } from 'lucide-react';
-import { accesoCliente, cerrarTodo } from '../clientes/pasarRol';
+import { accesoCliente, pasarACliente } from '../clientes/pasarRol';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
 import ResumenBarberia from './ResumenBarberia';
 import AgendaBarberia from './AgendaBarberia';
@@ -73,7 +73,7 @@ export default function PanelBarberia() {
     window.scrollTo({ top: 0 });
   };
   const mostrarAviso = (t) => { setAviso(t); setTimeout(() => setAviso(''), 2800); };
-  const salir = async () => { await cerrarTodo(); window.location.href = '/'; };
+  const salir = () => pasarACliente();
 
   if (sesion.cargando || (uid && datos.cargando)) {
     return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
@@ -166,7 +166,7 @@ export default function PanelBarberia() {
           ))}
         </nav>
         <div className="p-3 border-t border-white/10">
-          <button type="button" onClick={salir} title="Cerrar sesión" aria-label="Cerrar sesión" className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/55 hover:text-white hover:bg-white/5 cursor-pointer`}><LogOut size={18} /> {!angosta && 'Cerrar sesión'}</button>
+          <button type="button" onClick={salir} title="Pasar a cliente" aria-label="Pasar a cliente" className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/70 hover:text-white hover:bg-white/5 cursor-pointer`}><UserRound size={18} /> {!angosta && 'Pasar a cliente'}</button>
         </div>
       </aside>
 
@@ -219,7 +219,7 @@ export default function PanelBarberia() {
                 </button>
               ))}
             </div>
-            <button type="button" onClick={salir} className="w-full mt-3 py-3 rounded-2xl bg-rose-50 text-rose-700 text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"><LogOut size={16} /> Cerrar sesión</button>
+            <button type="button" onClick={salir} className="w-full mt-3 py-3 rounded-2xl bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"><UserRound size={16} /> Pasar a cliente</button>
           </div>
         </div>
       )}

@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
-import { cerrarTodo } from '../clientes/pasarRol';
-import { Clock3, ShieldAlert, LogOut, Store, Bike, LayoutDashboard, WifiOff } from 'lucide-react';
+import { cerrarTodo, pasarACliente, EN_APP } from '../clientes/pasarRol';
+import { Clock3, ShieldAlert, LogOut, Store, Bike, LayoutDashboard, WifiOff, UserRound } from 'lucide-react';
 import CargandoVista from '../components/CargandoVista.jsx';
 import useSesionMx, { leerRolPreferido, guardarRolPreferido, URL_ACCESO } from './useSesionMx';
 import { LogoMx, useTemaVk } from './ui';
@@ -75,7 +75,9 @@ export default function PanelMx() {
           ? `Recibimos tus datos y documentos. El equipo de VISARKA los verifica y habilita tu cuenta de ${rol === 'tienda' ? 'tienda' : 'domiciliario'}. Esta pantalla se actualiza sola.`
           : (perfil.motivoEstado || 'Comunícate con VISARKA para conocer el motivo y reactivar tu cuenta.')}>
         {otros.map((r) => <button key={r} type="button" onClick={() => cambiar(r)} className="vk-presion bg-white text-slate-950 font-extrabold py-3 rounded-xl cursor-pointer">Ir a {NOMBRES[r]}</button>)}
-        <button type="button" onClick={() => cerrarTodo()} className="vk-presion bg-white/10 ring-1 ring-white/15 font-extrabold py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer"><LogOut size={16} /> Cerrar sesión</button>
+        {EN_APP
+          ? <button type="button" onClick={() => cerrarTodo()} className="vk-presion bg-white/10 ring-1 ring-white/15 font-extrabold py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer"><LogOut size={16} /> Cerrar sesión</button>
+          : <button type="button" onClick={() => pasarACliente()} className="vk-presion bg-white/10 ring-1 ring-white/15 font-extrabold py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer"><UserRound size={16} /> Pasar a cliente</button>}
         <Link to="/mensajeria" className="text-sm text-white/60 font-bold mt-2">Volver al inicio</Link>
       </Pantalla>
     );

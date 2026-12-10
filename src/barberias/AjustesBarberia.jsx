@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
-import { Camera, Check, Copy, ExternalLink, Loader2, LogOut, Store, Clock3, Link2, LocateFixed } from 'lucide-react';
+import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound } from 'lucide-react';
 import { faltantesBarberia } from '../components/perfilCompleto';
 import { db } from '../components/firebase';
 import { DIAS, HORARIO_DEFECTO } from './utilBarberia';
@@ -144,7 +144,7 @@ export default function AjustesBarberia({ uid, establecimiento, onAviso, onSalir
         </div>
       </section>
 
-      <Boton variante="peligro" onClick={onSalir} className="w-full sm:w-auto"><LogOut size={16} /> Cerrar sesión</Boton>
+      <Boton variante="borde" onClick={onSalir} className="w-full sm:w-auto"><UserRound size={16} /> Pasar a cliente</Boton>
     </div>
   );
 }

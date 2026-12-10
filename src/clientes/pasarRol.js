@@ -41,6 +41,18 @@ export async function irARegistroMx(id) {
   return `${rolPorId(id).registro}?modo=registro&desde=cliente`;
 }
 
+// En la APK (domiciliario) no existe el panel de cliente: ahí se sigue cerrando sesión.
+export const EN_APP = typeof window !== 'undefined' && !!window.VISARKA_APP;
+
+// Vuelve al panel de cliente con la misma cuenta (sin cerrar sesión).
+export async function pasarACliente() {
+  const u = auth.currentUser;
+  if (u && authCliente.currentUser?.uid !== u.uid) {
+    try { await updateCurrentUser(authCliente, u); } catch { /* entrará por el acceso del cliente */ }
+  }
+  window.location.href = '/cliente';
+}
+
 // Una sola sesión: al salir de cualquier panel se cierra en todos.
 export async function cerrarTodo() {
   olvidarCliente();
