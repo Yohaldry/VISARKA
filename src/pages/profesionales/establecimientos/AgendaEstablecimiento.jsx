@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Scissors, MapPin, Clock, Star, ChevronRight, ArrowLeft, CheckCircle2, User, Calendar, AlertCircle } from 'lucide-react';
 import { doc, getDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
 import { db, auth } from '../../../components/firebase';
+import { agendaEnLinea } from '../../../barberias/membresia';
 
 export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
   const queryParams = new URLSearchParams(window.location.search);
@@ -25,6 +26,7 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [errorId, setErrorId] = useState(false);
+  const [sinMembresia, setSinMembresia] = useState('');
 
   useEffect(() => {
     if (!targetId) {
@@ -41,7 +43,9 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
         const estabRef = doc(db, 'establecimientos', targetId);
         const estabSnap = await getDoc(estabRef);
 
-        if (estabSnap.exists() && !estabSnap.data().inhabilitado) {
+        if (estabSnap.exists() && !estabSnap.data().inhabilitado && !agendaEnLinea(estabSnap.data())) {
+          setSinMembresia(estabSnap.data().nombre || 'Esta barbería');
+        } else if (estabSnap.exists() && !estabSnap.data().inhabilitado) {
           const data = estabSnap.data();
           setEstablecimiento(data);
           if (data.servicios && Array.isArray(data.servicios)) {
@@ -136,6 +140,17 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center font-mono text-xs text-blue-600 gap-2">
         <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
         Cargando establecimiento...
+      </div>
+    );
+  }
+
+  if (sinMembresia) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center gap-3">
+        <div className="w-14 h-14 rounded-2xl bg-sky-50 ring-1 ring-sky-200 text-sky-600 flex items-center justify-center"><Calendar className="w-7 h-7" /></div>
+        <p className="font-black text-slate-900 text-lg">{sinMembresia} aún no recibe citas en línea</p>
+        <p className="text-sm text-slate-500 max-w-xs">Su agenda en VISARKA está en pausa. Escríbeles directamente para reservar.</p>
+        <a href="/" className="mt-2 bg-slate-900 text-white font-extrabold text-sm px-5 py-3 rounded-xl">Ver otras barberías</a>
       </div>
     );
   }

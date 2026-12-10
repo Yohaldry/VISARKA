@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bike, MapPin, Store } from 'lucide-react';
 import { hoyISO, horarioDia, sumarDias, deISO } from '../../barberias/utilBarberia';
+import { agendaEnLinea } from '../../barberias/membresia';
 
 /*
   Vitrina de la página principal: barberos a domicilio y barberías.
@@ -51,7 +52,7 @@ export function useVitrina() {
         .filter((p) => perfilBarberoCompleto(p) && proximo[p.id])
         .map((p) => ({ ...p, proximo: proximo[p.id] }));
       const barberias = (ests?.docs || []).map((d) => ({ id: d.id, ...d.data() }))
-        .filter(perfilBarberiaCompleto)
+        .filter((e) => perfilBarberiaCompleto(e) && agendaEnLinea(e))
         .map((e) => ({ ...e, apertura: proximaApertura(e, hoy) }))
         .filter((e) => e.apertura);
       setDatos({ barberos: barajar(barberos), barberias: barajar(barberias) });

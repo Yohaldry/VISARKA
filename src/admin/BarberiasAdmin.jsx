@@ -4,6 +4,8 @@ import { Boton, Encabezado, Vacio, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
 import { facturacion, normalizar, quincenaDe } from './datosAdmin';
 import { EstadoCuenta, Filtros, ModalHabilitacion } from './uiAdmin';
+import { ChipMembresia } from '../barberias/Membresia';
+import { estadoMembresia } from '../barberias/membresia';
 
 const FILTROS = [['todos', 'Todas'], ['habilitados', 'Habilitadas'], ['inhabilitados', 'Inhabilitadas'], ['sinUbicacion', 'Sin ubicación']];
 
@@ -51,7 +53,7 @@ export default function BarberiasAdmin({ datos, onAviso }) {
                   <p className="font-extrabold text-slate-900 truncate">{e.nombre || 'Barbería sin nombre'}</p>
                   <p className="text-[11px] text-slate-500 truncate">{e.email || '—'}</p>
                 </div>
-                <EstadoCuenta inhabilitado={e.inhabilitado} />
+                <div className="flex flex-col items-end gap-1"><EstadoCuenta inhabilitado={e.inhabilitado} /><ChipMembresia estado={estadoMembresia(e)} /></div>
               </div>
               <ul className="mt-3 space-y-1 text-xs text-slate-600">
                 <li className="flex items-center gap-1.5 truncate"><MapPin size={13} className="text-slate-400 shrink-0" /> {[e.direccion, e.ciudad].filter(Boolean).join(', ') || 'Sin dirección'} {e.ubicacion ? <span className="text-emerald-700 font-bold">· en el mapa</span> : <span className="text-amber-700 font-bold">· sin ubicación</span>}</li>

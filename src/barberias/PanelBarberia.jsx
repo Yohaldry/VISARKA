@@ -1,9 +1,11 @@
 import React, { Suspense, lazy, useState } from 'react';
+import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida } from './Membresia';
+import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia } from './membresia';
 import { signOut } from 'firebase/auth';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import {
-  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X,
+  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X, Crown, Lock,
 } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
@@ -34,6 +36,7 @@ const SECCIONES = [
   { id: 'inventario', texto: 'Inventario', Icono: Package },
   { id: 'marketplace', texto: 'Marketplace', Icono: ShoppingBag },
   { id: 'ajustes', texto: 'Ajustes', Icono: Settings },
+  { id: 'membresia', texto: 'Membresía', Icono: Crown },
 ];
 const EN_BARRA = ['resumen', 'agenda', 'equipo', 'finanzas'];
 
@@ -58,6 +61,9 @@ export default function PanelBarberia() {
   const [editar, setEditar] = useState(null);
   const [aviso, setAviso] = useState('');
   const { tema, alternar: alternarTema } = useTemaPanel();
+  const pagosMembresia = usePagosBarberia(uid);
+  const [bloqueo, setBloqueo] = useState(null);
+  const [alertaVista, setAlertaVista] = useState(() => sessionStorage.getItem('vk_alerta_membresia') === '1');
 
   const setSeccion = (s) => {
     setSeccionEstado(s);
@@ -94,15 +100,35 @@ export default function PanelBarberia() {
   const { establecimiento, equipo, activos, exBarberos, citas, registros, gastos } = datos;
   if (establecimiento?.inhabilitado) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} />;
   const props = { uid, establecimiento, equipo, activos, exBarberos, citas, registros, gastos, onAviso: mostrarAviso };
-  const abrirNueva = (inicial) => setNueva({ fecha: hoyISO(), ...inicial });
+  // Membresía: sin plan activo se puede ver todo, pero ninguna acción se ejecuta.
+  const membresia = estadoMembresia(establecimiento);
+  const pagoPendiente = pagosMembresia.some((p) => p.estado === 'pendiente');
+  const requerido = planDeSeccion(seccion);
+  const bloqueada = Boolean(requerido) && !planPermite(membresia.plan, requerido);
+  const exigir = (plan, fn) => (...a) => (planPermite(membresia.plan, plan) ? fn(...a) : setBloqueo(plan));
+  const irMembresia = () => { setBloqueo(null); setAlertaVista(true); sessionStorage.setItem('vk_alerta_membresia', '1'); setSeccion('membresia'); };
+  // Captura los toques dentro de la sección bloqueada antes de que lleguen a los botones.
+  const interceptar = (ev) => {
+    if (!bloqueada || ev.target.closest('[data-libre]')) return;
+    // Sin pointerdown no arrancan los arrastres de la agenda; el desplazamiento sigue funcionando.
+    if (ev.type === 'pointerdown') { ev.stopPropagation(); return; }
+    const control = ev.target.closest('button, a, input, select, textarea, label, [role=button], [draggable=true]');
+    if (!control) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.type === 'focus') control.blur?.();
+    setBloqueo(requerido);
+  };
+  const abrirNueva = exigir('agenda', (inicial) => setNueva({ fecha: hoyISO(), ...inicial }));
+  const abrirCita = exigir('agenda', setCitaAbierta);
   const actual = SECCIONES.find((s) => s.id === seccion);
   // En la agenda el menú lateral se reduce a iconos para dar todo el ancho al calendario.
   const angosta = seccion === 'agenda';
 
   const contenido = (
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
-      {seccion === 'resumen' && <ResumenBarberia {...props} onCita={setCitaAbierta} onNueva={abrirNueva} ir={setSeccion} />}
-      {seccion === 'agenda' && <AgendaBarberia {...props} onCita={setCitaAbierta} onNueva={abrirNueva} />}
+      {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} />}
+      {seccion === 'agenda' && <AgendaBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} />}
       {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} />}
       {seccion === 'equipo' && <EquipoBarberia {...props} />}
       {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
@@ -110,6 +136,7 @@ export default function PanelBarberia() {
       {seccion === 'inventario' && <div className="space-y-4"><Encabezado titulo="Inventario" texto="Entradas, salidas y stock mínimo de tus productos." /><Inventario establecimientoId={uid} /></div>}
       {seccion === 'marketplace' && <MarketplaceBarberia {...props} />}
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
+      {seccion === 'membresia' && <VistaMembresia uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} />}
     </Suspense>
   );
 
@@ -133,7 +160,8 @@ export default function PanelBarberia() {
           {SECCIONES.map(({ id, texto, Icono }) => (
             <button key={id} type="button" onClick={() => setSeccion(id)} aria-current={seccion === id ? 'page' : undefined} title={texto} aria-label={texto}
               className={`relative w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition-colors ${seccion === id ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'}`}>
-              <Icono size={18} className={seccion === id ? 'text-cyan-300' : ''} /> {!angosta && texto}
+              <Icono size={18} className={id === 'membresia' ? 'text-amber-300' : seccion === id ? 'text-cyan-300' : ''} /> {!angosta && texto}
+              {!angosta && planDeSeccion(id) && !planPermite(membresia.plan, planDeSeccion(id)) && <Lock size={13} className="ml-auto text-white/35" />}
               {id === 'equipo' && equipo.some((b) => b.estadoVinculacion === 'pendiente') && <span className={`${angosta ? 'absolute top-2 right-2' : 'ml-auto'} w-2 h-2 rounded-full bg-amber-400`} />}
             </button>
           ))}
@@ -156,7 +184,12 @@ export default function PanelBarberia() {
         </div>
       </header>
 
-      <main className={angosta ? 'px-2 sm:px-3 lg:px-4 pt-3 lg:pt-4 pb-28 lg:pb-4' : 'px-4 sm:px-6 lg:px-8 pt-4 lg:pt-8 pb-28 lg:pb-10 max-w-[90rem] mx-auto'}>{contenido}</main>
+      <main className={angosta ? 'px-2 sm:px-3 lg:px-4 pt-3 lg:pt-4 pb-28 lg:pb-4' : 'px-4 sm:px-6 lg:px-8 pt-4 lg:pt-8 pb-28 lg:pb-10 max-w-[90rem] mx-auto'}>
+        {seccion !== 'membresia' && <BannerMembresia estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} />}
+        <div onClickCapture={interceptar} onPointerDownCapture={interceptar} onFocusCapture={interceptar} onSubmitCapture={interceptar} onDragStartCapture={interceptar} onKeyDownCapture={(e) => bloqueada && (e.key === 'Enter' || e.key === ' ') && interceptar(e)}>
+          {contenido}
+        </div>
+      </main>
 
       {/* Barra inferior (celular) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" aria-label="Secciones">
@@ -217,6 +250,10 @@ export default function PanelBarberia() {
         />
       )}
 
+      {bloqueo && <ModalBloqueo requerido={bloqueo} estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} onCerrar={() => setBloqueo(null)} />}
+      {membresia.vencida && !pagoPendiente && !alertaVista && seccion !== 'membresia' && (
+        <AlertaVencida estado={membresia} onIr={irMembresia} onCerrar={() => { setAlertaVista(true); sessionStorage.setItem('vk_alerta_membresia', '1'); }} />
+      )}
       {aviso && <div role="status" className="vk-aparecer fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center">{aviso}</div>}
     </div>
   );

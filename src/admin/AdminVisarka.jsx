@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight } from 'lucide-react';
+import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { useDatosAdmin } from './datosAdmin';
 import ResumenAdmin from './ResumenAdmin';
@@ -8,6 +8,7 @@ import ProfesionalesAdmin, { FichaProfesional } from './ProfesionalesAdmin';
 import BarberiasAdmin from './BarberiasAdmin';
 import ClientesAdmin from './ClientesAdmin';
 import MarketplaceAdmin from './MarketplaceAdmin';
+import MembresiasAdmin from './MembresiasAdmin';
 
 const PanelAdminMx = lazy(() => import('../mensajeria/PanelAdminMx.jsx'));
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
@@ -16,6 +17,7 @@ const SECCIONES = [
   { id: 'resumen', txt: 'Resumen', Icono: LayoutDashboard },
   { id: 'profesionales', txt: 'Barberos', Icono: Scissors },
   { id: 'barberias', txt: 'Barberías', Icono: Store },
+  { id: 'membresias', txt: 'Membresías', Icono: Crown },
   { id: 'clientes', txt: 'Clientes', Icono: Users },
   { id: 'marketplace', txt: 'Marketplace', Icono: ShoppingBag },
 ];
@@ -62,6 +64,7 @@ export default function AdminVisarka({ usuario }) {
 
   const actual = SECCIONES.find((s) => s.id === seccion);
   const permisosFaltan = Object.keys(datos.errores).length > 0;
+  const pagosPorAprobar = (datos.pagosMembresia || []).filter((p) => p.estado === 'pendiente').length;
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-800 lg:pl-64">
@@ -77,6 +80,7 @@ export default function AdminVisarka({ usuario }) {
             <button key={id} type="button" onClick={() => ir(id)} aria-current={seccion === id ? 'page' : undefined}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${seccion === id ? 'bg-white/10 text-white ring-1 ring-white/15' : 'text-white/60 hover:text-white hover:bg-white/5'}`}>
               <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${seccion === id ? 'bg-vk' : 'bg-white/5'}`}><Icono size={16} /></span>{txt}
+              {id === 'membresias' && pagosPorAprobar > 0 && <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-black flex items-center justify-center">{pagosPorAprobar}</span>}
             </button>
           ))}
         </nav>
@@ -120,17 +124,18 @@ export default function AdminVisarka({ usuario }) {
             {seccion === 'barberias' && <BarberiasAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'clientes' && <ClientesAdmin datos={datos} />}
             {seccion === 'marketplace' && <MarketplaceAdmin datos={datos} onAviso={mostrarAviso} />}
+            {seccion === 'membresias' && <MembresiasAdmin datos={datos} onAviso={mostrarAviso} />}
           </div>
         )}
       </main>
 
       {/* Barra inferior (teléfono) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom)]" aria-label="Secciones">
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {SECCIONES.map(({ id, txt, Icono }) => (
             <button key={id} type="button" onClick={() => ir(id)} aria-current={seccion === id ? 'page' : undefined}
               className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[10px] font-extrabold cursor-pointer ${seccion === id ? 'text-blue-700' : 'text-slate-400'}`}>
-              <span className={`w-11 h-7 rounded-full flex items-center justify-center transition ${seccion === id ? 'bg-blue-50' : ''}`}><Icono size={17} /></span>{txt}
+              <span className={`relative w-11 h-7 rounded-full flex items-center justify-center transition ${seccion === id ? 'bg-blue-50' : ''}`}><Icono size={17} />{id === 'membresias' && pagosPorAprobar > 0 && <span className="absolute -top-1 right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black flex items-center justify-center">{pagosPorAprobar}</span>}</span><span className="truncate max-w-full px-0.5">{txt}</span>
             </button>
           ))}
         </div>

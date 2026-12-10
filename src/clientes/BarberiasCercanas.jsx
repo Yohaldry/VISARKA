@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
+import { agendaEnLinea } from '../barberias/membresia';
 import { CalendarDays, LocateFixed, MapPin, Navigation, Store } from 'lucide-react';
 import { dbCliente } from '../components/firebase';
 import { distanciaKm } from '../mensajeria/mx';
@@ -25,7 +26,7 @@ export default function BarberiasCercanas({ ciudad = '', limite = 6 }) {
   useEffect(() => {
     let vivo = true;
     getDocs(collection(dbCliente, 'establecimientos'))
-      .then((s) => { if (vivo) setBarberias(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => !e.inhabilitado && e.nombre)); })
+      .then((s) => { if (vivo) setBarberias(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => !e.inhabilitado && e.nombre && agendaEnLinea(e))); })
       .catch((e) => { console.error(e); if (vivo) setBarberias([]); });
     return () => { vivo = false; };
   }, []);

@@ -1,0 +1,168 @@
+import React, { useMemo, useState } from 'react';
+import { Crown, Check, X, Clock3, AlertTriangle, MessageCircle, Store, Receipt, Pause, Search } from 'lucide-react';
+import { Boton, Encabezado, Vacio, Modal, Campo, claseInput, Kpi } from '../barberias/ui';
+import { ChipMembresia } from '../barberias/Membresia';
+import {
+  PLANES, estadoMembresia, aprobarPago, rechazarPago, activarManual, pausarMembresia, mensajeVencida, fechaLarga, usd,
+} from '../barberias/membresia';
+import { normalizar } from './datosAdmin';
+import { Filtros } from './uiAdmin';
+
+const pesos = (n) => `$${Math.round(n || 0).toLocaleString('es-CO')}`;
+const soloDigitos = (t = '') => String(t).replace(/\D/g, '');
+const telefonoWa = (t) => { const d = soloDigitos(t); return d.length === 10 ? `57${d}` : d; };
+const FILTROS = [['todas', 'Todas'], ['activas', 'Activas'], ['porVencer', 'Por vencer'], ['vencidas', 'Vencidas'], ['sin', 'Sin membresía']];
+
+// Membresías de las barberías: aprobar pagos, ver vencidas y recordarles el pago.
+export default function MembresiasAdmin({ datos, onAviso }) {
+  const [vista, setVista] = useState('aprobar');
+  const [filtro, setFiltro] = useState('todas');
+  const [buscar, setBuscar] = useState('');
+  const [foto, setFoto] = useState(null);
+  const [rechazo, setRechazo] = useState(null);
+  const [motivo, setMotivo] = useState('');
+  const [manual, setManual] = useState(null);
+  const [cargando, setCargando] = useState('');
+  const pagos = useMemo(() => [...(datos.pagosMembresia || [])].sort((a, b) => (b.creadoEn?.seconds || 0) - (a.creadoEn?.seconds || 0)), [datos.pagosMembresia]);
+  const porAprobar = pagos.filter((p) => p.estado === 'pendiente').reverse();
+  const estPorId = useMemo(() => Object.fromEntries(datos.establecimientos.map((e) => [e.id, e])), [datos.establecimientos]);
+  const filas = datos.establecimientos.map((e) => ({ e, m: estadoMembresia(e), pendiente: porAprobar.some((p) => p.establecimientoId === e.id) }));
+  const activas = filas.filter((f) => f.m.activa);
+  const vencidas = filas.filter((f) => f.m.vencida);
+  const porVencer = filas.filter((f) => f.m.porVencer);
+  const inicioMes = new Date(); inicioMes.setDate(1); inicioMes.setHours(0, 0, 0, 0);
+  const ingresosMes = pagos.filter((p) => p.estado === 'aprobado' && (p.revisadoEn?.seconds || 0) * 1000 >= inicioMes.getTime()).reduce((a, p) => a + (p.cop || 0), 0);
+
+  const t = normalizar(buscar.trim());
+  const lista = filas
+    .filter(({ m }) => filtro === 'todas' || (filtro === 'activas' && m.activa) || (filtro === 'porVencer' && m.porVencer) || (filtro === 'vencidas' && m.vencida) || (filtro === 'sin' && !m.activa && !m.vencida))
+    .filter(({ e }) => !t || normalizar([e.nombre, e.email, e.ciudad].join(' ')).includes(t))
+    .sort((a, b) => (a.m.vencida === b.m.vencida ? (a.m.vence?.getTime() || Infinity) - (b.m.vence?.getTime() || Infinity) : a.m.vencida ? -1 : 1));
+
+  const aprobar = async (p) => {
+    setCargando(p.id);
+    try {
+      const r = await aprobarPago(p);
+      onAviso(`Aprobado: ${p.nombre || 'barbería'} · plan ${PLANES[p.plan].nombre} hasta el ${fechaLarga(r.vence)}`);
+    } catch (e) {
+      console.error(e);
+      onAviso(e.message === 'ya-revisado' ? 'Ese pago ya fue revisado' : 'No se pudo aprobar el pago');
+    } finally { setCargando(''); }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Encabezado titulo="Membresías" texto="Pagos de las barberías a la llave de VISARKA. Primer pago: 2 meses; los siguientes: 1 mes." />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Kpi titulo="Por aprobar" valor={porAprobar.length} detalle="Capturas de pago" Icono={Clock3} color="bg-sky-50 text-sky-600" destacado={porAprobar.length > 0} />
+        <Kpi titulo="Activas" valor={activas.length} detalle={`${activas.filter((f) => f.m.plan === 'total').length} Total · ${activas.filter((f) => f.m.plan === 'agenda').length} Agenda`} Icono={Crown} color="bg-amber-50 text-amber-600" />
+        <Kpi titulo="Vencidas (en pausa)" valor={vencidas.length} detalle={`${porVencer.length} por vencer en 5 días`} Icono={AlertTriangle} color="bg-rose-50 text-rose-600" />
+        <Kpi titulo="Ingresos del mes" valor={pesos(ingresosMes)} detalle="Pagos aprobados" Icono={Receipt} color="bg-emerald-50 text-emerald-600" />
+      </div>
+      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['barberias', 'Barberías'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
+
+      {vista === 'aprobar' && (porAprobar.length === 0 ? <Vacio Icono={Check} titulo="No hay pagos por aprobar" texto="Cuando una barbería envíe su captura aparecerá aquí." /> : (
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+          {porAprobar.map((p) => {
+            const e = estPorId[p.establecimientoId] || {};
+            const m = estadoMembresia(e);
+            return (
+              <article key={p.id} className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden shadow-sm flex flex-col">
+                <button type="button" onClick={() => setFoto(p.foto)} className="block bg-slate-100 cursor-zoom-in"><img src={p.foto} alt={`Pago de ${p.nombre}`} className="w-full h-48 object-cover" /></button>
+                <div className="p-4 space-y-2 flex-1 flex flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0"><p className="font-extrabold text-slate-900 truncate">{e.nombre || p.nombre || 'Barbería'}</p><p className="text-[11px] text-slate-500 truncate">{e.email || '—'}</p></div>
+                    <span className={`text-[10px] font-black px-2 py-1 rounded-full ${p.plan === 'total' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-700'}`}>Plan {PLANES[p.plan]?.nombre}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-slate-50 rounded-xl px-2.5 py-1.5"><p className="text-[10px] text-slate-500 font-bold">Valor</p><p className="font-black tabular-nums">{p.cop ? pesos(p.cop) : '—'}</p><p className="text-[10px] text-slate-500">{usd(p.usd)}{p.tasa ? ` · tasa ${pesos(p.tasa)}` : ''}</p></div>
+                    <div className="bg-slate-50 rounded-xl px-2.5 py-1.5"><p className="text-[10px] text-slate-500 font-bold">Activa</p><p className="font-black">{(e.membresiaPagos || 0) === 0 ? '2 meses' : '1 mes'}</p><p className="text-[10px] text-slate-500">{m.activa ? `se suma al ${fechaLarga(m.vence)}` : (e.membresiaPagos ? 'renovación' : 'primer pago')}</p></div>
+                  </div>
+                  <p className="text-[11px] text-slate-500">Enviado {p.creadoEn?.toDate ? `${fechaLarga(p.creadoEn.toDate())} ${p.creadoEn.toDate().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}` : ''}</p>
+                  <div className="grid grid-cols-2 gap-2 pt-2 mt-auto">
+                    <Boton variante="peligro" onClick={() => { setRechazo(p); setMotivo(''); }}><X size={15} /> Rechazar</Boton>
+                    <Boton variante="exito" disabled={cargando === p.id} onClick={() => aprobar(p)}><Check size={15} /> Aprobar</Boton>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ))}
+
+      {vista === 'barberias' && (
+        <>
+          <div className="flex flex-col lg:flex-row gap-2">
+            <label className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar barbería" className={`${claseInput} pl-9`} aria-label="Buscar barbería" />
+            </label>
+            <Filtros etiqueta="Filtrar membresías" opciones={FILTROS} valor={filtro} onCambiar={setFiltro} />
+          </div>
+          {lista.length === 0 ? <Vacio Icono={Store} titulo="No hay barberías con ese filtro" /> : (
+            <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden divide-y divide-slate-100">
+              {lista.map(({ e, m, pendiente }) => {
+                const tel = e.whatsapp || e.telefono;
+                return (
+                  <div key={e.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap"><p className="font-extrabold text-slate-900 truncate">{e.nombre || 'Barbería sin nombre'}</p><ChipMembresia estado={m} pendiente={pendiente} /></div>
+                      <p className="text-[11px] text-slate-500 truncate">{m.vence ? `${m.activa ? 'Vence' : 'Venció'} el ${fechaLarga(m.vence)}` : 'Nunca ha pagado'} · {e.membresiaPagos || 0} pago{e.membresiaPagos === 1 ? '' : 's'} · {e.email || 'sin correo'}</p>
+                    </div>
+                    <div className="flex gap-1.5 flex-wrap">
+                      {(m.vencida || m.porVencer || !m.activa) && tel && (
+                        <a href={`https://wa.me/${telefonoWa(tel)}?text=${encodeURIComponent(m.vencida || !m.activa ? mensajeVencida(e) : `Hola ${e.nombre || ''}, tu membresía VISARKA vence el ${fechaLarga(m.vence)}. Renuévala desde tu panel → Membresía para no pausar tu agenda.`)}`}
+                          target="_blank" rel="noreferrer" className="vk-presion inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-2 rounded-xl bg-emerald-500 text-white"><MessageCircle size={14} /> Recordar pago</a>
+                      )}
+                      <Boton variante="borde" className="!text-xs !px-3 !py-2" onClick={() => setManual({ e, plan: m.planGuardado || 'agenda', meses: 1 })}><Crown size={14} /> Activar</Boton>
+                      {m.activa && <Boton variante="peligro" className="!text-xs !px-3 !py-2" onClick={async () => { await pausarMembresia(e.id); onAviso(`Membresía pausada: ${e.nombre}`); }}><Pause size={14} /> Pausar</Boton>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <p className="text-[11px] text-slate-500">Las barberías vencidas quedan en pausa solas: su panel no ejecuta acciones, su enlace de reservas se apaga y ven el aviso «Realiza el pago para continuar con la operación».</p>
+        </>
+      )}
+
+      {vista === 'historial' && (pagos.filter((p) => p.estado !== 'pendiente').length === 0 ? <Vacio Icono={Receipt} titulo="Aún no hay pagos revisados" /> : (
+        <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden divide-y divide-slate-100">
+          {pagos.filter((p) => p.estado !== 'pendiente').map((p) => (
+            <div key={p.id} className="px-4 py-3 flex items-center gap-3">
+              <button type="button" onClick={() => setFoto(p.foto)} className="w-11 h-11 rounded-xl overflow-hidden bg-slate-100 shrink-0 cursor-zoom-in"><img src={p.foto} alt="" className="w-full h-full object-cover" /></button>
+              <div className="flex-1 min-w-0">
+                <p className="font-extrabold text-slate-900 truncate">{estPorId[p.establecimientoId]?.nombre || p.nombre} · Plan {PLANES[p.plan]?.nombre}</p>
+                <p className="text-[11px] text-slate-500 truncate">{p.revisadoEn?.toDate ? fechaLarga(p.revisadoEn.toDate()) : ''}{p.estado === 'aprobado' && p.venceHasta?.toDate ? ` · ${p.meses} mes${p.meses > 1 ? 'es' : ''}, hasta el ${fechaLarga(p.venceHasta.toDate())}` : ''}{p.motivo ? ` · ${p.motivo}` : ''}</p>
+              </div>
+              <p className="font-black tabular-nums text-sm">{p.cop ? pesos(p.cop) : usd(p.usd)}</p>
+              <span className={`text-[10px] font-black px-2 py-1 rounded-full ${p.estado === 'aprobado' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>{p.estado === 'aprobado' ? 'Aprobado' : 'Rechazado'}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      {foto && (
+        <div className="vk-capa fixed inset-0 z-[95] bg-slate-950/85 flex items-center justify-center p-4" onClick={() => setFoto(null)}>
+          <img src={foto} alt="Captura del pago" className="max-w-full max-h-full rounded-xl" />
+        </div>
+      )}
+      {rechazo && (
+        <Modal titulo="Rechazar pago" subtitulo={rechazo.nombre} onCerrar={() => setRechazo(null)}
+          pie={<Boton variante="oscuro" className="w-full" onClick={async () => { await rechazarPago(rechazo.id, motivo.trim()); onAviso('Pago rechazado'); setRechazo(null); }}>Rechazar pago</Boton>}>
+          <Campo etiqueta="Motivo (lo ve la barbería)"><input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: el valor no coincide o no llegó el depósito" className={claseInput} /></Campo>
+        </Modal>
+      )}
+      {manual && (
+        <Modal titulo="Activar membresía" subtitulo={`${manual.e.nombre || 'Barbería'} · sin pago (cortesía o corrección)`} onCerrar={() => setManual(null)}
+          pie={<Boton className="w-full" onClick={async () => { await activarManual(manual.e.id, manual.plan, manual.meses); onAviso(`Membresía ${PLANES[manual.plan].nombre} activada: ${manual.e.nombre}`); setManual(null); }}><Crown size={15} /> Activar {manual.meses} mes{manual.meses > 1 ? 'es' : ''}</Boton>}>
+          <div className="space-y-3">
+            <Campo etiqueta="Plan" grupo><Filtros etiqueta="Plan" opciones={[['agenda', `Agenda ${usd(10)}`], ['total', `Total ${usd(25)}`]]} valor={manual.plan} onCambiar={(plan) => setManual({ ...manual, plan })} /></Campo>
+            <Campo etiqueta="Meses" grupo><Filtros etiqueta="Meses" opciones={[[1, '1 mes'], [2, '2 meses'], [3, '3 meses'], [6, '6 meses']]} valor={manual.meses} onCambiar={(meses) => setManual({ ...manual, meses })} /></Campo>
+            <p className="text-xs text-slate-500">Si la membresía sigue vigente, los meses se suman a su vencimiento.</p>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

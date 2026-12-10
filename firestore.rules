@@ -46,10 +46,15 @@ service cloud.firestore {
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion());
       allow delete: if esAdmin();
     }
+    // La membresía (plan, vencimiento y pagos) solo la escribe VISARKA al aprobar un pago.
+    function camposMembresia() {
+      return ['membresiaPlan', 'membresiaVence', 'membresiaPagos', 'membresiaActualizadaEn'];
+    }
     match /establecimientos/{id} {
       allow read: if true;
-      allow create: if conSesion() && altaSinInhabilitar();
-      allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion());
+      allow create: if conSesion() && altaSinInhabilitar() && !request.resource.data.keys().hasAny(camposMembresia());
+      allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia()));
       allow delete: if esAdmin();
     }
     // Servicios de cada barbero: cada uno crea, edita y borra solo los suyos; VISARKA (admin)
@@ -406,6 +411,18 @@ service cloud.firestore {
           && request.resource.data.foto is string && request.resource.data.foto.size() > 1000 && request.resource.data.foto.size() < 900000;
         allow update, delete: if esAdminMx();
       }
+    }
+
+    // Pagos de membresía: la barbería envía la captura; solo VISARKA los aprueba o rechaza.
+    match /pagosMembresia/{id} {
+      allow read: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid);
+      allow create: if conSesion() && request.resource.data.establecimientoId == request.auth.uid
+        && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid))
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.plan in ['agenda', 'total']
+        && request.resource.data.keys().hasOnly(['establecimientoId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn'])
+        && request.resource.data.foto is string && request.resource.data.foto.size() > 1000 && request.resource.data.foto.size() < 900000;
+      allow update, delete: if esAdmin();
     }
 
     // Cualquier otra colección: solo administradores.
