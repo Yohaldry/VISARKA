@@ -7,7 +7,7 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
 } from "firebase/firestore";
-import { getAuth, connectAuthEmulator } from "firebase/auth";
+import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBIJ14VkfBMYwDDlSWxAAGRj08AVEipFP4",
@@ -45,6 +45,21 @@ export const db = crearFirestore(app);
 export const auth = getAuth(app);
 export const dbCliente = crearFirestore(appCliente);
 export const authCliente = getAuth(appCliente);
+
+// Cuentas que VISARKA crea para otra persona (p. ej. un domiciliario): se crean en una
+// instancia aparte para no cerrar la sesión del administrador.
+let authAltas = null;
+export async function crearCuentaAparte(email, clave) {
+  if (!authAltas) {
+    const appAltas = getApps().find((a) => a.name === "altas") || initializeApp(firebaseConfig, "altas");
+    authAltas = getAuth(appAltas);
+    if (import.meta.env.VITE_FIREBASE_EMULADOR === "true") connectAuthEmulator(authAltas, "http://localhost:9099", { disableWarnings: true });
+  }
+  const cred = await createUserWithEmailAndPassword(authAltas, email, clave);
+  const uid = cred.user.uid;
+  await signOut(authAltas);
+  return uid;
+}
 
 // Desarrollo local: con VITE_FIREBASE_EMULADOR=true la app usa los emuladores de
 // Firebase (Firestore en :8080 y Auth en :9099) en lugar de la base de datos real.

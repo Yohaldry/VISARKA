@@ -1,12 +1,12 @@
 // Lecturas y escrituras de Mensajería Express en Firestore.
 import { useEffect, useState } from 'react';
 import {
-  collection, doc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, updateDoc, serverTimestamp, Timestamp, getDoc, getDocs, deleteField,
+  collection, doc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, updateDoc, serverTimestamp, Timestamp, getDoc, getDocs, deleteField, setDoc,
 } from 'firebase/firestore';
-import { db } from '../components/firebase';
+import { db, crearCuentaAparte } from '../components/firebase';
 import { TARIFAS_BASE, ms, codigoAleatorio, numeroGuia, gananciaDomiciliario } from './mx';
 
-export const COL = { pedidos: 'mxPedidos', tiendas: 'mxTiendas', domis: 'mxDomiciliarios', docs: 'mxDocumentos', config: 'mxConfig', reputacion: 'mxReputacion' };
+export const COL = { pedidos: 'mxPedidos', tiendas: 'mxTiendas', domis: 'mxDomiciliarios', docs: 'mxDocumentos', config: 'mxConfig', reputacion: 'mxReputacion', altas: 'mxAltas' };
 
 const conId = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
 
@@ -33,6 +33,16 @@ export const qOfertas = () => query(collection(db, COL.pedidos), where('estado',
 export const qPedidosAdmin = (dias = 30) => query(collection(db, COL.pedidos), where('creadoEn', '>=', Timestamp.fromMillis(Date.now() - dias * 86400000)), orderBy('creadoEn', 'desc'), limit(800));
 export const qTiendas = () => query(collection(db, COL.tiendas));
 export const qDomis = () => query(collection(db, COL.domis));
+export const qAltas = () => query(collection(db, COL.altas));
+
+// VISARKA crea la cuenta de un domiciliario (contraseña: su celular). Al iniciar sesión, él
+// completa su registro con el nombre y el celular ya puestos.
+export async function crearAltaDomi({ nombre, telefono, email }) {
+  const uid = await crearCuentaAparte(email, telefono);
+  await setDoc(doc(db, COL.altas, uid), { rol: 'domiciliario', nombre, telefono, email, creadoEn: serverTimestamp() });
+  return uid;
+}
+export const leerAlta = async (uid) => { const d = await getDoc(doc(db, COL.altas, uid)); return d.exists() ? d.data() : null; };
 
 // ───────── Tienda ─────────
 export async function crearPedido({ tienda, uid, envio, tarifas }) {

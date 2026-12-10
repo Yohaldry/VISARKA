@@ -16,6 +16,7 @@ import {
   CIUDADES, coordsZona, CATEGORIAS_TIENDA, TIPOS_DOC, VEHICULOS, MARCAS_MOTO, COLORES_VEHICULO, placaMotoValida, comprimirImagen, conLimite, esCorreoAdminMx, nombreDesdeDocumento, soloDigitos,
 } from './mx';
 import useSesionMx, { guardarRolPreferido, URL_ACCESO } from './useSesionMx';
+import { leerAlta } from './datosMx';
 
 const ROLES = {
   tienda: { Icono: Store, txt: 'Tienda', titulo: 'Tú vendes, nosotros entregamos', texto: 'Crea envíos en segundos, sigue cada pedido en vivo y comparte el seguimiento con tus clientes.', puntos: ['Tarifa clara antes de enviar', 'Cobro contraentrega', 'Historial y reportes'] },
@@ -306,6 +307,14 @@ function Acceso({ rol }) {
     if (rol === 'admin') return sesion.esAdmin;
     return !!sesion[rol];
   }, [usuario, rol, sesion]);
+
+  // Cuenta creada por VISARKA: el nombre y el celular ya vienen puestos en el registro.
+  useEffect(() => {
+    if (rol !== 'domiciliario' || !usuario?.uid || yaTienePerfil) return;
+    leerAlta(usuario.uid).then((a) => {
+      if (a) setD((x) => ({ ...x, nombre: x.nombre || a.nombre || '', telefono: x.telefono || a.telefono || '' }));
+    }).catch(() => {});
+  }, [rol, usuario?.uid, yaTienePerfil]);
 
   const entrarAlPanel = (r = rol) => {
     guardarRolPreferido(r);

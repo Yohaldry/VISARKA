@@ -1,18 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutDashboard, Inbox, Truck, Users, Settings2, Bell, BellOff, Check, X, Store, Bike, PackageCheck, Wallet, Radar, Clock3,
-  Layers, Search, ShieldCheck, ShieldOff, UserCheck, MapPin, Phone, Mail, IdCard, Loader2, Undo2, Ban, Send, Star, CircleDot, ChevronRight,
+  Layers, Search, ShieldCheck, ShieldOff, UserCheck, MapPin, Phone, Mail, IdCard, Loader2, Undo2, Ban, Send, Star, CircleDot, ChevronRight, UserPlus, MessageCircle, Copy,
 } from 'lucide-react';
 import MarcoPanel from './MarcoPanel';
 import MapaMx from './MapaMx';
 import PedidoDetalle from './PedidoDetalle';
 import { InsigniaEstado, Kpi, Vacio, BotonMx, Hoja, Aviso, Avatar, Campo, claseCampo } from './ui';
 import {
-  ACTIVOS, EN_RUTA, TAMANOS, VEHICULOS, TIPOS_DOC, cop, hace, esHoy, ms, distanciaKm, radioOferta, compatiblesEnRuta, fechaCorta, horaCorta, tramosTarifa, TARIFAS_BASE,
+  ACTIVOS, EN_RUTA, TAMANOS, VEHICULOS, TIPOS_DOC, cop, hace, linkWhatsApp, esHoy, ms, distanciaKm, radioOferta, compatiblesEnRuta, fechaCorta, horaCorta, tramosTarifa, TARIFAS_BASE,
 } from './mx';
 import {
   COL, useConsulta, useTarifas, qPedidosAdmin, qTiendas, qDomis, aprobarPedido, fijarLote, rechazarPedido, cancelarPedidoAdmin,
-  asignarDirecto, liberarPedido, cambiarEstadoCuenta, guardarTarifas, leerDocumentos, recalcularReputaciones,
+  asignarDirecto, liberarPedido, cambiarEstadoCuenta, guardarTarifas, leerDocumentos, recalcularReputaciones, qAltas, crearAltaDomi,
 } from './datosMx';
 import { desbloquearAudio, sonarCampana, audioListo, parpadearTitulo, detenerTitulo } from './sonidos';
 
@@ -136,6 +136,63 @@ function FichaCuenta({ tipo, c, abierta, onCerrar, onEstado, pedidos }) {
   );
 }
 
+// VISARKA crea la cuenta de un domiciliario: nombre, correo y celular. La contraseña es su
+// celular; al iniciar sesión él completa el resto del registro.
+function CrearDomiciliario({ abierta, onCerrar, onAviso }) {
+  const [f, setF] = useState({ nombre: '', apellido: '', email: '', telefono: '' });
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
+  const [creada, setCreada] = useState(null);
+  useEffect(() => { if (abierta) { setF({ nombre: '', apellido: '', email: '', telefono: '' }); setError(''); setCreada(null); } }, [abierta]);
+  const tel = f.telefono.replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '');
+  const crear = async () => {
+    setError('');
+    const nombre = `${f.nombre.trim()} ${f.apellido.trim()}`.trim();
+    const email = f.email.trim().toLowerCase();
+    if (f.nombre.trim().length < 2 || f.apellido.trim().length < 2) return setError('Escribe el nombre y el apellido.');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setError('Escribe un correo válido.');
+    if (tel.length !== 10) return setError('Escribe el celular de 10 dígitos.');
+    setCargando(true);
+    try {
+      await crearAltaDomi({ nombre, telefono: tel, email });
+      setCreada({ nombre, email, clave: tel });
+      onAviso({ texto: `Cuenta creada para ${nombre}`, tipo: 'ok' });
+    } catch (e) {
+      const c = e?.code || '';
+      setError(c === 'auth/email-already-in-use' ? 'Ese correo ya tiene una cuenta en VISARKA.' : c === 'auth/invalid-email' ? 'El correo no es válido.' : 'No pudimos crear la cuenta. Intenta de nuevo.');
+    } finally {
+      setCargando(false);
+    }
+  };
+  const mensaje = creada ? `Hola ${creada.nombre.split(' ')[0]}, ya tienes tu cuenta de domiciliario en VISARKA.\n\n1. Descarga la app: https://github.com/Yohaldry/VISARKA/releases/download/domiciliarios-apk/VISARKA-Domiciliarios.apk\n2. Ingresa con:\nCorreo: ${creada.email}\nContraseña: ${creada.clave}\n3. Completa tus datos (foto, documento y vehículo).` : '';
+  return (
+    <Hoja abierta={abierta} onCerrar={onCerrar} titulo={creada ? 'Cuenta creada' : 'Crear domiciliario'} subtitulo={creada ? creada.nombre : 'Él completa el resto al iniciar sesión'}
+      pie={creada ? <BotonMx variante="claro" className="w-full" onClick={onCerrar}>Listo</BotonMx> : <BotonMx className="w-full py-3.5" cargando={cargando} onClick={crear}><UserPlus size={16} /> Crear cuenta</BotonMx>}>
+      {creada ? (
+        <div className="space-y-3">
+          <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-4 text-sm space-y-1">
+            <p><b>Correo:</b> {creada.email}</p>
+            <p><b>Contraseña:</b> {creada.clave} <span className="text-slate-500">(su celular)</span></p>
+          </div>
+          <p className="text-xs text-slate-500">Al iniciar sesión verá el registro con su nombre y celular ya puestos; solo agrega su foto, documento y vehículo. Después aparece aquí en «Por verificar» para habilitarlo.</p>
+          <a href={linkWhatsApp(creada.clave, mensaje)} target="_blank" rel="noreferrer" className="vk-presion w-full bg-emerald-600 text-white font-extrabold text-sm py-3 rounded-xl flex items-center justify-center gap-2"><MessageCircle size={16} /> Enviarle los datos por WhatsApp</a>
+          <button type="button" onClick={() => navigator.clipboard?.writeText(mensaje).then(() => onAviso({ texto: 'Mensaje copiado', tipo: 'ok' })).catch(() => {})} className="vk-presion w-full bg-slate-100 text-slate-800 font-extrabold text-sm py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer"><Copy size={16} /> Copiar mensaje</button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} className={claseCampo} autoComplete="off" /></Campo>
+            <Campo etiqueta="Apellido"><input value={f.apellido} onChange={(e) => setF({ ...f, apellido: e.target.value })} className={claseCampo} autoComplete="off" /></Campo>
+          </div>
+          <Campo etiqueta="Correo electrónico"><input type="email" inputMode="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className={claseCampo} autoComplete="off" /></Campo>
+          <Campo etiqueta="Celular" ayuda="También será su contraseña para entrar."><input inputMode="tel" value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} placeholder="3001234567" className={claseCampo} autoComplete="off" /></Campo>
+          {error && <p role="alert" className="text-sm font-bold text-rose-600">{error}</p>}
+        </div>
+      )}
+    </Hoja>
+  );
+}
+
 export default function PanelAdminMx({ usuario, selector }) {
   const [pestana, setPestana] = useState('control');
   const [subCuenta, setSubCuenta] = useState('tiendas');
@@ -161,6 +218,10 @@ export default function PanelAdminMx({ usuario, selector }) {
   const pedidos = useMemo(() => pedidosR || [], [pedidosR]);
   const tiendas = useMemo(() => (tiendasR || []).sort((a, b) => ms(b.creadoEn) - ms(a.creadoEn)), [tiendasR]);
   const domis = useMemo(() => (domisR || []).sort((a, b) => ms(b.creadoEn) - ms(a.creadoEn)), [domisR]);
+  // Cuentas creadas por VISARKA que aún no completan su registro.
+  const [altasR] = useConsulta(() => qAltas(), []);
+  const altasPendientes = useMemo(() => (altasR || []).filter((a) => !domis.some((d) => d.id === a.id)).sort((a, b) => ms(b.creadoEn) - ms(a.creadoEn)), [altasR, domis]);
+  const [nuevaCuenta, setNuevaCuenta] = useState(null);
 
   useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 5000); return () => clearInterval(t); }, []);
 
@@ -397,6 +458,12 @@ export default function PanelAdminMx({ usuario, selector }) {
             <div className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar nombre, correo, documento, placa" aria-label="Buscar cuentas" className="w-full bg-white ring-1 ring-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500" /></div>
           </div>
+          {subCuenta === 'domis' && (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <BotonMx onClick={() => setNuevaCuenta({})} className="sm:w-auto"><UserPlus size={16} /> Crear domiciliario</BotonMx>
+              {!!altasPendientes.length && <p className="text-xs text-slate-500">Cuentas creadas sin completar: {altasPendientes.map((a) => a.nombre).join(', ')}</p>}
+            </div>
+          )}
           {cuentasFiltradas.length ? (
             <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2.5">
               {cuentasFiltradas.map((c) => {
@@ -534,6 +601,7 @@ export default function PanelAdminMx({ usuario, selector }) {
         })()}
       </Hoja>
 
+      <CrearDomiciliario abierta={!!nuevaCuenta} onCerrar={() => setNuevaCuenta(null)} onAviso={setAviso} />
       <FichaCuenta tipo={ficha?.tipo} c={ficha ? (ficha.tipo === 'tienda' ? tiendas : domis).find((x) => x.id === ficha.c.id) || ficha.c : null} abierta={!!ficha} onCerrar={() => setFicha(null)} pedidos={pedidos}
         onEstado={async (id, estado, m) => { await cambiarEstadoCuenta(ficha.tipo === 'tienda' ? COL.tiendas : COL.domis, id, estado, m); setAviso({ texto: estado === 'activo' ? 'Cuenta habilitada' : 'Cuenta inhabilitada', tipo: estado === 'activo' ? 'ok' : 'info' }); }} />
       <Aviso aviso={aviso} onCerrar={() => setAviso(null)} />

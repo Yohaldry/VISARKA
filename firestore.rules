@@ -265,6 +265,11 @@ service cloud.firestore {
       allow update: if esAdminMx() || (conSesion() && request.auth.uid == uid && sinCambiarEstado());
       allow delete: if esAdminMx();
     }
+    // Cuentas que VISARKA crea para un domiciliario: datos para precargar su registro.
+    match /mxAltas/{uid} {
+      allow read: if esAdminMx() || (conSesion() && request.auth.uid == uid);
+      allow write: if esAdminMx();
+    }
     match /mxDomiciliarios/{uid} {
       allow read: if conSesion() && (request.auth.uid == uid || esAdminMx());
       allow create: if conSesion() && request.auth.uid == uid && request.resource.data.estado == 'pendiente';
