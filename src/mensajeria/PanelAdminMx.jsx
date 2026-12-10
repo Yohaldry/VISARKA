@@ -1,11 +1,12 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LayoutDashboard, Inbox, Truck, Users, Settings2, Bell, BellOff, Check, X, Store, Bike, PackageCheck, Wallet, Radar, Clock3,
+  LayoutDashboard, Inbox, Truck, Users, Bell, BellOff, Check, X, Store, Bike, PackageCheck, Wallet, Radar, Clock3,
   Layers, Search, ShieldCheck, ShieldOff, UserCheck, MapPin, Phone, Mail, IdCard, Loader2, Undo2, Ban, Send, Star, CircleDot, ChevronRight, UserPlus, MessageCircle, Copy,
 } from 'lucide-react';
 import MarcoPanel from './MarcoPanel';
 import MapaMx from './MapaMx';
 import PedidoDetalle from './PedidoDetalle';
+import FinanzasMx from './FinanzasMx';
 
 const MapaVectorial = lazy(() => import('./MapaVectorial'));
 import { InsigniaEstado, Kpi, Vacio, BotonMx, Hoja, Aviso, Avatar, Campo, claseCampo } from './ui';
@@ -55,7 +56,7 @@ function TarjetaAprobar({ p, onAbrir, onAprobar, onRechazar, cargando }) {
         </div>
         <div className="flex flex-wrap gap-1.5 mt-2.5">
           <span className="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-1 rounded-lg">{TAMANOS[p.tamano]?.icono} {TAMANOS[p.tamano]?.txt}</span>
-          {p.recaudo > 0 && <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2 py-1 rounded-lg">Cobra {cop(p.recaudo)}</span>}
+          {(p.totalCliente ?? p.recaudo) > 0 && <span className="text-[11px] font-bold bg-sky-50 text-sky-700 px-2 py-1 rounded-lg">Cliente paga {cop(p.totalCliente ?? p.recaudo)}</span>}
           {p.valorDeclarado > 0 && <span className="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-1 rounded-lg">Declarado {cop(p.valorDeclarado)}</span>}
           {!p.destinoExacto && <span className="text-[11px] font-bold bg-amber-50 text-amber-700 px-2 py-1 rounded-lg">Ubicación aproximada</span>}
         </div>
@@ -465,7 +466,7 @@ export default function PanelAdminMx({ usuario, selector }) {
     { id: 'mapa', txt: 'Mapa', Icono: MapPin, insignia: buscando.length },
     { id: 'operacion', txt: 'En curso', Icono: Truck, insignia: buscando.length + enRuta.length },
     { id: 'cuentas', txt: 'Cuentas', Icono: Users, insignia: cuentasPendientes },
-    { id: 'mas', txt: 'Historial', Icono: Settings2 },
+    { id: 'mas', txt: 'Finanzas', Icono: Wallet },
   ];
 
   const botonSonido = (
@@ -509,7 +510,7 @@ export default function PanelAdminMx({ usuario, selector }) {
   };
 
   return (
-    <MarcoPanel titulo={{ control: 'Centro de control', aprobar: 'Pedidos por aprobar', operacion: 'Operación en curso', cuentas: 'Tiendas y domiciliarios', mas: 'Historial y tarifas' }[pestana]}
+    <MarcoPanel titulo={{ control: 'Centro de control', aprobar: 'Pedidos por aprobar', operacion: 'Operación en curso', cuentas: 'Tiendas y domiciliarios', mapa: 'Mapa en vivo', mas: 'Finanzas, historial y tarifas' }[pestana]}
       subtitulo={`${conectados.length} domiciliarios conectados · ${porAprobar.length} por aprobar`} pestanas={pestanas} actual={pestana} onPestana={setPestana}
       rolTxt="Panel VISARKA" nombre={usuario.email} acciones={<>{selector}{botonSonido}</>}>
 
@@ -527,7 +528,7 @@ export default function PanelAdminMx({ usuario, selector }) {
             <Kpi icono={Radar} etiqueta="Buscando domiciliario" valor={buscando.length} tono="azul" />
             <Kpi icono={Truck} etiqueta="En ruta" valor={enRuta.length} tono="violeta" />
             <Kpi icono={PackageCheck} etiqueta="Entregados hoy" valor={entregadosHoy.length} tono="verde" detalle={`${hoy.length} pedidos creados hoy`} />
-            <Kpi icono={Wallet} etiqueta="Ventas de domicilios hoy" valor={cop(ventasHoy)} tono="naranja" detalle={`Comisión VISARKA ${cop(comisionHoy)}`} />
+            <Kpi icono={Wallet} etiqueta="Ganancia VISARKA hoy" valor={cop(comisionHoy)} tono="verde" detalle={`${cop(ventasHoy)} en domicilios`} />
             <Kpi icono={Bike} etiqueta="Domiciliarios conectados" valor={`${conectados.length}/${domis.filter((d) => d.estado === 'activo').length}`} tono="verde" />
             <Kpi icono={Store} etiqueta="Tiendas habilitadas" valor={tiendas.filter((t) => t.estado === 'activo').length} tono="azul" detalle={`${cuentasPendientes} cuentas por verificar`} />
             <Kpi icono={Clock3} etiqueta="Tiempo promedio" valor={promedioMin != null ? `${promedioMin} min` : '—'} tono="rosa" detalle="Del pedido a la entrega" />
@@ -626,8 +627,9 @@ export default function PanelAdminMx({ usuario, selector }) {
         </div>
       )}
 
+      {pestana === 'mas' && <FinanzasMx pedidos={pedidos} onAbrir={setAbierto} onAviso={setAviso} />}
       {pestana === 'mas' && (
-        <div className="grid xl:grid-cols-[1.6fr_1fr] gap-4 items-start">
+        <div className="grid xl:grid-cols-[1.6fr_1fr] gap-4 items-start mt-4">
           <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between"><h2 className="font-black">Últimos 30 días</h2><span className="text-xs text-slate-500">{pedidos.length} pedidos</span></div>
             <div className="overflow-x-auto">

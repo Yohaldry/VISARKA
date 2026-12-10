@@ -58,7 +58,7 @@ const resumen = (g, pos) => {
 // Pedido en la lista de "Pedidos disponibles".
 function TarjetaOferta({ grupo, pos, onAceptar, onRechazar, aceptando }) {
   const { pedidos } = grupo;
-  const { p0, ganancia, km, recaudo, aTienda, min } = resumen(grupo, pos);
+  const { p0, ganancia, km, aTienda, min } = resumen(grupo, pos);
   return (
     <article className="bg-white rounded-3xl overflow-hidden ring-1 ring-slate-200/70 shadow-sm mx-entrar">
       <div className="p-4 space-y-3">
@@ -66,7 +66,7 @@ function TarjetaOferta({ grupo, pos, onAceptar, onRechazar, aceptando }) {
           <div>
             <div className="flex flex-wrap gap-1.5">
               {pedidos.length > 1 && <span className="text-[10px] font-black bg-violet-600 text-white px-2 py-1 rounded-full flex items-center gap-1"><Layers size={11} /> Ruta de {pedidos.length} pedidos</span>}
-              {recaudo > 0 && <span className="text-[10px] font-black bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">Cobrar {cop(recaudo)}</span>}
+
               {aTienda != null && <span className="text-[10px] font-black bg-slate-100 text-slate-700 px-2 py-1 rounded-full">A {aTienda.toFixed(1)} km de ti</span>}
             </div>
             <p className="text-3xl font-black mt-1.5 tabular-nums">{cop(ganancia)}</p>
@@ -99,7 +99,7 @@ function AlertaPedido({ grupo, pos, inicio, aceptando, onAceptar, onRechazar }) 
   useEffect(() => { const t = setInterval(() => tic((x) => x + 1), 250); return () => clearInterval(t); }, []);
   const restante = Math.max(0, Math.ceil(SEGUNDOS_ALERTA - (Date.now() - inicio) / 1000));
   const { pedidos } = grupo;
-  const { p0, ganancia, km, recaudo, aTienda, min } = resumen(grupo, pos);
+  const { p0, ganancia, km, aTienda, min } = resumen(grupo, pos);
   const puntos = [
     pos ? { ...pos, tipo: 'yo', id: 'yo' } : null,
     { ...p0.origen, tipo: 'tienda', id: 't', etiqueta: p0.tiendaNombre },
@@ -149,7 +149,7 @@ function AlertaPedido({ grupo, pos, inicio, aceptando, onAceptar, onRechazar }) 
             <div key={p.id} className="flex gap-3"><span className="w-8 h-8 rounded-xl bg-mx text-white flex items-center justify-center shrink-0 text-xs font-black">{pedidos.length > 1 ? i + 1 : <MapPin size={15} />}</span>
               <div className="min-w-0"><p className="font-extrabold truncate">{p.destinoBarrio ? `${p.destinoBarrio}, ` : ''}{p.destinoZona}</p><p className="text-xs text-slate-500">{TAMANOS[p.tamano]?.icono} {TAMANOS[p.tamano]?.txt} · {(p.distanciaKm || 0).toFixed(1)} km</p></div></div>
           ))}
-          {recaudo > 0 && <p className="text-xs font-black text-emerald-700 bg-emerald-50 rounded-xl px-3 py-2 flex items-center gap-2"><Banknote size={15} /> Debes cobrar {cop(recaudo)} al cliente</p>}
+          <p className="text-xs font-bold text-amber-800 bg-amber-50 rounded-xl px-3 py-2 flex items-center gap-2"><Banknote size={15} /> No recibes dinero: el cliente le paga a VISARKA</p>
         </div>
         <div className="grid grid-cols-[auto_1fr] gap-2.5 mt-5">
           <button type="button" onClick={onRechazar} aria-label="Rechazar" className="vk-presion w-14 h-14 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"><X size={22} /></button>
@@ -209,7 +209,7 @@ function ModalEntrega({ pedido, abierto, onCerrar, onEntregado }) {
     <Hoja abierta={abierto} onCerrar={onCerrar} titulo="Confirmar entrega" subtitulo={`Pedido ${pedido.guia}`}
       pie={<BotonMx variante="exito" className="w-full py-3.5" cargando={cargando} disabled={!foto || codigo.length !== 4} onClick={confirmar}><PackageCheck size={17} /> Finalizar entrega</BotonMx>}>
       <div className="space-y-4">
-        {pedido.recaudo > 0 && <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-3 flex items-center gap-3"><Banknote className="text-emerald-600" /><p className="text-sm"><b>Cobra {cop(pedido.recaudo)}</b> al cliente antes de entregar.</p></div>}
+        <div className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 flex items-center gap-3"><Banknote className="text-amber-600 shrink-0" /><p className="text-sm text-amber-950"><b>No recibas dinero.</b> El cliente le paga a VISARKA por sus canales oficiales.</p></div>
 
         <div className="space-y-2">
           {paso(1, !!foto, 'Foto del lugar de entrega', true)}
@@ -267,7 +267,7 @@ function Parada({ parada, n, onAccion, cargando, onEntregar, onLiberar }) {
               <p className="text-sm text-slate-600">{cliente?.direccion || ''}{p.destinoBarrio ? ` · ${p.destinoBarrio}` : ''}, {p.destinoZona}</p>
               {cliente?.indicaciones && <p className="text-xs text-slate-500">“{cliente.indicaciones}”</p>}
               <p className="text-xs text-slate-500 mt-0.5">{TAMANOS[p.tamano]?.icono} {TAMANOS[p.tamano]?.txt}{p.descripcion ? ` · ${p.descripcion}` : ''} · Guía {p.guia}</p>
-              {p.recaudo > 0 && <p className="text-xs font-black text-emerald-700 mt-1">Cobrar {cop(p.recaudo)}</p>}
+              <p className="text-[11px] font-bold text-amber-700 mt-1">No recibas dinero: el cliente paga a VISARKA</p>
             </>
           )}
         </div>
@@ -307,7 +307,6 @@ function PantallaEntrega({ activos, pos, accionando, onAccion, onEntregar, onLib
   const paradas = useMemo(() => ordenarParadas(activos, pos), [activos, pos]);
   const siguiente = paradas.find((s) => (s.tipo === 'recoger' ? ['asignado', 'en_tienda'].includes(s.pedido.estado) : s.pedido.estado !== 'entregado'));
   const ganancia = activos.reduce((a, p) => a + (p.ganancia || 0), 0);
-  const recaudo = activos.reduce((a, p) => a + (p.recaudo || 0), 0);
   const fase = activos.some((p) => p.estado !== 'recogido') ? 'Ve a la tienda a recoger' : 'Lleva el pedido al cliente';
   return (
     <div className="fixed inset-0 z-[60] bg-[#f5f6fa] flex flex-col">
@@ -333,7 +332,7 @@ function PantallaEntrega({ activos, pos, accionando, onAccion, onEntregar, onLib
         <a href={linkRutaGoogle(paradas, pos)} target="_blank" rel="noreferrer" className="vk-presion absolute right-3 bottom-3 bg-slate-950 text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-xl"><Navigation size={14} /> Google Maps <ExternalLink size={12} /></a>
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
-        {recaudo > 0 && <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-3 flex items-center gap-3 text-sm"><Banknote className="text-emerald-600 shrink-0" /> <span>Cobra <b>{cop(recaudo)}</b> en efectivo al entregar.</span></div>}
+        <div className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 flex items-center gap-3 text-sm text-amber-950"><Banknote className="text-amber-600 shrink-0" /> <span><b>No recibas dinero.</b> Si el cliente quiere pagarte, dile que pague a los canales de VISARKA.</span></div>
         {paradas.map((s, i) => <Parada key={`${s.tipo}-${s.pedido.id}`} parada={s} n={i + 1} cargando={accionando} onAccion={onAccion} onEntregar={onEntregar} onLiberar={onLiberar} />)}
         <p className="text-[11px] text-slate-400 text-center font-semibold flex items-center justify-center gap-1.5"><Lock size={12} /> Cuando entregues, volverás a recibir pedidos.</p>
         <BotonSoporte rol="domiciliario" guia={activos.map((p) => p.guia).join(', ')} className="w-full" />
@@ -611,13 +610,13 @@ export default function PanelDomiciliario({ usuario, domi, selector }) {
             <div className="absolute inset-0 mx-rejilla opacity-40" />
             <p className="relative text-xs font-black tracking-widest uppercase text-white/80">Ganancias de hoy</p>
             <p className="relative text-4xl sm:text-5xl font-black mt-1 tabular-nums">{cop(suma(hoy))}</p>
-            <p className="relative text-sm text-white/85 mt-1">{hoy.length} entrega{hoy.length === 1 ? '' : 's'} · Efectivo cobrado: {cop(suma(hoy, 'recaudo'))}</p>
+            <p className="relative text-sm text-white/85 mt-1">{hoy.length} entrega{hoy.length === 1 ? '' : 's'} · VISARKA te paga lo que ganas</p>
           </section>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi icono={Wallet} etiqueta="Últimos 7 días" valor={cop(suma(semana))} tono="verde" detalle={`${semana.length} entregas`} />
             <Kpi icono={PackageCheck} etiqueta="Servicios finalizados" valor={finalizados} />
             <Kpi icono={Star} etiqueta="Calificación" valor={promedio} tono="ambar" detalle={`${totalCalif} calificaciones`} />
-            <Kpi icono={Banknote} etiqueta="Efectivo por entregar" valor={cop(suma(hoy, 'recaudo'))} tono="azul" detalle="A las tiendas" />
+            <Kpi icono={Banknote} etiqueta="Ganado hoy" valor={cop(suma(hoy))} tono="azul" detalle="Te lo paga VISARKA" />
           </div>
           <section>
             <h2 className="font-black text-lg mb-2.5">Historial</h2>

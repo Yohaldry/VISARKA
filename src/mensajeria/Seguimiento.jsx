@@ -7,11 +7,14 @@ import { LogoMx, InsigniaEstado, Avatar } from './ui';
 import MapaMx from './MapaMx';
 import { LineaTiempo } from './PedidoDetalle';
 import { ESTADOS, ms, minutosEstimados, distanciaKm, horaCorta } from './mx';
+import { montosPedido, useCanalesPago } from './pagos';
+import { TarjetaPagoCliente } from './PagoVisarka';
 
 // Seguimiento público del envío (el cliente final lo abre desde WhatsApp).
 export default function Seguimiento() {
   const { id } = useParams();
   const [p, setP] = useState(undefined);
+  const canales = useCanalesPago();
 
   useEffect(() => onSnapshot(doc(db, 'mxPedidos', id), (d) => setP(d.exists() ? { id: d.id, ...d.data() } : null), () => setP(null)), [id]);
 
@@ -60,6 +63,7 @@ export default function Seguimiento() {
                 <div className="flex-1"><p className="text-[11px] text-white/60 flex items-center gap-1"><Bike size={12} /> Tu domiciliario</p><p className="font-black">{p.domiciliarioNombre.split(' ')[0]}</p><p className="text-xs text-white/60">{p.domiciliarioPlaca}</p></div>
               </div>
             )}
+            {!['cancelado', 'rechazado'].includes(p.estado) && (() => { const m = montosPedido(p); return <TarjetaPagoCliente total={m.totalCliente} canales={canales?.canales || []} nota={canales?.nota} estado={m.pagoCliente} />; })()}
             <div className="bg-white rounded-3xl p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4"><p className="font-black">Estado del envío</p><InsigniaEstado estado={p.estado} /></div>
               <LineaTiempo pedido={p} />

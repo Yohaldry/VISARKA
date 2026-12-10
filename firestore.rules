@@ -254,7 +254,8 @@ service cloud.firestore {
     }
 
     match /mxConfig/{id} {
-      allow read: if conSesion();
+      // Los canales de pago de VISARKA son públicos: el cliente los ve en el seguimiento.
+      allow read: if conSesion() || id == 'pagos';
       allow write: if esAdminMx();
     }
 
@@ -378,7 +379,10 @@ service cloud.firestore {
         || (conSesion() && resource.data.domiciliarioId == request.auth.uid)
         || (resource.data.estado == 'buscando' && cuentaMxActiva('mxDomiciliarios'));
       allow create: if cuentaMxActiva('mxTiendas') && request.resource.data.tiendaId == request.auth.uid
-        && request.resource.data.estado == 'pendiente' && request.resource.data.domiciliarioId == null;
+        && request.resource.data.estado == 'pendiente' && request.resource.data.domiciliarioId == null
+        // El pago del cliente y las liquidaciones solo los marca VISARKA.
+        && request.resource.data.get('pagoCliente', 'pendiente') in ['pendiente', 'no_aplica']
+        && !request.resource.data.keys().hasAny(['pagoClienteEn', 'liquidadoTienda', 'liquidadoTiendaEn', 'liquidadoDomi', 'liquidadoDomiEn']);
       allow update: if esAdminMx() || cambioTienda() || aceptaDomi() || avanceDomi() || liberaDomi();
       allow delete: if false;
 

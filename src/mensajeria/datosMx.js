@@ -65,7 +65,12 @@ export async function crearPedido({ tienda, uid, envio, tarifas }) {
     destinoBarrio: envio.barrio || '',
     tamano: envio.tamano,
     descripcion: envio.descripcion || '',
+    // El cliente paga a VISARKA (nunca al domiciliario): producto + domicilio si lo paga él.
     recaudo: Number(envio.recaudo) || 0,
+    domicilioPaga: envio.domicilioPaga === 'tienda' ? 'tienda' : 'cliente',
+    totalCliente: (Number(envio.recaudo) || 0) + (envio.domicilioPaga === 'tienda' ? 0 : envio.tarifa),
+    pagoTienda: (Number(envio.recaudo) || 0) - (envio.domicilioPaga === 'tienda' ? envio.tarifa : 0),
+    pagoCliente: (Number(envio.recaudo) || 0) + (envio.domicilioPaga === 'tienda' ? 0 : envio.tarifa) > 0 ? 'pendiente' : 'no_aplica',
     valorDeclarado: Number(envio.valorDeclarado) || 0,
     distanciaKm: Number(envio.km.toFixed(2)),
     tarifa: envio.tarifa,

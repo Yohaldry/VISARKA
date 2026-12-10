@@ -5,6 +5,8 @@ import { Hoja, InsigniaEstado, Avatar } from './ui';
 import MapaMx from './MapaMx';
 import { LINEA_TIEMPO, TAMANOS, cop, horaCorta, fechaCorta, ms, linkWhatsApp, linkPuntoGoogle, promedioReputacion } from './mx';
 import { leerPrivado, calificarPedido, useReputacion } from './datosMx';
+import { montosPedido, useCanalesPago, mensajePagoCliente, marcarPagoCliente } from './pagos';
+import { TarjetaPagoCliente } from './PagoVisarka';
 
 export function LineaTiempo({ pedido }) {
   const final = ['rechazado', 'cancelado'].includes(pedido.estado);
@@ -95,6 +97,8 @@ export default function PedidoDetalle({ pedido, abierto, onCerrar, vista = 'tien
   const [cliente, setCliente] = useState(null);
   const [codigo, setCodigo] = useState(null);
   const [copiado, setCopiado] = useState('');
+  const canalesPago = useCanalesPago();
+  const [marcando, setMarcando] = useState(false);
 
   useEffect(() => {
     if (!abierto || !pedido?.id) return;
@@ -118,7 +122,9 @@ export default function PedidoDetalle({ pedido, abierto, onCerrar, vista = 'tien
     { ...pedido.destino, tipo: 'destino', etiqueta: pedido.destinoBarrio || pedido.destinoZona, id: 'd' },
     pedido.posDomi && ['asignado', 'en_tienda', 'recogido'].includes(pedido.estado) ? { ...pedido.posDomi, tipo: 'moto', etiqueta: pedido.domiciliarioNombre?.split(' ')[0], id: 'm', latido: true } : null,
   ].filter(Boolean);
-  const mensajeCliente = `Hola${cliente?.nombre ? ` ${cliente.nombre.split(' ')[0]}` : ''}, tu pedido de ${pedido.tiendaNombre} va con VISARKA Mensajería Express.\nSíguelo aquí: ${linkSeguimiento(pedido.id)}${codigo ? `\nCódigo de entrega: ${codigo} (dáselo al domiciliario al recibir).` : ''}`;
+  const m = montosPedido(pedido);
+  const pagoTxt = mensajePagoCliente({ total: m.totalCliente, canales: canalesPago?.canales || [], nota: canalesPago?.nota });
+  const mensajeCliente = `Hola${cliente?.nombre ? ` ${cliente.nombre.split(' ')[0]}` : ''}, tu pedido de ${pedido.tiendaNombre} va con VISARKA Mensajería Express.\nSíguelo aquí: ${linkSeguimiento(pedido.id)}${codigo ? `\nCódigo de entrega: ${codigo} (dáselo al domiciliario al recibir).` : ''}\n${pagoTxt}`;
 
   return (
     <Hoja abierta={abierto} onCerrar={onCerrar} titulo={`Pedido ${pedido.guia || ''}`} subtitulo={`${fechaCorta(pedido.creadoEn)} · ${horaCorta(pedido.creadoEn)}`} ancho="max-w-2xl" pie={acciones}>
@@ -126,7 +132,7 @@ export default function PedidoDetalle({ pedido, abierto, onCerrar, vista = 'tien
         <div className="flex flex-wrap items-center gap-2">
           <InsigniaEstado estado={pedido.estado} />
           {pedido.loteId && <span className="text-[11px] font-extrabold bg-violet-50 text-violet-700 ring-1 ring-violet-200 px-2.5 py-1 rounded-full">Ruta agrupada</span>}
-          {pedido.recaudo > 0 && <span className="text-[11px] font-extrabold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 px-2.5 py-1 rounded-full">Cobrar {cop(pedido.recaudo)}</span>}
+          {m.totalCliente > 0 && <span className="text-[11px] font-extrabold bg-sky-50 text-sky-700 ring-1 ring-sky-200 px-2.5 py-1 rounded-full">Cliente paga {cop(m.totalCliente)} a VISARKA</span>}
         </div>
 
         <MapaMx puntos={puntos} ruta={[pedido.origen, pedido.posDomi && pedido.estado === 'recogido' ? pedido.posDomi : null, pedido.destino].filter(Boolean)} className="h-52 sm:h-64" />
@@ -161,10 +167,30 @@ export default function PedidoDetalle({ pedido, abierto, onCerrar, vista = 'tien
         )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-          {[['Tarifa', cop(pedido.tarifa)], ['Distancia', `${(pedido.distanciaKm || 0).toFixed(1)} km`], ['Cobro al cliente', pedido.recaudo ? cop(pedido.recaudo) : 'No'], vista === 'admin' ? ['Pago domiciliario', cop(pedido.ganancia)] : ['Valor declarado', pedido.valorDeclarado ? cop(pedido.valorDeclarado) : '—']].map(([k, v]) => (
+          {[['Tarifa', cop(pedido.tarifa)], ['Distancia', `${(pedido.distanciaKm || 0).toFixed(1)} km`], ['Cliente paga', m.totalCliente ? cop(m.totalCliente) : 'Nada'], vista === 'admin' ? ['Pago domiciliario', cop(pedido.ganancia)] : ['VISARKA te paga', cop(Math.max(0, m.pagoTienda))]].map(([k, v]) => (
             <div key={k} className="bg-slate-50 rounded-xl py-2.5 px-2"><p className="text-[10px] font-bold text-slate-500">{k}</p><p className="font-black text-sm">{v}</p></div>
           ))}
         </div>
+
+        {vista === 'admin' && (
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[['A la tienda', cop(m.pagoTienda), pedido.liquidadoTienda], ['Al domiciliario', cop(pedido.ganancia), pedido.liquidadoDomi], ['Ganancia VISARKA', cop(m.gananciaVisarka), null]].map(([k, v, ok]) => (
+              <div key={k} className="bg-sky-50 rounded-xl py-2.5 px-2"><p className="text-[10px] font-bold text-sky-800">{k}</p><p className="font-black text-sm">{v}</p>{ok !== null && <p className={`text-[10px] font-bold ${ok ? 'text-emerald-600' : 'text-amber-600'}`}>{ok ? 'Pagado' : 'Pendiente'}</p>}</div>
+            ))}
+          </div>
+        )}
+
+        {!['cancelado', 'rechazado'].includes(pedido.estado) && (
+          <div className="space-y-2">
+            <TarjetaPagoCliente total={m.totalCliente} canales={canalesPago?.canales || []} nota={canalesPago?.nota} estado={m.pagoCliente} />
+            {vista === 'admin' && m.totalCliente > 0 && (
+              <button type="button" disabled={marcando} onClick={async () => { setMarcando(true); try { await marcarPagoCliente(pedido.id, m.pagoCliente !== 'recibido'); } finally { setMarcando(false); } }}
+                className={`vk-presion w-full text-sm font-extrabold py-2.5 rounded-xl cursor-pointer disabled:opacity-60 ${m.pagoCliente === 'recibido' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-600 text-white'}`}>
+                {m.pagoCliente === 'recibido' ? 'Deshacer: pago no recibido' : 'Marcar pago del cliente recibido'}
+              </button>
+            )}
+          </div>
+        )}
 
         {codigo && !['entregado', 'cancelado', 'rechazado'].includes(pedido.estado) && (
           <div className="rounded-2xl bg-mx-suave ring-1 ring-orange-200 p-3.5">

@@ -7,6 +7,8 @@ import { InsigniaEstado, Kpi, Vacio, BotonMx, Aviso, Avatar } from './ui';
 import { ACTIVOS, EN_RUTA, ESTADOS, TAMANOS, tramosTarifa, cop, hace, esHoy, ms, horaCorta, fechaCorta } from './mx';
 import { useConsulta, useTarifas, qPedidosTienda, cancelarPedidoTienda } from './datosMx';
 import { sonarExito } from './sonidos';
+import { montosPedido, useCanalesPago, mensajeCanales } from './pagos';
+import { TarjetaPagoCliente } from './PagoVisarka';
 
 export function FilaPedido({ p, onAbrir, extra }) {
   return (
@@ -28,7 +30,7 @@ export function FilaPedido({ p, onAbrir, extra }) {
       </div>
       <div className="text-right shrink-0">
         <p className="font-black text-sm">{cop(p.tarifa)}</p>
-        {p.recaudo > 0 && <p className="text-[10px] font-bold text-emerald-600">+ cobra {cop(p.recaudo)}</p>}
+        {montosPedido(p).totalCliente > 0 && <p className="text-[10px] font-bold text-sky-700">Cliente paga {cop(montosPedido(p).totalCliente)}</p>}
       </div>
       <ChevronRight size={17} className="text-slate-300 shrink-0 hidden sm:block" />
     </button>
@@ -73,7 +75,8 @@ export default function PanelTienda({ usuario, tienda, selector }) {
   const hoy = lista.filter((p) => esHoy(p.creadoEn));
   const entregadosHoy = hoy.filter((p) => p.estado === 'entregado');
   const gastoMes = lista.filter((p) => p.estado === 'entregado' && new Date(ms(p.creadoEn)).getMonth() === new Date().getMonth()).reduce((a, p) => a + (p.tarifa || 0), 0);
-  const recaudoHoy = entregadosHoy.reduce((a, p) => a + (p.recaudo || 0), 0);
+  const recaudoHoy = entregadosHoy.reduce((a, p) => a + Math.max(0, montosPedido(p).pagoTienda), 0);
+  const canales = useCanalesPago();
   const calif = lista.filter((p) => p.calificacion);
 
   const filtrados = lista.filter((p) => {
@@ -113,7 +116,7 @@ export default function PanelTienda({ usuario, tienda, selector }) {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi icono={Clock3} etiqueta="En curso" valor={enCurso.length} tono="naranja" />
             <Kpi icono={PackageCheck} etiqueta="Entregados hoy" valor={entregadosHoy.length} tono="verde" detalle={`${hoy.length} pedidos hoy`} />
-            <Kpi icono={Wallet} etiqueta="Por recibir hoy" valor={cop(recaudoHoy)} tono="azul" detalle="Cobros contraentrega" />
+            <Kpi icono={Wallet} etiqueta="Por recibir hoy" valor={cop(recaudoHoy)} tono="azul" detalle="VISARKA te lo paga" />
             <Kpi icono={Star} etiqueta="Gasto del mes" valor={cop(gastoMes)} tono="violeta" detalle={calif.length ? `Calificas ${(calif.reduce((a, p) => a + p.calificacion, 0) / calif.length).toFixed(1)}★` : 'En domicilios'} />
           </div>
 
@@ -146,6 +149,12 @@ export default function PanelTienda({ usuario, tienda, selector }) {
 
       {pestana === 'perfil' && (
         <div className="grid lg:grid-cols-2 gap-4">
+          <section className="lg:col-span-2 space-y-2">
+            <h2 className="font-black text-lg">Canales de pago de VISARKA</h2>
+            <p className="text-sm text-slate-600">Muéstraselos a tus clientes: pagan aquí, nunca al domiciliario. VISARKA te paga el valor de tus productos.</p>
+            <TarjetaPagoCliente soloCanales canales={canales?.canales || []} nota={canales?.nota} />
+            <BotonMx variante="claro" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(mensajeCanales({ canales: canales?.canales || [], nota: canales?.nota }))}`, '_blank')}>Compartir por WhatsApp</BotonMx>
+          </section>
           <section className="bg-white rounded-3xl ring-1 ring-slate-200/70 overflow-hidden">
             <div className="bg-mx-noche text-white p-5 flex items-center gap-3">
               <Avatar nombre={tienda.nombreComercial} className="w-14 h-14" redondo="rounded-2xl" />
