@@ -136,11 +136,14 @@ export const avanzarPedido = (id, estado, extra = {}) => {
 };
 
 // Entrega el pedido y suma 1 a los servicios finalizados del domiciliario, todo junto.
-export async function entregarPedido(id, uid, extra = {}) {
+// Entrega: la foto del lugar de entrega queda privada (la ven la tienda y VISARKA) y el
+// código del cliente se valida en las reglas.
+export async function entregarPedido(id, uid, { foto, recibio = '', tiendaId, ...extra } = {}) {
   const ref = doc(db, COL.pedidos, id);
   const rep = doc(db, COL.reputacion, uid);
   await runTransaction(db, async (tx) => {
     const r = await tx.get(rep);
+    tx.set(doc(db, COL.pedidos, id, 'privado', 'evidencia'), { tiendaId, domiciliarioId: uid, foto, recibio, subidoEn: serverTimestamp() });
     tx.update(ref, { estado: 'entregado', entregadoEn: serverTimestamp(), ...extra });
     if (r.exists()) tx.update(rep, { finalizados: (r.data().finalizados || 0) + 1, ultimaEntrega: id });
     else tx.set(rep, { finalizados: 1, suma: 0, calificaciones: 0, ultimaEntrega: id });

@@ -344,7 +344,8 @@ service cloud.firestore {
           && resource.data.domiciliarioId == null && nuevo().domiciliarioId == yo() && nuevo().estado == 'asignado'
           && cambia().hasOnly(datosDomi().concat(['estado', 'aceptadoEn']));
       }
-      // El domiciliario avanza su pedido; para entregar necesita el código o una foto.
+      // El domiciliario avanza su pedido; para entregar sube la foto del lugar de entrega
+      // (privado/evidencia, en la misma escritura) y escribe el código que le da el cliente.
       function avanceDomi() {
         return conSesion() && resource.data.domiciliarioId == yo() && nuevo().domiciliarioId == yo()
           && cambia().hasOnly(['estado', 'enTiendaEn', 'recogidoEn', 'entregadoEn', 'posDomi', 'prueba', 'codigoIngresado'])
@@ -352,9 +353,10 @@ service cloud.firestore {
             nuevo().estado == resource.data.estado && !cambia().hasAny(['prueba', 'codigoIngresado'])
             || (resource.data.estado == 'asignado' && nuevo().estado == 'en_tienda')
             || (resource.data.estado == 'en_tienda' && nuevo().estado == 'recogido')
-            || (resource.data.estado == 'recogido' && nuevo().estado == 'entregado' && (
-                 nuevo().get('codigoIngresado', '') == get(/databases/$(database)/documents/mxPedidos/$(id)/privado/codigo).data.codigo
-                 || (nuevo().prueba.tipo == 'foto' && nuevo().prueba.foto is string && nuevo().prueba.foto.size() > 1000)))
+            || (resource.data.estado == 'recogido' && nuevo().estado == 'entregado'
+                && nuevo().get('codigoIngresado', '') == get(/databases/$(database)/documents/mxPedidos/$(id)/privado/codigo).data.codigo
+                && existsAfter(/databases/$(database)/documents/mxPedidos/$(id)/privado/evidencia)
+                && !('foto' in nuevo().get('prueba', {})))
           );
       }
       // El domiciliario suelta un pedido que aún no recoge.
@@ -382,8 +384,17 @@ service cloud.firestore {
           || (conSesion() && resource.data.tiendaId == request.auth.uid)
           || (cual == 'cliente' && conSesion()
               && get(/databases/$(database)/documents/mxPedidos/$(id)).data.domiciliarioId == request.auth.uid);
-        allow create: if conSesion() && request.resource.data.tiendaId == request.auth.uid
+        allow create: if conSesion() && cual != 'evidencia' && request.resource.data.tiendaId == request.auth.uid
           && getAfter(/databases/$(database)/documents/mxPedidos/$(id)).data.tiendaId == request.auth.uid;
+        // Foto de soporte de la entrega: la sube el domiciliario al entregar (la ven la tienda y VISARKA).
+        allow create: if cual == 'evidencia' && conSesion()
+          && get(/databases/$(database)/documents/mxPedidos/$(id)).data.domiciliarioId == request.auth.uid
+          && get(/databases/$(database)/documents/mxPedidos/$(id)).data.estado == 'recogido'
+          && getAfter(/databases/$(database)/documents/mxPedidos/$(id)).data.estado == 'entregado'
+          && request.resource.data.keys().hasOnly(['tiendaId', 'domiciliarioId', 'foto', 'recibio', 'subidoEn'])
+          && request.resource.data.tiendaId == get(/databases/$(database)/documents/mxPedidos/$(id)).data.tiendaId
+          && request.resource.data.domiciliarioId == request.auth.uid
+          && request.resource.data.foto is string && request.resource.data.foto.size() > 1000 && request.resource.data.foto.size() < 900000;
         allow update, delete: if esAdminMx();
       }
     }

@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Radar, Wallet, UserRound, Power, MapPin, Store, Navigation, Phone, MessageCircle, PackageCheck, KeyRound, Camera,
+  Radar, Wallet, UserRound, Power, MapPin, Store, Navigation, Phone, MessageCircle, PackageCheck, Camera,
   Check, X, Star, Volume2, Banknote, Layers, ExternalLink, Undo2, BellRing, ShieldCheck, List, LocateFixed, Flame, Lock, Clock3,
 } from 'lucide-react';
 import MarcoPanel, { BotonSoporte } from './MarcoPanel';
@@ -165,53 +165,79 @@ function AlertaPedido({ grupo, pos, inicio, aceptando, onAceptar, onRechazar }) 
 }
 
 function ModalEntrega({ pedido, abierto, onCerrar, onEntregado }) {
-  const [modo, setModo] = useState('codigo');
   const [codigo, setCodigo] = useState('');
   const [foto, setFoto] = useState('');
+  const [procesando, setProcesando] = useState(false);
   const [recibio, setRecibio] = useState('');
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
-  useEffect(() => { if (abierto) { setModo('codigo'); setCodigo(''); setFoto(''); setRecibio(''); setError(''); } }, [abierto]);
+  useEffect(() => { if (abierto) { setCodigo(''); setFoto(''); setRecibio(''); setError(''); } }, [abierto]);
   if (!pedido) return null;
+  const tomarFoto = async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setProcesando(true);
+    setError('');
+    try { setFoto(await comprimirImagen(f, { max: 1100, calidad: 0.7, maxBytes: 260000 })); } catch { setError('No pudimos leer la foto. Tómala de nuevo.'); } finally { setProcesando(false); }
+  };
   const confirmar = async () => {
     setError('');
-    if (modo === 'codigo' && codigo.length !== 4) return setError('El código tiene 4 dígitos.');
-    if (modo === 'foto' && (!foto || recibio.trim().length < 2)) return setError('Toma la foto y escribe quién recibió.');
+    if (!foto) return setError('Primero toma la foto del lugar donde entregaste el pedido.');
+    if (codigo.length !== 4) return setError('Escribe el código de 4 dígitos que te da el cliente.');
     setCargando(true);
     try {
-      await entregarPedido(pedido.id, pedido.domiciliarioId, modo === 'codigo'
-        ? { codigoIngresado: codigo, prueba: { tipo: 'codigo', recibio: recibio.trim() } }
-        : { prueba: { tipo: 'foto', foto, recibio: recibio.trim() } });
+      await entregarPedido(pedido.id, pedido.domiciliarioId, {
+        foto, recibio: recibio.trim(), tiendaId: pedido.tiendaId,
+        codigoIngresado: codigo, prueba: { tipo: 'foto_codigo', conFoto: true, recibio: recibio.trim() },
+      });
       onEntregado();
     } catch (e) {
       console.error(e);
-      setError(modo === 'codigo' ? 'Código incorrecto. Pídeselo de nuevo al cliente.' : 'No pudimos guardar la entrega. Intenta de nuevo.');
+      setError('Código incorrecto. Pídeselo de nuevo al cliente.');
     } finally {
       setCargando(false);
     }
   };
+  const paso = (n, listo, titulo, activo) => (
+    <p className={`flex items-center gap-2 text-sm font-extrabold ${activo ? 'text-slate-950' : 'text-slate-400'}`}>
+      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black ${listo ? 'bg-emerald-500 text-white' : activo ? 'bg-mx text-white' : 'bg-slate-200 text-slate-500'}`}>{listo ? <Check size={13} /> : n}</span>
+      {titulo}
+    </p>
+  );
   return (
     <Hoja abierta={abierto} onCerrar={onCerrar} titulo="Confirmar entrega" subtitulo={`Pedido ${pedido.guia}`}
-      pie={<BotonMx variante="exito" className="w-full py-3.5" cargando={cargando} onClick={confirmar}><PackageCheck size={17} /> Confirmar entrega</BotonMx>}>
+      pie={<BotonMx variante="exito" className="w-full py-3.5" cargando={cargando} disabled={!foto || codigo.length !== 4} onClick={confirmar}><PackageCheck size={17} /> Finalizar entrega</BotonMx>}>
       <div className="space-y-4">
         {pedido.recaudo > 0 && <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-3 flex items-center gap-3"><Banknote className="text-emerald-600" /><p className="text-sm"><b>Cobra {cop(pedido.recaudo)}</b> al cliente antes de entregar.</p></div>}
-        <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
-          {[['codigo', 'Con código', KeyRound], ['foto', 'Con foto', Camera]].map(([k, v, I]) => (
-            <button key={k} type="button" onClick={() => setModo(k)} className={`flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-sm font-extrabold transition cursor-pointer ${modo === k ? 'bg-white shadow text-slate-950' : 'text-slate-500'}`}><I size={15} /> {v}</button>
-          ))}
-        </div>
-        {modo === 'codigo' ? (
-          <Campo etiqueta="Código que te da el cliente" ayuda="Son 4 dígitos que la tienda le envió al cliente.">
-            <input inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              className={`${claseCampo} text-center text-3xl font-black tracking-[0.5em] py-4`} placeholder="••••" />
-          </Campo>
-        ) : (
-          <label className="block rounded-2xl ring-1 ring-slate-200 bg-slate-50 aspect-video overflow-hidden relative cursor-pointer">
-            {foto ? <img src={foto} alt="Evidencia" className="w-full h-full object-cover" /> : <span className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 text-sm font-bold gap-2"><Camera size={28} /> Toma la foto del paquete entregado</span>}
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setFoto(await comprimirImagen(f, { max: 900, calidad: 0.65, maxBytes: 200000 })); }} />
+
+        <div className="space-y-2">
+          {paso(1, !!foto, 'Foto del lugar de entrega', true)}
+          <label className={`block rounded-2xl border-2 ${foto ? 'border-emerald-400' : 'border-dashed border-sky-300'} bg-slate-50 aspect-video overflow-hidden relative cursor-pointer`}>
+            {foto ? (
+              <>
+                <img src={foto} alt="Lugar de entrega" className="w-full h-full object-cover" />
+                <span className="absolute bottom-2 right-2 bg-slate-950/75 text-white text-xs font-extrabold px-3 py-1.5 rounded-full flex items-center gap-1.5"><Camera size={13} /> Tomar otra</span>
+              </>
+            ) : (
+              <span className="absolute inset-0 flex flex-col items-center justify-center text-slate-600 text-sm font-bold gap-2 px-6 text-center">
+                {procesando ? <><span className="w-7 h-7 border-[3px] border-sky-500 border-t-transparent rounded-full animate-spin" /> Procesando foto…</> : <><Camera size={30} className="text-sky-600" /> Toma una foto de la puerta, portería o lugar donde dejaste el pedido</>}
+              </span>
+            )}
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={tomarFoto} aria-label="Tomar foto del lugar de entrega" />
           </label>
-        )}
-        <Campo etiqueta={modo === 'foto' ? '¿Quién recibió?' : '¿Quién recibió? (opcional)'}><input value={recibio} onChange={(e) => setRecibio(e.target.value)} placeholder="Nombre o portería" className={claseCampo} /></Campo>
+          <p className="text-[11px] text-slate-500">La foto queda como soporte; solo la ven la tienda y VISARKA.</p>
+        </div>
+
+        <div className={`space-y-2 transition ${foto ? '' : 'opacity-50 pointer-events-none'}`}>
+          {paso(2, codigo.length === 4, 'Código que te da el cliente', !!foto)}
+          <input inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={codigo} disabled={!foto} aria-label="Código de entrega"
+            onChange={(e) => { setCodigo(e.target.value.replace(/\D/g, '').slice(0, 4)); setError(''); }}
+            className={`${claseCampo} text-center text-3xl font-black tracking-[0.5em] py-4`} placeholder="••••" />
+          <p className="text-[11px] text-slate-500">Son 4 dígitos que la tienda le envió al cliente.</p>
+        </div>
+
+        <Campo etiqueta="¿Quién recibió? (opcional)"><input value={recibio} onChange={(e) => setRecibio(e.target.value)} placeholder="Nombre o portería" className={claseCampo} /></Campo>
         {error && <p role="alert" className="text-sm font-bold text-rose-600">{error}</p>}
       </div>
     </Hoja>

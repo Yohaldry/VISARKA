@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Phone, MessageCircle, Copy, Store, MapPin, Package, Bike, KeyRound, Star, ExternalLink, Link2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Check, Phone, MessageCircle, Copy, Store, MapPin, Package, Bike, KeyRound, Star, ExternalLink, Link2, Camera, X } from 'lucide-react';
 import { Hoja, InsigniaEstado, Avatar } from './ui';
 import MapaMx from './MapaMx';
 import { LINEA_TIEMPO, TAMANOS, cop, horaCorta, fechaCorta, ms, linkWhatsApp, linkPuntoGoogle, promedioReputacion } from './mx';
@@ -89,6 +90,8 @@ function Calificar({ pedido }) {
 
 // Detalle completo de un pedido. `vista`: 'tienda' | 'admin'.
 export default function PedidoDetalle({ pedido, abierto, onCerrar, vista = 'tienda', acciones }) {
+  const [evidencia, setEvidencia] = useState(null);
+  const [fotoGrande, setFotoGrande] = useState(false);
   const [cliente, setCliente] = useState(null);
   const [codigo, setCodigo] = useState(null);
   const [copiado, setCopiado] = useState('');
@@ -98,10 +101,12 @@ export default function PedidoDetalle({ pedido, abierto, onCerrar, vista = 'tien
     let vivo = true;
     setCliente(null);
     setCodigo(null);
+    setEvidencia(null);
+    if (pedido.estado === 'entregado') leerPrivado(pedido.id, 'evidencia').then((e) => vivo && setEvidencia(e)).catch(() => {});
     leerPrivado(pedido.id, 'cliente').then((c) => vivo && setCliente(c)).catch(() => {});
     leerPrivado(pedido.id, 'codigo').then((c) => vivo && setCodigo(c?.codigo || null)).catch(() => {});
     return () => { vivo = false; };
-  }, [abierto, pedido?.id]);
+  }, [abierto, pedido?.id, pedido?.estado]);
 
   if (!pedido) return null;
   const copiar = async (texto, clave) => {
@@ -174,11 +179,24 @@ export default function PedidoDetalle({ pedido, abierto, onCerrar, vista = 'tien
           </div>
         )}
 
-        {pedido.prueba?.foto && (
-          <div><p className="text-xs font-bold text-slate-500 mb-1.5">Foto de entrega</p><img src={pedido.prueba.foto} alt="Prueba de entrega" className="rounded-2xl max-h-64 object-cover" /></div>
+        {(evidencia?.foto || pedido.prueba?.foto) && (
+          <div>
+            <p className="text-xs font-bold text-slate-500 mb-1.5 flex items-center gap-1.5"><Camera size={13} /> Foto de soporte de la entrega</p>
+            <button type="button" onClick={() => setFotoGrande(true)} className="block w-full cursor-zoom-in" aria-label="Ver foto de entrega en grande">
+              <img src={evidencia?.foto || pedido.prueba.foto} alt="Lugar de entrega" className="rounded-2xl w-full max-h-64 object-cover ring-1 ring-slate-200" />
+            </button>
+            {evidencia?.subidoEn && <p className="text-[11px] text-slate-400 mt-1">Tomada al entregar · {fechaCorta(evidencia.subidoEn)} {horaCorta(evidencia.subidoEn)}</p>}
+          </div>
+        )}
+        {fotoGrande && (evidencia?.foto || pedido.prueba?.foto) && createPortal(
+          <div className="fixed inset-0 z-[120] bg-black/90 flex items-center justify-center p-3" onClick={() => setFotoGrande(false)} role="dialog" aria-label="Foto de entrega">
+            <img src={evidencia?.foto || pedido.prueba.foto} alt="Lugar de entrega" className="max-w-full max-h-full rounded-xl" />
+            <button type="button" onClick={() => setFotoGrande(false)} aria-label="Cerrar" className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 w-11 h-11 rounded-full bg-white/15 text-white flex items-center justify-center cursor-pointer"><X size={20} /></button>
+          </div>,
+          document.body,
         )}
         {pedido.estado === 'entregado' && (
-          <p className="text-xs text-slate-500">Entregado {pedido.prueba?.tipo === 'codigo' ? 'con código de entrega' : pedido.prueba?.tipo === 'foto' ? 'con foto de evidencia' : ''}{pedido.prueba?.recibio ? ` · Recibió: ${pedido.prueba.recibio}` : ''}</p>
+          <p className="text-xs text-slate-500">Entregado {pedido.prueba?.tipo === 'foto_codigo' ? 'con foto y código de entrega' : pedido.prueba?.tipo === 'codigo' ? 'con código de entrega' : pedido.prueba?.tipo === 'foto' ? 'con foto de evidencia' : ''}{(evidencia?.recibio || pedido.prueba?.recibio) ? ` · Recibió: ${evidencia?.recibio || pedido.prueba.recibio}` : ''}</p>
         )}
 
         {pedido.estado === 'entregado' && pedido.domiciliarioId && (vista === 'tienda' ? <Calificar pedido={pedido} /> : pedido.calificacion ? (
