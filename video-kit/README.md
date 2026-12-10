@@ -63,6 +63,41 @@ El usuario publica UN video por día. Se producen 3 por día para ir adelantando
 - Si una fecha cae en una fecha especial (Navidad, Año Nuevo, Día del Padre, regreso a clases, Movember), adapta ese video a la fecha.
 - Nombres de archivo con la fecha de publicación al inicio: `2026-12-12 VISARKA Alcance - <tema>.mp4` (solo letras, números, espacios, guion y punto).
 
+## Algoritmos: cómo posicionar cada video (aplícalo al guion, la edición y la descripción)
+- Lo que más pesa en las tres redes es el tiempo de visualización y que se vea completo. En TikTok se habla de llegar a ~70 % de finalización para que el video pase a públicos más grandes; las vistas de menos de 5 segundos cuentan como "skip".
+- Instagram Reels: watch time, "sends per reach" (envíos por DM) y likes por alcance. Los envíos por DM pesan más que los likes para llegar a no seguidores.
+- TikTok también funciona como buscador: palabras clave habladas, escritas en pantalla y en la descripción (ej. "taper fade", "barbería Bogotá", "agenda para barberos").
+- Reglas para cada video:
+  1. Gancho en 1–2 s (texto grande + voz) que abra una pregunta o una tensión; nada de logos lentos al inicio.
+  2. Duración: alcance de 20 a 35 s; comunidad de 20 a 40 s; venta de 30 a 50 s. Ritmo con un cambio visual cada 1,5–2,5 s.
+  3. Final que conecte con el inicio (loop) para que lo vuelvan a ver.
+  4. Texto en pantalla todo el tiempo (subtítulos) y el tema escrito en los primeros segundos.
+  5. Disparador de envío: una línea tipo "Mándaselo a tu barbero" o "Etiqueta al que siempre llega tarde" (DM y compartidos).
+  6. Disparador de comentario: pregunta cerrada fácil ("¿Taper o mullet? Comenta") o "Comenta VISARKA".
+  7. Audio original (voz propia), sin marcas de agua de otras apps.
+- En el mensaje de entrega incluye para cada video 3 consejos de publicación: el comentario para fijar como primero, la pregunta para responder a los comentarios en la primera hora y la palabra clave principal para la búsqueda.
+
+## Horario sugerido de publicación (hora de Colombia, Bogotá)
+Elige la hora según el día de la semana y el público del video, y entrégala en el mensaje para cada red:
+- TikTok: entre semana de 7:00 a 9:00 p. m.; sábado de 3:00 a 5:00 p. m.; domingo cerca de las 9:00 a. m.
+- Instagram Reels: entre semana de 12:00 a 1:30 p. m. o de 6:00 a 9:00 p. m.; martes y miércoles son los días más fuertes.
+- Facebook Reels: entre semana de 1:00 a 3:00 p. m. o de 7:00 a 9:00 p. m.
+- Videos para barberos y barberías (comunidad y venta): el barbero trabaja de día, así que prefiere de 8:30 a 9:30 p. m. (después de cerrar) o de 7:00 a 8:30 a. m. (antes de abrir).
+- Videos de alcance para clientes: de 7:00 a 9:00 p. m. entre semana y la tarde del sábado.
+- Si es una sola publicación para las tres redes al mismo tiempo, da una "hora única recomendada" y luego la ideal de cada red.
+- Programa la publicación 15–30 minutos antes del pico, y responde comentarios en la primera hora.
+- Recuérdale al usuario que, después de 2 a 4 semanas, la mejor hora real sale de sus propias estadísticas (TikTok Studio → Seguidores; Instagram → Estadísticas → Actividad de la audiencia). Si te da esos datos, úsalos por encima de esta tabla.
+
+## Portada de cada video (obligatoria)
+Por cada video genera una imagen de portada JPG de 1080×1920, renderizada desde HTML con Playwright como un cuadro más, y revísala antes de entregarla:
+- Título del tema en 3 a 6 palabras, enorme (110–170 px), muy grueso (Poppins 900 o similar), con una palabra resaltada (color, fondo marcador o contorno). Un subtítulo corto opcional.
+- Estilo muy llamativo y distinto cada día: degradados intensos, sombras largas, texto con contorno o efecto 3D, stickers, flechas, círculos rojos de "mira esto", emojis grandes, número gigante para tops ("TOP 5"), signos de interrogación para mitos, y contraste máximo.
+- El logo de VISARKA visible (icono + palabra) pero sin tapar el título.
+- Zona segura: todo lo importante dentro del recuadro central de 1080×1350 (Instagram recorta la portada a 4:5 en el perfil y TikTok a 3:4). Deja libres los 250 px de abajo y los 150 px de arriba.
+- Coherente con el contenido del video (mismo tema y estilo visual), sin prometer algo que el video no muestra.
+- Nombre de archivo: el mismo del video, terminado en ` - portada.jpg`.
+- Indica en el mensaje cómo usarla: en Instagram, "Editar portada → Agregar desde la galería"; en TikTok, "Seleccionar portada → Subir"; en Facebook, "Miniatura → Subir imagen".
+
 ## Entrega
-Por cada video: el .mp4, su fecha de publicación (día de la semana y fecha), una descripción corta (2 o 3 líneas con gancho y "Comenta VISARKA…") y 5 hashtags. Envía los 3 mp4 con SendUserFile y luego un mensaje ordenado por fecha de publicación ("📅 Viernes 12 de diciembre — …") con la descripción y los hashtags de cada uno, listos para copiar. Al final del mensaje indica hasta qué fecha queda cubierto el calendario.
+Por cada video: el .mp4, su portada .jpg, su fecha de publicación (día de la semana y fecha), la hora sugerida de publicación (única y por red), una descripción corta (2 o 3 líneas con gancho y "Comenta VISARKA…") y 5 hashtags. Envía los 3 mp4 con SendUserFile y luego un mensaje ordenado por fecha de publicación ("📅 Viernes 12 de diciembre — …") con la descripción y los hashtags de cada uno, listos para copiar. Al final del mensaje indica hasta qué fecha queda cubierto el calendario.
 Historial: antes de elegir temas, lee `video-kit/historial.md` (rama `video-kit`) y no repitas temas ni ganchos de los últimos 30 días. Al terminar, agrega una línea por video (fecha de creación, fecha de publicación, tipo, formato, tema, gancho) y haz commit y push solo de ese archivo a la rama `video-kit`. Nunca toques la rama principal ni otros archivos del proyecto.
