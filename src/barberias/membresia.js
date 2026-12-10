@@ -1,6 +1,6 @@
 // Membresías de las barberías (establecimientos).
 // - Plan Gratis (sin pagar, no vence): agenda con 10 citas al día, 2 barberos, 15 servicios,
-//   enlace de reservas con marca VISARKA y 7 días de anticipación, últimos 50 clientes.
+//   enlace de reservas con marca VISARKA, últimos 50 clientes.
 // - Prueba: los primeros 14 días desde que VISARKA aprueba la barbería tiene el plan Total.
 // - Plan Agenda (USD 10): agenda, citas, clientes, equipo (vinculación de barberos), servicios y
 //   enlace de reservas.
@@ -42,7 +42,7 @@ const NIVEL = { gratis: 0, agenda: 1, total: 2 };
 export const PLAN_SECCION = { finanzas: 'total', inventario: 'total', marketplace: 'total' };
 export const SECCIONES_LIBRES = ['membresia'];
 export const DIAS_PRUEBA = 14;
-export const LIMITES_GRATIS = { citasDia: 10, barberos: 2, servicios: 15, clientes: 50, diasAnticipacion: 7 };
+export const LIMITES_GRATIS = { citasDia: 10, barberos: 2, servicios: 15, clientes: 50 };
 const HORAS_OFERTA = 48;
 
 const aFecha = (v) => (v?.toDate ? v.toDate() : v ? new Date(v) : null);

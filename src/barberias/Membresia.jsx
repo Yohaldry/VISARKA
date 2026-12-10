@@ -9,7 +9,7 @@ import {
 } from './membresia';
 
 const L = LIMITES_GRATIS;
-export const INCLUYE_GRATIS = [`${L.citasDia} citas al día`, `${L.barberos} barberos`, `${L.servicios} servicios`, `Enlace de reservas (hasta ${L.diasAnticipacion} días antes)`, `Tus últimos ${L.clientes} clientes`];
+export const INCLUYE_GRATIS = [`${L.citasDia} citas al día`, `${L.barberos} barberos`, `${L.servicios} servicios`, 'Enlace de reservas', `Tus últimos ${L.clientes} clientes`];
 
 // Cuenta regresiva corta: «1 d 5 h», «3 h 20 min».
 export function falta(hasta, ahora = Date.now()) {

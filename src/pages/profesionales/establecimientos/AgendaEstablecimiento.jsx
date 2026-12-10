@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Scissors, MapPin, Clock, Star, ChevronRight, ArrowLeft, CheckCircle2, User, Calendar, AlertCircle } from 'lucide-react';
 import { doc, getDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
 import { db, auth } from '../../../components/firebase';
-import { agendaEnLinea, esGratis, hayCupo, LIMITES_GRATIS } from '../../../barberias/membresia';
+import { agendaEnLinea, esGratis, hayCupo } from '../../../barberias/membresia';
 
 export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
   const queryParams = new URLSearchParams(window.location.search);
@@ -93,14 +93,12 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
 
   const gratis = Boolean(establecimiento) && esGratis(establecimiento);
   const hoyLocal = new Date().toLocaleDateString('en-CA');
-  const fechaMax = new Date(Date.now() + LIMITES_GRATIS.diasAnticipacion * 864e5).toLocaleDateString('en-CA');
 
   const guardarReserva = async (e) => {
     e.preventDefault();
     if (!clienteNombre || !clienteTelefono || !clienteCorreo || serviciosSeleccionados.length === 0 || !profesionalSeleccionado) return;
 
-    // Plan Gratis: reservas hasta 7 días adelante y 10 citas al día.
-    if (gratis && fechaCita > fechaMax) { alert(`Esta barbería recibe reservas en línea hasta el ${fechaMax}. Elige una fecha más cercana.`); return; }
+    // Plan Gratis: 10 citas al día.
     setGuardando(true);
     try {
       if (!(await hayCupo(establecimiento, targetId, fechaCita, 'enlace'))) {
@@ -447,7 +445,6 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
                     required
                     value={fechaCita}
                     min={hoyLocal}
-                    max={gratis ? fechaMax : undefined}
                     onChange={(e) => setFechaCita(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 outline-none focus:border-blue-600 cursor-pointer text-xs"
                   />
