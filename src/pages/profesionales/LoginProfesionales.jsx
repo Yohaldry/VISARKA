@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Eye, EyeOff, ArrowRight, Loader2, AlertTriangle, CheckCircle2, ShieldCheck, Zap, Home } from 'lucide-react';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../../components/firebase';
+import ContinuarConCliente from '../../clientes/ContinuarConCliente';
+import { datosClienteActual } from '../../clientes/pasarRol';
 
 export default function LoginProfesionales() {
   const [isRegistering, setIsRegistering] = useState(false);
@@ -25,16 +27,45 @@ export default function LoginProfesionales() {
   const [tipoTrabajador, setTipoTrabajador] = useState('establecimiento');
   const [establecimiento, setEstablecimiento] = useState('');
   const [porcentajeEmpleado, setPorcentajeEmpleado] = useState('');
+  // Cuenta VISARKA ya abierta (la del cliente): el registro solo pide los datos del rol.
+  const [cuentaActual, setCuentaActual] = useState(null);
+  // Una sola redirección aunque la pidan a la vez el cambio de sesión y el botón.
+  const yendo = useRef(false);
+  const irA = (url) => { if (yendo.current) return; yendo.current = true; window.location.href = url; };
+
+  const panelDe = async (uid) => {
+    if ((await getDoc(doc(db, 'establecimientos', uid))).exists()) return '/panelestablecimientos';
+    if ((await getDoc(doc(db, 'profesionales', uid))).exists()) return '/panelprofesionales';
+    return '';
+  };
+
+  const continuarCliente = async (u) => {
+    const panel = await panelDe(u.uid);
+    if (panel) { setTransicionVisarka(true); irA(panel); return; }
+    const datos = await datosClienteActual();
+    setCuentaActual(u);
+    setEmail(u.email || '');
+    if (datos?.nombre) setNombreRegistro((n) => n || datos.nombre);
+    setIsRegistering(true);
+    setErrorMsgLogin('');
+    setSuccessMsgLogin('');
+  };
+
+  const usarOtraCuenta = async () => {
+    await signOut(auth).catch(() => {});
+    setCuentaActual(null);
+    setEmail('');
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         try {
           if ((await getDoc(doc(db, 'establecimientos', user.uid))).exists()) {
-            return window.location.href = '/panelestablecimientos';
+            return irA('/panelestablecimientos');
           }
           if ((await getDoc(doc(db, 'profesionales', user.uid))).exists()) {
-            return window.location.href = '/panelprofesionales';
+            return irA('/panelprofesionales');
           }
         } catch (error) {
           console.error("Error al verificar usuario:", error);
@@ -74,8 +105,8 @@ export default function LoginProfesionales() {
 
   const handleAuth = async (e) => {
     e.preventDefault();
-    if (isRegistering && password !== confirmPassword) return setErrorMsgLogin('Las contraseñas no coinciden.');
-    if (isRegistering && password.length < 8) return setErrorMsgLogin('Mínimo 8 caracteres.');
+    if (isRegistering && !cuentaActual && password !== confirmPassword) return setErrorMsgLogin('Las contraseñas no coinciden.');
+    if (isRegistering && !cuentaActual && password.length < 8) return setErrorMsgLogin('Mínimo 8 caracteres.');
     
     setLoginLoading(true);
     setErrorMsgLogin('');
@@ -83,7 +114,21 @@ export default function LoginProfesionales() {
     
     try {
       if (isRegistering) {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        let cred = cuentaActual ? { user: cuentaActual } : null;
+        if (!cred) {
+          try {
+            cred = await createUserWithEmailAndPassword(auth, email, password);
+          } catch (err) {
+            // El correo ya es una cuenta VISARKA (por ejemplo, la de cliente): se entra con
+            // ella y se le agrega este rol.
+            if (err?.code !== 'auth/email-already-in-use') throw err;
+            try { cred = await signInWithEmailAndPassword(auth, email, password); } catch {
+              throw new Error('Ese correo ya tiene cuenta en VISARKA. Escribe la contraseña de esa cuenta.');
+            }
+            const panel = await panelDe(cred.user.uid);
+            if (panel) { setTransicionVisarka(true); irA(panel); return; }
+          }
+        }
         const data = tipoTrabajador === 'establecimiento' 
           ? { uid: cred.user.uid, nombre: establecimiento || nombreRegistro || 'Establecimiento', email: cred.user.email, pais, moneda, tipo: 'establecimiento', ref: refInvitador || 'yohaldryquintero1995@gmail.com', createdAt: new Date().toISOString() }
           : { uid: cred.user.uid, nombre: nombreRegistro || 'Socio', email: cred.user.email, pais, moneda, tipoTrabajador, establecimiento: '', porcentaje: Number(porcentajeEmpleado) || 0, ref: refInvitador || 'yohaldryquintero1995@gmail.com', createdAt: new Date().toISOString() };
@@ -191,6 +236,10 @@ export default function LoginProfesionales() {
               </div>
             )}
 
+            {!cuentaActual && !transicionVisarka && (
+              <ContinuarConCliente rolNombre={tipoTrabajador === 'establecimiento' ? 'barbería' : 'barbero'} onContinuar={continuarCliente} claseBoton="bg-gradient-to-r from-sky-600 via-indigo-600 to-violet-600 shadow-lg shadow-indigo-500/25" />
+            )}
+
             <form onSubmit={handleAuth} className="space-y-3">
               {isRegistering && (
                 <div className="space-y-1">
@@ -199,6 +248,15 @@ export default function LoginProfesionales() {
                 </div>
               )}
 
+              {cuentaActual ? (
+                <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-bold text-blue-700 uppercase tracking-widest">Con tu cuenta VISARKA</p>
+                    <p className="text-xs font-bold text-slate-800 truncate">{cuentaActual.email}</p>
+                  </div>
+                  <button type="button" onClick={usarOtraCuenta} className="text-[10px] font-bold text-slate-500 hover:text-indigo-600 shrink-0 cursor-pointer">Usar otra</button>
+                </div>
+              ) : (<>
               <div className="space-y-1">
                 <label className="block text-[9px] font-bold text-slate-500 uppercase tracking-widest ml-1">Correo Electrónico</label>
                 <input type="email" required placeholder="correo@dominio.com" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-indigo-500 focus:bg-white transition-all shadow-inner" />
@@ -240,6 +298,7 @@ export default function LoginProfesionales() {
                   </div>
                 </div>
               )}
+              </>)}
 
               {isRegistering && (
                 <div className="space-y-1">
@@ -290,9 +349,9 @@ export default function LoginProfesionales() {
           </div>
 
           <div className="pt-4 mt-4 border-t border-slate-200/60 text-center">
-            <button type="button" onClick={() => { setIsRegistering(!isRegistering); setErrorMsgLogin(''); setSuccessMsgLogin(''); }} className="text-[11px] font-bold text-slate-600 hover:text-indigo-600 transition-colors cursor-pointer">
+            {!cuentaActual && <button type="button" onClick={() => { setIsRegistering(!isRegistering); setErrorMsgLogin(''); setSuccessMsgLogin(''); }} className="text-[11px] font-bold text-slate-600 hover:text-indigo-600 transition-colors cursor-pointer">
               {isRegistering ? '¿Ya tienes una cuenta? Inicia sesión' : '¿No tienes cuenta? Regístrate aquí'}
-            </button>
+            </button>}
           </div>
         </div>
       </div>

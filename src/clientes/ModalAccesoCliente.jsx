@@ -3,7 +3,7 @@ import { X, Loader2, Lock, Mail, Phone, ArrowLeft, CheckCircle2 } from 'lucide-r
 import { authCliente as auth } from '../components/firebase';
 import FormularioDatosCliente, { claseInput } from './FormularioDatosCliente';
 import {
-  LOGO_VISARKA, PERFIL_VACIO, camposFaltantes, perfilCompleto, normalizarTelefono,
+  LOGO_VISARKA, PERFIL_VACIO, camposFaltantes, camposFaltantesDe, normalizarTelefono,
   buscarClientePorTelefono, iniciarSesionCliente, registrarCliente, guardarPerfilCliente, mensajeErrorAuth,
   recuperarContrasena, correoValido,
 } from './cuentaCliente';
@@ -18,7 +18,7 @@ export default function ModalAccesoCliente(props) {
   return <Contenido key={props.modoInicial} {...props} />;
 }
 
-function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = null, titulo, telefonoInicial = '', encontradoInicial = null }) {
+function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = false, perfilActual = null, titulo, telefonoInicial = '', encontradoInicial = null }) {
   const [modo, setModo] = useState(modoInicial);
   const [datos, setDatos] = useState(() => ({ ...PERFIL_VACIO, ...(perfilActual || {}), email: perfilActual?.email || auth.currentUser?.email || '' }));
   const [password, setPassword] = useState('');
@@ -103,7 +103,10 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = n
   const registrar = (e) => {
     e.preventDefault();
     setMostrarErrores(true);
-    if (!perfilCompleto(datos)) return setError(`Completa: ${camposFaltantes(datos).map((c) => c.etiqueta).join(', ')}.`);
+    // Quien entra para registrarse como barbero, barbería, domiciliario o tienda no necesita
+    // aún la dirección del domicilio: se la pedimos cuando pida un servicio.
+    const faltantes = sinDireccion && modo === 'registro' ? camposFaltantesDe(datos, ['nombre', 'apellido', 'telefono']) : camposFaltantes(datos);
+    if (faltantes.length) return setError(`Completa: ${faltantes.map((c) => c.etiqueta).join(', ')}.`);
     if (modo === 'registro') {
       if (!datos.email.trim()) return setError('Escribe tu correo.');
       if (password.length < 6) return setError('La contraseña debe tener al menos 6 caracteres.');
@@ -130,7 +133,7 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = n
   const subtitulos = {
     telefono: 'Escribe tu celular y te reconocemos.',
     entrar: 'Entra con tu correo y contraseña.',
-    registro: 'Con estos datos tu profesional llega sin problema.',
+    registro: sinDireccion ? 'Es tu cuenta VISARKA: con ella entras a todos los paneles.' : 'Con estos datos tu profesional llega sin problema.',
     completar: 'Sin estos datos el profesional no puede llegar a tu domicilio.',
     recuperar: 'Te enviamos un enlace a tu correo para crear una nueva.',
   };
@@ -258,7 +261,7 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', perfilActual = n
 
           {(modo === 'registro' || modo === 'completar') && (
             <form onSubmit={registrar} className="space-y-4">
-              <FormularioDatosCliente valores={datos} onCambiar={setDatos} mostrarErrores={mostrarErrores} emailBloqueado={modo === 'completar' && !!datos.email} />
+              <FormularioDatosCliente valores={datos} onCambiar={setDatos} mostrarErrores={mostrarErrores} emailBloqueado={modo === 'completar' && !!datos.email} conDireccion={!(sinDireccion && modo === 'registro')} />
               {modo === 'registro' && !auth.currentUser && (
                 <label className="block">
                   <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Lock size={13} className="text-blue-600" /> Crea una contraseña</span>

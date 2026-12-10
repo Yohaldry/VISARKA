@@ -3,8 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import {
   Home, CalendarClock, UserRound, Zap, CalendarDays, Star, LogOut, MapPin, ChevronRight,
-  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace, Plus, ShoppingBag, Package,
+  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace, Plus, ShoppingBag, Package, ArrowLeftRight,
 } from 'lucide-react';
+import CuentasVisarka from '../../clientes/CuentasVisarka';
+import { cuentasDelUsuario, rolPorId, rutaAccesoRol } from '../../clientes/pasarRol';
 import { dbCliente as db } from '../../components/firebase';
 import {
   LOGO_VISARKA, PERFIL_VACIO, useClienteSesion, perfilCompleto, camposFaltantes, porcentajePerfil,
@@ -238,6 +240,11 @@ export default function PanelCliente() {
   const [calificando, setCalificando] = useState(null);
   const [acceso, setAcceso] = useState(() => (['entrar', 'registro'].includes(params.get('acceso')) ? params.get('acceso') : null));
   const [hojaPedir, setHojaPedir] = useState(false);
+  const [hojaCuentas, setHojaCuentas] = useState(false);
+  const [cuentas, setCuentas] = useState(null);
+  // Desde la página principal ("Registrar mi barbería", "Soy barbero"…): primero la cuenta
+  // de cliente y luego se pasa directo al acceso de ese rol.
+  const destino = rolPorId(params.get('destino'))?.id || '';
   const [formEditado, setForm] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -321,6 +328,28 @@ export default function PanelCliente() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pedirPendiente, cargando, usuario, perfil]);
 
+  // ¿Esta cuenta ya es barbero, barbería, domiciliario o tienda?
+  useEffect(() => {
+    if (!usuario) return undefined;
+    let vivo = true;
+    cuentasDelUsuario(usuario.uid).then((c) => { if (vivo) setCuentas(c); });
+    return () => { vivo = false; };
+  }, [usuario]);
+  const tieneOtraCuenta = !!cuentas && Object.values(cuentas).some(Boolean);
+  // Un profesional que entró por aquí sin perfil de cliente ve de una vez sus cuentas.
+  const [cuentasCerradas, setCuentasCerradas] = useState(false);
+  const verCuentas = hojaCuentas || (!cuentasCerradas && !cargando && !!usuario && !perfil && !destino && tieneOtraCuenta);
+  const cerrarCuentas = () => { setHojaCuentas(false); setCuentasCerradas(true); };
+
+  const pasarA = (id) => { cerrarCuentas(); navigate(rutaAccesoRol(id)); };
+
+  useEffect(() => {
+    // Espera a que termine el registro o el ingreso (la ventana se cierra al terminar).
+    if (!destino || cargando || !usuario || acceso) return;
+    navigate(rutaAccesoRol(destino), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destino, cargando, usuario, acceso]);
+
   const salir = async () => {
     olvidarCliente();
     await cerrarSesionCliente();
@@ -345,7 +374,7 @@ export default function PanelCliente() {
           <button type="button" onClick={() => setAcceso('registro')} className="vk-presion w-full bg-vk text-white shadow-lg shadow-sky-500/25 rounded-2xl py-4 font-extrabold cursor-pointer">Crear mi cuenta</button>
           <button type="button" onClick={() => navigate('/')} className="w-full text-sm font-bold text-slate-500 py-2 cursor-pointer">Volver al inicio</button>
         </div>
-        <ModalAccesoCliente abierto={!!acceso} modoInicial={acceso || 'entrar'} onCerrar={() => setAcceso(null)} onListo={() => setAcceso(null)} />
+        <ModalAccesoCliente abierto={!!acceso} modoInicial={acceso || 'entrar'} sinDireccion={!!destino} onCerrar={() => setAcceso(null)} onListo={() => setAcceso(null)} />
       </div>
     );
   }
@@ -369,7 +398,10 @@ export default function PanelCliente() {
               <span className="block text-[11px] font-semibold text-slate-500 truncate"><span className="text-vk font-extrabold">VISARKA</span> · Cliente</span>
             </span>
           </button>
+          <div className="flex items-center gap-2 shrink-0">
+          <button type="button" onClick={() => setHojaCuentas(true)} aria-label="Pasar a barbero, barbería, domiciliario o tienda" className="vk-presion h-10 pl-3 pr-3.5 rounded-full bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"><ArrowLeftRight size={16} /> Pasar a</button>
           <button type="button" onClick={salir} aria-label="Cerrar sesión" className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={18} /></button>
+          </div>
         </div>
       </header>
 
@@ -538,6 +570,11 @@ export default function PanelCliente() {
             <button type="submit" disabled={guardando} className="vk-presion w-full bg-vk text-white font-extrabold py-3.5 rounded-2xl shadow-lg shadow-sky-500/25 disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2">
               {guardando ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Guardar mis datos
             </button>
+            <section className="bg-slate-50 ring-1 ring-slate-200/80 rounded-3xl p-4">
+              <h2 className="font-black text-slate-900">Tus otras cuentas en VISARKA</h2>
+              <p className="text-xs text-slate-500 mt-0.5 mb-3">Con este mismo correo entras o te registras como barbero, barbería, domiciliario o tienda.</p>
+              <CuentasVisarka cuentas={cuentas || {}} onElegir={pasarA} />
+            </section>
           </form>
         )}
       </main>
@@ -570,6 +607,22 @@ export default function PanelCliente() {
           })}
         </div>
       </nav>
+
+      {verCuentas && (
+        <div className="vk-capa fixed inset-0 z-[85] bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={(e) => e.target === e.currentTarget && cerrarCuentas()}>
+          <div className="w-full sm:max-w-md bg-slate-50 rounded-t-[2rem] sm:rounded-[2rem] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto sm:hidden" />
+            <div className="flex items-start justify-between gap-3 mt-2">
+              <div>
+                <h2 className="text-lg font-black text-slate-900">Pasar a otra cuenta</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Con tu mismo correo: entra si ya la tienes o regístrate.</p>
+              </div>
+              <button type="button" onClick={cerrarCuentas} aria-label="Cerrar" className="w-9 h-9 rounded-full bg-white ring-1 ring-slate-200 flex items-center justify-center cursor-pointer shrink-0"><X size={17} /></button>
+            </div>
+            <div className="mt-4"><CuentasVisarka cuentas={cuentas || {}} onElegir={pasarA} /></div>
+          </div>
+        </div>
+      )}
 
       {hojaPedir && (
         <div className="vk-capa fixed inset-0 z-[85] bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={(e) => e.target === e.currentTarget && setHojaPedir(false)}>
@@ -611,7 +664,7 @@ export default function PanelCliente() {
       )}
 
       <ModalAccesoCliente
-        abierto={!cargando && !!usuario && !perfil}
+        abierto={!cargando && !!usuario && !perfil && !destino && !!cuentas && !tieneOtraCuenta}
         modoInicial="completar"
         titulo="Completa tus datos"
         onCerrar={() => navigate('/')}

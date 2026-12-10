@@ -13,6 +13,9 @@ const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visa
 
 // Todas las acciones de pedir llevan al acceso del cliente; tras entrar se abre el pedido.
 const accesoCliente = (pedir) => `/cliente?acceso=entrar${pedir ? `&pedir=${pedir}` : ''}`;
+// Barberos, barberías, domiciliarios y tiendas también entran con su cuenta de cliente y
+// desde ahí pasan a su acceso (destino).
+const accesoRol = (destino, registro = false) => `/cliente?acceso=${registro ? 'registro' : 'entrar'}&destino=${destino}`;
 
 const BANNERS = [
   {
@@ -172,7 +175,7 @@ export default function HomePrincipal() {
             {enlaces.map(([h, t]) => <a key={h} href={h} className="px-3.5 py-1.5 rounded-full text-sm font-bold text-slate-600 hover:bg-white hover:text-slate-900">{t}</a>)}
           </nav>
           <div className="flex items-center gap-2">
-            <a href="/login" className="hidden sm:inline-flex text-sm font-bold text-slate-600 hover:text-slate-900 px-3 py-2">Soy profesional</a>
+            <a href={accesoCliente()} className="hidden sm:inline-flex text-sm font-bold text-slate-600 hover:text-slate-900 px-3 py-2">Iniciar sesión</a>
             <button
               type="button"
               onClick={() => ir(accesoCliente())}
@@ -190,7 +193,7 @@ export default function HomePrincipal() {
         {menu && (
           <div className="md:hidden vk-aparecer border-t border-slate-200/70 bg-white px-4 py-3 grid gap-1">
             {enlaces.map(([h, t]) => <a key={h} href={h} onClick={() => setMenu(false)} className="px-3 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50">{t}</a>)}
-            <a href="/login" className="px-3 py-2.5 rounded-xl text-sm font-bold text-blue-700 bg-blue-50">Portal de barberos y barberías</a>
+            <a href={accesoCliente()} className="px-3 py-2.5 rounded-xl text-sm font-bold text-blue-700 bg-blue-50">Iniciar sesión</a>
           </div>
         )}
       </header>
@@ -340,10 +343,10 @@ export default function HomePrincipal() {
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-2.5 mt-6">
-                  <a href="/login?register=true&tipo=establecimiento" className="vk-presion vk-destello bg-vk text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center gap-1.5 shadow-lg shadow-sky-500/30">
+                  <a href={accesoRol('establecimiento', true)} className="vk-presion vk-destello bg-vk text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center gap-1.5 shadow-lg shadow-sky-500/30">
                     <Store size={17} /> Registrar mi barbería
                   </a>
-                  <a href="/login" className="vk-presion bg-white/10 ring-1 ring-white/20 text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center gap-1.5">
+                  <a href={accesoRol('establecimiento')} className="vk-presion bg-white/10 ring-1 ring-white/20 text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center gap-1.5">
                     Ya tengo cuenta <ChevronRight size={16} />
                   </a>
                 </div>
@@ -371,7 +374,7 @@ export default function HomePrincipal() {
                 ))}
               </div>
             </div>
-            <a href="/login?register=true&tipo=barbero" className="vk-presion bg-slate-900 text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center justify-center gap-1.5">Soy barbero <ChevronRight size={16} /></a>
+            <a href={accesoRol('barbero', true)} className="vk-presion bg-slate-900 text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center justify-center gap-1.5">Soy barbero <ChevronRight size={16} /></a>
           </section>
         </div>
       </main>
@@ -384,8 +387,8 @@ export default function HomePrincipal() {
         <p className="text-xs text-slate-500 mt-2 max-w-md mx-auto">Barbería profesional a domicilio en Bogotá y software para barberías.</p>
         <div className="flex flex-wrap justify-center gap-5 text-xs font-bold text-blue-700 mt-3">
           <a href={accesoCliente()}>Entrar como cliente</a>
-          <a href="/login">Portal profesional</a>
-          <a href="/login?register=true&tipo=establecimiento">Registrar barbería</a>
+          <a href={accesoRol('barbero')}>Soy barbero</a>
+          <a href={accesoRol('establecimiento', true)}>Registrar barbería</a>
         </div>
         <p className="text-[11px] text-slate-400 font-semibold mt-4">VISARKA © 2026 · Bogotá, Colombia</p>
       </footer>

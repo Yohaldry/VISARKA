@@ -25,8 +25,8 @@ export default function LandingMensajeria() {
           <Link to="/mensajeria" aria-label="Inicio de Mensajería Express"><span className="sm:hidden"><LogoMx claro compacto /></span><span className="hidden sm:block"><LogoMx claro /></span></Link>
           <div className="flex items-center gap-2">
             <Link to="/" className="hidden sm:inline text-sm font-bold text-white/70 hover:text-white px-3 py-2">VISARKA Barbería</Link>
-            <Link to="/mensajeria/tiendas" className="vk-presion bg-white text-slate-950 text-sm font-extrabold px-3.5 sm:px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5"><Store size={15} /> Tiendas</Link>
-            <Link to="/mensajeria/domiciliarios" className="vk-presion bg-amber-400 text-slate-950 text-sm font-extrabold px-3.5 sm:px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5"><Bike size={15} /> Domiciliarios</Link>
+            <Link to="/cliente?acceso=entrar&destino=tienda" className="vk-presion bg-white text-slate-950 text-sm font-extrabold px-3.5 sm:px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5"><Store size={15} /> Tiendas</Link>
+            <Link to="/cliente?acceso=entrar&destino=domiciliario" className="vk-presion bg-amber-400 text-slate-950 text-sm font-extrabold px-3.5 sm:px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5"><Bike size={15} /> Domiciliarios</Link>
           </div>
         </div>
       </header>
@@ -46,8 +46,8 @@ export default function LandingMensajeria() {
               La red de mensajería de VISARKA conecta tiendas y emprendimientos con domiciliarios verificados, con despacho inteligente y seguimiento en vivo.
             </p>
             <div className="flex flex-wrap gap-3 mt-7">
-              <Link to="/mensajeria/tiendas?modo=registro" className="vk-presion inline-flex items-center gap-2 bg-mx text-white font-extrabold px-5 py-3.5 rounded-2xl shadow-xl shadow-orange-600/30">Quiero enviar pedidos <ArrowRight size={18} /></Link>
-              <Link to="/mensajeria/domiciliarios?modo=registro" className="vk-presion inline-flex items-center gap-2 bg-white/10 ring-1 ring-white/20 text-white font-extrabold px-5 py-3.5 rounded-2xl hover:bg-white/15">Quiero ser domiciliario</Link>
+              <Link to="/cliente?acceso=registro&destino=tienda" className="vk-presion inline-flex items-center gap-2 bg-mx text-white font-extrabold px-5 py-3.5 rounded-2xl shadow-xl shadow-orange-600/30">Quiero enviar pedidos <ArrowRight size={18} /></Link>
+              <Link to="/cliente?acceso=registro&destino=domiciliario" className="vk-presion inline-flex items-center gap-2 bg-white/10 ring-1 ring-white/20 text-white font-extrabold px-5 py-3.5 rounded-2xl hover:bg-white/15">Quiero ser domiciliario</Link>
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-2 mt-8 text-sm text-white/65">
               {['Domiciliarios verificados', 'Tarifa clara antes de enviar', 'Pago contraentrega'].map((t) => (
@@ -134,8 +134,8 @@ export default function LandingMensajeria() {
               <p className="text-white/65 mt-1.5">Regístrate, sube tus documentos y nuestro equipo habilita tu cuenta.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link to="/mensajeria/tiendas?modo=registro" className="vk-presion inline-flex items-center gap-2 bg-mx font-extrabold px-5 py-3 rounded-xl"><Store size={17} /> Soy tienda</Link>
-              <Link to="/mensajeria/domiciliarios?modo=registro" className="vk-presion inline-flex items-center gap-2 bg-white text-slate-950 font-extrabold px-5 py-3 rounded-xl"><Bike size={17} /> Soy domiciliario</Link>
+              <Link to="/cliente?acceso=registro&destino=tienda" className="vk-presion inline-flex items-center gap-2 bg-mx font-extrabold px-5 py-3 rounded-xl"><Store size={17} /> Soy tienda</Link>
+              <Link to="/cliente?acceso=registro&destino=domiciliario" className="vk-presion inline-flex items-center gap-2 bg-white text-slate-950 font-extrabold px-5 py-3 rounded-xl"><Bike size={17} /> Soy domiciliario</Link>
             </div>
           </div>
         </section>

@@ -17,6 +17,8 @@ import {
 } from './mx';
 import useSesionMx, { guardarRolPreferido, URL_ACCESO } from './useSesionMx';
 import { leerAlta } from './datosMx';
+import ContinuarConCliente from '../clientes/ContinuarConCliente';
+import { datosClienteActual } from '../clientes/pasarRol';
 
 const ROLES = {
   tienda: { Icono: Store, txt: 'Tienda', titulo: 'Tú vendes, nosotros entregamos', texto: 'Crea envíos en segundos, sigue cada pedido en vivo y comparte el seguimiento con tus clientes.', puntos: ['Tarifa clara antes de enviar', 'Cobro contraentrega', 'Historial y reportes'] },
@@ -325,6 +327,22 @@ function Acceso({ rol }) {
     if (EN_APP_DOMICILIARIO && usuario && yaTienePerfil && modo !== 'registro') entrarAlPanel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usuario, yaTienePerfil, modo]);
+
+  // Sigue con la cuenta de cliente abierta en este dispositivo: si ya tiene este rol entra
+  // a su panel; si no, el registro empieza en los datos del rol (sin crear otra cuenta).
+  const continuarCliente = async (u) => {
+    const perfil = await getDoc(doc(db, rol === 'tienda' ? 'mxTiendas' : 'mxDomiciliarios', u.uid));
+    if (perfil.exists()) { entrarAlPanel(rol); return; }
+    const datos = await datosClienteActual();
+    if (datos) {
+      if (rol === 'domiciliario') setD((x) => ({ ...x, nombre: x.nombre || datos.nombre, telefono: x.telefono || datos.telefono }));
+      else setT((x) => ({ ...x, telefono: x.telefono || datos.telefono, repNombre: x.repNombre || datos.nombre }));
+    }
+    setError('');
+    setModo('registro');
+    setPaso(1);
+    setInfo(`Ya entraste con tu cuenta VISARKA. Completa tus datos de ${rol === 'tienda' ? 'tienda' : 'domiciliario'}.`);
+  };
 
   const ingresar = async (e) => {
     e.preventDefault();
@@ -670,6 +688,9 @@ function Acceso({ rol }) {
                   <h2 className="text-2xl font-black">{TITULO_INGRESO[0]}</h2>
                   <p className="text-sm text-slate-500 mt-1">{TITULO_INGRESO[1]}</p>
                 </div>
+                {rol !== 'admin' && !EN_APP_DOMICILIARIO && (
+                  <ContinuarConCliente rolNombre={rol === 'tienda' ? 'tienda' : 'domiciliario'} onContinuar={continuarCliente} claseBoton={tema.boton} sesionAbierta={usuario?.uid || ''} />
+                )}
                 <Campo etiqueta="Correo electrónico">
                   <div className="relative"><Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tucorreo@empresa.com" className={`${claseCampo} pl-10`} /></div>

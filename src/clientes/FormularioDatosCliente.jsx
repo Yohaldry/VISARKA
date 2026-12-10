@@ -16,7 +16,7 @@ export const claseInput =
   'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 focus:bg-white rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400';
 
 // Formulario con todos los datos que necesita un profesional para llegar al domicilio.
-export default function FormularioDatosCliente({ valores, onCambiar, mostrarErrores = false, conEmail = true, emailBloqueado = false, conNombre = true, conTelefono = true, emailObligatorio = false }) {
+export default function FormularioDatosCliente({ valores, onCambiar, mostrarErrores = false, conEmail = true, emailBloqueado = false, conNombre = true, conTelefono = true, emailObligatorio = false, conDireccion = true }) {
   const faltan = new Set(camposFaltantes(valores).map((c) => c.id));
   if (emailObligatorio && !correoValido(valores.email)) faltan.add('email');
   const err = (id) => mostrarErrores && faltan.has(id);
@@ -43,6 +43,7 @@ export default function FormularioDatosCliente({ valores, onCambiar, mostrarErro
           </Campo>
         )}
       </div>}
+      {conDireccion && <>
       <Campo icono={MapPin} etiqueta="Dirección" error={err('direccion')}>
         <input name="direccion" autoComplete="street-address" value={valores.direccion} onChange={set('direccion')} placeholder="Ej: Calle 123 # 45-67" className={claseInput + ring('direccion')} />
       </Campo>
@@ -77,6 +78,7 @@ export default function FormularioDatosCliente({ valores, onCambiar, mostrarErro
         </div>
         {err('parqueadero') && <span className="text-[11px] text-rose-600 font-semibold mt-0.5 block">Elige una opción</span>}
       </div>
+      </>}
     </div>
   );
 }
