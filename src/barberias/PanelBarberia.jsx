@@ -1,6 +1,6 @@
-import React, { Suspense, lazy, useState } from 'react';
-import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida } from './Membresia';
-import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia } from './membresia';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimite, SeccionBloqueada } from './Membresia';
+import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitasPerdidas, citasDelDia, avisarLimite, LIMITES_GRATIS } from './membresia';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import {
@@ -63,6 +63,13 @@ export default function PanelBarberia() {
   const pagosMembresia = usePagosBarberia(uid);
   const [bloqueo, setBloqueo] = useState(null);
   const [alertaVista, setAlertaVista] = useState(() => sessionStorage.getItem('vk_alerta_membresia') === '1');
+  const [limite, setLimite] = useState('');
+  const perdidas = useCitasPerdidas(uid);
+  useEffect(() => {
+    const ver = (e) => setLimite(e.detail || 'Llegaste al límite del plan Gratis.');
+    window.addEventListener('vk-limite', ver);
+    return () => window.removeEventListener('vk-limite', ver);
+  }, []);
 
   const setSeccion = (s) => {
     setSeccionEstado(s);
@@ -99,13 +106,12 @@ export default function PanelBarberia() {
   const { establecimiento, equipo, activos, exBarberos, citas, registros, gastos } = datos;
   if (establecimiento?.inhabilitado) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} />;
   const props = { uid, establecimiento, equipo, activos, exBarberos, citas, registros, gastos, onAviso: mostrarAviso };
-  // Membresía: sin plan activo se puede ver todo, pero ninguna acción se ejecuta.
+  // Membresía: el plan Gratis usa todo con límites; finanzas, inventario y marketplace piden el plan Total.
   const membresia = estadoMembresia(establecimiento);
   const pagoPendiente = pagosMembresia.some((p) => p.estado === 'pendiente');
   const requerido = planDeSeccion(seccion);
   const bloqueada = Boolean(requerido) && !planPermite(membresia.plan, requerido);
-  const exigir = (plan, fn) => (...a) => (planPermite(membresia.plan, plan) ? fn(...a) : setBloqueo(plan));
-  const irMembresia = () => { setBloqueo(null); setAlertaVista(true); sessionStorage.setItem('vk_alerta_membresia', '1'); setSeccion('membresia'); };
+  const irMembresia = () => { setBloqueo(null); setLimite(''); setAlertaVista(true); sessionStorage.setItem('vk_alerta_membresia', '1'); setSeccion('membresia'); };
   // Captura los toques dentro de la sección bloqueada antes de que lleguen a los botones.
   const interceptar = (ev) => {
     if (!bloqueada || ev.target.closest('[data-libre]')) return;
@@ -118,8 +124,10 @@ export default function PanelBarberia() {
     if (ev.type === 'focus') control.blur?.();
     setBloqueo(requerido);
   };
-  const abrirNueva = exigir('agenda', (inicial) => setNueva({ fecha: hoyISO(), ...inicial }));
-  const abrirCita = exigir('agenda', setCitaAbierta);
+  const abrirNueva = (inicial) => setNueva({ fecha: hoyISO(), ...inicial });
+  const abrirCita = setCitaAbierta;
+  const gratis = membresia.gratis;
+  const citasHoy = citasDelDia(citas, hoyISO());
   const actual = SECCIONES.find((s) => s.id === seccion);
   // En la agenda el menú lateral se reduce a iconos para dar todo el ancho al calendario.
   const angosta = seccion === 'agenda';
@@ -128,10 +136,10 @@ export default function PanelBarberia() {
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
       {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} />}
       {seccion === 'agenda' && <AgendaBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} />}
-      {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} />}
+      {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} limite={gratis ? LIMITES_GRATIS.clientes : null} />}
       {seccion === 'equipo' && <EquipoBarberia {...props} />}
       {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
-      {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={sesion.usuario} /></div>}
+      {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={sesion.usuario} limite={gratis ? LIMITES_GRATIS.servicios : null} onLimite={avisarLimite} /></div>}
       {seccion === 'inventario' && <div className="space-y-4"><Encabezado titulo="Inventario" texto="Entradas, salidas y stock mínimo de tus productos." /><Inventario establecimientoId={uid} /></div>}
       {seccion === 'marketplace' && <MarketplaceBarberia {...props} />}
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
@@ -184,9 +192,9 @@ export default function PanelBarberia() {
       </header>
 
       <main className={angosta ? 'px-2 sm:px-3 lg:px-4 pt-3 lg:pt-4 pb-28 lg:pb-4' : 'px-4 sm:px-6 lg:px-8 pt-4 lg:pt-8 pb-28 lg:pb-10 max-w-[90rem] mx-auto'}>
-        {seccion !== 'membresia' && <BannerMembresia estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} />}
+        {seccion !== 'membresia' && <BannerMembresia estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} citasHoy={citasHoy} perdidas={perdidas} />}
         <div onClickCapture={interceptar} onPointerDownCapture={interceptar} onFocusCapture={interceptar} onSubmitCapture={interceptar} onDragStartCapture={interceptar} onKeyDownCapture={(e) => bloqueada && (e.key === 'Enter' || e.key === ' ') && interceptar(e)}>
-          {contenido}
+          {bloqueada ? <SeccionBloqueada requerido={requerido} onIr={irMembresia}>{contenido}</SeccionBloqueada> : contenido}
         </div>
       </main>
 
@@ -250,7 +258,8 @@ export default function PanelBarberia() {
       )}
 
       {bloqueo && <ModalBloqueo requerido={bloqueo} estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} onCerrar={() => setBloqueo(null)} />}
-      {membresia.vencida && !pagoPendiente && !alertaVista && seccion !== 'membresia' && (
+      {limite && <ModalLimite texto={limite} estado={membresia} onIr={irMembresia} onCerrar={() => setLimite('')} />}
+      {gratis && (membresia.vencida || membresia.oferta) && !pagoPendiente && !alertaVista && seccion !== 'membresia' && (
         <AlertaVencida estado={membresia} onIr={irMembresia} onCerrar={() => { setAlertaVista(true); sessionStorage.setItem('vk_alerta_membresia', '1'); }} />
       )}
       {aviso && <div role="status" className="vk-aparecer fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center">{aviso}</div>}

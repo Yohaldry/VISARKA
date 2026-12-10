@@ -2,12 +2,14 @@ import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente, pasarACliente } from '../../clientes/pasarRol';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
+import { esGratis, LIMITES_GRATIS, estadoBarbero } from '../../barberias/membresia';
+import { VistaPro, ModalPro, BloqueoPro } from './MembresiaBarbero';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
@@ -94,6 +96,8 @@ export default function PanelProfesionales() {
   const alternarSeleccion = (id) => setSeleccionados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [menuHamburguesaAbierto, setMenuHamburguesaAbierto] = useState(false);
   const [asesoriaAbierta, setAsesoriaAbierta] = useState(false);
+  const [verPro, setVerPro] = useState(false);
+  const [modalPro, setModalPro] = useState('');
   const menuRef = useRef(null);
 
   // Cierra el menú de hamburguesa al tocar fuera de él.
@@ -129,6 +133,10 @@ export default function PanelProfesionales() {
   const [formServicio, setFormServicio] = useState({ nombre: '', descripcion: '', precio: '', duracion: '45 min', categoria: 'servicio' });
 
   const [barberData, setBarberData] = useState(null);
+  // VISARKA Pro: sin él solo se usan Finanzas y los servicios internos.
+  const estadoPro = estadoBarbero(barberData || {});
+  const pro = estadoPro.activa;
+  useEffect(() => { if (barberData && !pro) setPestanaActiva((t) => (t === 'externos' ? 'internos' : t)); }, [barberData, pro]);
   
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -200,6 +208,19 @@ export default function PanelProfesionales() {
 
   const aceptarVinculacion = async () => {
     try {
+      // Plan Gratis de la barbería: hasta 2 barberos vinculados.
+      if (barberData?.establecimientoId) {
+        const e = await getDoc(doc(db, 'establecimientos', barberData.establecimientoId));
+        if (e.exists() && esGratis(e.data())) {
+          const eq = await getDocs(query(collection(db, 'profesionales'), where('establecimientoId', '==', e.id)));
+          const vinculados = eq.docs.filter((d) => d.id !== authUser.uid && d.data().estadoVinculacion === 'aceptado').length;
+          if (vinculados >= LIMITES_GRATIS.barberos) {
+            setErrorMsg(`${e.data().nombre || 'La barbería'} alcanzó el límite de ${LIMITES_GRATIS.barberos} barberos de su plan Gratis. Pídele que active su plan para vincularte.`);
+            setTimeout(() => setErrorMsg(''), 8000);
+            return;
+          }
+        }
+      }
       const profRef = doc(db, 'profesionales', authUser.uid);
       await updateDoc(profRef, { estadoVinculacion: 'aceptado', vinculadoDesde: new Date().toISOString() });
       setSuccessMsg('¡Te has vinculado exitosamente al establecimiento!');
@@ -644,6 +665,14 @@ export default function PanelProfesionales() {
             {menuHamburguesaAbierto && (
               <>
                 <div className="vk-aparecer absolute right-0 mt-2 w-60 bg-white ring-1 ring-slate-200 rounded-3xl shadow-2xl p-2 z-50 text-slate-800">
+                  <button type="button" onClick={() => { setMenuHamburguesaAbierto(false); setVerPro(true); }}
+                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left flex items-center gap-3 cursor-pointer bg-gradient-to-r from-amber-50 to-yellow-50 ring-1 ring-amber-200 mb-1">
+                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-900 flex items-center justify-center shrink-0"><Crown className="w-[18px] h-[18px]" /></span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-extrabold text-slate-900">{pro ? 'VISARKA Pro' : 'Activar Pro'}</span>
+                      <span className="block text-[11px] text-slate-500 font-medium">{pro ? `Activo · ${estadoPro.dias} día${estadoPro.dias === 1 ? '' : 's'}` : 'Domicilios, externos y visagismo'}</span>
+                    </span>
+                  </button>
                   {[
                     { id: 'clientes', titulo: 'Clientes', texto: 'Tu cartera y su información', Icono: Users, color: 'bg-blue-50 text-blue-600' },
                     { id: 'ranking', titulo: 'Ranking', texto: 'Top del mes en VISARKA', Icono: Trophy, color: 'bg-amber-50 text-amber-600' },
@@ -690,7 +719,7 @@ export default function PanelProfesionales() {
                     type="button"
                     onClick={() => {
                       setMenuHamburguesaAbierto(false);
-                      setAsesoriaAbierta(true);
+                      if (pro) setAsesoriaAbierta(true); else setModalPro('La asesoría visagista');
                     }}
                     className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-slate-50 flex items-center gap-3 cursor-pointer"
                   >
@@ -737,6 +766,9 @@ export default function PanelProfesionales() {
         {successMsg && <div className="mb-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />{successMsg}</div>}
         {errorMsg && <div className="mb-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[10px] flex gap-1.5"><AlertCircle className="w-3.5 h-3.5 text-red-600" />{errorMsg}</div>}
 
+
+        {verPro && authUser?.uid && <VistaPro uid={authUser.uid} barbero={barberData} onCerrar={() => setVerPro(false)} onAviso={(t) => { setSuccessMsg(t); setTimeout(() => setSuccessMsg(''), 3500); }} />}
+        {modalPro && <ModalPro que={modalPro} onIr={() => { setModalPro(''); setVerPro(true); }} onCerrar={() => setModalPro('')} />}
 
         {modalBloqueoAbierto && (
           <div className="vk-capa fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
@@ -1234,14 +1266,14 @@ export default function PanelProfesionales() {
             <div className="flex border-b border-slate-200 gap-4">
               <button
                 type="button"
-                onClick={() => { setPestanaActiva('externos'); salirSeleccion(); }}
+                onClick={() => { if (!pro) { setModalPro('Los servicios externos'); return; } setPestanaActiva('externos'); salirSeleccion(); }}
                 className={`pb-2 text-[10px] font-bold uppercase border-b-2 cursor-pointer transition-colors ${
                   pestanaActiva === 'externos' 
                     ? 'border-sky-500 text-sky-600' 
                     : 'border-transparent text-slate-400 hover:text-slate-700'
                 }`}
               >
-                Servicios Externos
+                Servicios Externos{!pro && ' 🔒'}
               </button>
               <button
                 type="button"
@@ -1570,7 +1602,7 @@ export default function PanelProfesionales() {
 
         {activeTab === 'facturacion' && (
           authUser ? (
-            <WalletConAgenda uid={authUser.uid} barbero={barberData} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio}>
+            <WalletConAgenda uid={authUser.uid} barbero={barberData} pro={pro} onPro={setModalPro} onVerPro={() => setVerPro(true)} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio}>
               <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
             </WalletConAgenda>
           ) : (
@@ -1580,7 +1612,8 @@ export default function PanelProfesionales() {
 
         {/* Domicilios queda montado aunque se vea otra pestaña, para avisar de solicitudes nuevas. */}
         <div className={activeTab === 'facturacion' && pestanaFin === 'agenda' && subAgenda === 'domicilios' ? 'mt-3' : 'hidden'}>
-          <CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} />
+          {pro ? <CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} />
+            : <BloqueoPro Icono={Bike} titulo="Recibe clientes a domicilio" texto="Publica tus horas libres, aparece en VISARKA y recibe solicitudes de servicio a domicilio." onIr={() => setVerPro(true)} />}
         </div>
 
         {activeTab === 'estadisticas' && (
@@ -1597,8 +1630,9 @@ export default function PanelProfesionales() {
               return (
                 <p className={`text-xs font-semibold rounded-2xl px-3.5 py-2.5 ${faltan.length ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'}`}>
                   {faltan.length
-                    ? `Para salir en la página principal de VISARKA completa: ${faltan.join(', ')}. También necesitas horas libres para domicilio.`
-                    : '✓ Perfil completo. Sales en la página principal mientras tengas horas libres para domicilio en tu agenda.'}
+                    ? `Para salir en la página principal de VISARKA completa: ${faltan.join(', ')}. También necesitas VISARKA Pro y horas libres para domicilio.`
+                    : pro ? '✓ Perfil completo. Sales en la página principal mientras tengas horas libres para domicilio en tu agenda.'
+                      : '✓ Perfil completo. Activa VISARKA Pro para salir en la página principal y recibir domicilios.'}
                 </p>
               );
             })()}
@@ -1649,6 +1683,7 @@ export default function PanelProfesionales() {
                   <p className="text-xs text-slate-600">Compártelo y tus clientes agendan contigo directo.</p>
                 </div>
               </div>
+              {!pro && <button type="button" onClick={() => setVerPro(true)} className="mt-3 w-full text-left text-xs font-bold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl px-3 py-2 cursor-pointer">🔒 Tu link de reservas funciona con VISARKA Pro. Toca para activarlo.</button>}
               <div className="flex items-center gap-2 bg-white ring-1 ring-sky-200 rounded-2xl p-1.5 pl-3 mt-3">
                 <input type="text" readOnly value={linkReserva} aria-label="Link de reservas" className="w-full bg-transparent text-xs text-slate-700 outline-none truncate" />
                 <button onClick={() => { navigator.clipboard.writeText(linkReserva); setSuccessMsg('¡Enlace copiado al portapapeles!'); setTimeout(() => setSuccessMsg(''), 3000); }} className="vk-presion bg-vk text-white px-3 py-2 rounded-xl cursor-pointer shrink-0 text-xs font-bold flex items-center gap-1.5"><Copy className="w-3.5 h-3.5" /> Copiar</button>

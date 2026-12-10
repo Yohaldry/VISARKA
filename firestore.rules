@@ -38,22 +38,37 @@ service cloud.firestore {
 
     // Catálogo público (lectura libre, escritura con sesión).
     // Los perfiles de barbero y barbería los crea VISARKA al aprobar una solicitud (solicitudesRol).
-    match /profesionales/{id} {
-      allow read: if true;
-      allow create: if esAdmin();
-      allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion());
-      allow delete: if esAdmin();
-    }
     // La membresía (plan, vencimiento y pagos) solo la escribe VISARKA al aprobar un pago.
     function camposMembresia() {
       return ['membresiaPlan', 'membresiaVence', 'membresiaPagos', 'membresiaActualizadaEn'];
+    }
+    // Además, la barbería no puede cambiar el inicio de su prueba ni quién la refirió.
+    function camposProtegidosBarberia() {
+      return camposMembresia().concat(['membresiaReferidos', 'refPremiado', 'ref', 'aprobadoEn', 'createdAt']);
+    }
+    match /profesionales/{id} {
+      allow read: if true;
+      allow create: if esAdmin();
+      allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia()));
+      allow delete: if esAdmin();
     }
     match /establecimientos/{id} {
       allow read: if true;
       allow create: if esAdmin() && !request.resource.data.keys().hasAny(camposMembresia());
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia()));
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosBarberia()));
       allow delete: if esAdmin();
+    }
+    // Citas que no se pudieron agendar por el límite del plan Gratis (para el resumen semanal).
+    match /citasPerdidas/{id} {
+      allow read: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid);
+      allow create: if request.resource.data.keys().hasOnly(['establecimientoId', 'fecha', 'origen', 'creadoEn'])
+        && request.resource.data.establecimientoId is string
+        && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId))
+        && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10
+        && request.resource.data.origen in ['barberia', 'barbero', 'enlace'];
+      allow update, delete: if esAdmin();
     }
     // Solicitudes de un cliente para pasar a barbero (3 fotos de cortes) o barbería (datos y
     // logo). El id es {uid}_{rol}. Solo VISARKA las aprueba o rechaza; el cliente puede volver
@@ -429,15 +444,21 @@ service cloud.firestore {
       }
     }
 
-    // Pagos de membresía: la barbería envía la captura; solo VISARKA los aprueba o rechaza.
+    // Pagos de membresía: la barbería (plan Agenda o Total) o el barbero (plan Pro) envía la
+    // captura; solo VISARKA los aprueba o rechaza.
     match /pagosMembresia/{id} {
-      allow read: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid);
-      allow create: if conSesion() && request.resource.data.establecimientoId == request.auth.uid
-        && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid))
-        && request.resource.data.estado == 'pendiente'
-        && request.resource.data.plan in ['agenda', 'total']
-        && request.resource.data.keys().hasOnly(['establecimientoId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn'])
-        && request.resource.data.foto is string && request.resource.data.foto.size() > 1000 && request.resource.data.foto.size() < 900000;
+      allow read: if esAdmin() || (conSesion() && (resource.data.get('establecimientoId', '') == request.auth.uid
+        || resource.data.get('profesionalId', '') == request.auth.uid));
+      allow create: if conSesion() && request.resource.data.estado == 'pendiente'
+        && request.resource.data.foto is string && request.resource.data.foto.size() > 1000 && request.resource.data.foto.size() < 900000
+        && ((request.resource.data.get('establecimientoId', '') == request.auth.uid
+            && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid))
+            && request.resource.data.plan in ['agenda', 'total']
+            && request.resource.data.keys().hasOnly(['establecimientoId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn']))
+          || (request.resource.data.get('profesionalId', '') == request.auth.uid
+            && exists(/databases/$(database)/documents/profesionales/$(request.auth.uid))
+            && request.resource.data.plan == 'pro'
+            && request.resource.data.keys().hasOnly(['profesionalId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn'])));
       allow update, delete: if esAdmin();
     }
 

@@ -14,7 +14,7 @@ const coloresDisponibles = [
   { nombre: 'Gris', hex: '#475569' }
 ];
 
-export default function Servicios({ authUser }) {
+export default function Servicios({ authUser, limite = null, onLimite }) {
   const [servicios, setServicios] = useState([]);
   
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -68,6 +68,7 @@ export default function Servicios({ authUser }) {
   };
 
   const abrirModalCrear = () => {
+    if (limite && servicios.length >= limite) { onLimite?.(`El plan Gratis permite ${limite} servicios. Con el plan Agenda agregas todos los que quieras.`); return; }
     setNombreServicio('');
     setDescripcionServicio('');
     setPrecioServicio('');
@@ -224,7 +225,7 @@ export default function Servicios({ authUser }) {
               </button>
             )}
           </div>
-          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Total: {servicios.length}</span>
+          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{limite ? `${servicios.length} de ${limite} (plan Gratis)` : `Total: ${servicios.length}`}</span>
         </div>
         
         {servicios.length === 0 ? (

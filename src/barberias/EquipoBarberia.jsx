@@ -9,6 +9,7 @@ import {
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Campo, Encabezado, Modal, Vacio, claseInput } from './ui';
 import { cerrarVinculacion } from './vinculaciones';
+import { LIMITES_GRATIS, avisarLimite, esGratis } from './membresia';
 
 // Buscar por correo un barbero ya registrado en VISARKA y enviarle la invitación.
 function ModalVincular({ uid, establecimiento, onCerrar, onAviso }) {
@@ -174,7 +175,15 @@ function ModalTurnos({ uid, establecimiento, barbero, onCerrar, onAviso }) {
 }
 
 export default function EquipoBarberia({ uid, establecimiento, equipo, onAviso }) {
-  const [vincular, setVincular] = useState(false);
+  const [vincular, setVincularEstado] = useState(false);
+  // Plan Gratis: hasta 2 barberos (vinculados o con invitación pendiente).
+  const setVincular = (v) => {
+    if (v && esGratis(establecimiento) && equipo.filter((b) => b.estadoVinculacion !== 'rechazado').length >= LIMITES_GRATIS.barberos) {
+      avisarLimite(`El plan Gratis permite ${LIMITES_GRATIS.barberos} barberos. Con el plan Agenda vinculas a todo tu equipo.`);
+      return;
+    }
+    setVincularEstado(v);
+  };
   const [turnosDe, setTurnosDe] = useState(null);
   const [quitar, setQuitar] = useState(null);
   const hoy = hoyISO();

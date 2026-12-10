@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Scissors, MapPin, Clock, Star, ChevronRight, ArrowLeft, CheckCircle2, User, Calendar, AlertCircle } from 'lucide-react';
 import { doc, getDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
 import { db, auth } from '../../../components/firebase';
-import { agendaEnLinea } from '../../../barberias/membresia';
+import { agendaEnLinea, esGratis, hayCupo, LIMITES_GRATIS } from '../../../barberias/membresia';
 
 export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
   const queryParams = new URLSearchParams(window.location.search);
@@ -91,12 +91,23 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
   const totalPrecio = serviciosSeleccionados.reduce((acc, curr) => acc + (Number(curr.precio || curr.total) || 0), 0);
   const totalDuracion = serviciosSeleccionados.reduce((acc, curr) => acc + (Number(curr.duracion) || 30), 0);
 
+  const gratis = Boolean(establecimiento) && esGratis(establecimiento);
+  const hoyLocal = new Date().toLocaleDateString('en-CA');
+  const fechaMax = new Date(Date.now() + LIMITES_GRATIS.diasAnticipacion * 864e5).toLocaleDateString('en-CA');
+
   const guardarReserva = async (e) => {
     e.preventDefault();
     if (!clienteNombre || !clienteTelefono || !clienteCorreo || serviciosSeleccionados.length === 0 || !profesionalSeleccionado) return;
 
+    // Plan Gratis: reservas hasta 7 días adelante y 10 citas al día.
+    if (gratis && fechaCita > fechaMax) { alert(`Esta barbería recibe reservas en línea hasta el ${fechaMax}. Elige una fecha más cercana.`); return; }
     setGuardando(true);
     try {
+      if (!(await hayCupo(establecimiento, targetId, fechaCita, 'enlace'))) {
+        alert('Esta barbería ya no tiene cupos en línea ese día. Prueba otro día o escríbeles directamente.');
+        setGuardando(false);
+        return;
+      }
       const nombresServicios = serviciosSeleccionados.map(s => s.nombre || s.servicio).join(' + ');
 
       const nuevaCita = {
@@ -435,6 +446,8 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
                     type="date"
                     required
                     value={fechaCita}
+                    min={hoyLocal}
+                    max={gratis ? fechaMax : undefined}
                     onChange={(e) => setFechaCita(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 outline-none focus:border-blue-600 cursor-pointer text-xs"
                   />
@@ -472,6 +485,11 @@ export default function AgendaEstablecimiento({ establecimientoId, onVolver }) {
         )}
 
       </div>
+      {gratis && (
+        <a href="/" className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 inline-flex items-center gap-1.5 bg-slate-900/90 backdrop-blur text-white font-sans font-extrabold text-[11px] px-3.5 py-2 rounded-full shadow-lg">
+          Agenda con <span className="text-cyan-300 tracking-widest">VISARKA</span>
+        </a>
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { segmentosDe } from './utilAgenda';
 import FichaCita from '../../../barberias/FichaCita';
 import { horaEnTurnoBarberia } from '../../../barberias/vinculaciones';
 import { HORAS } from '../agenda/agendaUtils';
+import { hayCupo, LIMITES_GRATIS } from '../../../barberias/membresia';
 
 export const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none transition';
 const ahora = () => new Date().toISOString();
@@ -135,6 +136,10 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
         onAviso('Cita agendada');
         onCerrar();
         return;
+      }
+      if (!(await hayCupo(est, est.id, f.fecha, 'barbero'))) {
+        setGuardando(false);
+        return setError(`${est.nombre || 'Tu barbería'} llegó al límite de ${LIMITES_GRATIS.citasDia} citas de ese día de su plan Gratis. Pídele que active su plan.`);
       }
       const cliente = { nombre: f.nombre, apellido: f.apellido, email: f.email, telefono: f.telefono };
       const id = await asegurarClienteComoBarbero(est.id, cliente);

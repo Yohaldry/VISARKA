@@ -27,7 +27,7 @@ const horaSlot = (min) => { const h = Math.floor(min / 60); return `${pad(h % 12
     presionar su borde inferior y arrastrar cambia la duración.
   - Tocar un hueco: nueva cita, hora libre para domicilio o bloqueo de horario.
 */
-export default function AgendaBarberiaPro({ uid, barbero, onDomicilios }) {
+export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onDomicilios }) {
   const estId = barbero?.estadoVinculacion === 'aceptado' ? barbero?.establecimientoId : null;
   const [estDoc, setEst] = useState(null);
   const est = estId && estDoc?.id === estId ? estDoc : null;
@@ -280,9 +280,15 @@ export default function AgendaBarberiaPro({ uid, barbero, onDomicilios }) {
 
   // Cita nueva: dentro del horario de la barbería es de la barbería; fuera, es un cliente tuyo.
   const enTurno = (fecha, ini) => { if (!est) return false; const t = turnoBarbero(est, uid, fecha); return Boolean(t.trabaja && ini >= t.inicio && ini < t.fin); };
-  const abrirNueva = (h) => setNueva({ ...h, deBarberia: enTurno(h.fecha, h.ini) });
+  // Sin VISARKA Pro: solo citas de la barbería; las propias y los domicilios piden Pro.
+  const abrirNueva = (h) => {
+    const deBarberia = enTurno(h.fecha, h.ini);
+    if (!deBarberia && !pro) { onPro?.('Agendar tus propios clientes'); return; }
+    setNueva({ ...h, deBarberia });
+  };
   const slotBloqueado = (fecha, ini) => Boolean(est) && horaEnTurnoBarberia(est, uid, fecha, horaSlot(ini));
   const publicarSlot = async ({ fecha, ini }) => {
+    if (!pro) { onPro?.('Los servicios a domicilio'); return; }
     const h = horaSlot(ini);
     if (slotBloqueado(fecha, ini)) { mostrarAviso('Esa hora es de tu horario en la barbería.'); return; }
     if (slots.some((x) => x.fecha === fecha && x.hora === h)) { mostrarAviso('Esa hora ya está publicada.'); return; }
@@ -440,7 +446,7 @@ export default function AgendaBarberiaPro({ uid, barbero, onDomicilios }) {
           <div className="mt-4 divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
             <button type="button" onClick={() => { setMenuVista(false); abrirNueva({ fecha: hoy, ini: ajustar(Math.max(ahoraMin, 480), 15) }); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-slate-800 cursor-pointer"><CalendarDays size={17} /> Nueva cita</button>
             <button type="button" onClick={() => { setMenuVista(false); setBloqueo({ nuevo: true, fecha: cursor, ini: 780 }); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-slate-800 cursor-pointer"><Lock size={17} /> Bloquear horario o día</button>
-            <button type="button" onClick={() => { setMenuVista(false); setHorasDom({ fecha: cursor }); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-emerald-800 cursor-pointer"><Bike size={17} /> Horas para domicilio</button>
+            <button type="button" onClick={() => { setMenuVista(false); if (!pro) { onPro?.('Los servicios a domicilio'); return; } setHorasDom({ fecha: cursor }); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-emerald-800 cursor-pointer"><Bike size={17} /> Horas para domicilio</button>
             {estId && <button type="button" onClick={() => { setMenuVista(false); setDesvincular(true); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-rose-700 cursor-pointer"><Unlink size={17} /> Desvincularme de {est?.nombre || 'la barbería'}</button>}
           </div>
         </Ventana>
@@ -450,7 +456,7 @@ export default function AgendaBarberiaPro({ uid, barbero, onDomicilios }) {
         <Ventana titulo="Agregar" onCerrar={() => setMenuMas(false)}>
           <div className="grid grid-cols-3 gap-2">
             <button type="button" onClick={() => { setMenuMas(false); abrirNueva({ fecha: idxHoy >= 0 ? hoy : dias[0], ini: ajustar(Math.max(ahoraMin, 480), 15) }); }} className="vk-presion rounded-2xl bg-indigo-50 text-indigo-800 py-4 px-1 flex flex-col items-center gap-2 text-xs font-extrabold text-center cursor-pointer"><CalendarDays size={22} /> Nueva cita</button>
-            <button type="button" onClick={() => { setMenuMas(false); setHorasDom({ fecha: idxHoy >= 0 ? hoy : dias[0] }); }} className="vk-presion rounded-2xl bg-emerald-50 text-emerald-800 py-4 px-1 flex flex-col items-center gap-2 text-xs font-extrabold text-center cursor-pointer"><Bike size={22} /> Horas para domicilio</button>
+            <button type="button" onClick={() => { setMenuMas(false); if (!pro) { onPro?.('Los servicios a domicilio'); return; } setHorasDom({ fecha: idxHoy >= 0 ? hoy : dias[0] }); }} className="vk-presion rounded-2xl bg-emerald-50 text-emerald-800 py-4 px-1 flex flex-col items-center gap-2 text-xs font-extrabold text-center cursor-pointer"><Bike size={22} /> Horas para domicilio</button>
             <button type="button" onClick={() => { setMenuMas(false); setBloqueo({ nuevo: true, fecha: idxHoy >= 0 ? hoy : dias[0], ini: 780 }); }} className="vk-presion rounded-2xl bg-slate-100 text-slate-800 py-4 px-1 flex flex-col items-center gap-2 text-xs font-extrabold text-center cursor-pointer"><Lock size={22} /> Bloquear horario</button>
           </div>
           {est && <p className="mt-3 text-[11px] text-slate-500">Las citas dentro de tu horario en {est.nombre || 'la barbería'} quedan a nombre de la barbería. Fuera de ese horario, el cliente es tuyo.</p>}

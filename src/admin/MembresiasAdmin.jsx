@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Crown, Check, X, Clock3, AlertTriangle, MessageCircle, Store, Receipt, Pause, Search } from 'lucide-react';
+import { Crown, Check, X, Clock3, AlertTriangle, MessageCircle, Store, Receipt, Pause, Search, Scissors } from 'lucide-react';
 import { Boton, Encabezado, Vacio, Modal, Campo, claseInput, Kpi } from '../barberias/ui';
 import { ChipMembresia } from '../barberias/Membresia';
 import {
   PLANES, estadoMembresia, aprobarPago, rechazarPago, activarManual, pausarMembresia, mensajeVencida, fechaLarga, usd,
+  estadoBarbero, activarManualBarbero, pausarBarbero, PLAN_PRO,
 } from '../barberias/membresia';
 import { normalizar } from './datosAdmin';
 import { Filtros } from './uiAdmin';
@@ -11,7 +12,8 @@ import { Filtros } from './uiAdmin';
 const pesos = (n) => `$${Math.round(n || 0).toLocaleString('es-CO')}`;
 const soloDigitos = (t = '') => String(t).replace(/\D/g, '');
 const telefonoWa = (t) => { const d = soloDigitos(t); return d.length === 10 ? `57${d}` : d; };
-const FILTROS = [['todas', 'Todas'], ['activas', 'Activas'], ['porVencer', 'Por vencer'], ['vencidas', 'Vencidas'], ['sin', 'Sin membresía']];
+const FILTROS = [['todas', 'Todas'], ['activas', 'Activas'], ['porVencer', 'Por vencer'], ['prueba', 'En prueba'], ['vencidas', 'Vencidas'], ['sin', 'Plan Gratis']];
+const FILTROS_PRO = [['todos', 'Todos'], ['activos', 'Pro activo'], ['vencidos', 'Vencido'], ['sin', 'Gratis']];
 
 // Membresías de las barberías: aprobar pagos, ver vencidas y recordarles el pago.
 export default function MembresiasAdmin({ datos, onAviso }) {
@@ -23,6 +25,9 @@ export default function MembresiasAdmin({ datos, onAviso }) {
   const [motivo, setMotivo] = useState('');
   const [manual, setManual] = useState(null);
   const [cargando, setCargando] = useState('');
+  const [filtroPro, setFiltroPro] = useState('todos');
+  const barberos = useMemo(() => (datos.profesionales || []).map((b) => ({ b, m: estadoBarbero(b) })), [datos.profesionales]);
+  const barPorId = useMemo(() => Object.fromEntries((datos.profesionales || []).map((b) => [b.id, b])), [datos.profesionales]);
   const pagos = useMemo(() => [...(datos.pagosMembresia || [])].sort((a, b) => (b.creadoEn?.seconds || 0) - (a.creadoEn?.seconds || 0)), [datos.pagosMembresia]);
   const porAprobar = pagos.filter((p) => p.estado === 'pendiente').reverse();
   const estPorId = useMemo(() => Object.fromEntries(datos.establecimientos.map((e) => [e.id, e])), [datos.establecimientos]);
@@ -35,7 +40,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
 
   const t = normalizar(buscar.trim());
   const lista = filas
-    .filter(({ m }) => filtro === 'todas' || (filtro === 'activas' && m.activa) || (filtro === 'porVencer' && m.porVencer) || (filtro === 'vencidas' && m.vencida) || (filtro === 'sin' && !m.activa && !m.vencida))
+    .filter(({ m }) => filtro === 'todas' || (filtro === 'activas' && m.activa) || (filtro === 'porVencer' && m.porVencer) || (filtro === 'prueba' && m.enPrueba) || (filtro === 'vencidas' && m.vencida) || (filtro === 'sin' && m.gratis && !m.vencida))
     .filter(({ e }) => !t || normalizar([e.nombre, e.email, e.ciudad].join(' ')).includes(t))
     .sort((a, b) => (a.m.vencida === b.m.vencida ? (a.m.vence?.getTime() || Infinity) - (b.m.vence?.getTime() || Infinity) : a.m.vencida ? -1 : 1));
 
@@ -43,7 +48,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
     setCargando(p.id);
     try {
       const r = await aprobarPago(p);
-      onAviso(`Aprobado: ${p.nombre || 'barbería'} · plan ${PLANES[p.plan].nombre} hasta el ${fechaLarga(r.vence)}`);
+      onAviso(`Aprobado: ${p.nombre || (p.profesionalId ? 'barbero' : 'barbería')} · plan ${PLANES[p.plan].nombre} hasta el ${fechaLarga(r.vence)}${r.referido ? ` · ${r.referido} gana 1 mes por referido` : ''}`);
     } catch (e) {
       console.error(e);
       onAviso(e.message === 'ya-revisado' ? 'Ese pago ya fue revisado' : 'No se pudo aprobar el pago');
@@ -52,26 +57,26 @@ export default function MembresiasAdmin({ datos, onAviso }) {
 
   return (
     <div className="space-y-4">
-      <Encabezado titulo="Membresías" texto="Pagos de las barberías a la llave de VISARKA. Primer pago: 2 meses; los siguientes: 1 mes." />
+      <Encabezado titulo="Membresías" texto="Pagos de barberías y barberos a la llave de VISARKA. Primer pago: 2 meses (3 con la oferta de bienvenida); los siguientes: 1 mes." />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Kpi titulo="Por aprobar" valor={porAprobar.length} detalle="Capturas de pago" Icono={Clock3} color="bg-sky-50 text-sky-600" destacado={porAprobar.length > 0} />
         <Kpi titulo="Activas" valor={activas.length} detalle={`${activas.filter((f) => f.m.plan === 'total').length} Total · ${activas.filter((f) => f.m.plan === 'agenda').length} Agenda`} Icono={Crown} color="bg-amber-50 text-amber-600" />
-        <Kpi titulo="Vencidas (en pausa)" valor={vencidas.length} detalle={`${porVencer.length} por vencer en 5 días`} Icono={AlertTriangle} color="bg-rose-50 text-rose-600" />
+        <Kpi titulo="Vencidas (plan Gratis)" valor={vencidas.length} detalle={`${porVencer.length} por vencer · ${filas.filter((f) => f.m.enPrueba).length} en prueba · ${barberos.filter((x) => x.m.activa).length} barberos Pro`} Icono={AlertTriangle} color="bg-rose-50 text-rose-600" />
         <Kpi titulo="Ingresos del mes" valor={pesos(ingresosMes)} detalle="Pagos aprobados" Icono={Receipt} color="bg-emerald-50 text-emerald-600" />
       </div>
-      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['barberias', 'Barberías'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
+      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['barberias', 'Barberías'], ['barberos', 'Barberos Pro'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
 
       {vista === 'aprobar' && (porAprobar.length === 0 ? <Vacio Icono={Check} titulo="No hay pagos por aprobar" texto="Cuando una barbería envíe su captura aparecerá aquí." /> : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
           {porAprobar.map((p) => {
-            const e = estPorId[p.establecimientoId] || {};
-            const m = estadoMembresia(e);
+            const e = (p.profesionalId ? barPorId[p.profesionalId] : estPorId[p.establecimientoId]) || {};
+            const m = p.profesionalId ? estadoBarbero(e) : estadoMembresia(e);
             return (
               <article key={p.id} className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden shadow-sm flex flex-col">
                 <button type="button" onClick={() => setFoto(p.foto)} className="block bg-slate-100 cursor-zoom-in"><img src={p.foto} alt={`Pago de ${p.nombre}`} className="w-full h-48 object-cover" /></button>
                 <div className="p-4 space-y-2 flex-1 flex flex-col">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0"><p className="font-extrabold text-slate-900 truncate">{e.nombre || p.nombre || 'Barbería'}</p><p className="text-[11px] text-slate-500 truncate">{e.email || '—'}</p></div>
+                    <div className="min-w-0"><p className="font-extrabold text-slate-900 truncate">{e.nombre || p.nombre || 'Barbería'}{p.profesionalId ? ' · barbero' : ''}</p><p className="text-[11px] text-slate-500 truncate">{e.email || '—'}</p></div>
                     <span className={`text-[10px] font-black px-2 py-1 rounded-full ${p.plan === 'total' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-700'}`}>Plan {PLANES[p.plan]?.nombre}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -122,7 +127,36 @@ export default function MembresiasAdmin({ datos, onAviso }) {
               })}
             </div>
           )}
-          <p className="text-[11px] text-slate-500">Las barberías vencidas quedan en pausa solas: su panel no ejecuta acciones, su enlace de reservas se apaga y ven el aviso «Realiza el pago para continuar con la operación».</p>
+          <p className="text-[11px] text-slate-500">Las barberías sin pago usan el plan Gratis (10 citas al día, 2 barberos, 15 servicios). Las nuevas tienen 14 días de prueba del plan Total. Al vencer, vuelven solas al plan Gratis.</p>
+        </>
+      )}
+
+      {vista === 'barberos' && (
+        <>
+          <Filtros etiqueta="Filtrar barberos" opciones={FILTROS_PRO} valor={filtroPro} onCambiar={setFiltroPro} />
+          <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden divide-y divide-slate-100">
+            {barberos
+              .filter(({ m }) => filtroPro === 'todos' || (filtroPro === 'activos' && m.activa) || (filtroPro === 'vencidos' && m.vencida) || (filtroPro === 'sin' && !m.activa && !m.vencida))
+              .filter(({ b }) => !t || normalizar([b.nombre, b.email, b.ciudad].join(' ')).includes(t))
+              .sort((a, b) => Number(b.m.activa) - Number(a.m.activa))
+              .map(({ b, m }) => (
+                <div key={b.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-extrabold text-slate-900 truncate">{b.nombre || 'Barbero'}</p>
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full ${m.activa ? 'bg-amber-100 text-amber-800' : m.vencida ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}`}><Crown size={12} /> {m.activa ? `Pro · ${m.dias} días` : m.vencida ? 'Pro vencido' : 'Gratis'}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">{m.vence ? `${m.activa ? 'Vence' : 'Venció'} el ${fechaLarga(m.vence)}` : 'Nunca ha pagado'} · {b.membresiaPagos || 0} pago{b.membresiaPagos === 1 ? '' : 's'} · {b.email || 'sin correo'}</p>
+                  </div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    <Boton variante="borde" className="!text-xs !px-3 !py-2" onClick={() => setManual({ e: b, barbero: true, plan: 'pro', meses: 1 })}><Crown size={14} /> Activar Pro</Boton>
+                    {m.activa && <Boton variante="peligro" className="!text-xs !px-3 !py-2" onClick={async () => { await pausarBarbero(b.id); onAviso(`Pro pausado: ${b.nombre}`); }}><Pause size={14} /> Pausar</Boton>}
+                  </div>
+                </div>
+              ))}
+            {!barberos.length && <Vacio Icono={Scissors} titulo="No hay barberos" />}
+          </div>
+          <p className="text-[11px] text-slate-500">VISARKA Pro ({usd(PLAN_PRO.usd)}/mes) activa domicilios, link de reservas, servicios externos y asesoría visagista. Sin Pro, el barbero usa Finanzas y sus servicios internos.</p>
         </>
       )}
 
@@ -132,7 +166,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
             <div key={p.id} className="px-4 py-3 flex items-center gap-3">
               <button type="button" onClick={() => setFoto(p.foto)} className="w-11 h-11 rounded-xl overflow-hidden bg-slate-100 shrink-0 cursor-zoom-in"><img src={p.foto} alt="" className="w-full h-full object-cover" /></button>
               <div className="flex-1 min-w-0">
-                <p className="font-extrabold text-slate-900 truncate">{estPorId[p.establecimientoId]?.nombre || p.nombre} · Plan {PLANES[p.plan]?.nombre}</p>
+                <p className="font-extrabold text-slate-900 truncate">{(p.profesionalId ? barPorId[p.profesionalId] : estPorId[p.establecimientoId])?.nombre || p.nombre} · Plan {PLANES[p.plan]?.nombre}</p>
                 <p className="text-[11px] text-slate-500 truncate">{p.revisadoEn?.toDate ? fechaLarga(p.revisadoEn.toDate()) : ''}{p.estado === 'aprobado' && p.venceHasta?.toDate ? ` · ${p.meses} mes${p.meses > 1 ? 'es' : ''}, hasta el ${fechaLarga(p.venceHasta.toDate())}` : ''}{p.motivo ? ` · ${p.motivo}` : ''}</p>
               </div>
               <p className="font-black tabular-nums text-sm">{p.cop ? pesos(p.cop) : usd(p.usd)}</p>
@@ -155,9 +189,9 @@ export default function MembresiasAdmin({ datos, onAviso }) {
       )}
       {manual && (
         <Modal titulo="Activar membresía" subtitulo={`${manual.e.nombre || 'Barbería'} · sin pago (cortesía o corrección)`} onCerrar={() => setManual(null)}
-          pie={<Boton className="w-full" onClick={async () => { await activarManual(manual.e.id, manual.plan, manual.meses); onAviso(`Membresía ${PLANES[manual.plan].nombre} activada: ${manual.e.nombre}`); setManual(null); }}><Crown size={15} /> Activar {manual.meses} mes{manual.meses > 1 ? 'es' : ''}</Boton>}>
+          pie={<Boton className="w-full" onClick={async () => { await (manual.barbero ? activarManualBarbero(manual.e.id, manual.meses) : activarManual(manual.e.id, manual.plan, manual.meses)); onAviso(`Membresía ${PLANES[manual.plan].nombre} activada: ${manual.e.nombre}`); setManual(null); }}><Crown size={15} /> Activar {manual.meses} mes{manual.meses > 1 ? 'es' : ''}</Boton>}>
           <div className="space-y-3">
-            <Campo etiqueta="Plan" grupo><Filtros etiqueta="Plan" opciones={[['agenda', `Agenda ${usd(10)}`], ['total', `Total ${usd(25)}`]]} valor={manual.plan} onCambiar={(plan) => setManual({ ...manual, plan })} /></Campo>
+            {!manual.barbero && <Campo etiqueta="Plan" grupo><Filtros etiqueta="Plan" opciones={[['agenda', `Agenda ${usd(10)}`], ['total', `Total ${usd(25)}`]]} valor={manual.plan} onCambiar={(plan) => setManual({ ...manual, plan })} /></Campo>}
             <Campo etiqueta="Meses" grupo><Filtros etiqueta="Meses" opciones={[[1, '1 mes'], [2, '2 meses'], [3, '3 meses'], [6, '6 meses']]} valor={manual.meses} onCambiar={(meses) => setManual({ ...manual, meses })} /></Campo>
             <p className="text-xs text-slate-500">Si la membresía sigue vigente, los meses se suman a su vencimiento.</p>
           </div>

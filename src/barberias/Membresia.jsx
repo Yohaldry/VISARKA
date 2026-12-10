@@ -1,11 +1,22 @@
 import React, { useRef, useState } from 'react';
 import {
-  Crown, Check, Copy, CalendarDays, Sparkles, Lock, Upload, Clock3, ShieldCheck, AlertTriangle, Camera, Loader2, Zap, Receipt,
+  Crown, Check, Copy, CalendarDays, Sparkles, Lock, Upload, Clock3, ShieldCheck, AlertTriangle, Camera, Loader2, Zap, Receipt, Gift, Share2, Users,
 } from 'lucide-react';
 import { Modal, Boton } from './ui';
 import {
-  PLANES, LLAVE_PAGO, WHATSAPP_SOPORTE, estadoMembresia, useTasaDolar, aPesos, usd, fechaLarga, enviarPago, usePagosBarberia, planPermite,
+  PLANES, LLAVE_PAGO, WHATSAPP_SOPORTE, estadoMembresia, useTasaDolar, aPesos, usd, fechaLarga, enviarPago, usePagosBarberia,
+  LIMITES_GRATIS, DIAS_PRUEBA, useReferidos, enlaceReferido,
 } from './membresia';
+
+const L = LIMITES_GRATIS;
+export const INCLUYE_GRATIS = [`${L.citasDia} citas al día`, `${L.barberos} barberos`, `${L.servicios} servicios`, `Enlace de reservas (hasta ${L.diasAnticipacion} días antes)`, `Tus últimos ${L.clientes} clientes`];
+
+// Cuenta regresiva corta: «1 d 5 h», «3 h 20 min».
+export function falta(hasta, ahora = Date.now()) {
+  const m = Math.max(0, Math.floor((hasta.getTime() - ahora) / 6e4));
+  const d = Math.floor(m / 1440); const h = Math.floor((m % 1440) / 60);
+  return d ? `${d} d ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`;
+}
 
 const pesos = (n) => (n ? `$${Math.round(n).toLocaleString('es-CO')}` : '—');
 
@@ -35,69 +46,120 @@ function comprimir(archivo) {
 }
 
 export function ChipMembresia({ estado, pendiente, oscuro = false }) {
+  if (estado.enPrueba) return <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-violet-100 text-violet-800"><Sparkles size={12} /> Prueba Total · {estado.diasPrueba} día{estado.diasPrueba === 1 ? '' : 's'}</span>;
   if (estado.activa) return <span className={`inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full ${estado.porVencer ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}><Crown size={12} /> {PLANES[estado.plan].nombre} · {estado.porVencer ? `vence en ${estado.dias} día${estado.dias === 1 ? '' : 's'}` : 'activa'}</span>;
   if (pendiente) return <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-sky-100 text-sky-800"><Clock3 size={12} /> Pago en revisión</span>;
-  if (estado.vencida) return <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-rose-100 text-rose-800"><AlertTriangle size={12} /> Membresía vencida</span>;
-  return <span className={`inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full ${oscuro ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-700'}`}><Lock size={12} /> Sin membresía</span>;
+  if (estado.vencida) return <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-rose-100 text-rose-800"><AlertTriangle size={12} /> Vencida · plan Gratis</span>;
+  return <span className={`inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full ${oscuro ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-700'}`}><Lock size={12} /> Plan Gratis</span>;
 }
 
-// Franja superior del panel cuando la membresía no está activa (o está por vencer).
-export function BannerMembresia({ estado, pendiente, onIr }) {
+// Franja superior del panel: plan Gratis (con contador de citas), prueba o membresía por vencer.
+export function BannerMembresia({ estado, pendiente, onIr, citasHoy = 0, perdidas = 0 }) {
   if (estado.activa && !estado.porVencer) return null;
-  const t = pendiente
-    ? ['Tu pago está en revisión', 'Te avisamos aquí apenas VISARKA lo apruebe.', 'bg-gradient-to-r from-sky-600 to-cyan-500', Clock3]
-    : estado.vencida
-      ? ['Tu operación está en pausa', 'Realiza el pago para continuar con la operación.', 'bg-gradient-to-r from-rose-600 to-orange-500', AlertTriangle]
-      : estado.activa
-        ? [`Tu membresía vence en ${estado.dias} día${estado.dias === 1 ? '' : 's'}`, 'Renuévala para no pausar tu agenda.', 'bg-gradient-to-r from-amber-500 to-orange-500', Clock3]
-        : ['Activa tu membresía', 'Explora todo el panel. Para usarlo, activa tu plan desde USD 10.', 'bg-gradient-to-r from-[#1e3a8a] via-blue-600 to-cyan-500', Crown];
-  const [titulo, texto, fondo, Icono] = t;
+  let titulo; let texto; let fondo; let Icono; let boton = 'Mejorar';
+  if (pendiente) {
+    [titulo, texto, fondo, Icono] = ['Tu pago está en revisión', 'Te avisamos aquí apenas VISARKA lo apruebe.', 'bg-gradient-to-r from-sky-600 to-cyan-500', Clock3];
+  } else if (estado.enPrueba) {
+    [titulo, texto, fondo, Icono] = [`Prueba del plan Total · te quedan ${estado.diasPrueba} día${estado.diasPrueba === 1 ? '' : 's'}`, 'Paga durante la prueba y tu primer pago cubre 3 meses.', 'bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600', Sparkles];
+    boton = 'Activar';
+  } else if (estado.activa) {
+    [titulo, texto, fondo, Icono] = [`Tu membresía vence en ${estado.dias} día${estado.dias === 1 ? '' : 's'}`, 'Renuévala para no volver al plan Gratis.', 'bg-gradient-to-r from-amber-500 to-orange-500', Clock3];
+    boton = 'Renovar';
+  } else {
+    titulo = `Plan Gratis · ${citasHoy} de ${L.citasDia} citas hoy`;
+    texto = perdidas > 0
+      ? `Esta semana dejaste de agendar ${perdidas} cita${perdidas === 1 ? '' : 's'} por el límite.`
+      : estado.oferta ? `Activa en las próximas ${falta(estado.ofertaHasta)} y te damos 1 mes extra.` : 'Con el plan Agenda tienes citas, barberos y servicios ilimitados.';
+    [fondo, Icono] = [perdidas > 0 || citasHoy >= L.citasDia ? 'bg-gradient-to-r from-rose-600 to-orange-500' : 'bg-gradient-to-r from-[#1e3a8a] via-blue-600 to-cyan-500', Crown];
+  }
+  const lleno = !pendiente && estado.gratis ? Math.min(100, (citasHoy / L.citasDia) * 100) : 0;
   return (
-    <div className={`vk-aparecer mb-4 rounded-2xl ${fondo} text-white px-4 py-3 flex items-center gap-3 shadow-lg shadow-blue-900/15 relative overflow-hidden`}>
+    <div className={`vk-aparecer mb-4 rounded-2xl ${fondo} text-white px-4 py-3 shadow-lg shadow-blue-900/15 relative overflow-hidden`}>
       <span className="absolute -right-6 -top-8 w-28 h-28 rounded-full bg-white/10" />
-      <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><Icono size={19} /></span>
-      <div className="flex-1 min-w-0 relative">
-        <p className="font-black leading-tight">{titulo}</p>
-        <p className="text-xs text-white/85">{texto}</p>
+      <div className="flex items-center gap-3 relative">
+        <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><Icono size={19} /></span>
+        <div className="flex-1 min-w-0">
+          <p className="font-black leading-tight">{titulo}</p>
+          <p className="text-xs text-white/85">{texto}</p>
+        </div>
+        {!pendiente && <button type="button" data-libre onClick={onIr} className="vk-presion relative shrink-0 bg-white text-slate-900 font-extrabold text-sm px-3.5 py-2 rounded-xl cursor-pointer">{boton}</button>}
       </div>
-      {!pendiente && <button type="button" data-libre onClick={onIr} className="vk-presion relative shrink-0 bg-white text-slate-900 font-extrabold text-sm px-3.5 py-2 rounded-xl cursor-pointer">{estado.activa ? 'Renovar' : estado.vencida ? 'Pagar' : 'Activar'}</button>}
+      {estado.gratis && !pendiente && (
+        <div className="relative mt-2.5 h-1.5 rounded-full bg-white/20 overflow-hidden" role="progressbar" aria-label="Citas de hoy" aria-valuemin={0} aria-valuemax={L.citasDia} aria-valuenow={citasHoy}>
+          <div className="h-full rounded-full bg-white transition-all" style={{ width: `${lleno}%` }} />
+        </div>
+      )}
     </div>
   );
 }
 
-// Aparece cuando intentan usar algo que su plan no incluye.
-export function ModalBloqueo({ requerido, estado, pendiente, onIr, onCerrar }) {
-  const subir = estado.activa && !planPermite(estado.plan, requerido);
-  const plan = PLANES[requerido];
+// Ventana cuando llegan a un límite del plan Gratis.
+export function ModalLimite({ texto, estado, onIr, onCerrar }) {
   return (
-    <Modal titulo={subir ? `Disponible en el plan ${plan.nombre}` : estado.vencida ? 'Tu operación está en pausa' : 'Activa tu membresía'} onCerrar={onCerrar}
-      pie={pendiente ? <Boton variante="suave" className="w-full" onClick={onCerrar}>Entendido</Boton> : <Boton className="w-full py-3" onClick={onIr}><Crown size={16} /> {subir ? `Pasar al plan ${plan.nombre}` : 'Ver membresías'}</Boton>}>
+    <Modal titulo="Llegaste al límite del plan Gratis" onCerrar={onCerrar}
+      pie={<Boton className="w-full py-3" onClick={onIr}><Crown size={16} /> Ver planes</Boton>}>
       <div className="text-center space-y-3">
-        <span className="w-16 h-16 rounded-3xl bg-vk text-white flex items-center justify-center mx-auto shadow-lg shadow-sky-500/30"><Lock size={28} /></span>
-        <p className="text-sm text-slate-600">
-          {pendiente ? 'Tu pago está en revisión. Apenas VISARKA lo apruebe se activan las funciones de tu plan.'
-            : estado.vencida ? 'Tu membresía venció. Realiza el pago para continuar con la operación.'
-              : subir ? `Tu plan ${PLANES[estado.plan].nombre} no incluye esta herramienta. Con el plan ${plan.nombre} (${usd(plan.usd)} al mes) se activa todo.`
-                : `Puedes recorrer todo el panel, pero para usarlo necesitas una membresía. Desde ${usd(PLANES.agenda.usd)} al mes.`}
-        </p>
+        <span className="w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-900 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/30"><Crown size={28} /></span>
+        <p className="text-sm text-slate-700">{texto}</p>
+        {estado?.oferta && <p className="text-xs font-bold text-violet-700 bg-violet-50 ring-1 ring-violet-200 rounded-xl px-3 py-2">🎁 Activa en {falta(estado.ofertaHasta)} y tu primer pago cubre 3 meses.</p>}
       </div>
     </Modal>
   );
 }
 
-// Aviso al entrar cuando la membresía venció.
+// Aparece cuando intentan usar algo que su plan no incluye.
+export function ModalBloqueo({ requerido, estado, pendiente, onIr, onCerrar }) {
+  const plan = PLANES[requerido] || PLANES.total;
+  const actual = estado.activa ? PLANES[estado.plan].nombre : 'Gratis';
+  return (
+    <Modal titulo={`Disponible en el plan ${plan.nombre}`} onCerrar={onCerrar}
+      pie={pendiente ? <Boton variante="suave" className="w-full" onClick={onCerrar}>Entendido</Boton> : <Boton className="w-full py-3" onClick={onIr}><Crown size={16} /> Pasar al plan {plan.nombre}</Boton>}>
+      <div className="text-center space-y-3">
+        <span className="w-16 h-16 rounded-3xl bg-vk text-white flex items-center justify-center mx-auto shadow-lg shadow-sky-500/30"><Lock size={28} /></span>
+        <p className="text-sm text-slate-600">
+          {pendiente ? 'Tu pago está en revisión. Apenas VISARKA lo apruebe se activan las funciones de tu plan.'
+            : `Tu plan ${actual} no incluye esta herramienta. Con el plan ${plan.nombre} (${usd(plan.usd)} al mes) se activa todo.`}
+        </p>
+        {estado.oferta && !pendiente && <p className="text-xs font-bold text-violet-700 bg-violet-50 ring-1 ring-violet-200 rounded-xl px-3 py-2">🎁 Activa en {falta(estado.ofertaHasta)} y tu primer pago cubre 3 meses.</p>}
+      </div>
+    </Modal>
+  );
+}
+
+// Contenido de una sección bloqueada: se ve difuminado con la invitación a mejorar el plan.
+export function SeccionBloqueada({ requerido, onIr, children }) {
+  const plan = PLANES[requerido] || PLANES.total;
+  return (
+    <div className="relative">
+      <div aria-hidden="true" className="blur-[5px] opacity-70 pointer-events-none select-none max-h-[75vh] overflow-hidden">{children}</div>
+      <div className="absolute inset-x-0 top-10 sm:top-24 flex justify-center px-4">
+        <div className="vk-aparecer w-full max-w-sm bg-white/95 backdrop-blur rounded-[1.75rem] shadow-2xl ring-1 ring-slate-200 p-6 text-center">
+          <span className="w-14 h-14 rounded-2xl bg-[#0a1124] text-cyan-300 flex items-center justify-center mx-auto"><Lock size={24} /></span>
+          <p className="font-black text-slate-900 text-lg mt-3">Desbloquea esta sección</p>
+          <p className="text-sm text-slate-600 mt-1">Está incluida en el plan {plan.nombre} · {usd(plan.usd)} al mes.</p>
+          <button type="button" data-libre onClick={onIr} className="vk-presion mt-4 w-full bg-vk text-white font-extrabold text-sm py-3 rounded-2xl flex items-center justify-center gap-2 cursor-pointer"><Crown size={16} /> Ver con el plan {plan.nombre}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Aviso al entrar cuando la membresía venció o terminó la prueba: la barbería pasó al plan Gratis.
 export function AlertaVencida({ estado, onIr, onCerrar }) {
+  const prueba = !estado.vencida;
   return (
     <div className="vk-capa fixed inset-0 z-[95] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div role="alertdialog" aria-modal="true" aria-label="Realiza el pago para continuar" className="vk-aparecer w-full max-w-sm bg-white rounded-[1.75rem] overflow-hidden shadow-2xl">
-        <div className="bg-gradient-to-br from-rose-600 to-orange-500 text-white p-6 text-center">
-          <span className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center mx-auto"><AlertTriangle size={26} /></span>
-          <p className="text-xl font-black mt-3">Realiza el pago para continuar con la operación</p>
+      <div role="alertdialog" aria-modal="true" aria-label={prueba ? 'Terminó tu prueba' : 'Tu membresía venció'} className="vk-aparecer w-full max-w-sm bg-white rounded-[1.75rem] overflow-hidden shadow-2xl">
+        <div className={`${prueba ? 'bg-gradient-to-br from-violet-600 to-blue-600' : 'bg-gradient-to-br from-rose-600 to-orange-500'} text-white p-6 text-center`}>
+          <span className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center mx-auto">{prueba ? <Gift size={26} /> : <AlertTriangle size={26} />}</span>
+          <p className="text-xl font-black mt-3">{prueba ? 'Terminó tu prueba del plan Total' : 'Tu membresía venció'}</p>
+          <p className="text-sm text-white/85 mt-1">Tu barbería pasó al plan Gratis.</p>
         </div>
         <div className="p-5 space-y-3 text-center">
-          <p className="text-sm text-slate-600">Tu membresía {PLANES[estado.planGuardado]?.nombre} venció el <b>{fechaLarga(estado.vence)}</b>. Tu panel y tu enlace de reservas quedaron en pausa hasta que VISARKA apruebe tu pago.</p>
-          <Boton className="w-full py-3" onClick={onIr}><Crown size={16} /> Pagar membresía</Boton>
-          <button type="button" onClick={onCerrar} className="text-sm font-bold text-slate-500 cursor-pointer">Ahora no</button>
+          <p className="text-sm text-slate-600">Ahora tienes {L.citasDia} citas al día, {L.barberos} barberos y {L.servicios} servicios. Finanzas, inventario y Marketplace quedan con candado.</p>
+          {estado.oferta && <p className="text-sm font-black text-violet-700 bg-violet-50 ring-1 ring-violet-200 rounded-2xl px-3 py-2.5">🎁 Activa hoy y te damos 1 mes extra<br /><span className="text-xs font-bold">Quedan {falta(estado.ofertaHasta)}</span></p>}
+          <Boton className="w-full py-3" onClick={onIr}><Crown size={16} /> {prueba ? 'Activar mi plan' : 'Renovar membresía'}</Boton>
+          <button type="button" onClick={onCerrar} className="text-sm font-bold text-slate-500 cursor-pointer">Seguir con el plan Gratis</button>
         </div>
       </div>
     </div>
@@ -138,7 +200,8 @@ function TarjetaPlan({ plan, actual, destacado, onComprar }) {
   );
 }
 
-function ModalPago({ uid, establecimiento, plan, onCerrar, onAviso }) {
+// Pago a la llave de VISARKA con captura. `enviar(tasa, foto)` guarda el pago.
+export function ModalPago({ plan, primero, enviar: guardarPago, onCerrar, onAviso }) {
   const p = PLANES[plan];
   const { tasa, fecha, error } = useTasaDolar();
   const [copiado, setCopiado] = useState(false);
@@ -158,7 +221,7 @@ function ModalPago({ uid, establecimiento, plan, onCerrar, onAviso }) {
   const enviar = async () => {
     setEnviando(true); setErr('');
     try {
-      await enviarPago({ uid, nombre: establecimiento.nombre, plan, tasa, foto });
+      await guardarPago(tasa, foto);
       setPaso('enviado');
       onAviso?.('Evidencia enviada: pendiente por aprobación');
     } catch (e) {
@@ -211,7 +274,7 @@ function ModalPago({ uid, establecimiento, plan, onCerrar, onAviso }) {
               <li key={x} className="flex gap-2.5"><span className="w-6 h-6 rounded-full bg-blue-50 text-blue-700 text-xs font-black flex items-center justify-center shrink-0">{i + 1}</span>{x}</li>
             ))}
           </ul>
-          <p className="text-[11px] text-slate-500 flex items-center gap-1.5"><ShieldCheck size={14} className="text-emerald-600" /> {establecimiento.membresiaPagos ? 'Cada pago activa 1 mes más.' : 'Tu primer pago activa 2 meses.'}</p>
+          <p className="text-[11px] text-slate-500 flex items-center gap-1.5"><ShieldCheck size={14} className="text-emerald-600" /> {primero ? 'Tu primer pago activa 2 meses.' : 'Cada pago activa 1 mes más.'}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -246,6 +309,9 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
   const pagos = usePagosBarberia(uid);
   const pendiente = pagos.find((p) => p.estado === 'pendiente');
   const [comprar, setComprar] = useState(null);
+  const referidos = useReferidos(uid);
+  const [copiado, setCopiado] = useState(false);
+  const enlace = enlaceReferido(uid);
   return (
     <div className="space-y-5">
       <section className="relative overflow-hidden rounded-[2rem] bg-[#0a1124] text-white p-6 sm:p-8">
@@ -256,12 +322,13 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-black uppercase tracking-[0.2em] text-cyan-300">Membresía VISARKA</p>
             <h1 className="text-2xl sm:text-3xl font-black mt-0.5">
-              {estado.activa ? `Plan ${PLANES[estado.plan].nombre} activo` : estado.vencida ? 'Tu membresía venció' : 'Activa todo tu panel'}
+              {estado.activa ? `Plan ${PLANES[estado.plan].nombre} activo` : estado.enPrueba ? 'Estás probando el plan Total' : 'Estás en el plan Gratis'}
             </h1>
             <p className="text-sm text-white/70 mt-1">
               {estado.activa ? `Vigente hasta el ${fechaLarga(estado.vence)} (${estado.dias} día${estado.dias === 1 ? '' : 's'}).`
-                : estado.vencida ? `Venció el ${fechaLarga(estado.vence)}. Realiza el pago para continuar con la operación.`
-                  : 'Elige tu plan, paga a la llave de VISARKA y envía la captura. Tu primer pago incluye 2 meses.'}
+                : estado.enPrueba ? `Todo abierto por ${DIAS_PRUEBA} días: te quedan ${estado.diasPrueba}. Al terminar pasas al plan Gratis.`
+                  : estado.vencida ? `Tu membresía venció el ${fechaLarga(estado.vence)}. Renueva para recuperar todo.`
+                    : 'Elige tu plan, paga a la llave de VISARKA y envía la captura. Tu primer pago incluye 2 meses.'}
             </p>
           </div>
           <ChipMembresia estado={estado} pendiente={pendiente} oscuro />
@@ -274,11 +341,51 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
         )}
       </section>
 
+      {estado.oferta && !pendiente && (
+        <div className="max-w-4xl rounded-3xl bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 text-white p-4 sm:p-5 flex items-center gap-3 shadow-lg shadow-indigo-900/20">
+          <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"><Gift size={22} /></span>
+          <div className="flex-1 min-w-0">
+            <p className="font-black">Activa {estado.enPrueba ? 'antes de que termine tu prueba' : 'hoy'} y te damos 1 mes extra</p>
+            <p className="text-xs text-white/85">Tu primer pago cubre 3 meses en lugar de 2. Quedan {falta(estado.ofertaHasta)}.</p>
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-4xl bg-white rounded-3xl ring-1 ring-slate-200/80 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <p className="font-black text-slate-900 flex items-center gap-2"><Lock size={16} className="text-slate-500" /> Plan Gratis</p>
+          {estado.gratis && <span className="text-[10px] font-black bg-slate-900 text-white px-2.5 py-1 rounded-full">TU PLAN</span>}
+        </div>
+        <p className="text-xs text-slate-500 mt-0.5">Para empezar sin pagar. No vence.</p>
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {INCLUYE_GRATIS.map((x) => <li key={x} className="text-xs font-bold text-slate-700 bg-slate-100 rounded-full px-2.5 py-1">{x}</li>)}
+          {['Finanzas', 'Inventario', 'Marketplace'].map((x) => <li key={x} className="text-xs font-bold text-slate-400 bg-slate-50 ring-1 ring-slate-200 rounded-full px-2.5 py-1 flex items-center gap-1"><Lock size={11} /> {x}</li>)}
+        </ul>
+      </div>
+
       <div className="grid md:grid-cols-2 gap-4 max-w-4xl">
         <TarjetaPlan plan="agenda" actual={estado.plan} onComprar={(plan) => setComprar({ plan, enRevision: Boolean(pendiente) })} />
         <TarjetaPlan plan="total" actual={estado.plan} destacado onComprar={(plan) => setComprar({ plan, enRevision: Boolean(pendiente) })} />
       </div>
-      <p className="text-xs text-slate-500 flex items-center gap-1.5"><Sparkles size={14} className="text-amber-500" /> Clientes nuevos: el primer pago cubre 2 meses. Después, cada pago cubre 1 mes. Si no se renueva a tiempo, el panel y el enlace de reservas quedan en pausa.</p>
+      <p className="text-xs text-slate-500 flex items-center gap-1.5"><Sparkles size={14} className="text-amber-500" /> Clientes nuevos: el primer pago cubre 2 meses (3 si pagas durante la prueba o hasta 48 h después). Después, cada pago cubre 1 mes. Si no se renueva a tiempo, la barbería vuelve al plan Gratis.</p>
+
+      <section className="max-w-4xl rounded-3xl bg-white ring-1 ring-slate-200/80 p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><Users size={20} /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-black text-slate-900">Invita a otra barbería y gana 1 mes gratis</h2>
+            <p className="text-sm text-slate-600">Cuando la barbería que invitaste pague su primera membresía, te sumamos 1 mes.</p>
+          </div>
+        </div>
+        <div className="mt-3 flex gap-2">
+          <input readOnly value={enlace} aria-label="Tu enlace de invitación" className="flex-1 min-w-0 bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-600" />
+          <button type="button" data-libre onClick={() => navigator.clipboard?.writeText(enlace).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500); }).catch(() => {})}
+            className="vk-presion shrink-0 bg-slate-900 text-white text-xs font-extrabold px-3.5 rounded-xl flex items-center gap-1.5 cursor-pointer">{copiado ? <Check size={14} /> : <Copy size={14} />} {copiado ? 'Copiado' : 'Copiar'}</button>
+          <a data-libre href={`https://wa.me/?text=${encodeURIComponent(`Te recomiendo VISARKA para manejar la agenda de tu barbería. Regístrate aquí: ${enlace}`)}`} target="_blank" rel="noreferrer"
+            className="vk-presion shrink-0 bg-emerald-500 text-white text-xs font-extrabold px-3.5 rounded-xl flex items-center gap-1.5"><Share2 size={14} /> <span className="hidden sm:inline">WhatsApp</span></a>
+        </div>
+        <p className="text-xs text-slate-500 mt-2">{referidos.length ? `${referidos.length} barbería${referidos.length === 1 ? '' : 's'} se registr${referidos.length === 1 ? 'ó' : 'aron'} con tu enlace · ${establecimiento.membresiaReferidos || 0} mes${establecimiento.membresiaReferidos === 1 ? '' : 'es'} ganado${establecimiento.membresiaReferidos === 1 ? '' : 's'}` : 'Aún nadie se ha registrado con tu enlace.'}</p>
+      </section>
 
       <section className="bg-white rounded-3xl ring-1 ring-slate-200/80 overflow-hidden max-w-4xl">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2"><Receipt size={16} className="text-blue-600" /><h2 className="font-black text-slate-900">Tus pagos</h2></div>
@@ -300,7 +407,7 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
 
       {comprar && (comprar.enRevision
         ? <Modal titulo="Ya tienes un pago en revisión" onCerrar={() => setComprar(null)} pie={<Boton className="w-full" onClick={() => setComprar(null)}>Entendido</Boton>}><p className="text-sm text-slate-600">Espera a que VISARKA apruebe tu pago del plan {PLANES[pendiente?.plan]?.nombre || ""}. Si te equivocaste, escríbenos por WhatsApp.</p></Modal>
-        : <ModalPago uid={uid} establecimiento={establecimiento} plan={comprar.plan} onCerrar={() => setComprar(null)} onAviso={onAviso} />)}
+        : <ModalPago plan={comprar.plan} primero={!establecimiento.membresiaPagos} enviar={(tasa, foto) => enviarPago({ uid, nombre: establecimiento.nombre, plan: comprar.plan, tasa, foto })} onCerrar={() => setComprar(null)} onAviso={onAviso} />)}
     </div>
   );
 }

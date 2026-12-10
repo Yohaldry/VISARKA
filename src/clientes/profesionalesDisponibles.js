@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { dbCliente as db } from '../components/firebase';
+import { proActivo } from '../barberias/membresia';
 
 export const normalizarTexto = (t = '') => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
@@ -45,7 +46,8 @@ export function useProfesionalesPublicos() {
     };
     const u1 = onSnapshot(collection(db, 'profesionales'), (s) => {
       // Los profesionales inhabilitados por VISARKA no se muestran a los clientes.
-      perfiles = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !p.inhabilitado);
+      // Solo barberos con VISARKA Pro activo atienden domicilios.
+      perfiles = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !p.inhabilitado && proActivo(p));
       combinar();
     }, () => setEstado({ todos: [], activos: [] }));
     const u2 = onSnapshot(collection(db, 'profesionalesactivos'), (s) => {

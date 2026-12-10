@@ -11,6 +11,7 @@ import {
   nombreBarbero, pesos, porcentajeBarbero, precioDe, turnoBarbero,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Campo, Modal, claseInput } from './ui';
+import { hayCupo, avisarLimite, MENSAJE_LIMITE_CITAS } from './membresia';
 import {
   buscarPorTelefono, correoValido, crearCliente, datosClienteEnCita, nombreCompleto, telLocal,
 } from './clientesBarberia';
@@ -114,6 +115,11 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
     if (!(Number(f.precio) >= 0)) return setError('El precio no es válido.');
     setGuardando(true);
     try {
+      if ((!cita || cita.fecha !== f.fecha) && !(await hayCupo(establecimiento, uid, f.fecha, 'barberia'))) {
+        setGuardando(false);
+        avisarLimite(MENSAJE_LIMITE_CITAS);
+        return setError(MENSAJE_LIMITE_CITAS);
+      }
       if (!cliente) {
         const nuevo = { nombre: f.nombre, apellido: f.apellido, email: f.email, telefono: f.telefono };
         cliente = { ...nuevo, id: await crearCliente(uid, nuevo) };
