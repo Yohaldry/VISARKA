@@ -87,7 +87,7 @@ export default function MapaMx({ puntos = [], ruta = [], zonas = [], className =
           {ruta.length > 1 && (
             <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
               <polyline points={ruta.filter((p) => p && Number.isFinite(p.lat)).map((p) => { const q = vista.pos(p); return `${q.x},${q.y}`; }).join(' ')}
-                fill="none" stroke="#ff4d2e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="mx-ruta" />
+                fill="none" stroke={document.documentElement.classList.contains('tema-vk') ? '#6366f1' : '#ff4d2e'} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="mx-ruta" />
             </svg>
           )}
           {validos.map((p, i) => {

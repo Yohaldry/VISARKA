@@ -5,7 +5,8 @@ import { Clock3, ShieldAlert, LogOut, Store, Bike, LayoutDashboard, WifiOff } fr
 import { auth } from '../components/firebase';
 import CargandoVista from '../components/CargandoVista.jsx';
 import useSesionMx, { leerRolPreferido, guardarRolPreferido, URL_ACCESO } from './useSesionMx';
-import { LogoMx } from './ui';
+import { LogoMx, useTemaVk } from './ui';
+import IntroVisarka from '../components/IntroVisarka.jsx';
 
 const PanelTienda = lazy(() => import('./PanelTienda.jsx'));
 const PanelDomiciliario = lazy(() => import('./PanelDomiciliario.jsx'));
@@ -28,6 +29,9 @@ function Pantalla({ icono: Icono, tono, titulo, texto, children }) {
 // Decide qué panel mostrar según la cuenta: VISARKA (admin), tienda o domiciliario.
 export default function PanelMx() {
   const s = useSesionMx();
+  // El domiciliario ve todo con la paleta VISARKA (también la espera y la revisión de cuenta).
+  const domiciliario = window.VISARKA_APP === 'domiciliario' || leerRolPreferido() === 'domiciliario';
+  useTemaVk(domiciliario);
   const [lento, setLento] = useState(false);
   useEffect(() => {
     if (!s.cargando) return undefined;
@@ -80,6 +84,7 @@ export default function PanelMx() {
 
   return (
     <Suspense fallback={<CargandoVista />}>
+      {rol === 'domiciliario' && <IntroVisarka />}
       {rol === 'admin' && <PanelAdminMx usuario={s.user} selector={selector} />}
       {rol === 'tienda' && <PanelTienda usuario={s.user} tienda={s.tienda} selector={selector} />}
       {rol === 'domiciliario' && <PanelDomiciliario usuario={s.user} domi={s.domiciliario} selector={selector} />}

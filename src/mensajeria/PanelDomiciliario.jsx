@@ -5,7 +5,7 @@ import {
   Check, X, Star, Volume2, Banknote, Layers, ExternalLink, Undo2, BellRing, ShieldCheck, List, LocateFixed, Flame, Lock, Clock3,
 } from 'lucide-react';
 import MarcoPanel, { BotonSoporte } from './MarcoPanel';
-import { BotonMx, Hoja, Vacio, Kpi, Aviso, Avatar, claseCampo, Campo } from './ui';
+import { BotonMx, Hoja, Vacio, Kpi, Aviso, Avatar, claseCampo, Campo, useTemaVk } from './ui';
 import {
   TAMANOS, EN_RUTA, cop, distanciaKm, radioOferta, OLAS, ordenarParadas, linkRutaGoogle, linkPuntoGoogle,
   ms, esHoy, horaCorta, fechaCorta, linkWhatsApp, comprimirImagen, minutosEstimados, VEHICULOS, coordsZona, promedioReputacion,
@@ -102,10 +102,10 @@ function AlertaPedido({ grupo, pos, inicio, aceptando, onAceptar, onRechazar }) 
     { ...p0.origen, tipo: 'tienda', id: 't', etiqueta: p0.tiendaNombre },
     ...pedidos.map((p, i) => ({ ...p.destino, tipo: 'destino', id: p.id, numero: pedidos.length > 1 ? i + 1 : null })),
   ].filter(Boolean);
-  // Ruta animada: domiciliario → tienda (azul) y tienda → cada entrega (naranja).
+  // Ruta animada: domiciliario → tienda (celeste) y tienda → cada entrega (índigo).
   const tramos = [
     pos ? { desde: pos, hasta: p0.origen, color: '#0ea5e9', etiqueta: aTienda != null ? `${aTienda.toFixed(1)} km a la tienda` : '' } : null,
-    ...pedidos.map((p, i) => ({ desde: i ? pedidos[i - 1].destino : p0.origen, hasta: p.destino, color: '#ff5a1f', etiqueta: `${(p.distanciaKm || 0).toFixed(1)} km${pedidos.length > 1 ? ` · ${i + 1}` : ' de entrega'}` })),
+    ...pedidos.map((p, i) => ({ desde: i ? pedidos[i - 1].destino : p0.origen, hasta: p.destino, color: '#6366f1', etiqueta: `${(p.distanciaKm || 0).toFixed(1)} km${pedidos.length > 1 ? ` · ${i + 1}` : ' de entrega'}` })),
   ].filter(Boolean);
   const R = 26;
   const largo = 2 * Math.PI * R;
@@ -118,7 +118,7 @@ function AlertaPedido({ grupo, pos, inicio, aceptando, onAceptar, onRechazar }) 
             <p className="bg-mx text-white font-black text-sm px-4 py-2 rounded-full shadow-xl flex items-center gap-2"><BellRing size={16} className="mx-sacudir" /> Nuevo pedido recibido</p>
             <p className="bg-white/95 text-slate-700 text-[11px] font-extrabold px-3 py-1.5 rounded-full shadow flex items-center gap-3">
               {pos && <span className="flex items-center gap-1.5"><i className="w-3 h-1.5 rounded-full bg-sky-500" /> Tú → tienda</span>}
-              <span className="flex items-center gap-1.5"><i className="w-3 h-1.5 rounded-full bg-orange-500" /> Tienda → cliente</span>
+              <span className="flex items-center gap-1.5"><i className="w-3 h-1.5 rounded-full bg-indigo-500" /> Tienda → cliente</span>
             </p>
           </div>
         </div>
@@ -314,6 +314,7 @@ function PantallaEntrega({ activos, pos, accionando, onAccion, onEntregar, onLib
 }
 
 export default function PanelDomiciliario({ usuario, domi, selector }) {
+  useTemaVk();
   const reputacion = useReputacion(usuario.uid);
   const uid = usuario.uid;
   const [pestana, setPestana] = useState('ofertas');

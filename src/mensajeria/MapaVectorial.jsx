@@ -18,6 +18,9 @@ export const ESTILOS = {
 };
 
 const COLOR = { tienda: '#0f172a', destino: '#ff5a1f', yo: '#0ea5e9', moto: '#10b981' };
+// Con el tema VISARKA (vistas del domiciliario) la entrega va en índigo en vez de naranja.
+const temaVk = () => document.documentElement.classList.contains('tema-vk');
+const colorDe = (tipo) => (tipo === 'destino' && temaVk() ? '#6366f1' : COLOR[tipo]);
 const SVG = {
   tienda: '<path d="M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6"/>',
   destino: '<path d="M12 21s-7-6.1-7-11a7 7 0 1114 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -30,7 +33,7 @@ function elementoPunto(p) {
   el.className = 'mxv-punto';
   const tipo = SVG[p.tipo] ? p.tipo : 'destino';
   el.innerHTML = `${p.etiqueta ? `<span class="mxv-etiqueta">${String(p.etiqueta).replace(/[<>&]/g, '')}</span>` : ''}
-    <span class="mxv-bola${p.latido ? ' mx-latido' : ''}" style="background:${COLOR[tipo]}">
+    <span class="mxv-bola${p.latido ? ' mx-latido' : ''}" style="background:${colorDe(tipo)}">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${SVG[tipo]}</svg>
       ${p.numero != null ? `<b class="mxv-num">${p.numero}</b>` : ''}
     </span>`;
@@ -121,7 +124,7 @@ function MapaVectorialBase({
       });
       m.addSource('ruta', { type: 'geojson', data: geoRuta([]) });
       m.addLayer({ id: 'ruta-borde', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.9 } });
-      m.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff5a1f', 'line-width': 4.5 } });
+      m.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': colorDe('destino'), 'line-width': 4.5 } });
       setListo(true);
     });
     return () => { clearTimeout(sinEstilo); marcadores.current.forEach((x) => x.remove()); marcadores.current = []; m.remove(); mapa.current = null; };

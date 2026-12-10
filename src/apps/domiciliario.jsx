@@ -7,8 +7,13 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import CargandoVista from '../components/CargandoVista.jsx';
 import ErrorPantalla from '../components/ErrorPantalla.jsx';
 import '../index.css';
+import { evitarClicFantasma } from '../components/clicFantasma.js';
+import IntroVisarka from '../components/IntroVisarka.jsx';
 
 window.VISARKA_APP = 'domiciliario';
+// Toda la app usa la paleta VISARKA y abre con la intro animada del logo.
+document.documentElement.classList.add('tema-vk');
+evitarClicFantasma();
 
 const AccesoMensajeria = lazy(() => import('../mensajeria/AccesoMensajeria.jsx'));
 const PanelMx = lazy(() => import('../mensajeria/PanelMx.jsx'));
@@ -18,6 +23,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <div className="min-h-dvh w-full bg-slate-50 text-slate-900 font-sans overflow-x-hidden">
+        <IntroVisarka />
         <ErrorPantalla>
           <Suspense fallback={<CargandoVista />}>
             <Routes>

@@ -3,6 +3,31 @@ import { createPortal } from 'react-dom';
 import { X, Loader2 } from 'lucide-react';
 import { ESTADOS } from './mx';
 
+// Las vistas del domiciliario usan la paleta VISARKA: pone .tema-vk en <html> mientras están
+// montadas (en la APK de domiciliarios, siempre).
+let vistasConTema = 0;
+let colorBarraAntes = null;
+export function useTemaVk(activo = true) {
+  useEffect(() => {
+    if (!activo) return undefined;
+    const html = document.documentElement;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (vistasConTema++ === 0) {
+      html.classList.add('tema-vk');
+      colorBarraAntes = meta?.getAttribute('content') || null;
+      meta?.setAttribute('content', '#0a1230');
+    }
+    return () => {
+      if (--vistasConTema > 0 || window.VISARKA_APP === 'domiciliario') return;
+      html.classList.remove('tema-vk');
+      if (meta && colorBarraAntes) meta.setAttribute('content', colorBarraAntes);
+    };
+  }, [activo]);
+}
+
+// Color de las rutas hacia el cliente: naranja en Mensajería Express, índigo con el tema VISARKA.
+export const colorEntrega = () => (document.documentElement.classList.contains('tema-vk') ? '#6366f1' : '#ff5a1f');
+
 // Marca de Mensajería Express: paquete con trazo de velocidad.
 export function LogoMx({ claro = false, compacto = false, className = '' }) {
   return (

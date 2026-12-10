@@ -9,7 +9,8 @@ import {
   ShieldCheck, Camera, Loader2, Sparkles, BadgeCheck, Package, Zap, Wallet, Route as IconoRuta, Clock3,
 } from 'lucide-react';
 import { auth, db } from '../components/firebase';
-import { LogoMx, Campo, claseCampo as claseCampoBase, BotonMx } from './ui';
+import { LogoMx, Campo, claseCampo as claseCampoBase, BotonMx, useTemaVk } from './ui';
+import IntroVisarka from '../components/IntroVisarka.jsx';
 import EscanerDocumento from './EscanerDocumento';
 import {
   CIUDADES, coordsZona, CATEGORIAS_TIENDA, TIPOS_DOC, VEHICULOS, MARCAS_MOTO, COLORES_VEHICULO, placaMotoValida, comprimirImagen, conLimite, esCorreoAdminMx, nombreDesdeDocumento, soloDigitos,
@@ -23,7 +24,7 @@ const ROLES = {
 };
 
 // Cada acceso tiene su propia identidad visual: tiendas (índigo, claro, comercial),
-// domiciliarios (asfalto y ámbar, de calle) y panel VISARKA (naranja de la marca).
+// domiciliarios (noche índigo con la paleta VISARKA) y panel VISARKA (naranja de la marca).
 const TEMAS = {
   tienda: {
     boton: 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 hover:bg-indigo-500',
@@ -32,10 +33,10 @@ const TEMAS = {
     sugerir: 'bg-indigo-50 ring-indigo-200', icono: 'bg-indigo-600 text-white', aviso: 'text-indigo-900 bg-indigo-50',
   },
   domiciliario: {
-    boton: 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/30 hover:bg-amber-300',
-    campo: claseCampoBase.replace('focus:ring-orange-500', 'focus:ring-amber-400'),
-    barra: 'bg-amber-400', texto: 'text-amber-600 hover:text-amber-700', check: 'accent-amber-500',
-    sugerir: 'bg-amber-50 ring-amber-200', icono: 'bg-amber-400 text-slate-950', aviso: 'text-amber-900 bg-amber-50',
+    boton: 'bg-vk text-white shadow-lg shadow-sky-500/30 hover:brightness-110',
+    campo: claseCampoBase.replace('focus:ring-orange-500', 'focus:ring-sky-500'),
+    barra: 'bg-vk', texto: 'text-sky-600 hover:text-sky-700', check: 'accent-sky-600',
+    sugerir: 'bg-sky-50 ring-sky-200', icono: 'bg-vk text-white', aviso: 'text-sky-900 bg-sky-50',
   },
   admin: {
     boton: 'bg-slate-950 text-white hover:bg-slate-800',
@@ -141,16 +142,17 @@ function DisenoTienda({ children }) {
   );
 }
 
-// Domiciliarios: oscuro, de calle, ámbar. Pantalla completa con la vía de fondo.
+// Domiciliarios: noche índigo con la paleta VISARKA. Pantalla completa con la vía de fondo.
 function DisenoDomi({ children }) {
   return (
-    <div className="min-h-dvh bg-[#0b0d12] text-white relative overflow-hidden">
-      <div className="absolute -left-32 top-1/3 w-[28rem] h-[28rem] rounded-full bg-amber-400/15 blur-3xl pointer-events-none" />
-      <div className="absolute right-0 -top-24 w-80 h-80 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+    <div className="min-h-dvh bg-[linear-gradient(160deg,#1e1b4b_0%,#0a1230_55%,#082f49_100%)] text-white relative overflow-hidden">
+      <IntroVisarka />
+      <div className="absolute -left-32 top-1/3 w-[28rem] h-[28rem] rounded-full bg-sky-500/20 blur-3xl pointer-events-none" />
+      <div className="absolute right-0 -top-24 w-80 h-80 rounded-full bg-cyan-400/15 blur-3xl pointer-events-none" />
       <svg className="absolute inset-x-0 bottom-0 w-full h-[55%] pointer-events-none opacity-70" viewBox="0 0 800 400" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M300 0 L500 0 L800 400 L0 400 Z" fill="#151924" />
-        <path d="M300 0 L0 400 M500 0 L800 400" stroke="#2a3040" strokeWidth="3" />
-        <path className="mx-ruta" d="M400 0 L400 400" stroke="#fbbf24" strokeWidth="6" strokeOpacity=".7" />
+        <path d="M300 0 L500 0 L800 400 L0 400 Z" fill="#0f1a3a" />
+        <path d="M300 0 L0 400 M500 0 L800 400" stroke="#1e2c5c" strokeWidth="3" />
+        <path className="mx-ruta" d="M400 0 L400 400" stroke="#22d3ee" strokeWidth="6" strokeOpacity=".7" />
       </svg>
       <div className="relative max-w-6xl mx-auto px-4 sm:px-8 min-h-dvh flex flex-col">
         <header className="flex items-center justify-between pt-[max(1.25rem,env(safe-area-inset-top))] lg:pt-8">
@@ -158,21 +160,21 @@ function DisenoDomi({ children }) {
         </header>
         <div className="flex-1 grid lg:grid-cols-[1.1fr_1fr] gap-6 lg:gap-14 items-center py-6 lg:py-10">
           <div className="mx-lado">
-            <span className="inline-flex items-center gap-1.5 bg-amber-400 text-slate-950 text-[11px] font-black tracking-wide uppercase px-2.5 py-1 rounded-full"><Bike size={13} /> Acceso para domiciliarios</span>
-            <h1 className="text-[2rem] sm:text-5xl xl:text-6xl font-black leading-[1.02] tracking-tight mt-4">Conéctate, entrega <span className="text-amber-400">y gana.</span></h1>
+            <span className="inline-flex items-center gap-1.5 bg-vk text-white text-[11px] font-black tracking-wide uppercase px-2.5 py-1 rounded-full"><Bike size={13} /> Acceso para domiciliarios</span>
+            <h1 className="text-[2rem] sm:text-5xl xl:text-6xl font-black leading-[1.02] tracking-tight mt-4">Conéctate, entrega <span className="text-mx">y gana.</span></h1>
             <p className="text-white/60 mt-3 text-sm sm:text-lg max-w-md">Recibe pedidos cerca de ti, arma rutas de hasta 3 entregas y mira tus ganancias del día.</p>
             <div className="hidden sm:grid grid-cols-3 gap-2.5 mt-8 max-w-lg">
               {[[Zap, 'Pedidos cerca de ti'], [IconoRuta, 'Rutas de hasta 3'], [Wallet, 'Ganancias claras']].map(([I, t]) => (
-                <span key={t} className="bg-white/[0.06] ring-1 ring-white/10 rounded-2xl p-3.5 text-sm font-bold"><I size={18} className="text-amber-400 mb-2" />{t}</span>
+                <span key={t} className="bg-white/[0.06] ring-1 ring-white/10 rounded-2xl p-3.5 text-sm font-bold"><I size={18} className="text-cyan-300 mb-2" />{t}</span>
               ))}
             </div>
             <p className="hidden lg:flex items-center gap-2 text-white/45 text-sm mt-6"><Clock3 size={15} /> Tú eliges cuándo conectarte.</p>
           </div>
-          <div className="w-full max-w-md mx-auto lg:mr-0 bg-white text-slate-900 rounded-3xl shadow-2xl shadow-black/50 border-t-4 border-amber-400 p-5 sm:p-8">
+          <div className="w-full max-w-md mx-auto lg:mr-0 bg-white text-slate-900 rounded-3xl shadow-2xl shadow-black/50 border-t-4 border-sky-500 p-5 sm:p-8">
             {children}
           </div>
         </div>
-        <p className={`text-center text-sm text-white/50 pb-[max(2rem,env(safe-area-inset-bottom))] ${EN_APP_DOMICILIARIO ? 'invisible' : ''}`}>¿Tienes una tienda? <Link to="/mensajeria/tiendas" className="font-extrabold text-amber-400 hover:text-amber-300">Ingresa aquí</Link></p>
+        <p className={`text-center text-sm text-white/50 pb-[max(2rem,env(safe-area-inset-bottom))] ${EN_APP_DOMICILIARIO ? 'invisible' : ''}`}>¿Tienes una tienda? <Link to="/mensajeria/tiendas" className="font-extrabold text-cyan-300 hover:text-cyan-200">Ingresa aquí</Link></p>
       </div>
     </div>
   );
@@ -272,6 +274,7 @@ function Acceso({ rol }) {
   const [params] = useSearchParams();
   const sesion = useSesionMx();
   const tema = TEMAS[rol];
+  useTemaVk(rol === 'domiciliario');
   const claseCampo = tema.campo;
   const conTema = (c = '') => `${tema.boton} ${c}`;
   const [modo, setModo] = useState(params.get('modo') === 'registro' && rol !== 'admin' ? 'registro' : 'ingresar');
