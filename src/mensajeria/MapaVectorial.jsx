@@ -17,7 +17,7 @@ export const ESTILOS = {
   dia: 'https://tiles.openfreemap.org/styles/liberty',
 };
 
-const COLOR = { tienda: '#0f172a', destino: '#ff5a1f', yo: '#0ea5e9', moto: '#10b981' };
+const COLOR = { tienda: '#0f172a', destino: '#ff5a1f', yo: '#0ea5e9', moto: '#10b981', ocupado: '#7c3aed', pedido: '#ef4444' };
 // Con el tema VISARKA (vistas del domiciliario) la entrega va en índigo en vez de naranja.
 const temaVk = () => document.documentElement.classList.contains('tema-vk');
 const colorDe = (tipo) => (tipo === 'destino' && temaVk() ? '#6366f1' : COLOR[tipo]);
@@ -27,10 +27,13 @@ const SVG = {
   yo: '<path d="M3 11l19-9-9 19-2-8z"/>',
   moto: '<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6h2l3 11.5M5.5 17.5L9 9h6l-3 8.5"/>',
 };
+SVG.ocupado = SVG.moto;
+SVG.pedido = SVG.tienda;
 
-function elementoPunto(p) {
+function elementoPunto(p, onPunto) {
   const el = document.createElement('div');
-  el.className = 'mxv-punto';
+  el.className = `mxv-punto${p.seleccionado ? ' mxv-sel' : ''}${onPunto ? ' mxv-toca' : ''}`;
+  if (onPunto) el.addEventListener('click', (e) => { e.stopPropagation(); onPunto(p); });
   const tipo = SVG[p.tipo] ? p.tipo : 'destino';
   el.innerHTML = `${p.etiqueta ? `<span class="mxv-etiqueta">${String(p.etiqueta).replace(/[<>&]/g, '')}</span>` : ''}
     <span class="mxv-bola${p.latido ? ' mx-latido' : ''}" style="background:${colorDe(tipo)}">
@@ -80,8 +83,12 @@ function webglDisponible() {
 }
 
 function MapaVectorialBase({
-  puntos = [], zonas = [], ruta = [], tramos = [], centro, className = 'h-full', estilo = 'claro', ajustar = true, relleno = 80, zoom = 13,
+  puntos = [], zonas = [], ruta = [], tramos = [], centro, className = 'h-full', estilo = 'claro', ajustar = true, relleno = 80, zoom = 13, onPunto,
 }) {
+  // Tocar un punto del mapa (panel VISARKA: elegir pedido o domiciliario).
+  const alTocar = useRef(onPunto);
+  useEffect(() => { alTocar.current = onPunto; });
+  const hayToque = !!onPunto;
   const caja = useRef(null);
   const mapa = useRef(null);
   const marcadores = useRef([]);
@@ -209,13 +216,13 @@ function MapaVectorialBase({
   }, [listo, firmaTramos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Marcadores y encuadre.
-  const firma = JSON.stringify(puntos.filter(Boolean).map((p) => [p.id, p.tipo, p.lat, p.lng, p.numero, p.etiqueta]));
+  const firma = JSON.stringify([hayToque, puntos.filter(Boolean).map((p) => [p.id, p.tipo, p.lat, p.lng, p.numero, p.etiqueta, p.seleccionado, p.latido])]);
   const firmaEncuadre = JSON.stringify([...puntos, ...ruta, ...tramos.flatMap((t) => [t.desde, t.hasta])].filter((p) => p && Number.isFinite(p.lat)).map((p) => [Number(p.lat.toFixed(3)), Number(p.lng.toFixed(3))]));
   useEffect(() => {
     const m = mapa.current;
     if (!listo || !m) return;
     marcadores.current.forEach((x) => x.remove());
-    marcadores.current = puntos.filter((p) => p && Number.isFinite(p.lat)).map((p) => new maplibregl.Marker({ element: elementoPunto(p), anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(m));
+    marcadores.current = puntos.filter((p) => p && Number.isFinite(p.lat)).map((p) => new maplibregl.Marker({ element: elementoPunto(p, hayToque ? (x) => alTocar.current?.(x) : null), anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(m));
   }, [listo, firma]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = mapa.current;
@@ -243,7 +250,7 @@ function MapaVectorialBase({
     }
   }, [listo, firmaEncuadre, ajustar]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (fallo) return <div className={className}><MapaMx puntos={puntos} ruta={ruta.length ? ruta : rutaDeTramos(tramos)} zonas={zonas} centro={centro} oscuro={estilo === 'noche'} className="w-full h-full rounded-none" /></div>;
+  if (fallo) return <div className={className}><MapaMx puntos={puntos} ruta={ruta.length ? ruta : rutaDeTramos(tramos)} zonas={zonas} centro={centro} oscuro={estilo === 'noche'} onPunto={onPunto} className="w-full h-full rounded-none" /></div>;
   return (
     <div className={`${estilo === 'noche' ? 'bg-[#0e1626]' : 'bg-slate-100'} ${className}`}>
       <div ref={caja} className="mxv-mapa w-full h-full" />

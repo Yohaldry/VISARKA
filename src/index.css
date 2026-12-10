@@ -229,6 +229,12 @@
 .mxv-punto { display: flex; flex-direction: column; align-items: center; cursor: default; }
 .mxv-etiqueta { margin-bottom: 4px; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 800; background: rgba(255,255,255,0.95); color: #0f172a; padding: 2px 6px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
 .mxv-bola { position: relative; width: 32px; height: 32px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px #fff, 0 6px 14px rgba(0,0,0,0.35); }
+.mxv-toca { cursor: pointer; }
+.mxv-toca:hover .mxv-bola { transform: scale(1.12); }
+.mxv-bola { transition: transform 0.15s ease; }
+.mxv-sel { z-index: 5; }
+.mxv-sel .mxv-bola { transform: scale(1.25); box-shadow: 0 0 0 3px #fff, 0 0 0 7px rgb(14 165 233 / 0.55), 0 8px 18px rgba(0,0,0,0.4); }
+.mxv-sel .mxv-etiqueta { background: #0f172a; color: #fff; }
 .mxv-num { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9999px; background: #fff; color: #0f172a; font-size: 10px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
 .mxv-mapa .maplibregl-ctrl-attrib { font-size: 9px; }
 .mxv-viajero { width: 16px; height: 16px; border-radius: 9999px; box-shadow: 0 0 0 3px #fff, 0 0 0 9px rgba(255,255,255,0.35), 0 3px 8px rgba(0,0,0,0.3); }

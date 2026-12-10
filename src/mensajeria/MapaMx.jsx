@@ -13,6 +13,8 @@ const ESTILO = {
   tienda: { Icono: Store, clase: 'bg-slate-950 text-white' },
   destino: { Icono: MapPin, clase: 'bg-mx text-white' },
   moto: { Icono: Bike, clase: 'bg-emerald-500 text-white' },
+  ocupado: { Icono: Bike, clase: 'bg-violet-600 text-white' },
+  pedido: { Icono: Store, clase: 'bg-rose-500 text-white' },
   motoInactiva: { Icono: Bike, clase: 'bg-slate-400 text-white' },
   yo: { Icono: Navigation, clase: 'bg-sky-500 text-white' },
 };

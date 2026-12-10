@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutDashboard, Inbox, Truck, Users, Settings2, Bell, BellOff, Check, X, Store, Bike, PackageCheck, Wallet, Radar, Clock3,
   Layers, Search, ShieldCheck, ShieldOff, UserCheck, MapPin, Phone, Mail, IdCard, Loader2, Undo2, Ban, Send, Star, CircleDot, ChevronRight, UserPlus, MessageCircle, Copy,
@@ -6,6 +6,8 @@ import {
 import MarcoPanel from './MarcoPanel';
 import MapaMx from './MapaMx';
 import PedidoDetalle from './PedidoDetalle';
+
+const MapaVectorial = lazy(() => import('./MapaVectorial'));
 import { InsigniaEstado, Kpi, Vacio, BotonMx, Hoja, Aviso, Avatar, Campo, claseCampo } from './ui';
 import {
   ACTIVOS, EN_RUTA, TAMANOS, VEHICULOS, TIPOS_DOC, cop, hace, linkWhatsApp, esHoy, ms, distanciaKm, radioOferta, compatiblesEnRuta, fechaCorta, horaCorta, tramosTarifa, TARIFAS_BASE,
@@ -193,6 +195,137 @@ function CrearDomiciliario({ abierta, onCerrar, onAviso }) {
   );
 }
 
+// Mapa en vivo del panel VISARKA: dónde están los domiciliarios conectados y los pedidos
+// que nadie ha aceptado. Se elige un pedido (en la lista o en el mapa) y luego el
+// domiciliario (en la lista o tocando su moto) para asignárselo.
+function MapaEnVivo({ domis, buscando, pedidos, maxLote, onAsignar, onVerPedido }) {
+  const [selId, setSelId] = useState(null);
+  const [domiSel, setDomiSel] = useState(null);
+  const [asignando, setAsignando] = useState('');
+  const sel = buscando.find((p) => p.id === selId) || null;
+  useEffect(() => { if (selId && !sel) { setSelId(null); setDomiSel(null); } }, [selId, sel]);
+  const carga = (id) => pedidos.filter((p) => p.domiciliarioId === id && EN_RUTA.includes(p.estado)).length;
+  const conectados = domis.filter((d) => enLineaReal(d) && d.pos && Number.isFinite(d.pos.lat))
+    .map((d) => ({ d, carga: carga(d.id), km: sel ? distanciaKm(d.pos, sel.origen) : null }))
+    .sort((a, b) => (sel ? (a.km ?? 99) - (b.km ?? 99) : a.carga - b.carga || (a.d.nombre || '').localeCompare(b.d.nombre || '')));
+  const sinUbicacion = domis.filter((d) => enLineaReal(d) && !(d.pos && Number.isFinite(d.pos.lat))).length;
+  const espera = [...buscando].sort((a, b) => ms(a.aprobadoEn || a.creadoEn) - ms(b.aprobadoEn || b.creadoEn));
+
+  const puntos = [
+    ...conectados.map(({ d, carga: c, km }) => ({
+      ...d.pos, tipo: c ? 'ocupado' : 'moto', id: `m-${d.id}`, domi: d,
+      etiqueta: `${(d.nombre || '').split(' ')[0]}${c ? ` · ${c} en ruta` : ''}${km != null ? ` · ${km.toFixed(1)} km` : ''}`,
+      seleccionado: domiSel === d.id,
+    })),
+    ...(sel ? [
+      { ...sel.origen, tipo: 'pedido', id: `t-${sel.id}`, etiqueta: sel.tiendaNombre, seleccionado: true, latido: true, pedido: sel },
+      { ...sel.destino, tipo: 'destino', id: `d-${sel.id}`, etiqueta: sel.destinoBarrio || sel.destinoZona },
+    ] : espera.map((p, i) => ({ ...p.origen, tipo: 'pedido', id: `t-${p.id}`, numero: i + 1, latido: true, etiqueta: p.tiendaNombre, pedido: p }))),
+  ];
+  const tramos = sel ? [
+    ...(domiSel && conectados.find((x) => x.d.id === domiSel) ? [{ desde: conectados.find((x) => x.d.id === domiSel).d.pos, hasta: sel.origen, color: '#0ea5e9', etiqueta: `${conectados.find((x) => x.d.id === domiSel).km?.toFixed(1)} km a la tienda` }] : []),
+    { desde: sel.origen, hasta: sel.destino, color: '#f97316', etiqueta: `${(sel.distanciaKm || 0).toFixed(1)} km de entrega` },
+  ] : [];
+
+  const tocar = (pt) => {
+    if (pt.pedido) { setSelId(pt.pedido.id); setDomiSel(null); return; }
+    if (pt.domi && sel) setDomiSel(pt.domi.id);
+  };
+  const asignar = async (d) => {
+    if (!sel) return;
+    setAsignando(d.id);
+    try { await onAsignar(sel, d); setSelId(null); setDomiSel(null); } finally { setAsignando(''); }
+  };
+  const elegido = domiSel ? conectados.find((x) => x.d.id === domiSel) : null;
+
+  return (
+    <div className="grid lg:grid-cols-[1fr_24rem] gap-3 lg:h-[calc(100dvh-9rem)]">
+      <section className="relative bg-white rounded-3xl ring-1 ring-slate-200/70 overflow-hidden h-[55dvh] lg:h-full">
+        <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-slate-400"><Loader2 className="animate-spin" /></div>}>
+          <MapaVectorial puntos={puntos} tramos={tramos} zonas={sel ? [] : espera.map((p) => ({ ...p.origen, peso: 1 }))} onPunto={tocar} className="w-full h-full" relleno={{ top: 70, bottom: 60, left: 60, right: 60 }} />
+        </Suspense>
+        <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-2 pointer-events-none">
+          <span className="bg-white/95 shadow rounded-full px-3 py-1.5 text-xs font-extrabold flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> {conectados.filter((x) => !x.carga).length} libres</span>
+          <span className="bg-white/95 shadow rounded-full px-3 py-1.5 text-xs font-extrabold flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-violet-600" /> {conectados.filter((x) => x.carga).length} en ruta</span>
+          <span className="bg-white/95 shadow rounded-full px-3 py-1.5 text-xs font-extrabold flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> {buscando.length} sin aceptar</span>
+        </div>
+        {sel && <p className="absolute bottom-3 left-3 right-3 sm:right-auto bg-slate-950/85 text-white text-xs font-bold px-3 py-2 rounded-xl pointer-events-none">Toca una moto en el mapa o elige en la lista para asignar {sel.guia}.</p>}
+      </section>
+
+      <aside className="bg-white rounded-3xl ring-1 ring-slate-200/70 flex flex-col min-h-0 lg:h-full overflow-hidden">
+        {!sel ? (
+          <>
+            <div className="px-4 py-3 border-b border-slate-100">
+              <h2 className="font-black">Pedidos sin aceptar</h2>
+              <p className="text-xs text-slate-500">Toca uno para ver quién está cerca y asignarlo.</p>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+              {espera.length ? espera.map((p, i) => (
+                <button key={p.id} type="button" onClick={() => setSelId(p.id)} className="vk-presion w-full text-left rounded-2xl ring-1 ring-slate-200 hover:ring-sky-300 p-3 flex items-center gap-3 cursor-pointer">
+                  <span className="w-8 h-8 rounded-full bg-rose-500 text-white text-sm font-black flex items-center justify-center shrink-0">{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-extrabold text-sm truncate">{p.tiendaNombre} <span className="text-slate-400 font-bold">· {p.guia}</span></p>
+                    <p className="text-[11px] text-slate-500 truncate">{p.tiendaZona} → {p.destinoBarrio ? `${p.destinoBarrio}, ` : ''}{p.destinoZona} · {(p.distanciaKm || 0).toFixed(1)} km</p>
+                    <p className="text-[11px] font-bold text-rose-600">Esperando {hace(p.aprobadoEn || p.creadoEn)}</p>
+                  </div>
+                  <span className="text-sm font-black text-emerald-700">{cop(p.ganancia)}</span>
+                </button>
+              )) : <Vacio icono={PackageCheck} titulo="Todo asignado" texto="No hay pedidos esperando domiciliario." />}
+              <h3 className="font-black text-sm pt-3 px-1">Domiciliarios conectados ({conectados.length})</h3>
+              {conectados.map(({ d, carga: c }) => (
+                <div key={d.id} className="flex items-center gap-3 px-1 py-1.5">
+                  <div className="relative"><Avatar foto={d.foto} nombre={d.nombre} className="w-10 h-10" /><span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white ${c ? 'bg-violet-600' : 'bg-emerald-500'}`} /></div>
+                  <div className="flex-1 min-w-0"><p className="font-bold text-sm truncate">{d.nombre}</p><p className="text-[11px] text-slate-500">{c ? `${c} en ruta` : 'Libre'} · {VEHICULOS[d.vehiculo] || ''} · ubicación {hace(d.actualizadoEn || d.conectadoEn)}</p></div>
+                  {d.telefono && <a href={`tel:${d.telefono}`} aria-label={`Llamar a ${d.nombre}`} className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center"><Phone size={15} /></a>}
+                </div>
+              ))}
+              {!conectados.length && <p className="text-xs text-slate-500 px-1">Nadie conectado ahora.</p>}
+              {sinUbicacion > 0 && <p className="text-[11px] text-amber-700 px-1">{sinUbicacion} conectado{sinUbicacion > 1 ? 's' : ''} sin ubicación (GPS apagado).</p>}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="px-4 py-3 border-b border-slate-100">
+              <button type="button" onClick={() => { setSelId(null); setDomiSel(null); }} className="text-xs font-extrabold text-sky-700 flex items-center gap-1 cursor-pointer mb-1.5"><Undo2 size={13} /> Todos los pedidos</button>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-black truncate">{sel.tiendaNombre} · {sel.guia}</p>
+                  <p className="text-xs text-slate-500">{sel.tiendaZona} → {sel.destinoBarrio ? `${sel.destinoBarrio}, ` : ''}{sel.destinoZona} · {(sel.distanciaKm || 0).toFixed(1)} km · {TAMANOS[sel.tamano]?.txt || ''}</p>
+                  <p className="text-xs font-bold text-rose-600">Esperando {hace(sel.aprobadoEn || sel.creadoEn)} · paga {cop(sel.ganancia)}</p>
+                </div>
+                <button type="button" onClick={() => onVerPedido(sel)} className="text-xs font-extrabold text-slate-600 bg-slate-100 rounded-lg px-2.5 py-1.5 shrink-0 cursor-pointer">Detalle</button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+              <p className="text-xs font-bold text-slate-500 px-1">Domiciliarios conectados, del más cercano a la tienda:</p>
+              {conectados.length ? conectados.map(({ d, carga: c, km }) => {
+                const lleno = c >= maxLote;
+                return (
+                  <div key={d.id} onClick={() => setDomiSel(d.id)} className={`rounded-2xl p-3 flex items-center gap-3 cursor-pointer ring-1 transition ${domiSel === d.id ? 'ring-2 ring-sky-500 bg-sky-50' : 'ring-slate-200 hover:ring-sky-300'}`}>
+                    <div className="relative"><Avatar foto={d.foto} nombre={d.nombre} className="w-11 h-11" /><span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white ${c ? 'bg-violet-600' : 'bg-emerald-500'}`} /></div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-extrabold text-sm truncate">{d.nombre}</p>
+                      <p className="text-[11px] text-slate-500">{km != null ? `${km.toFixed(1)} km de la tienda` : 'Sin ubicación'} · {c ? `${c} en ruta` : 'Libre'}</p>
+                    </div>
+                    <BotonMx variante="oscuro" className="py-2 px-3 text-xs" disabled={lleno || !!asignando} cargando={asignando === d.id} onClick={(e) => { e.stopPropagation(); asignar(d); }}>{lleno ? 'Lleno' : <><Send size={13} /> Asignar</>}</BotonMx>
+                  </div>
+                );
+              }) : <Vacio icono={Bike} titulo="Nadie conectado" texto="Cuando un domiciliario se conecte aparecerá aquí y en el mapa." />}
+            </div>
+            {elegido && (
+              <div className="p-3 border-t border-slate-100">
+                <BotonMx className="w-full py-3.5" disabled={elegido.carga >= maxLote || !!asignando} cargando={asignando === elegido.d.id} onClick={() => asignar(elegido.d)}>
+                  <Send size={16} /> Asignar a {(elegido.d.nombre || '').split(' ')[0]}{elegido.km != null ? ` · ${elegido.km.toFixed(1)} km` : ''}
+                </BotonMx>
+              </div>
+            )}
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}
+
 export default function PanelAdminMx({ usuario, selector }) {
   const [pestana, setPestana] = useState('control');
   const [subCuenta, setSubCuenta] = useState('tiendas');
@@ -329,6 +462,7 @@ export default function PanelAdminMx({ usuario, selector }) {
   const pestanas = [
     { id: 'control', txt: 'Control', Icono: LayoutDashboard },
     { id: 'aprobar', txt: 'Aprobar', Icono: Inbox, insignia: porAprobar.length },
+    { id: 'mapa', txt: 'Mapa', Icono: MapPin, insignia: buscando.length },
     { id: 'operacion', txt: 'En curso', Icono: Truck, insignia: buscando.length + enRuta.length },
     { id: 'cuentas', txt: 'Cuentas', Icono: Users, insignia: cuentasPendientes },
     { id: 'mas', txt: 'Historial', Icono: Settings2 },
@@ -428,6 +562,12 @@ export default function PanelAdminMx({ usuario, selector }) {
             </div>
           ) : <Vacio icono={Inbox} titulo="Todo al día" texto="Cuando una tienda envíe un pedido aparecerá aquí y sonará una campana." />}
         </div>
+      )}
+
+      {pestana === 'mapa' && (
+        <MapaEnVivo domis={domis} buscando={buscando} pedidos={pedidos} maxLote={tarifas.maxLote || 3}
+          onAsignar={async (p, d) => { await asignarDirecto(p.id, d.id, d); setAviso({ texto: `${p.guia} asignado a ${d.nombre}`, tipo: 'ok' }); }}
+          onVerPedido={(p) => setAbierto(p)} />
       )}
 
       {pestana === 'operacion' && (
