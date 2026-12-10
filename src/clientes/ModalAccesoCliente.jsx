@@ -18,7 +18,7 @@ export default function ModalAccesoCliente(props) {
   return <Contenido key={props.modoInicial} {...props} />;
 }
 
-function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = false, perfilActual = null, titulo, telefonoInicial = '', encontradoInicial = null }) {
+function Contenido({ onCerrar, onListo, onModo, enLinea = false, modoInicial = 'entrar', sinDireccion = false, perfilActual = null, titulo, telefonoInicial = '', encontradoInicial = null }) {
   const [modo, setModo] = useState(modoInicial);
   const [datos, setDatos] = useState(() => ({ ...PERFIL_VACIO, ...(perfilActual || {}), email: perfilActual?.email || auth.currentUser?.email || '' }));
   const [password, setPassword] = useState('');
@@ -31,7 +31,7 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = f
   const [error, setError] = useState('');
   const [mostrarErrores, setMostrarErrores] = useState(false);
 
-  const ir = (m) => { setModo(m); setError(''); setMostrarErrores(false); };
+  const ir = (m) => { setModo(m); setError(''); setMostrarErrores(false); if (m === 'entrar' || m === 'registro') onModo?.(m); };
 
   const abrirRecuperar = (correo = '') => {
     setModoAntesRecuperar(modo);
@@ -144,15 +144,8 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = f
     </button>
   );
 
-  return (
-    <div
-      className="vk-capa fixed inset-0 z-[80] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={(e) => e.target === e.currentTarget && onCerrar?.()}
-      role="dialog"
-      aria-modal="true"
-      aria-label={titulos[modo]}
-    >
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl max-h-[92dvh] overflow-y-auto">
+  const tarjeta = (
+      <div className={enLinea ? 'w-full bg-white rounded-3xl shadow-xl ring-1 ring-slate-200/70 overflow-hidden' : 'w-full max-w-md bg-white rounded-3xl shadow-2xl max-h-[92dvh] overflow-y-auto'}>
         <div className="bg-vk-intenso text-white px-5 pt-5 pb-6 relative overflow-hidden">
           <div className="absolute -right-10 -top-12 w-40 h-40 rounded-full bg-white/10 pointer-events-none" />
           <div className="relative flex items-center justify-between">
@@ -164,7 +157,7 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = f
               )}
               <span className="text-xs font-extrabold tracking-widest">VISARKA</span>
             </div>
-            <button type="button" onClick={onCerrar} aria-label="Cerrar" className="vk-presion w-9 h-9 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"><X size={18} /></button>
+            {!enLinea && <button type="button" onClick={onCerrar} aria-label="Cerrar" className="vk-presion w-9 h-9 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"><X size={18} /></button>}
           </div>
           <h2 className="relative text-xl font-black mt-4">{titulos[modo]}</h2>
           <p className="relative text-sm text-sky-100 mt-0.5">{subtitulos[modo]}</p>
@@ -175,7 +168,7 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = f
             <form onSubmit={buscarTelefono} className="space-y-3">
               <label className="block">
                 <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Phone size={13} className="text-blue-600" /> Tu celular</span>
-                <input autoFocus type="tel" inputMode="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="300 000 0000" className={claseInput + ' text-lg font-bold tracking-wide'} />
+                <input autoFocus={!enLinea} type="tel" inputMode="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="300 000 0000" className={claseInput + ' text-lg font-bold tracking-wide'} />
               </label>
               {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
               {botonPrincipal('Continuar')}
@@ -197,7 +190,7 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = f
               </div>
               <label className="block">
                 <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Lock size={13} className="text-blue-600" /> Tu contraseña para confirmar</span>
-                <input autoFocus type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={claseInput} />
+                <input autoFocus={!enLinea} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={claseInput} />
               </label>
               {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
               {botonPrincipal('Entrar')}
@@ -220,7 +213,7 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = f
             <form onSubmit={entrar} className="space-y-3">
               <label className="block">
                 <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Mail size={13} className="text-blue-600" /> Correo</span>
-                <input autoFocus type="email" autoComplete="email" value={datos.email} onChange={(e) => setDatos({ ...datos, email: e.target.value })} className={claseInput} />
+                <input autoFocus={!enLinea} type="email" autoComplete="email" value={datos.email} onChange={(e) => setDatos({ ...datos, email: e.target.value })} className={claseInput} />
               </label>
               <label className="block">
                 <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Lock size={13} className="text-blue-600" /> Contraseña</span>
@@ -251,7 +244,7 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = f
               ) : (
                 <label className="block">
                   <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Mail size={13} className="text-blue-600" /> Correo de tu cuenta</span>
-                  <input autoFocus type="email" autoComplete="email" value={correoRecuperar} onChange={(e) => setCorreoRecuperar(e.target.value)} placeholder="tucorreo@ejemplo.com" className={claseInput} />
+                  <input autoFocus={!enLinea} type="email" autoComplete="email" value={correoRecuperar} onChange={(e) => setCorreoRecuperar(e.target.value)} placeholder="tucorreo@ejemplo.com" className={claseInput} />
                 </label>
               )}
               {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
@@ -278,6 +271,18 @@ function Contenido({ onCerrar, onListo, modoInicial = 'entrar', sinDireccion = f
           )}
         </div>
       </div>
+  );
+
+  if (enLinea) return tarjeta;
+  return (
+    <div
+      className="vk-capa fixed inset-0 z-[80] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={(e) => e.target === e.currentTarget && onCerrar?.()}
+      role="dialog"
+      aria-modal="true"
+      aria-label={titulos[modo]}
+    >
+      {tarjeta}
     </div>
   );
 }

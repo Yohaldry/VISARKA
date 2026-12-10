@@ -15,6 +15,7 @@ import {
   guardarPerfilCliente, nombreCompleto, buscarClientePorTelefono, normalizarTelefono,
 } from '../../clientes/cuentaCliente';
 import FormularioDatosCliente from '../../clientes/FormularioDatosCliente';
+import AccesoCompleto from '../../clientes/AccesoCompleto';
 import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
 import { useProfesionales, nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
 import { recordarCliente, olvidarCliente } from '../../clientes/sesionRecordada';
@@ -390,23 +391,14 @@ export default function PanelCliente() {
   // ---------- Sin sesión ----------
   if (!cargando && !usuario) {
     return (
-      <div className="min-h-dvh bg-gradient-to-b from-slate-50 to-sky-50 flex flex-col">
-        <div className="bg-vk-intenso text-white px-6 pt-10 pb-16 rounded-b-[2.5rem] relative overflow-hidden">
-          <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/10" />
-          <button type="button" onClick={() => navigate('/')} className="relative flex items-center gap-2 cursor-pointer">
-            <span className="w-10 h-10 rounded-2xl bg-white p-1.5"><img src={LOGO_VISARKA} alt="" className="w-full h-full object-contain" /></span>
-            <span className="font-black tracking-widest">VISARKA</span>
-          </button>
-          <h1 className="relative text-3xl font-black mt-8 leading-tight max-w-sm">Tu barbero, cuando y donde lo necesites.</h1>
-          <p className="relative text-sky-100 mt-2 max-w-sm">Entra para pedir a domicilio, agendar y seguir tus servicios en tiempo real.</p>
-        </div>
-        <div className="max-w-sm w-full mx-auto px-6 -mt-8 space-y-3 relative">
-          <button type="button" onClick={() => setAcceso('entrar')} className="vk-presion w-full bg-white ring-1 ring-slate-200 shadow-xl rounded-2xl py-4 font-extrabold text-slate-900 cursor-pointer">Iniciar sesión</button>
-          <button type="button" onClick={() => setAcceso('registro')} className="vk-presion w-full bg-vk text-white shadow-lg shadow-sky-500/25 rounded-2xl py-4 font-extrabold cursor-pointer">Crear mi cuenta</button>
-          <button type="button" onClick={() => navigate('/')} className="w-full text-sm font-bold text-slate-500 py-2 cursor-pointer">Volver al inicio</button>
-        </div>
-        <ModalAccesoCliente abierto={!!acceso} modoInicial={acceso || 'entrar'} sinDireccion={!!destino} onCerrar={() => setAcceso(null)} onListo={() => setAcceso(null)} />
-      </div>
+      <AccesoCompleto
+        modo={acceso || 'entrar'}
+        onModo={setAcceso}
+        destino={destino}
+        pedir={pedirPendiente}
+        onVolver={() => navigate('/')}
+        onListo={() => setAcceso(null)}
+      />
     );
   }
 
