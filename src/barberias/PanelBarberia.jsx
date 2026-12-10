@@ -1,13 +1,12 @@
 import React, { Suspense, lazy, useState } from 'react';
 import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida } from './Membresia';
 import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia } from './membresia';
-import { signOut } from 'firebase/auth';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import {
   LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X, Crown, Lock,
 } from 'lucide-react';
-import { auth } from '../components/firebase';
+import { accesoCliente, cerrarTodo } from '../clientes/pasarRol';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
 import ResumenBarberia from './ResumenBarberia';
 import AgendaBarberia from './AgendaBarberia';
@@ -74,17 +73,17 @@ export default function PanelBarberia() {
     window.scrollTo({ top: 0 });
   };
   const mostrarAviso = (t) => { setAviso(t); setTimeout(() => setAviso(''), 2800); };
-  const salir = async () => { await signOut(auth); window.location.href = '/login'; };
+  const salir = async () => { await cerrarTodo(); window.location.href = '/'; };
 
   if (sesion.cargando || (uid && datos.cargando)) {
     return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
   }
   if (!uid) {
     const textos = {
-      barbero: ['Esta cuenta es de barbero', 'Entra a tu panel de barbero desde el portal profesional.', '/panelprofesionales', 'Ir a mi panel'],
-      'sin-establecimiento': ['Esta cuenta no es de una barbería', 'Regístrate como establecimiento en el portal profesional.', '/login?register=true&tipo=establecimiento', 'Registrar barbería'],
+      barbero: ['Esta cuenta es de barbero', 'Pasa a tu panel de barbero desde tu cuenta.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
+      'sin-establecimiento': ['Esta cuenta no tiene una barbería aprobada', 'Desde tu cuenta envía la solicitud «Pasar a barbería». VISARKA la revisa y la aprueba.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
       red: ['Sin conexión', 'No pudimos verificar tu cuenta. Revisa tu internet.', '/panelestablecimientos', 'Reintentar'],
-    }[sesion.error] || ['Inicia sesión', 'Entra con el correo y la clave de tu barbería.', '/login', 'Ir al inicio de sesión'];
+    }[sesion.error] || ['Inicia sesión', 'Entra con tu cuenta VISARKA y pasa a tu barbería.', accesoCliente('establecimiento'), 'Iniciar sesión'];
     return (
       <Pantalla>
         <div className="max-w-sm">

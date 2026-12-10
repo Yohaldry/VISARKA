@@ -1,13 +1,12 @@
 import React from 'react';
-import { signOut } from 'firebase/auth';
 import { ShieldOff, LogOut } from 'lucide-react';
-import { auth } from './firebase';
+import { cerrarTodo } from '../clientes/pasarRol';
 
 // Pantalla que ve un barbero o una barbería cuando el administrador de VISARKA
 // inhabilitó su cuenta: no puede usar su panel hasta que lo habiliten de nuevo.
 export default function CuentaInhabilitada({ tipo = 'cuenta', motivo = '' }) {
   const salir = async () => {
-    try { await signOut(auth); } finally { window.location.href = '/login'; }
+    try { await cerrarTodo(); } finally { window.location.href = '/'; }
   };
   return (
     <div className="min-h-dvh flex items-center justify-center bg-slate-50 p-6 text-center">

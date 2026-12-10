@@ -17,8 +17,8 @@ import {
 } from './mx';
 import useSesionMx, { guardarRolPreferido, URL_ACCESO } from './useSesionMx';
 import { leerAlta } from './datosMx';
-import ContinuarConCliente from '../clientes/ContinuarConCliente';
-import { datosClienteActual } from '../clientes/pasarRol';
+import { accesoCliente } from '../clientes/pasarRol';
+import { dbCliente } from '../components/firebase';
 
 const ROLES = {
   tienda: { Icono: Store, txt: 'Tienda', titulo: 'Tú vendes, nosotros entregamos', texto: 'Crea envíos en segundos, sigue cada pedido en vivo y comparte el seguimiento con tus clientes.', puntos: ['Tarifa clara antes de enviar', 'Cobro contraentrega', 'Historial y reportes'] },
@@ -328,21 +328,21 @@ function Acceso({ rol }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usuario, yaTienePerfil, modo]);
 
-  // Sigue con la cuenta de cliente abierta en este dispositivo: si ya tiene este rol entra
-  // a su panel; si no, el registro empieza en los datos del rol (sin crear otra cuenta).
-  const continuarCliente = async (u) => {
-    const perfil = await getDoc(doc(db, rol === 'tienda' ? 'mxTiendas' : 'mxDomiciliarios', u.uid));
-    if (perfil.exists()) { entrarAlPanel(rol); return; }
-    const datos = await datosClienteActual();
-    if (datos) {
-      if (rol === 'domiciliario') setD((x) => ({ ...x, nombre: x.nombre || datos.nombre, telefono: x.telefono || datos.telefono }));
-      else setT((x) => ({ ...x, telefono: x.telefono || datos.telefono, repNombre: x.repNombre || datos.nombre }));
-    }
-    setError('');
+  // En la web el único inicio de sesión es el del cliente: aquí solo se llega con la sesión
+  // ya abierta desde su panel ("Pasar a tienda / domiciliario"). Sin perfil de este rol se
+  // va directo al registro, con su nombre y celular de cliente ya puestos.
+  const enWeb = !EN_APP_DOMICILIARIO && rol !== 'admin';
+  useEffect(() => {
+    if (!enWeb || !usuario || yaTienePerfil || sesion.cargando) return;
     setModo('registro');
-    setPaso(1);
-    setInfo(`Ya entraste con tu cuenta VISARKA. Completa tus datos de ${rol === 'tienda' ? 'tienda' : 'domiciliario'}.`);
-  };
+    setPaso((p) => Math.max(p, 1));
+    getDoc(doc(dbCliente, 'clientes', usuario.uid)).then((c) => {
+      const x = c.data() || {};
+      const nombre = [x.nombre, x.apellido].filter(Boolean).join(' ').trim();
+      if (rol === 'domiciliario') setD((v) => ({ ...v, nombre: v.nombre || nombre, telefono: v.telefono || x.telefono || '' }));
+      else setT((v) => ({ ...v, telefono: v.telefono || x.telefono || '', repNombre: v.repNombre || nombre }));
+    }).catch(() => {});
+  }, [enWeb, usuario, yaTienePerfil, sesion.cargando, rol]);
 
   const ingresar = async (e) => {
     e.preventDefault();
@@ -475,7 +475,9 @@ function Acceso({ rol }) {
           email: u.email, estado: 'pendiente', enLinea: false, pos: null, creadoEn: ahora, actualizadoEn: ahora,
         }), 30);
       }
-      entrarAlPanel(rol);
+      // En la web vuelve a su cuenta de cliente, donde ve la solicitud "Pendiente por aprobar".
+      if (enWeb) navigate('/cliente?cuentas=1');
+      else entrarAlPanel(rol);
     } catch (err) {
       console.error(`Registro (${etapa}):`, err);
       const c = err?.code || '';
@@ -647,6 +649,12 @@ function Acceso({ rol }) {
 
   const Diseno = DISENOS[rol];
   const TITULO_INGRESO = { tienda: ['Ingresa a tu tienda', 'Gestiona tus envíos y sigue cada pedido.'], domiciliario: ['Hola de nuevo', 'Ingresa y conéctate para recibir pedidos.'], admin: ['Panel VISARKA', 'Acceso exclusivo del equipo de operaciones.'] }[rol];
+  // Web sin sesión: al inicio de sesión del cliente, que luego pasa a este rol.
+  if (enWeb && !sesion.cargando && !usuario) return <Navigate to={accesoCliente(rol)} replace />;
+  if (enWeb && (sesion.cargando || (usuario && !yaTienePerfil && modo !== 'registro'))) {
+    return <div className="min-h-dvh flex items-center justify-center"><span className="w-8 h-8 rounded-full border-4 border-sky-200 border-t-sky-600 animate-spin" /></div>;
+  }
+
   return (
     <Diseno>
             {usuario && yaTienePerfil && modo !== 'registro' ? (
@@ -655,7 +663,9 @@ function Acceso({ rol }) {
                 <p className="font-black text-xl mt-3">Ya iniciaste sesión</p>
                 <p className="text-sm text-slate-500 mt-1">{usuario.email}</p>
                 <BotonMx variante="libre" className={conTema('w-full mt-5 py-3.5')} onClick={() => entrarAlPanel(rol)}>Ir a mi panel de {R.txt.toLowerCase()} <ArrowRight size={16} /></BotonMx>
-                <button type="button" onClick={() => signOut(auth)} className="text-sm font-bold text-slate-500 mt-4 hover:text-slate-900 cursor-pointer">Usar otra cuenta</button>
+                {enWeb
+                  ? <Link to="/cliente" className="block text-sm font-bold text-slate-500 mt-4 hover:text-slate-900">Volver a mi cuenta</Link>
+                  : <button type="button" onClick={() => signOut(auth)} className="text-sm font-bold text-slate-500 mt-4 hover:text-slate-900 cursor-pointer">Usar otra cuenta</button>}
               </div>
             ) : modo === 'recuperar' ? (
               <form onSubmit={recuperar} className="space-y-4 mx-entrar" key="rec">
@@ -688,9 +698,7 @@ function Acceso({ rol }) {
                   <h2 className="text-2xl font-black">{TITULO_INGRESO[0]}</h2>
                   <p className="text-sm text-slate-500 mt-1">{TITULO_INGRESO[1]}</p>
                 </div>
-                {rol !== 'admin' && !EN_APP_DOMICILIARIO && (
-                  <ContinuarConCliente rolNombre={rol === 'tienda' ? 'tienda' : 'domiciliario'} onContinuar={continuarCliente} claseBoton={tema.boton} sesionAbierta={usuario?.uid || ''} />
-                )}
+
                 <Campo etiqueta="Correo electrónico">
                   <div className="relative"><Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tucorreo@empresa.com" className={`${claseCampo} pl-10`} /></div>

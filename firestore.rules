@@ -29,9 +29,6 @@ service cloud.firestore {
     function sinTocarHabilitacion() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['inhabilitado', 'motivoInhabilitado', 'inhabilitadoEn']);
     }
-    function altaSinInhabilitar() {
-      return !('inhabilitado' in request.resource.data) || request.resource.data.inhabilitado == false;
-    }
 
     // Administradores: cada uno solo puede leer su propio documento; nadie lo escribe desde la app.
     match /admins/{uid} {
@@ -40,9 +37,10 @@ service cloud.firestore {
     }
 
     // Catálogo público (lectura libre, escritura con sesión).
+    // Los perfiles de barbero y barbería los crea VISARKA al aprobar una solicitud (solicitudesRol).
     match /profesionales/{id} {
       allow read: if true;
-      allow create: if conSesion() && altaSinInhabilitar();
+      allow create: if esAdmin();
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion());
       allow delete: if esAdmin();
     }
@@ -52,11 +50,29 @@ service cloud.firestore {
     }
     match /establecimientos/{id} {
       allow read: if true;
-      allow create: if conSesion() && altaSinInhabilitar() && !request.resource.data.keys().hasAny(camposMembresia());
+      allow create: if esAdmin() && !request.resource.data.keys().hasAny(camposMembresia());
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia()));
       allow delete: if esAdmin();
     }
+    // Solicitudes de un cliente para pasar a barbero (3 fotos de cortes) o barbería (datos y
+    // logo). El id es {uid}_{rol}. Solo VISARKA las aprueba o rechaza; el cliente puede volver
+    // a enviarla cuando se la rechazan.
+    function solicitudValida(id) {
+      let d = request.resource.data;
+      return d.uid == request.auth.uid && id == request.auth.uid + '_' + d.rol
+        && d.rol in ['barbero', 'establecimiento'] && d.estado == 'pendiente' && d.motivo == ''
+        && (d.rol != 'barbero' || (d.fotos is list && d.fotos.size() == 3))
+        && (d.rol != 'establecimiento' || (d.logo is string && d.logo.size() > 100));
+    }
+    match /solicitudesRol/{id} {
+      allow read: if esAdmin() || (conSesion() && id.matches(request.auth.uid + '_.+'));
+      allow create: if conSesion() && solicitudValida(id);
+      allow update: if esAdmin() || (conSesion() && resource.data.uid == request.auth.uid
+        && resource.data.estado == 'rechazado' && solicitudValida(id));
+      allow delete: if esAdmin();
+    }
+
     // Servicios de cada barbero: cada uno crea, edita y borra solo los suyos; VISARKA (admin)
     // puede cargar la carta de precios a todos.
     match /servicios/{id} {

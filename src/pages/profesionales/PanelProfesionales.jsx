@@ -4,7 +4,8 @@ import {
   Plus, Tag, ArrowRight, AlertTriangle, 
   Loader2, Eye, EyeOff, LogOut, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace
 } from 'lucide-react';
-import { signOut, onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
+import { accesoCliente, cerrarTodo } from '../../clientes/pasarRol';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
 import { auth, db } from '../../components/firebase';
@@ -153,8 +154,8 @@ export default function PanelProfesionales() {
       try {
         localStorage.clear();
         sessionStorage.clear();
-        await signOut(auth);
-        window.location.href = '/login';
+        await cerrarTodo();
+        window.location.href = '/';
       } catch (error) {
         console.error("Error al cerrar sesión:", error);
         overlay.remove();
@@ -317,7 +318,10 @@ export default function PanelProfesionales() {
               }
             }
           } else {
+            // Sin perfil de barbero aprobado: vuelve a su cuenta de cliente (allí ve su solicitud).
             setCorreoPerfil(userAuth.email || '');
+            window.location.href = '/cliente?cuentas=1';
+            return;
           }
           setPerfilCargando(false);
         });
@@ -402,7 +406,7 @@ export default function PanelProfesionales() {
       } else { 
         setAuthUser(null); 
         setPerfilCargando(false);
-        window.location.href = '/login';
+        window.location.href = accesoCliente('barbero');
       }
     });
 

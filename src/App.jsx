@@ -1,15 +1,15 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import HomePrincipal from './pages/profesionales/HomePrincipal.jsx';
 import CargandoVista from './components/CargandoVista.jsx';
 import ErrorPantalla from './components/ErrorPantalla.jsx';
+import RedirigirAcceso from './components/RedirigirAcceso.jsx';
 
 // Cada vista se descarga solo cuando se visita: la página de inicio ya no carga el
 // código de los paneles, el wallet ni el admin.
 const PanelProfesionales = lazy(() => import('./pages/profesionales/PanelProfesionales.jsx'));
 const PanelBarberia = lazy(() => import('./barberias/PanelBarberia.jsx'));
 const AgendaEstablecimiento = lazy(() => import('./pages/profesionales/establecimientos/AgendaEstablecimiento.jsx'));
-const LoginProfesionales = lazy(() => import('./pages/profesionales/LoginProfesionales.jsx'));
 const CalendarioBarberos = lazy(() => import('./pages/calendariobarberos/CalendarioBarberos.jsx'));
 const BarberBookingView = lazy(() => import('./pages/profesionales/BarberBookingView.jsx'));
 const ProfesionalesActivos = lazy(() => import('./pages/profesionales/vistaclientes/ProfesionalesActivos.jsx'));
@@ -27,12 +27,10 @@ const SeguimientoMx = lazy(() => import('./mensajeria/Seguimiento.jsx'));
 const precargarVistasFrecuentes = () => {
   import('./components/firebase');
   import('./pages/profesionales/vistaclientes/ProfesionalesActivos.jsx');
-  import('./pages/profesionales/LoginProfesionales.jsx');
   import('./pages/clientes/PanelCliente.jsx');
 };
 
 export default function App() {
-  const navigate = useNavigate();
 
   useEffect(() => {
     const programar = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
@@ -58,17 +56,8 @@ export default function App() {
             {/* Ruta de Reserva Pública para el Cliente (con el ID dinámico del barbero) */}
             <Route path="/reservar/:barberoId" element={<BarberBookingView />} />
 
-            {/* Ruta para Iniciar Sesión / Clientes */}
-            <Route
-              path="/login"
-              element={
-                <LoginProfesionales
-                  onLoginSuccess={() => navigate('/')}
-                  onGoBack={() => navigate('/')}
-                  onGoToRegister={() => navigate('/login')}
-                />
-              }
-            />
+            {/* Un solo inicio de sesión: el del cliente (/cliente). */}
+            <Route path="/login" element={<RedirigirAcceso />} />
 
             {/* Ruta para el Panel de Profesionales */}
             <Route path="/panelprofesionales" element={<PanelProfesionales />} />
