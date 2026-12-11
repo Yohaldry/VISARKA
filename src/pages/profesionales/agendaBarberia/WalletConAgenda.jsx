@@ -36,11 +36,13 @@ export default function WalletConAgenda({ uid, barbero, pro = true, onPro, onVer
         </div>
       )}
       {!pro && pestana === 'finanzas' && (
-        <button type="button" onClick={onVerPro} className="vk-presion w-full rounded-2xl bg-[#0a1124] text-white px-4 py-3 flex items-center gap-3 text-left cursor-pointer">
-          <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-900 flex items-center justify-center shrink-0"><Crown size={18} /></span>
-          <span className="flex-1 min-w-0"><span className="block font-black text-sm">Finanzas es gratis</span><span className="block text-xs text-white/70">Con VISARKA Pro (US$5/mes) recibes clientes a domicilio.</span></span>
-          <span className="text-xs font-extrabold bg-white text-slate-900 rounded-xl px-3 py-2 shrink-0">Ver Pro</span>
-        </button>
+        <div className="flex justify-end">
+          <button type="button" onClick={onVerPro} aria-label="Estás en el plan Gratis. Ver VISARKA Pro"
+            className="vk-presion inline-flex items-center gap-1.5 rounded-full bg-slate-100 ring-1 ring-slate-200 pl-1 pr-3 py-1 text-xs font-bold text-slate-600 cursor-pointer">
+            <span className="rounded-full bg-white ring-1 ring-slate-200 px-2 py-0.5 text-[11px] font-black text-slate-700">Plan Gratis</span>
+            <Crown size={13} className="text-amber-500" /> Pro
+          </button>
+        </div>
       )}
       <div hidden={pestana !== 'finanzas'}>{children}</div>
       {agendaVista && (
