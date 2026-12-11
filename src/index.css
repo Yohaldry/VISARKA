@@ -528,3 +528,8 @@ input[type="time"]::-webkit-date-and-time-value {
   .vk-intro, .vk-intro * , .vk-intro-logo::before, .vk-intro-barra::after { animation-duration: 1ms !important; animation-delay: 0s !important; }
   .vk-intro { animation: vk-intro-salir 0.3s ease-in 0.8s forwards !important; }
 }
+
+/* Ficha VISARKA Pro: un brillo dorado que la cruza cada pocos segundos. */
+.vk-pro-ficha::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,236,160,.55) 50%, transparent 70%); transform: translateX(-120%); animation: vk-pro-brillo 3.2s ease-in-out infinite; pointer-events: none; }
+@keyframes vk-pro-brillo { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .vk-pro-ficha::after { animation: none; } }

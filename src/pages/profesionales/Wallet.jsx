@@ -1474,6 +1474,13 @@ useEffect(() => {
             <Crown size={12} className="text-amber-500" /> Pro
           </button>
         )}
+        {pro && onVerPro && (
+          <button type="button" onClick={onVerPro} aria-label="Tienes VISARKA Pro. Ver tu membresía"
+            className="vk-presion vk-pro-ficha relative overflow-hidden inline-flex items-center gap-1.5 rounded-full bg-gradient-to-br from-slate-950 via-[#1a1405] to-slate-900 ring-1 ring-amber-300/70 pl-1 pr-3 py-1 shadow-md shadow-amber-500/25 cursor-pointer shrink-0">
+            <span className="w-6 h-6 rounded-full bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-600 flex items-center justify-center shadow-inner"><Crown size={13} className="text-slate-900" strokeWidth={2.6} /></span>
+            <span className="text-[11px] font-black tracking-[0.18em] bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent">PRO</span>
+          </button>
+        )}
         {vistaTab === 'manual' && (
           barberData?.establecimientoId ? (
             <div className="inline-flex items-center gap-1.5 bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 px-3 py-2 rounded-full text-xs font-bold shrink-0 max-w-[60%]">
