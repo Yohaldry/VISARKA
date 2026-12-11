@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
-  Crown, Check, Copy, CalendarDays, Sparkles, Lock, Upload, Clock3, ShieldCheck, AlertTriangle, Camera, Loader2, Zap, Receipt, Gift, Share2, Users,
+  Crown, Check, Copy, CalendarDays, Sparkles, Lock, Upload, Clock3, ShieldCheck, AlertTriangle, Camera, Loader2, Zap, Receipt, Gift, Share2, Users, X,
 } from 'lucide-react';
 import { Modal, Boton } from './ui';
 import {
@@ -166,6 +166,43 @@ export function AlertaVencida({ estado, onIr, onCerrar }) {
   );
 }
 
+// Tarjeta de felicitación para quien ya tiene su membresía activa: beneficios y vigencia.
+export function Felicitacion({ titulo, subtitulo, beneficios, vence, dias, pendiente, onRenovar, renovarTexto = 'Renovar', onCerrar, claseExtra = '' }) {
+  return (
+    <section className={`relative overflow-hidden bg-gradient-to-br from-[#0b0a05] via-[#16120a] to-[#0a1124] text-white p-6 sm:p-8 ${claseExtra}`}>
+      <span className="absolute -right-16 -top-20 w-72 h-72 rounded-full bg-gradient-to-br from-amber-400/40 to-yellow-200/10 blur-3xl" />
+      <span className="absolute -left-16 -bottom-24 w-72 h-72 rounded-full bg-blue-600/25 blur-3xl" />
+      {['top-6 left-[22%]', 'top-14 right-[30%]', 'top-24 left-[60%]', 'top-4 right-[12%]'].map((c, i) => (
+        <Sparkles key={c} size={i % 2 ? 12 : 16} className={`vk-destello absolute ${c} text-amber-300/80`} style={{ animationDelay: `${i * 0.6}s` }} />
+      ))}
+      {onCerrar && <button type="button" onClick={onCerrar} aria-label="Cerrar" className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"><X size={18} /></button>}
+      <span className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-600 text-slate-900 flex items-center justify-center shadow-lg shadow-amber-500/40"><Crown size={30} strokeWidth={2.4} /></span>
+      <p className="relative text-[11px] font-black uppercase tracking-[0.22em] mt-4 bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent">¡Felicidades!</p>
+      <h2 className="relative text-2xl sm:text-3xl font-black mt-0.5">{titulo}</h2>
+      <p className="relative text-sm text-white/75 mt-1">{subtitulo}</p>
+      <ul className="relative mt-5 space-y-2.5">
+        {beneficios.map((x) => (
+          <li key={x} className="flex items-start gap-2.5 text-sm text-white/90">
+            <span className="w-5 h-5 rounded-full bg-gradient-to-br from-amber-200 to-amber-500 text-slate-900 flex items-center justify-center shrink-0 mt-0.5"><Check size={13} strokeWidth={3} /></span>{x}
+          </li>
+        ))}
+      </ul>
+      <div className="relative mt-5 rounded-2xl bg-white/[0.07] ring-1 ring-amber-200/25 p-3.5 flex items-center gap-3">
+        <CalendarDays size={20} className="text-amber-300 shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">Vigente hasta</p>
+          <p className="font-black">{fechaLarga(vence)} <span className="text-white/60 font-bold">· {dias} día{dias === 1 ? '' : 's'}</span></p>
+        </div>
+        {onRenovar && (
+          <button type="button" data-libre disabled={Boolean(pendiente)} onClick={onRenovar}
+            className="vk-presion shrink-0 text-xs font-extrabold px-3.5 py-2 rounded-xl bg-white/10 ring-1 ring-white/20 text-white cursor-pointer disabled:opacity-50">{pendiente ? 'Pago en revisión' : renovarTexto}</button>
+        )}
+      </div>
+      {pendiente && <p className="relative mt-3 text-xs text-white/70 flex items-center gap-1.5"><Clock3 size={14} className="text-amber-300" /> Tu renovación está en revisión.</p>}
+    </section>
+  );
+}
+
 function TarjetaPlan({ plan, actual, destacado, onComprar }) {
   const p = PLANES[plan];
   const { tasa } = useTasaDolar();
@@ -314,6 +351,14 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
   const enlace = enlaceReferido(uid);
   return (
     <div className="space-y-5">
+      {estado.activa ? (
+        <Felicitacion claseExtra="rounded-[2rem] max-w-4xl"
+          titulo={`Tu barbería tiene el plan ${PLANES[estado.plan].nombre}`}
+          subtitulo="Gozas de los siguientes beneficios:"
+          beneficios={estado.plan === 'total' ? [...PLANES.agenda.incluye, ...PLANES.total.incluye.filter((x) => x !== 'Todo lo del plan Agenda')] : PLANES[estado.plan].incluye}
+          vence={estado.vence} dias={estado.dias} pendiente={pendiente}
+          onRenovar={() => setComprar({ plan: estado.plan, enRevision: Boolean(pendiente) })} renovarTexto="Renovar 1 mes" />
+      ) : (
       <section className="relative overflow-hidden rounded-[2rem] bg-[#0a1124] text-white p-6 sm:p-8">
         <span className="absolute -right-20 -top-24 w-80 h-80 rounded-full bg-gradient-to-br from-blue-600/50 to-cyan-400/30 blur-3xl" />
         <span className="absolute left-1/3 -bottom-24 w-72 h-72 rounded-full bg-indigo-600/25 blur-3xl" />
@@ -340,6 +385,7 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
           </div>
         )}
       </section>
+      )}
 
       {estado.oferta && !pendiente && (
         <div className="max-w-4xl rounded-3xl bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 text-white p-4 sm:p-5 flex items-center gap-3 shadow-lg shadow-indigo-900/20">
@@ -351,6 +397,12 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
         </div>
       )}
 
+      {estado.activa ? (estado.plan === 'agenda' && (
+        <div className="max-w-md">
+          <p className="text-sm font-black text-slate-900 mb-2">¿Quieres todo? Mejora al plan Total</p>
+          <TarjetaPlan plan="total" actual={estado.plan} destacado onComprar={(plan) => setComprar({ plan, enRevision: Boolean(pendiente) })} />
+        </div>
+      )) : (<>
       <div className="max-w-4xl bg-white rounded-3xl ring-1 ring-slate-200/80 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <p className="font-black text-slate-900 flex items-center gap-2"><Lock size={16} className="text-slate-500" /> Plan Gratis</p>
@@ -368,6 +420,7 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
         <TarjetaPlan plan="total" actual={estado.plan} destacado onComprar={(plan) => setComprar({ plan, enRevision: Boolean(pendiente) })} />
       </div>
       <p className="text-xs text-slate-500 flex items-center gap-1.5"><Sparkles size={14} className="text-amber-500" /> Clientes nuevos: el primer pago cubre 2 meses (3 si pagas durante la prueba o hasta 48 h después). Después, cada pago cubre 1 mes. Si no se renueva a tiempo, la barbería vuelve al plan Gratis.</p>
+      </>)}
 
       <section className="max-w-4xl rounded-3xl bg-white ring-1 ring-slate-200/80 p-4 sm:p-5">
         <div className="flex items-start gap-3">

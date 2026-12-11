@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Crown, Check, Lock, Clock3, Receipt, Bike, ScanFace, Tag, Wallet, X, Sparkles } from 'lucide-react';
 import { Modal, Boton } from '../../barberias/ui';
-import { ModalPago } from '../../barberias/Membresia';
+import { ModalPago, Felicitacion } from '../../barberias/Membresia';
 import {
   PLAN_PRO, WHATSAPP_SOPORTE, estadoBarbero, usePagosBarbero, enviarPagoBarbero, useTasaDolar, aPesos, usd, fechaLarga,
 } from '../../barberias/membresia';
@@ -54,6 +54,11 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso }) {
   return (
     <div className="vk-capa fixed inset-0 z-[85] bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onCerrar()}>
       <div role="dialog" aria-modal="true" aria-label="Membresía VISARKA Pro" className="w-full sm:max-w-lg bg-slate-50 rounded-t-[2rem] sm:rounded-[2rem] max-h-[92dvh] overflow-y-auto shadow-2xl">
+        {estado.activa ? (
+          <Felicitacion claseExtra="rounded-t-[2rem]" titulo="Eres usuario VISARKA Pro" subtitulo="Gozas de los siguientes beneficios:"
+            beneficios={PLAN_PRO.incluye} vence={estado.vence} dias={estado.dias} pendiente={pendiente}
+            onRenovar={() => setPagar(true)} renovarTexto="Renovar 1 mes" onCerrar={onCerrar} />
+        ) : (
         <section className="relative overflow-hidden bg-[#0a1124] text-white p-6 rounded-t-[2rem] sm:rounded-t-[2rem]">
           <span className="absolute -right-20 -top-24 w-72 h-72 rounded-full bg-gradient-to-br from-blue-600/50 to-cyan-400/30 blur-3xl" />
           <button type="button" onClick={onCerrar} aria-label="Cerrar" className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"><X size={18} /></button>
@@ -67,8 +72,10 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso }) {
           </p>
           {pendiente && <p className="relative mt-4 rounded-2xl bg-white/10 ring-1 ring-white/15 p-3 text-sm flex items-center gap-2"><Clock3 size={18} className="text-cyan-300 shrink-0" /> Tu pago está en revisión. Te avisamos aquí cuando se apruebe.</p>}
         </section>
+        )}
 
         <div className="p-4 sm:p-5 space-y-4">
+          {!estado.activa && (<>
           <article className="rounded-[1.75rem] bg-white ring-1 ring-slate-200 p-5">
             <div className="flex items-end gap-1.5">
               <span className="text-5xl font-black tracking-tight tabular-nums text-slate-900">{usd(PLAN_PRO.usd)}</span>
@@ -96,6 +103,7 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso }) {
               <li className="flex items-center gap-1.5 text-slate-400"><ScanFace size={14} /> Visagismo · Pro</li>
             </ul>
           </div>
+          </>)}
 
           <section className="bg-white rounded-3xl ring-1 ring-slate-200 overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2"><Receipt size={16} className="text-blue-600" /><h3 className="font-black text-slate-900 text-sm">Tus pagos</h3></div>
