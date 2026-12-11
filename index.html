@@ -20,7 +20,34 @@
     <title>VISARKA</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Lo que se ve mientras carga el código: nunca una pantalla en blanco. Si en 12 s la app
+         no arrancó (conexión lenta o una versión vieja guardada), ofrece recargar. -->
+    <div id="root"><div id="vk-arranque" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px">
+      <div style="font-weight:900;font-size:26px;letter-spacing:.08em;color:#1d4ed8">VISARKA</div>
+      <div style="width:120px;height:4px;border-radius:9px;background:#e2e8f0;overflow:hidden"><div style="width:50%;height:100%;background:#2563eb;border-radius:9px;animation:vkcarga 1s ease-in-out infinite alternate"></div></div>
+      <div id="vk-arranque-txt" style="font-size:12px;font-weight:700;color:#64748b;letter-spacing:.12em">CARGANDO…</div>
+      <button id="vk-arranque-btn" type="button" style="display:none;margin-top:6px;background:#0f172a;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:800;font-size:14px">Recargar</button>
+      <style>@keyframes vkcarga{from{transform:translateX(-30%)}to{transform:translateX(130%)}}</style>
+    </div></div>
+    <script>
+      (function () {
+        function recargar() {
+          try { sessionStorage.setItem('visarka_arranque', String(Date.now())); } catch (e) {}
+          var u = new URL(location.href); u.searchParams.set('v', String(Date.now()));
+          location.replace(u.toString());
+        }
+        // Un archivo de una versión anterior que ya no existe: recarga una vez con la versión nueva.
+        window.addEventListener('vite:preloadError', function (ev) {
+          var ya = 0; try { ya = Number(sessionStorage.getItem('visarka_arranque') || 0); } catch (e) {}
+          if (Date.now() - ya > 30000) { ev.preventDefault(); recargar(); }
+        });
+        setTimeout(function () {
+          if (window.__vkMontado || !document.getElementById('vk-arranque')) return;
+          document.getElementById('vk-arranque-txt').textContent = 'ESTÁ TARDANDO MÁS DE LO NORMAL';
+          var b = document.getElementById('vk-arranque-btn'); b.style.display = 'inline-block'; b.onclick = recargar;
+        }, 12000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

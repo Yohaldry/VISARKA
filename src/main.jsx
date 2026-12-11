@@ -24,6 +24,7 @@ if (typeof Node === 'function' && Node.prototype) {
 
 evitarClicFantasma()
 
+window.__vkMontado = true
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
