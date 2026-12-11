@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Bike, CalendarDays, Wallet as IconoWallet, Loader2, Crown, Lock } from 'lucide-react';
+import { Bike, CalendarDays, Wallet as IconoWallet, Loader2, Lock } from 'lucide-react';
 
 const AgendaBarberiaPro = lazy(() => import('./AgendaBarberiaPro'));
 
@@ -33,15 +33,6 @@ export default function WalletConAgenda({ uid, barbero, pro = true, onPro, onVer
               {n > 0 && <span className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black flex items-center justify-center ${sub === id ? 'bg-white text-orange-600' : 'bg-emerald-500 text-white'}`}>{n}</span>}
             </button>
           ))}
-        </div>
-      )}
-      {!pro && pestana === 'finanzas' && (
-        <div className="flex justify-end">
-          <button type="button" onClick={onVerPro} aria-label="Estás en el plan Gratis. Ver VISARKA Pro"
-            className="vk-presion inline-flex items-center gap-1.5 rounded-full bg-slate-100 ring-1 ring-slate-200 pl-1 pr-3 py-1 text-xs font-bold text-slate-600 cursor-pointer">
-            <span className="rounded-full bg-white ring-1 ring-slate-200 px-2 py-0.5 text-[11px] font-black text-slate-700">Plan Gratis</span>
-            <Crown size={13} className="text-amber-500" /> Pro
-          </button>
         </div>
       )}
       <div hidden={pestana !== 'finanzas'}>{children}</div>

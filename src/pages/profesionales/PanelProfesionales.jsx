@@ -1603,7 +1603,7 @@ export default function PanelProfesionales() {
         {activeTab === 'facturacion' && (
           authUser ? (
             <WalletConAgenda uid={authUser.uid} barbero={barberData} pro={pro} onPro={setModalPro} onVerPro={() => setVerPro(true)} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio}>
-              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
+              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={pro} onVerPro={() => setVerPro(true)}/>
             </WalletConAgenda>
           ) : (
             <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Target, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
+import { Crown, Target, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
 import { db, auth } from '../../components/firebase';
 import NumeroAnimado from '../../components/NumeroAnimado';
 import { collection, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
@@ -388,7 +388,7 @@ const cantidadServiciosDe = (w) => (Number(w?.cantidadServicios) > 0 ? Number(w.
 
 const ORDEN_GRUPO = Object.fromEntries(GRUPOS_SERVICIO.map((g, i) => [g.id, i]));
 
-const Wallet = () => {
+const Wallet = ({ pro = true, onVerPro } = {}) => {
   const vistaTab = 'manual';
 
   const [filtroTiempo, setFiltroTiempo] = useState('dia');
@@ -1466,6 +1466,14 @@ useEffect(() => {
           <p className="text-[10px] font-bold uppercase tracking-widest text-vk">Billetera</p>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 truncate leading-tight">Finanzas</h1>
         </div>
+        <div className="flex items-center gap-2 min-w-0 shrink-0 max-w-[70%] justify-end">
+        {!pro && onVerPro && (
+          <button type="button" onClick={onVerPro} aria-label="Estás en el plan Gratis. Ver VISARKA Pro"
+            className="vk-presion inline-flex items-center gap-1 rounded-full bg-slate-100 ring-1 ring-slate-200 pl-1 pr-2.5 py-1 text-[11px] font-bold text-slate-600 cursor-pointer shrink-0">
+            <span className="rounded-full bg-white ring-1 ring-slate-200 px-2 py-0.5 font-black text-slate-700">Plan Gratis</span>
+            <Crown size={12} className="text-amber-500" /> Pro
+          </button>
+        )}
         {vistaTab === 'manual' && (
           barberData?.establecimientoId ? (
             <div className="inline-flex items-center gap-1.5 bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 px-3 py-2 rounded-full text-xs font-bold shrink-0 max-w-[60%]">
@@ -1483,6 +1491,7 @@ useEffect(() => {
       </button>
           )
         )}
+        </div>
       </div>
 
       {/* El interruptor de domicilios vive en la pestaña Agenda. */}
