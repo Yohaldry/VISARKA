@@ -11,7 +11,7 @@
 // Los campos membresia* del establecimiento solo los escribe el admin (reglas de Firestore).
 import { useEffect, useState } from 'react';
 import {
-  addDoc, collection, doc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, updateDoc, where,
+  addDoc, collection, doc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from '../components/firebase';
 
@@ -286,22 +286,24 @@ export async function aprobarPago(pago) {
 }
 
 // Barbero: primer pago 2 meses, los siguientes 1 mes (se suman al vencimiento si sigue vigente).
-function aprobarPagoBarbero(pago) {
-  return runTransaction(db, async (tx) => {
-    const refB = doc(db, 'profesionales', pago.profesionalId);
-    const refP = doc(db, COL_PAGOS, pago.id);
-    const [b, p] = await Promise.all([tx.get(refB), tx.get(refP)]);
-    if (!p.exists() || p.data().estado !== 'pendiente') throw new Error('ya-revisado');
-    const datos = b.exists() ? b.data() : {};
-    const previos = datos.membresiaPagos || 0;
-    const meses = previos === 0 ? 2 : 1;
-    const actual = aFecha(datos.membresiaVence);
-    const base = actual && actual.getTime() > Date.now() ? actual : new Date();
-    const vence = sumarMeses(base, meses);
-    tx.update(refB, { membresiaPlan: 'pro', membresiaVence: Timestamp.fromDate(vence), membresiaPagos: previos + 1, membresiaActualizadaEn: serverTimestamp() });
-    tx.update(refP, { estado: 'aprobado', revisadoEn: serverTimestamp(), meses, venceHasta: Timestamp.fromDate(vence) });
-    return { meses, vence };
-  });
+async function aprobarPagoBarbero(pago) {
+  // Sin transacción: lee, revisa y escribe en un lote (más tolerante en Safari y con mala señal).
+  const refB = doc(db, 'profesionales', pago.profesionalId);
+  const refP = doc(db, COL_PAGOS, pago.id);
+  const [b, p] = await Promise.all([getDocFromServer(refB), getDocFromServer(refP)]);
+  if (!p.exists() || p.data().estado !== 'pendiente') throw new Error('ya-revisado');
+  if (!b.exists()) throw Object.assign(new Error('sin-perfil'), { code: 'sin-perfil' });
+  const datos = b.data();
+  const previos = datos.membresiaPagos || 0;
+  const meses = previos === 0 ? 2 : 1;
+  const actual = aFecha(datos.membresiaVence);
+  const base = actual && actual.getTime() > Date.now() ? actual : new Date();
+  const vence = sumarMeses(base, meses);
+  const lote = writeBatch(db);
+  lote.update(refB, { membresiaPlan: 'pro', membresiaVence: Timestamp.fromDate(vence), membresiaPagos: previos + 1, membresiaActualizadaEn: serverTimestamp() });
+  lote.update(refP, { estado: 'aprobado', revisadoEn: serverTimestamp(), meses, venceHasta: Timestamp.fromDate(vence) });
+  await lote.commit();
+  return { meses, vence };
 }
 export async function activarManualBarbero(id, meses) {
   return runTransaction(db, async (tx) => {

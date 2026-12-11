@@ -51,7 +51,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
       onAviso(`Aprobado: ${p.nombre || (p.profesionalId ? 'barbero' : 'barbería')} · plan ${PLANES[p.plan].nombre} hasta el ${fechaLarga(r.vence)}${r.referido ? ` · ${r.referido} gana 1 mes por referido` : ''}`);
     } catch (e) {
       console.error(e);
-      onAviso(e.message === 'ya-revisado' ? 'Ese pago ya fue revisado' : 'No se pudo aprobar el pago');
+      onAviso(e.message === 'ya-revisado' ? 'Ese pago ya fue revisado' : e.code === 'sin-perfil' ? 'Ese barbero no tiene perfil de barbero aprobado' : `No se pudo aprobar el pago (${e.code || e.message || 'error'})`);
     } finally { setCargando(''); }
   };
 
