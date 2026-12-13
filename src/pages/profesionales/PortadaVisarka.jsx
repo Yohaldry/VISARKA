@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import TarjetaVacante from '../../vacantes/TarjetaVacante';
 
-const PALABRAS = ['a tu puerta', 'en tu zona', 'en tu negocio'];
+const PALABRAS = ['barberos a domicilio', 'barberías cerca', 'tu propia barbería'];
 
 // Primera vista de VISARKA: en una mirada se entienden los tres pilares de la plataforma.
 export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
@@ -18,17 +18,17 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
     {
       Icono: Navigation, etiqueta: 'Clientes', titulo: 'Barbero a domicilio',
       texto: 'Pide un barbero verificado y llega a tu casa, oficina o evento.',
-      color: 'from-sky-500 to-blue-600', accion: () => ir(accesoCliente('inmediato')), cta: 'Pedir barbero',
+      color: 'from-sky-500 to-blue-600', accion: () => ir(accesoCliente('inmediato')), cta: 'Pedir',
     },
     {
       Icono: MapPin, etiqueta: 'Clientes', titulo: 'Barberías en tu zona',
       texto: 'Encuentra barberías cerca, mira sus servicios y reserva en segundos.',
-      color: 'from-violet-500 to-fuchsia-600', accion: () => document.getElementById('barberias-cerca')?.scrollIntoView({ behavior: 'smooth' }), cta: 'Ver barberías',
+      color: 'from-violet-500 to-fuchsia-600', accion: () => document.getElementById('barberias-cerca')?.scrollIntoView({ behavior: 'smooth' }), cta: 'Ver',
     },
     {
       Icono: BarChart3, etiqueta: 'Barberías', titulo: 'Sistema para tu barbería',
       texto: 'Agenda, finanzas, inventario, equipo y Marketplace en un solo lugar.',
-      color: 'from-emerald-500 to-teal-600', accion: () => ir(accesoRol('establecimiento', true)), cta: 'Activar mi barbería',
+      color: 'from-emerald-500 to-teal-600', accion: () => ir(accesoRol('establecimiento', true)), cta: 'Activar',
     },
   ];
 
@@ -42,33 +42,33 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
         <div className="absolute inset-0 opacity-[0.35] [background-image:linear-gradient(#cbd5e1_1px,transparent_1px),linear-gradient(90deg,#cbd5e1_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
       </div>
 
-      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-28 sm:pb-36 grid lg:grid-cols-[1.1fr_0.9fr] gap-10 items-center">
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-16 pb-20 sm:pb-36 grid lg:grid-cols-[1.1fr_0.9fr] gap-4 sm:gap-10 items-center">
         <div className="vk-aparecer">
-          <span className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-blue-700 bg-white/80 ring-1 ring-blue-100 shadow-sm rounded-full px-3 py-1.5">
-            <Sparkles size={13} /> La plataforma de la barbería
+          <span className="inline-flex items-center gap-2 text-[9.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-700 bg-white/80 ring-1 ring-blue-100 shadow-sm rounded-full px-2.5 sm:px-3 py-1 sm:py-1.5">
+            <Sparkles size={12} /> Barberos · Barberías · Negocio
           </span>
-          <h1 className="mt-4 text-[2.35rem] leading-[1.05] sm:text-6xl font-black tracking-tight">
-            Todo lo de la barbería,
+          <h1 className="mt-2.5 sm:mt-4 text-[1.7rem] leading-[1.08] sm:text-5xl lg:text-[3.3rem] font-black tracking-tight">
+            Encuentra, reserva y gestiona
             <span className="block h-[1.15em] overflow-hidden">
-              <span key={n} className="vk-palabra block bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-500 bg-clip-text text-transparent">
+              <span key={n} className="vk-palabra block whitespace-nowrap bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-500 bg-clip-text text-transparent">
                 {PALABRAS[n]}.
               </span>
             </span>
           </h1>
-          <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-xl">
+          <p className="mt-2 sm:mt-4 text-[13px] sm:text-lg text-slate-600 max-w-xl leading-snug">
             Pide un barbero a domicilio, encuentra barberías cerca de ti o maneja tu barbería con agenda, finanzas e inventario. Todo con una sola cuenta.
           </p>
-          <div className="mt-6 flex flex-wrap gap-2.5">
+          <div className="mt-3.5 sm:mt-6 flex gap-2 sm:gap-2.5">
             <button type="button" onClick={() => ir(accesoCliente('inmediato'))}
-              className="vk-presion vk-destello relative overflow-hidden bg-vk text-white font-extrabold px-5 py-3.5 rounded-full inline-flex items-center gap-2 shadow-lg shadow-sky-500/30">
-              <Scissors size={17} /> Pedir barbero ahora
+              className="vk-presion vk-destello relative overflow-hidden bg-vk text-white font-extrabold text-[13px] sm:text-base px-4 sm:px-5 py-2.5 sm:py-3.5 rounded-full inline-flex items-center gap-1.5 sm:gap-2 shadow-lg shadow-sky-500/30">
+              <Scissors size={15} /> Pedir barbero ahora
             </button>
             <button type="button" onClick={() => ir(accesoRol('establecimiento', true))}
-              className="vk-presion bg-white ring-1 ring-slate-200 hover:ring-blue-200 shadow-sm text-slate-900 font-extrabold px-5 py-3.5 rounded-full inline-flex items-center gap-2">
-              <Store size={17} /> Soy barbería
+              className="vk-presion bg-white ring-1 ring-slate-200 hover:ring-blue-200 shadow-sm text-slate-900 font-extrabold text-[13px] sm:text-base px-4 sm:px-5 py-2.5 sm:py-3.5 rounded-full inline-flex items-center gap-1.5 sm:gap-2">
+              <Store size={15} /> Soy barbería
             </button>
           </div>
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+          <div className="mt-3 sm:mt-6 flex flex-wrap items-center gap-x-3 sm:gap-x-5 gap-y-1.5 text-[11px] sm:text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5"><Star size={14} className="text-amber-400 fill-amber-400" /> Barberos calificados</span>
             <span className="inline-flex items-center gap-1.5"><CalendarCheck size={14} className="text-blue-600" /> Reserva en segundos</span>
             <a href="/vacantes" className="inline-flex items-center gap-1.5 font-bold text-emerald-800 bg-emerald-50 ring-1 ring-emerald-100 rounded-full px-2.5 py-1 hover:bg-emerald-100">
@@ -77,24 +77,24 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
           </div>
         </div>
 
-        {/* Ilustración animada (computador) */}
+        {/* Ilustración animada */}
         <EscenaPortada />
 
         {/* Tres pilares */}
-        <div className="lg:col-span-2 grid sm:grid-cols-3 gap-3">
+        <div className="lg:col-span-2 grid grid-cols-3 gap-2 sm:gap-3">
           {pilares.map(({ Icono, etiqueta, titulo, texto, color, accion, cta }, i) => (
             <button key={titulo} type="button" onClick={accion} style={{ animationDelay: `${120 + i * 90}ms` }}
-              className="vk-aparecer vk-presion group text-left relative overflow-hidden rounded-3xl bg-white/85 ring-1 ring-slate-200/80 hover:ring-blue-200 shadow-lg shadow-slate-900/5 hover:shadow-xl backdrop-blur p-4 sm:p-5 transition">
+              className="vk-aparecer vk-presion group text-left relative overflow-hidden rounded-3xl bg-white/85 ring-1 ring-slate-200/80 hover:ring-blue-200 shadow-lg shadow-slate-900/5 hover:shadow-xl backdrop-blur p-2.5 sm:p-5 transition rounded-2xl sm:rounded-3xl">
               <span className={`absolute -right-10 -top-10 w-32 h-32 rounded-full bg-gradient-to-br ${color} opacity-20 blur-2xl transition-transform duration-500 group-hover:scale-150`} />
-              <div className="relative flex items-center gap-3">
-                <span className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${color} flex items-center justify-center shadow-lg shrink-0 text-white`}><Icono size={20} /></span>
+              <div className="relative flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3">
+                <span className={`w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br ${color} flex items-center justify-center shadow-lg shrink-0 text-white`}><Icono className="w-4 h-4 sm:w-5 sm:h-5" /></span>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{etiqueta}</p>
-                  <p className="font-black text-base leading-tight">{titulo}</p>
+                  <p className="hidden sm:block text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{etiqueta}</p>
+                  <p className="font-black text-[11.5px] sm:text-base leading-tight">{titulo}</p>
                 </div>
               </div>
-              <p className="relative mt-2.5 text-sm text-slate-600 leading-snug">{texto}</p>
-              <span className="relative mt-3 inline-flex items-center gap-1 text-sm font-extrabold text-blue-700 group-hover:gap-2 transition-all">{cta} <ArrowRight size={15} /></span>
+              <p className="hidden sm:block relative mt-2.5 text-sm text-slate-600 leading-snug">{texto}</p>
+              <span className="relative mt-1.5 sm:mt-3 inline-flex items-center gap-1 text-[11px] sm:text-sm font-extrabold text-blue-700 group-hover:gap-2 transition-all">{cta} <ArrowRight className="w-3 h-3 sm:w-4 sm:h-4" /></span>
             </button>
           ))}
         </div>
@@ -106,7 +106,8 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
 // Composición animada: pedido en camino, barbería cerca y finanzas.
 function EscenaPortada() {
   return (
-    <div aria-hidden className="hidden lg:block relative h-[25rem]">
+    <div aria-hidden className="relative h-[13.6rem] sm:h-[20rem] lg:h-[25rem]">
+      <div className="absolute left-1/2 top-0 w-[30rem] h-[25rem] -translate-x-1/2 origin-top scale-[0.54] sm:scale-[0.8] lg:scale-100">
       <div className="vk-flotar absolute left-0 top-4 w-72 rounded-3xl bg-white text-slate-900 p-4 shadow-2xl shadow-blue-900/15 ring-1 ring-slate-100">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600">Barbero en camino</p>
@@ -146,6 +147,7 @@ function EscenaPortada() {
             <span key={i} className="vk-barra flex-1 rounded-t-md bg-gradient-to-t from-emerald-500 to-cyan-300" style={{ height: `${h}%`, animationDelay: `${i * 90}ms` }} />
           ))}
         </div>
+      </div>
       </div>
     </div>
   );
