@@ -33,29 +33,29 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
   ];
 
   return (
-    <section className="relative overflow-hidden bg-[#050b1f] text-white">
+    <section className="relative overflow-hidden bg-gradient-to-br from-sky-50 via-white to-indigo-50 text-slate-900">
       {/* Fondo: auroras y rejilla */}
       <div aria-hidden className="absolute inset-0">
-        <div className="vk-aurora absolute -top-40 -left-32 w-[34rem] h-[34rem] rounded-full bg-blue-600/40 blur-3xl" />
-        <div className="vk-aurora absolute top-10 -right-40 w-[30rem] h-[30rem] rounded-full bg-cyan-400/25 blur-3xl" style={{ animationDelay: '-6s' }} />
-        <div className="vk-aurora absolute -bottom-40 left-1/3 w-[28rem] h-[28rem] rounded-full bg-violet-600/30 blur-3xl" style={{ animationDelay: '-11s' }} />
-        <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
+        <div className="vk-aurora absolute -top-40 -left-32 w-[34rem] h-[34rem] rounded-full bg-sky-300/45 blur-3xl" />
+        <div className="vk-aurora absolute top-10 -right-40 w-[30rem] h-[30rem] rounded-full bg-cyan-200/60 blur-3xl" style={{ animationDelay: '-6s' }} />
+        <div className="vk-aurora absolute -bottom-40 left-1/3 w-[28rem] h-[28rem] rounded-full bg-violet-300/35 blur-3xl" style={{ animationDelay: '-11s' }} />
+        <div className="absolute inset-0 opacity-[0.35] [background-image:linear-gradient(#cbd5e1_1px,transparent_1px),linear-gradient(90deg,#cbd5e1_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
       </div>
 
       <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-28 sm:pb-36 grid lg:grid-cols-[1.1fr_0.9fr] gap-10 items-center">
         <div className="vk-aparecer">
-          <span className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-cyan-200 bg-white/10 ring-1 ring-white/15 rounded-full px-3 py-1.5">
+          <span className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-blue-700 bg-white/80 ring-1 ring-blue-100 shadow-sm rounded-full px-3 py-1.5">
             <Sparkles size={13} /> La plataforma de la barbería
           </span>
           <h1 className="mt-4 text-[2.35rem] leading-[1.05] sm:text-6xl font-black tracking-tight">
             Todo lo de la barbería,
             <span className="block h-[1.15em] overflow-hidden">
-              <span key={n} className="vk-palabra block bg-gradient-to-r from-cyan-300 via-sky-300 to-blue-400 bg-clip-text text-transparent">
+              <span key={n} className="vk-palabra block bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-500 bg-clip-text text-transparent">
                 {PALABRAS[n]}.
               </span>
             </span>
           </h1>
-          <p className="mt-4 text-base sm:text-lg text-slate-300 max-w-xl">
+          <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-xl">
             Pide un barbero a domicilio, encuentra barberías cerca de ti o maneja tu barbería con agenda, finanzas e inventario. Todo con una sola cuenta.
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
@@ -64,14 +64,14 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
               <Scissors size={17} /> Pedir barbero ahora
             </button>
             <button type="button" onClick={() => ir(accesoRol('establecimiento', true))}
-              className="vk-presion bg-white/10 ring-1 ring-white/20 hover:bg-white/15 text-white font-extrabold px-5 py-3.5 rounded-full inline-flex items-center gap-2">
+              className="vk-presion bg-white ring-1 ring-slate-200 hover:ring-blue-200 shadow-sm text-slate-900 font-extrabold px-5 py-3.5 rounded-full inline-flex items-center gap-2">
               <Store size={17} /> Soy barbería
             </button>
           </div>
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
-            <span className="inline-flex items-center gap-1.5"><Star size={14} className="text-amber-300 fill-amber-300" /> Barberos calificados</span>
-            <span className="inline-flex items-center gap-1.5"><CalendarCheck size={14} className="text-cyan-300" /> Reserva en segundos</span>
-            <a href="/vacantes" className="inline-flex items-center gap-1.5 font-bold text-white bg-white/10 ring-1 ring-white/15 rounded-full px-2.5 py-1 hover:bg-white/20">
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1.5"><Star size={14} className="text-amber-400 fill-amber-400" /> Barberos calificados</span>
+            <span className="inline-flex items-center gap-1.5"><CalendarCheck size={14} className="text-blue-600" /> Reserva en segundos</span>
+            <a href="/vacantes" className="inline-flex items-center gap-1.5 font-bold text-emerald-800 bg-emerald-50 ring-1 ring-emerald-100 rounded-full px-2.5 py-1 hover:bg-emerald-100">
               <Briefcase size={13} /> Vacantes para barberos <ChevronRight size={13} />
             </a>
           </div>
@@ -84,17 +84,17 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
         <div className="lg:col-span-2 grid sm:grid-cols-3 gap-3">
           {pilares.map(({ Icono, etiqueta, titulo, texto, color, accion, cta }, i) => (
             <button key={titulo} type="button" onClick={accion} style={{ animationDelay: `${120 + i * 90}ms` }}
-              className="vk-aparecer vk-presion group text-left relative overflow-hidden rounded-3xl bg-white/[0.06] ring-1 ring-white/12 hover:bg-white/[0.1] backdrop-blur p-4 sm:p-5 transition">
-              <span className={`absolute -right-10 -top-10 w-32 h-32 rounded-full bg-gradient-to-br ${color} opacity-25 blur-2xl transition-transform duration-500 group-hover:scale-150`} />
+              className="vk-aparecer vk-presion group text-left relative overflow-hidden rounded-3xl bg-white/85 ring-1 ring-slate-200/80 hover:ring-blue-200 shadow-lg shadow-slate-900/5 hover:shadow-xl backdrop-blur p-4 sm:p-5 transition">
+              <span className={`absolute -right-10 -top-10 w-32 h-32 rounded-full bg-gradient-to-br ${color} opacity-20 blur-2xl transition-transform duration-500 group-hover:scale-150`} />
               <div className="relative flex items-center gap-3">
-                <span className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${color} flex items-center justify-center shadow-lg shrink-0`}><Icono size={20} /></span>
+                <span className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${color} flex items-center justify-center shadow-lg shrink-0 text-white`}><Icono size={20} /></span>
                 <div className="min-w-0">
                   <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">{etiqueta}</p>
                   <p className="font-black text-base leading-tight">{titulo}</p>
                 </div>
               </div>
-              <p className="relative mt-2.5 text-sm text-slate-300 leading-snug">{texto}</p>
-              <span className="relative mt-3 inline-flex items-center gap-1 text-sm font-extrabold text-cyan-200 group-hover:gap-2 transition-all">{cta} <ArrowRight size={15} /></span>
+              <p className="relative mt-2.5 text-sm text-slate-600 leading-snug">{texto}</p>
+              <span className="relative mt-3 inline-flex items-center gap-1 text-sm font-extrabold text-blue-700 group-hover:gap-2 transition-all">{cta} <ArrowRight size={15} /></span>
             </button>
           ))}
         </div>
@@ -107,7 +107,7 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
 function EscenaPortada() {
   return (
     <div aria-hidden className="hidden lg:block relative h-[25rem]">
-      <div className="vk-flotar absolute left-0 top-4 w-72 rounded-3xl bg-white text-slate-900 p-4 shadow-2xl shadow-blue-950/50">
+      <div className="vk-flotar absolute left-0 top-4 w-72 rounded-3xl bg-white text-slate-900 p-4 shadow-2xl shadow-blue-900/15 ring-1 ring-slate-100">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600">Barbero en camino</p>
           <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5">8 min</span>
@@ -123,7 +123,7 @@ function EscenaPortada() {
         </div>
       </div>
 
-      <div className="vk-flotar absolute right-0 top-28 w-64 rounded-3xl bg-white text-slate-900 p-4 shadow-2xl shadow-violet-950/50" style={{ animationDelay: '-2s' }}>
+      <div className="vk-flotar absolute right-0 top-28 w-64 rounded-3xl bg-white text-slate-900 p-4 shadow-2xl shadow-violet-900/15 ring-1 ring-slate-100" style={{ animationDelay: '-2s' }}>
         <div className="flex items-center gap-2.5">
           <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center text-white"><Store size={18} /></span>
           <div className="min-w-0"><p className="text-sm font-black">Barbería cerca</p><p className="text-xs text-slate-500 flex items-center gap-1"><MapPin size={11} /> a 1,2 km · abierta</p></div>
@@ -135,12 +135,12 @@ function EscenaPortada() {
         </div>
       </div>
 
-      <div className="vk-flotar absolute left-10 bottom-0 w-72 rounded-3xl bg-[#0b1430] ring-1 ring-white/15 p-4 shadow-2xl" style={{ animationDelay: '-4s' }}>
+      <div className="vk-flotar absolute left-10 bottom-0 w-72 rounded-3xl bg-white ring-1 ring-slate-100 p-4 shadow-2xl shadow-emerald-900/15" style={{ animationDelay: '-4s' }}>
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">Finanzas e inventario</p>
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">Finanzas e inventario</p>
           <Boxes size={15} className="text-slate-400" />
         </div>
-        <p className="mt-1 text-2xl font-black">+28% <span className="text-xs font-bold text-slate-400">este mes</span></p>
+        <p className="mt-1 text-2xl font-black text-slate-900">+28% <span className="text-xs font-bold text-slate-400">este mes</span></p>
         <div className="mt-2 flex items-end gap-1.5 h-16">
           {[38, 52, 44, 66, 58, 80, 92].map((h, i) => (
             <span key={i} className="vk-barra flex-1 rounded-t-md bg-gradient-to-t from-emerald-500 to-cyan-300" style={{ height: `${h}%`, animationDelay: `${i * 90}ms` }} />
