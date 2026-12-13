@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../components/firebase';
 import { calcularFinanzas, isoFecha } from '../barberias/utilBarberia';
+import { unificarBarberos } from '../components/rankingFacturacion';
 
 const COLECCIONES = ['profesionales', 'establecimientos', 'wallet', 'citas', 'clientes', 'marketplace', 'pagosMembresia', 'solicitudesRol'];
 
@@ -46,8 +47,10 @@ const registrosDe = (wallet = []) => wallet
   .map((w) => ({ ...w, barberId: w.barberId || w.barberoId || w.profesionalId || '' }));
 
 // Facturación por barbero en un rango [desde, hasta] (fechas ISO).
+// Usa el mismo reconocimiento de barberos que el ranking del panel de barberos (mismos números).
 export function facturacion({ profesionales = [], citas = [], wallet = [] }, rango) {
-  return calcularFinanzas({ citas, registros: registrosDe(wallet), gastos: [], equipo: profesionales, rango });
+  const u = unificarBarberos({ profesionales, citas, wallet });
+  return calcularFinanzas({ citas: u.citas, registros: u.registros, gastos: [], equipo: profesionales, rango });
 }
 
 // Totales por día de un barbero en un rango (para su gráfico de quincena).

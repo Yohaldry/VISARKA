@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useRankingFacturacion, useEsAdmin, pesosRanking, DIAS_RANKING } from '../../components/rankingFacturacion';
 import { Crown, Target, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
 import { db, auth } from '../../components/firebase';
 import NumeroAnimado from '../../components/NumeroAnimado';
@@ -979,28 +980,7 @@ useEffect(() => {
           aplicarDatosBase();
         });
 
-        // 2) Ranking (Top 4): solo la quincena actual y después de mostrar lo propio,
-        //    para no competir con la carga inicial.
-        const inicioQ = `${anioActual}-${String(mesActual + 1).padStart(2, '0')}-${diaActual <= 15 ? '01' : '16'}`;
-        const finQ = `${anioActual}-${String(mesActual + 1).padStart(2, '0')}-${diaActual <= 15 ? '15' : '31'}`;
-        temporizadorRanking = setTimeout(() => {
-          unsubscribeRankingWallet = onSnapshot(
-            query(collection(db, 'wallet'), where('fecha', '>=', inicioQ), where('fecha', '<=', finQ)),
-            (snap) => {
-              walletDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-              recalcularTop4();
-            },
-            (err) => console.error('Error al escuchar wallet (ranking):', err)
-          );
-          unsubscribeRankingCitas = onSnapshot(
-            query(collection(db, 'citas'), where('fecha', '>=', inicioQ), where('fecha', '<=', finQ)),
-            (snap) => {
-              citasDocsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-              recalcularTop4();
-            },
-            (err) => console.error('Error al escuchar citas (ranking):', err)
-          );
-        }, 300);
+        // 2) El ranking (Top 4) lo calcula useRankingFacturacion: últimos 30 días, igual que el admin.
 
         const qServicios = query(
           collection(db, 'servicios'),
@@ -1411,12 +1391,11 @@ useEffect(() => {
     }
   };
 
-  const rankingQuincenaActiva = useMemo(
-    () => [...rankingBarberos]
-      .filter((b) => Number(b.producido) > 0)
-      .sort((a, b) => Number(b.producido) - Number(a.producido)),
-    [rankingBarberos]
-  );
+  // Ranking de facturación de los últimos 30 días (el mismo cálculo del panel de admin).
+  const ranking = useRankingFacturacion();
+  const esDueno = useEsAdmin();
+  const rankingQuincenaActiva = ranking.filas;
+  const rankingListo = !ranking.cargando;
   const top4Barberos = useMemo(() => rankingQuincenaActiva.slice(0, 4), [rankingQuincenaActiva]);
 
   return (
@@ -2613,10 +2592,10 @@ useEffect(() => {
         </div>
       )}
 
-  {/* Top 4 de la quincena */}
+  {/* Top 4 de los últimos 30 días */}
       <div className="mb-3 relative z-10">
         <div className="flex items-center justify-between mb-1.5 px-1">
-          <h2 className="text-sm font-black text-slate-900">Top de la quincena</h2>
+          <h2 className="text-sm font-black text-slate-900">Top · últimos {DIAS_RANKING} días</h2>
           <button
             type="button"
             onClick={() => setModalTop4VerMasOpen(true)}
@@ -2625,13 +2604,13 @@ useEffect(() => {
             Ver ranking <ChevronRight size={12} />
           </button>
         </div>
-        {!rankingCargado ? (
+        {!rankingListo ? (
           <div className="grid grid-cols-4 gap-1.5">
             {[0, 1, 2, 3].map(i => <div key={i} className="vk-esqueleto h-[58px] rounded-xl" />)}
           </div>
         ) : top4Barberos.length === 0 ? (
           <div className="bg-white ring-1 ring-slate-200/80 rounded-xl p-3 text-center text-xs text-slate-500 font-medium">
-            Aún no hay movimientos en esta quincena.
+            Aún no hay facturación en los últimos {DIAS_RANKING} días.
           </div>
         ) : (
           <div className="grid grid-cols-4 gap-1.5">
@@ -2665,7 +2644,10 @@ useEffect(() => {
                   </span>
                   <span className={`text-[10px] font-extrabold truncate max-w-full leading-tight mt-1 ${idx === 0 ? 'text-white' : 'text-slate-900'}`}>{b.nombre.split(' ')[0]}</span>
                   <span className={`text-[9px] font-semibold truncate max-w-full leading-tight ${idx === 0 ? 'text-emerald-50' : 'text-slate-500'}`}>{b.nombre.split(' ').slice(1).join(' ') || ' '}</span>
-                  <span className={`text-[9px] font-bold leading-none ${idx === 0 ? 'text-white' : 'text-slate-400'}`}>{idx + 1}.º</span>
+                  {esDueno ? (
+                    <span className={`text-[10px] font-black leading-tight tabular-nums ${idx === 0 ? 'text-white' : 'text-blue-700'}`}>{b.facturado >= 1e6 ? `$${(b.facturado / 1e6).toFixed(1).replace('.0', '')}M` : `$${Math.round(b.facturado / 1e3)}k`}</span>
+                  ) : null}
+                  <span className={`text-[9px] font-bold leading-none ${idx === 0 ? 'text-white' : 'text-slate-400'}`}>{idx + 1}.º · {b.servicios} serv.</span>
                 </div>
               );
             })}
@@ -2680,11 +2662,12 @@ useEffect(() => {
             <div className="px-5 py-4 border-b border-sky-100 bg-gradient-to-r from-sky-50 via-blue-50/80 to-indigo-50/60 flex items-center justify-between">
               <div>
                 <span className="text-[9px] font-black uppercase tracking-widest text-blue-600 flex items-center gap-1">
-                  <Scissors size={11} /> VISARKA • QUINCENA ACTUAL
+                  <Scissors size={11} /> VISARKA • ÚLTIMOS {DIAS_RANKING} DÍAS
                 </span>
                 <h3 className="text-sm font-black text-blue-950 uppercase">
                   Facturación por Profesional
                 </h3>
+                {esDueno && <p className="text-[11px] font-bold text-slate-600 mt-0.5 tabular-nums">Total {pesosRanking(ranking.total)} · {ranking.servicios} servicios</p>}
               </div>
               <button
                 type="button"
@@ -2698,24 +2681,30 @@ useEffect(() => {
             <div className="p-4 overflow-y-auto space-y-2.5 flex-grow">
               {rankingQuincenaActiva.length > 0 ? (
                 rankingQuincenaActiva.map((prof, idx) => (
-                  <div
-                    key={prof.id}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-sky-50/80 to-white border border-sky-200/80 shadow-2xs"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white text-[10px] font-black flex items-center justify-center shrink-0 shadow-xs">
-                        #{idx + 1}
+                  <div key={prof.id} className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-sky-50/80 to-white border border-sky-200/80 shadow-2xs">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-6 h-6 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white text-[10px] font-black flex items-center justify-center shrink-0 shadow-xs">#{idx + 1}</span>
+                      <span className="w-8 h-8 rounded-full overflow-hidden bg-vk text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                        {prof.foto ? <img src={prof.foto} alt="" loading="lazy" className="w-full h-full object-cover" /> : prof.nombre.split(' ').slice(0, 2).map((t) => t[0]).join('').toUpperCase()}
                       </span>
-                      <span className="text-xs font-extrabold text-blue-950 truncate">
-                        {prof.nombre}
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-xs font-extrabold text-blue-950 truncate">{prof.nombre}</span>
+                        <span className="block text-[11px] font-semibold text-slate-500">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}</span>
                       </span>
+                      {esDueno && <span className="text-sm font-black text-slate-900 tabular-nums shrink-0">{pesosRanking(prof.facturado)}</span>}
                     </div>
-                     
+                    {esDueno && (
+                      <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
+                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ganancia</span><span className="block text-[11px] font-black text-emerald-700 tabular-nums">{pesosRanking(prof.ganancia)}</span></span>
+                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ticket</span><span className="block text-[11px] font-black text-slate-800 tabular-nums">{pesosRanking(prof.ticket)}</span></span>
+                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Del total</span><span className="block text-[11px] font-black text-blue-700 tabular-nums">{prof.participacion}%</span></span>
+                      </div>
+                    )}
                   </div>
                 ))
               ) : (
                 <div className="py-10 text-center text-xs font-bold text-slate-400">
-                  No hay profesionales con movimientos en la quincena actual.
+                  No hay profesionales con facturación en los últimos {DIAS_RANKING} días.
                 </div>
               )}
             </div>

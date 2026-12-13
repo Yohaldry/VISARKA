@@ -4,11 +4,14 @@ import { AvatarBarbero, Encabezado, Kpi } from '../barberias/ui';
 import { isoFecha, pesos } from '../barberias/utilBarberia';
 import { facturacion, fechaRegistro, nombreDe, quincenaAnterior, quincenaDe } from './datosAdmin';
 import { BarrasTop, Filtros } from './uiAdmin';
+import { rangoUltimosDias } from '../components/rankingFacturacion';
 
-const PERIODOS = [['quincena', 'Esta quincena'], ['anterior', 'Quincena pasada'], ['mes', 'Este mes'], ['anio', 'Este año']];
+const PERIODOS = [['ultimos30', 'Últimos 30 días'], ['quincena', 'Esta quincena'], ['anterior', 'Quincena pasada'], ['mes', 'Este mes'], ['anio', 'Este año']];
 
 export function rangoAdmin(periodo) {
   const hoy = new Date();
+  if (periodo === 'ultimos30') return rangoUltimosDias(30, hoy);
+  if (periodo === 'previos30') { const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 30); return rangoUltimosDias(30, h); }
   if (periodo === 'quincena') { const q = quincenaDe(); return [q.desde, q.hasta]; }
   if (periodo === 'anterior') { const q = quincenaAnterior(quincenaDe()); return [q.desde, q.hasta]; }
   if (periodo === 'mes') return [isoFecha(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), isoFecha(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0))];
@@ -17,11 +20,11 @@ export function rangoAdmin(periodo) {
 
 export default function ResumenAdmin({ datos, ir, onFicha }) {
   const { profesionales, establecimientos, clientes, marketplace } = datos;
-  const [periodo, setPeriodo] = useState('quincena');
+  const [periodo, setPeriodo] = useState('ultimos30');
 
   const actual = useMemo(() => facturacion(datos, rangoAdmin(periodo)), [datos, periodo]);
-  const qAct = useMemo(() => facturacion(datos, rangoAdmin('quincena')), [datos]);
-  const qAnt = useMemo(() => facturacion(datos, rangoAdmin('anterior')), [datos]);
+  const qAct = useMemo(() => facturacion(datos, rangoAdmin('ultimos30')), [datos]);
+  const qAnt = useMemo(() => facturacion(datos, rangoAdmin('previos30')), [datos]);
   const variacion = qAnt.bruto ? Math.round(((qAct.bruto - qAnt.bruto) / qAnt.bruto) * 100) : null;
 
   const top = actual.barberos.filter((b) => b.bruto > 0).slice(0, 4).map((b) => ({
@@ -46,7 +49,7 @@ export default function ResumenAdmin({ datos, ir, onFicha }) {
       <Encabezado titulo="Resumen" texto={`Barberos, barberías y clientes de VISARKA · quincena ${quincenaDe().txt}`} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi destacado titulo="Facturado esta quincena" valor={pesos(qAct.bruto)} detalle={variacion == null ? `${qAct.finalizadas} servicios` : `${variacion >= 0 ? '+' : ''}${variacion}% vs. quincena pasada`} Icono={TrendingUp} />
+        <Kpi destacado titulo="Facturado · últimos 30 días" valor={pesos(qAct.bruto)} detalle={variacion == null ? `${qAct.finalizadas} servicios` : `${qAct.finalizadas} servicios · ${variacion >= 0 ? '+' : ''}${variacion}% vs. 30 días antes`} Icono={TrendingUp} />
         <Kpi titulo="Barberos" valor={profesionales.length} detalle={`${profesionales.filter((p) => p.activodomicilios).length} con domicilios activos`} Icono={Scissors} />
         <Kpi titulo="Barberías" valor={establecimientos.length} detalle={`${marketplace.length} productos en el marketplace`} Icono={Store} color="bg-indigo-50 text-indigo-600" />
         <Kpi titulo="Clientes" valor={clientes.length} detalle={inhabilitados ? `${inhabilitados} cuentas inhabilitadas` : 'Ninguna cuenta inhabilitada'} Icono={Users} color="bg-emerald-50 text-emerald-600" />
