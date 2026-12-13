@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import CuentasVisarka from '../../clientes/CuentasVisarka';
 import { cerrarTodo, entrarAlRol, irARegistroMx, rolPorId } from '../../clientes/pasarRol';
-import { estadoCuentas } from '../../clientes/solicitudesRol';
+import { abrirPerfilRol, estadoCuentas } from '../../clientes/solicitudesRol';
 import SolicitudRol from '../../clientes/SolicitudRol';
 import { dbCliente as db } from '../../components/firebase';
 import {
@@ -358,6 +358,13 @@ export default function PanelCliente() {
         navigate(await entrarAlRol(id));
         return;
       }
+      // Profesional y establecimiento: entran de una vez a su panel (sin solicitud).
+      if ((id === 'barbero' || id === 'establecimiento') && estado !== 'inhabilitado') {
+        setEntrando(id);
+        await abrirPerfilRol(usuario, perfil || {}, id);
+        navigate(await entrarAlRol(id));
+        return;
+      }
       if ((id === 'tienda' || id === 'domiciliario') && estado === 'ninguna') {
         setEntrando(id);
         navigate(await irARegistroMx(id));
@@ -595,7 +602,7 @@ export default function PanelCliente() {
             </button>
             <section className="bg-slate-50 ring-1 ring-slate-200/80 rounded-3xl p-4">
               <h2 className="font-black text-slate-900">Tus otras cuentas en VISARKA</h2>
-              <p className="text-xs text-slate-500 mt-0.5 mb-3">Pasa con tu misma sesión a los paneles que VISARKA te aprobó, o envía tu solicitud.</p>
+              <p className="text-xs text-slate-500 mt-0.5 mb-3">Pasa con tu misma sesión a tu panel de profesional o de establecimiento. Se abre al instante.</p>
               <CuentasVisarka cuentas={cuentas} onElegir={(id) => pasarA(id)} entrando={entrando} />
             </section>
           </form>

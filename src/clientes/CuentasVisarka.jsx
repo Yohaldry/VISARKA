@@ -1,4 +1,4 @@
-import { Bike, CheckCircle2, ChevronRight, Clock3, Loader2, Lock, Scissors, ShoppingBag, Store, XCircle } from 'lucide-react';
+import { Bike, CheckCircle2, ChevronRight, Loader2, Lock, Scissors, ShoppingBag, Store } from 'lucide-react';
 import { ROLES_VISIBLES } from './pasarRol';
 
 const ICONOS = { barbero: Scissors, establecimiento: Store, domiciliario: Bike, tienda: ShoppingBag };
@@ -9,22 +9,47 @@ const COLORES = {
   tienda: 'bg-gradient-to-br from-emerald-500 to-teal-700',
 };
 const CHIPS = {
-  aprobado: ['Aprobado', CheckCircle2, 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
-  pendiente: ['Pendiente por aprobar', Clock3, 'bg-amber-50 text-amber-700 ring-amber-200'],
-  rechazado: ['Rechazada · reenviar', XCircle, 'bg-rose-50 text-rose-700 ring-rose-200'],
+  aprobado: ['Activo', CheckCircle2, 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
+  pendiente: ['Entrar al instante', null, 'bg-sky-50 text-blue-700 ring-sky-200'],
+  rechazado: ['Entrar al instante', null, 'bg-sky-50 text-blue-700 ring-sky-200'],
   inhabilitado: ['Inhabilitada', Lock, 'bg-slate-100 text-slate-600 ring-slate-200'],
-  ninguna: ['Solicitar', null, 'bg-sky-50 text-blue-700 ring-sky-200'],
+  ninguna: ['Entrar al instante', null, 'bg-sky-50 text-blue-700 ring-sky-200'],
 };
 const TEXTOS = {
   aprobado: (r) => `Entra a tu panel de ${r.nombre}`,
-  pendiente: () => 'VISARKA está revisando tu solicitud',
-  rechazado: () => 'Revisa el motivo y envíala de nuevo',
+  pendiente: (r) => r.texto,
+  rechazado: (r) => r.texto,
   inhabilitado: () => 'Escríbele a soporte de VISARKA',
   ninguna: (r) => r.texto,
 };
 
 // Los paneles a los que se pasa desde la cuenta de cliente, con su estado.
 export default function CuentasVisarka({ cuentas, onElegir, entrando = '' }) {
+  // Dueño que también es barbero: una sola tarjeta que lleva a la vista unificada de su barbería.
+  const ambos = cuentas?.barbero?.estado === 'aprobado' && cuentas?.establecimiento?.estado === 'aprobado';
+  if (ambos) {
+    return (
+      <div className="grid grid-cols-1 gap-2">
+        <button type="button" onClick={() => onElegir('establecimiento')} disabled={!!entrando}
+          className="vk-presion w-full rounded-2xl p-3.5 flex items-center gap-3 text-left cursor-pointer ring-1 ring-emerald-200 bg-gradient-to-br from-white to-violet-50 disabled:cursor-wait">
+          <span className="relative w-12 h-12 shrink-0">
+            <span className={`absolute left-0 top-0 w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-md ${COLORES.establecimiento}`}><Store size={17} /></span>
+            <span className={`absolute right-0 bottom-0 w-8 h-8 rounded-xl text-white flex items-center justify-center shadow-md ring-2 ring-white ${COLORES.barbero}`}><Scissors size={15} /></span>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-extrabold text-slate-900 text-sm leading-tight">Mi barbería</span>
+            <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Establecimiento + profesional</span>
+            <span className="block text-xs text-slate-500">Tu barbería, tu agenda y tu producido en una sola vista</span>
+            <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full ring-1 bg-emerald-50 text-emerald-700 ring-emerald-200"><CheckCircle2 size={11} /> Activo</span>
+          </span>
+          {entrando === 'establecimiento' ? <Loader2 size={16} className="animate-spin text-blue-600 shrink-0" /> : <ChevronRight size={16} className="text-slate-300 shrink-0" />}
+        </button>
+        <button type="button" onClick={() => onElegir('barbero')} disabled={!!entrando} className="vk-presion text-xs font-extrabold text-blue-700 py-2 cursor-pointer flex items-center justify-center gap-1.5">
+          {entrando === 'barbero' ? <Loader2 size={13} className="animate-spin" /> : <Scissors size={13} />} Solo mis domicilios y servicios propios
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-1 gap-2">
       {ROLES_VISIBLES.map((r) => {

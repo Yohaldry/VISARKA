@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, UserCheck } from 'lucide-react';
+import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { useDatosAdmin } from './datosAdmin';
 import ResumenAdmin from './ResumenAdmin';
@@ -9,14 +9,12 @@ import BarberiasAdmin from './BarberiasAdmin';
 import ClientesAdmin from './ClientesAdmin';
 import MarketplaceAdmin from './MarketplaceAdmin';
 import MembresiasAdmin from './MembresiasAdmin';
-import SolicitudesAdmin from './SolicitudesAdmin';
 
 const PanelAdminMx = lazy(() => import('../mensajeria/PanelAdminMx.jsx'));
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
 const SECCIONES = [
   { id: 'resumen', txt: 'Resumen', Icono: LayoutDashboard },
-  { id: 'solicitudes', txt: 'Solicitudes', Icono: UserCheck },
   { id: 'profesionales', txt: 'Barberos', Icono: Scissors },
   { id: 'barberias', txt: 'Barberías', Icono: Store },
   { id: 'membresias', txt: 'Membresías', Icono: Crown },
@@ -67,8 +65,7 @@ export default function AdminVisarka({ usuario }) {
   const actual = SECCIONES.find((s) => s.id === seccion);
   const permisosFaltan = Object.keys(datos.errores).length > 0;
   const pagosPorAprobar = (datos.pagosMembresia || []).filter((p) => p.estado === 'pendiente').length;
-  const solicitudesPendientes = (datos.solicitudesRol || []).filter((x) => x.estado === 'pendiente').length;
-  const burbuja = (id) => (id === 'membresias' ? pagosPorAprobar : id === 'solicitudes' ? solicitudesPendientes : 0);
+  const burbuja = (id) => (id === 'membresias' ? pagosPorAprobar : 0);
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-800 lg:pl-64">
@@ -129,7 +126,6 @@ export default function AdminVisarka({ usuario }) {
             {seccion === 'clientes' && <ClientesAdmin datos={datos} />}
             {seccion === 'marketplace' && <MarketplaceAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'membresias' && <MembresiasAdmin datos={datos} onAviso={mostrarAviso} />}
-            {seccion === 'solicitudes' && <SolicitudesAdmin datos={datos} usuario={usuario} onAviso={mostrarAviso} />}
           </div>
         )}
       </main>

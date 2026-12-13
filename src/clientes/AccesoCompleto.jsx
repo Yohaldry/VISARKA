@@ -9,7 +9,7 @@ import { LOGO_VISARKA } from './cuentaCliente';
 /*
   Pantalla completa de acceso: es el único inicio de sesión de la web.
   Explica, según el botón que tocó la persona (destino / pedir), que primero
-  crea su cuenta de cliente y desde ella envía la solicitud para su panel.
+  crea su cuenta de cliente y desde ella entra a su panel al instante.
 */
 
 const CONTEXTOS = {
@@ -17,8 +17,8 @@ const CONTEXTOS = {
     Icono: Store,
     etiqueta: 'Sistema para barberías',
     titulo: 'Para registrar tu barbería, primero inicia sesión',
-    texto: 'Con tu cuenta VISARKA envías la solicitud de tu barbería. Cuando la aprobemos, entras a tu panel con la misma cuenta.',
-    solicitud: 'Envía la solicitud de tu barbería: logo, nombre, dirección y WhatsApp.',
+    texto: 'Con tu cuenta VISARKA entras de una vez al panel de tu barbería, con la misma cuenta.',
+    solicitud: 'Toca «Pasar a establecimiento» y entras a tu panel de inmediato.',
     beneficios: [
       { Icono: CalendarDays, texto: 'Agenda de todo tu equipo en una sola pantalla' },
       { Icono: Link2, texto: 'Link de reservas para que tus clientes agenden solos' },
@@ -31,8 +31,8 @@ const CONTEXTOS = {
     Icono: Scissors,
     etiqueta: 'Panel para barberos',
     titulo: 'Para tener tu panel de barbero, primero inicia sesión',
-    texto: 'Con tu cuenta VISARKA envías tu solicitud de barbero. Cuando la aprobemos, entras a tu panel con la misma cuenta.',
-    solicitud: 'Envía tu solicitud con 3 fotos de cortes que hayas hecho.',
+    texto: 'Con tu cuenta VISARKA entras de una vez a tu panel de profesional, con la misma cuenta.',
+    solicitud: 'Toca «Pasar a profesional» y entras a tu panel de inmediato.',
     beneficios: [
       { Icono: CalendarDays, texto: 'Tu agenda por día, 3 días o semana' },
       { Icono: Wallet, texto: 'Finanzas y quincena siempre al día' },
@@ -80,8 +80,8 @@ const CONTEXTOS = {
 
 const CUENTAS = [
   { id: 'cliente', Icono: UserRound, nombre: 'Cliente', texto: 'Pide y agenda', libre: true },
-  { id: 'barbero', Icono: Scissors, nombre: 'Barbero', texto: 'Con 3 fotos de cortes' },
-  { id: 'establecimiento', Icono: Store, nombre: 'Barbería', texto: 'Con logo y datos' },
+  { id: 'barbero', Icono: Scissors, nombre: 'Profesional', texto: 'Para barberos', libre: true },
+  { id: 'establecimiento', Icono: Store, nombre: 'Establecimiento', texto: 'Para barberías', libre: true },
   { id: 'tienda', Icono: ShoppingBag, nombre: 'Tienda', texto: 'Con datos de la tienda' },
   { id: 'domiciliario', Icono: Bike, nombre: 'Domiciliario', texto: 'Con documento y vehículo' },
 ];
@@ -94,8 +94,8 @@ export default function AccesoCompleto({ modo, onModo, destino, pedir, onVolver,
   const pasos = esRol
     ? [
         { titulo: 'Crea tu cuenta de cliente', texto: 'Gratis y en un minuto. Si ya la tienes, solo inicia sesión.' },
-        { titulo: 'Envía tu solicitud', texto: ctx.solicitud },
-        { titulo: 'VISARKA la aprueba', texto: 'Te sale ✓ Aprobado y pasas a tu panel con la misma cuenta.' },
+        { titulo: 'Pasa a tu panel', texto: ctx.solicitud },
+        { titulo: 'Completa tu perfil', texto: destino === 'barbero' || destino === 'establecimiento' ? 'Agrega tu foto, servicios y horario para salir en VISARKA.' : 'VISARKA revisa tus datos y te activa.' },
       ]
     : [
         { titulo: 'Crea tu cuenta', texto: 'Gratis y en un minuto. Si ya la tienes, solo inicia sesión.' },
@@ -187,7 +187,7 @@ export default function AccesoCompleto({ modo, onModo, destino, pedir, onVolver,
 
           <div className="bg-white rounded-3xl ring-1 ring-slate-200/70 p-4">
             <p className="font-black text-slate-900">Una cuenta, todos los paneles</p>
-            <p className="text-sm text-slate-600 mt-0.5">Todos empiezan como cliente. Desde tu cuenta pides el panel que necesitas y VISARKA lo aprueba.</p>
+            <p className="text-sm text-slate-600 mt-0.5">Todos empiezan como cliente. Desde tu cuenta pasas al panel que necesitas con la misma sesión.</p>
             <ul className="mt-3 grid grid-cols-1 gap-2">
               {CUENTAS.map(({ id, Icono, nombre, texto, libre }) => {
                 const activo = id === (destino || 'cliente');
@@ -205,7 +205,7 @@ export default function AccesoCompleto({ modo, onModo, destino, pedir, onVolver,
                 );
               })}
             </ul>
-            <p className="text-xs text-slate-500 mt-3 flex items-center gap-1.5"><BadgeCheck size={13} className="text-blue-600 shrink-0" /> Requiere aprobación de VISARKA.</p>
+            <p className="text-xs text-slate-500 mt-3 flex items-center gap-1.5"><BadgeCheck size={13} className="text-blue-600 shrink-0" /> Tienda y domiciliario requieren aprobación de VISARKA.</p>
           </div>
 
           <p className="text-center text-xs text-slate-400 flex items-center justify-center gap-1.5 pt-1"><Lock size={12} /> Tus datos están protegidos.</p>

@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  CalendarCheck, CheckCircle2, Clock, Wallet, XCircle, TrendingUp, ChevronRight, Plus, AlertTriangle, Coffee, Package,
+  CalendarCheck, CheckCircle2, Scissors, Clock, Wallet, XCircle, TrendingUp, ChevronRight, Plus, AlertTriangle, Coffee, Package,
 } from 'lucide-react';
 import {
   ESTADOS, barberoDe, bloqueosDelDia, calcularFinanzas, citasDelDia, clienteDe, hoyISO, hora12, nombreBarbero, pesos, servicioDe, turnoBarbero, fechaLarga,
@@ -8,6 +8,8 @@ import {
 import { MapaDia } from './AgendaBarberia';
 import { AvatarBarbero, Boton, Kpi } from './ui';
 import EnlaceReservas from './EnlaceReservas';
+import { activarDuenoBarbero } from './duenoBarbero';
+import { sumarDias } from './utilBarberia';
 
 export default function ResumenBarberia({ uid, establecimiento, equipo, activos, citas, registros, gastos, onCita, onNueva, ir }) {
   const hoy = hoyISO();
@@ -33,6 +35,8 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
       </div>
 
       <EnlaceReservas uid={uid} establecimiento={establecimiento} activos={activos} ir={ir} />
+
+      <TuSilla uid={uid} establecimiento={establecimiento} activos={activos} citas={citas} registros={registros} gastos={gastos} onNueva={onNueva} />
 
       {(pendientesVinculo.length > 0 || bajoStock.length > 0) && (
         <div className="grid sm:grid-cols-2 gap-2">
@@ -132,5 +136,71 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
         </div>
       </div>
     </div>
+  );
+}
+
+// El dueño que también atiende clientes: su producido como barbero junto al de la barbería.
+function TuSilla({ uid, establecimiento, activos, citas, registros, gastos, onNueva }) {
+  const [activando, setActivando] = useState(false);
+  const [error, setError] = useState('');
+  const [oculto, setOculto] = useState(() => { try { return localStorage.getItem(`vk_sin_silla_${uid}`) === '1'; } catch { return false; } });
+  const yo = activos.find((b) => b.id === uid);
+  const hoy = hoyISO();
+  const datos = useMemo(() => {
+    if (!yo) return null;
+    const fila = (rango) => calcularFinanzas({ citas, registros, gastos, equipo: activos, rango }).barberos.find((r) => r.barbero.id === uid) || { servicios: 0, bruto: 0, comision: 0 };
+    return { hoy: fila([hoy, hoy]), mes: fila([sumarDias(hoy, -29), hoy]) };
+  }, [yo, citas, registros, gastos, activos, uid, hoy]);
+
+  if (yo && datos) {
+    return (
+      <section className="rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 text-white shadow-lg">
+        <div className="flex items-center gap-3">
+          <AvatarBarbero b={yo} tam="w-12 h-12 text-base" anillo="ring-2 ring-white/30" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Dueño y barbero</p>
+            <p className="font-black leading-tight">Tu trabajo como barbero</p>
+            <p className="text-xs text-white/60">Estás en tu equipo: tus citas, tu agenda y tu producido viven aquí, junto a los de tu barbería.</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+          {[['Producido hoy', pesos(datos.hoy.bruto)], ['Servicios hoy', datos.hoy.servicios], ['Producido 30 días', pesos(datos.mes.bruto)], ['Servicios 30 días', datos.mes.servicios]].map(([t, v]) => (
+            <div key={t} className="rounded-2xl bg-white/10 ring-1 ring-white/10 p-3">
+              <p className="text-[11px] font-bold text-white/60">{t}</p>
+              <p className="text-lg font-black tabular-nums">{v}</p>
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2 mt-3">
+          <button type="button" onClick={() => onNueva({ fecha: hoy, barberoId: uid })} className="vk-presion bg-white text-blue-900 font-extrabold text-sm py-2.5 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"><Plus size={16} /> Agendarme</button>
+          <a href="/panelprofesionales" className="vk-presion bg-white/10 ring-1 ring-white/20 font-extrabold text-sm py-2.5 rounded-xl flex items-center justify-center gap-1.5"><Scissors size={15} /> Domicilios y más</a>
+        </div>
+      </section>
+    );
+  }
+  if (oculto) return null;
+  const activar = async () => {
+    setActivando(true); setError('');
+    try {
+      const ok = await activarDuenoBarbero(uid, establecimiento);
+      if (!ok) setError('Tu perfil de barbero está vinculado a otra barbería.');
+    } catch (e) {
+      console.error(e);
+      setError('No se pudo activar. Intenta de nuevo.');
+    } finally { setActivando(false); }
+  };
+  return (
+    <section className="rounded-3xl p-4 bg-white ring-1 ring-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center gap-3">
+      <span className="w-11 h-11 rounded-2xl bg-vk text-white flex items-center justify-center shrink-0"><Scissors size={20} /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-black text-slate-900">¿También atiendes clientes en tu barbería?</p>
+        <p className="text-sm text-slate-500">Actívate como barbero de tu equipo y ve tu agenda y tu producido aquí mismo, en una sola vista.</p>
+        {error && <p className="text-xs font-bold text-rose-600 mt-1">{error}</p>}
+      </div>
+      <div className="flex gap-2 shrink-0">
+        <Boton variante="suave" onClick={() => { setOculto(true); try { localStorage.setItem(`vk_sin_silla_${uid}`, '1'); } catch { /* */ } }}>Ahora no</Boton>
+        <Boton onClick={activar} disabled={activando}>{activando ? 'Activando…' : 'Sí, también atiendo'}</Boton>
+      </div>
+    </section>
   );
 }

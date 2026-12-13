@@ -61,6 +61,26 @@ export async function enviarSolicitud(usuario, rol, datos) {
   });
 }
 
+// Alta inmediata: al pasar a profesional o a establecimiento se abre su panel de una vez,
+// con los datos de su cuenta de cliente. Lo demás lo completa desde su propio perfil.
+export async function abrirPerfilRol(usuario, perfil = {}, rol, base_db = dbCliente) {
+  const col = COLECCION_ROL[rol];
+  if (!usuario?.uid || !['profesionales', 'establecimientos'].includes(col)) return;
+  const ref = doc(base_db, col, usuario.uid);
+  if ((await getDoc(ref)).exists()) return;
+  const nombre = String(perfil.nombre || '').trim() || String(usuario.email || '').split('@')[0];
+  const telefono = String(perfil.telefono || '').replace(/\D/g, '');
+  const referido = leerRef();
+  const base = {
+    uid: usuario.uid, email: usuario.email || '', pais: 'Colombia', moneda: 'COP',
+    ciudad: perfil.ciudad || '', createdAt: new Date().toISOString(), aprobadoEn: serverTimestamp(), altaDirecta: true,
+    ...(referido ? { ref: referido } : {}),
+  };
+  await setDoc(ref, rol === 'establecimiento'
+    ? { ...base, tipo: 'establecimiento', nombre: '', whatsapp: telefono, telefono, direccion: '' }
+    : { ...base, nombre, apellido: String(perfil.apellido || '').trim(), telefono, correo: usuario.email || '', tipoTrabajador: 'empleado', establecimiento: '', porcentaje: 0 });
+}
+
 // ───────── Admin ─────────
 // Al aprobar se crea el perfil con los mismos campos que creaba el registro anterior.
 export async function aprobarSolicitud(sol, admin) {

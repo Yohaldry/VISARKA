@@ -178,7 +178,7 @@ export default function EquipoBarberia({ uid, establecimiento, equipo, onAviso }
   const [vincular, setVincularEstado] = useState(false);
   // Plan Gratis: hasta 2 barberos (vinculados o con invitación pendiente).
   const setVincular = (v) => {
-    if (v && esGratis(establecimiento) && equipo.filter((b) => b.estadoVinculacion !== 'rechazado').length >= LIMITES_GRATIS.barberos) {
+    if (v && esGratis(establecimiento) && equipo.filter((b) => b.estadoVinculacion !== 'rechazado' && b.id !== uid).length >= LIMITES_GRATIS.barberos) {
       avisarLimite(`El plan Gratis permite ${LIMITES_GRATIS.barberos} barberos. Con el plan Agenda vinculas a todo tu equipo.`);
       return;
     }

@@ -5,7 +5,7 @@ import { db } from '../components/firebase';
 import { calcularFinanzas, isoFecha } from '../barberias/utilBarberia';
 import { unificarBarberos } from '../components/rankingFacturacion';
 
-const COLECCIONES = ['profesionales', 'establecimientos', 'wallet', 'citas', 'clientes', 'marketplace', 'pagosMembresia', 'solicitudesRol'];
+const COLECCIONES = ['profesionales', 'establecimientos', 'wallet', 'citas', 'clientes', 'marketplace', 'pagosMembresia'];
 
 // Escucha en tiempo real todas las colecciones que el administrador controla.
 export function useDatosAdmin() {

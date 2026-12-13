@@ -14,6 +14,7 @@ import { DetalleCita, ModalCita } from './CitasBarberia';
 import { hoyISO } from './utilBarberia';
 import { Encabezado } from './ui';
 import { useClientesBarberia } from './clientesBarberia';
+import { vincularDueno } from './duenoBarbero';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
@@ -55,6 +56,12 @@ export default function PanelBarberia() {
   const clientes = useClientesBarberia(uid);
   const [seccion, setSeccionEstado] = useState(leerSeccion);
   const [mas, setMas] = useState(false);
+  // Dueño que también es barbero: su perfil de profesional se une a su barbería (una sola vista).
+  const estCargado = !!datos?.establecimiento;
+  useEffect(() => {
+    if (!uid || !estCargado) return;
+    vincularDueno(uid, datos.establecimiento).catch((e) => console.warn('Vincular dueño', e?.code || e));
+  }, [uid, estCargado]); // eslint-disable-line react-hooks/exhaustive-deps
   const [citaAbierta, setCitaAbierta] = useState(null);
   const [nueva, setNueva] = useState(null);
   const [editar, setEditar] = useState(null);
@@ -88,7 +95,7 @@ export default function PanelBarberia() {
   if (!uid) {
     const textos = {
       barbero: ['Esta cuenta es de barbero', 'Pasa a tu panel de barbero desde tu cuenta.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
-      'sin-establecimiento': ['Esta cuenta no tiene una barbería aprobada', 'Desde tu cuenta envía la solicitud «Pasar a establecimiento». VISARKA la revisa y la aprueba.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
+      'sin-establecimiento': ['Esta cuenta aún no tiene panel de establecimiento', 'Desde tu cuenta toca «Pasar a establecimiento» y entras de inmediato.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
       red: ['Sin conexión', 'No pudimos verificar tu cuenta. Revisa tu internet.', '/panelestablecimientos', 'Reintentar'],
     }[sesion.error] || ['Inicia sesión', 'Entra con tu cuenta VISARKA y pasa a tu barbería.', accesoCliente('establecimiento'), 'Iniciar sesión'];
     return (

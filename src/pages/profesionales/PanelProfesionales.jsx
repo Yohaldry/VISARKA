@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente, pasarACliente } from '../../clientes/pasarRol';
@@ -213,7 +213,7 @@ export default function PanelProfesionales() {
         const e = await getDoc(doc(db, 'establecimientos', barberData.establecimientoId));
         if (e.exists() && esGratis(e.data())) {
           const eq = await getDocs(query(collection(db, 'profesionales'), where('establecimientoId', '==', e.id)));
-          const vinculados = eq.docs.filter((d) => d.id !== authUser.uid && d.data().estadoVinculacion === 'aceptado').length;
+          const vinculados = eq.docs.filter((d) => d.id !== authUser.uid && d.id !== e.id && d.data().estadoVinculacion === 'aceptado').length;
           if (vinculados >= LIMITES_GRATIS.barberos) {
             setErrorMsg(`${e.data().nombre || 'La barbería'} alcanzó el límite de ${LIMITES_GRATIS.barberos} barberos de su plan Gratis. Pídele que active su plan para vincularte.`);
             setTimeout(() => setErrorMsg(''), 8000);
@@ -733,6 +733,22 @@ export default function PanelProfesionales() {
                   </button>
 
                   <div className="border-t border-slate-100 my-1.5 mx-2" />
+
+                  {barberData?.establecimientoId && barberData.establecimientoId === authUser?.uid && (
+                    <button
+                      type="button"
+                      onClick={() => { setMenuHamburguesaAbierto(false); window.location.assign('/panelestablecimientos'); }}
+                      className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-violet-50 flex items-center gap-3 text-violet-700 cursor-pointer"
+                    >
+                      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-violet-700 text-white flex items-center justify-center shrink-0">
+                        <Store className="w-[18px] h-[18px]" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-extrabold">Mi barbería</span>
+                        <span className="block text-xs text-slate-500 font-semibold">Tu barbería y tu producido en una sola vista</span>
+                      </span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
