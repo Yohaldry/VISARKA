@@ -4,11 +4,12 @@ import { TarjetasBarberias, TarjetasBarberos, useVitrina } from './VitrinaInicio
 import { Navigate, useNavigate } from 'react-router-dom';
 import {
   Zap, CalendarDays, ChevronRight, Scissors, MapPin, Star, ShieldCheck, Navigation, BadgeCheck,
-  Wallet, Users, LineChart, UserRound, Package, ShoppingBag, Store, ScanFace, Clock, Sparkles,
+  Wallet, Users, LineChart, UserRound, Package, ShoppingBag, Store, ScanFace, Clock,
   BarChart3, CalendarCheck, Boxes, Menu, X,
 } from 'lucide-react';
 import { clienteRecordado, olvidarCliente } from '../../clientes/sesionRecordada';
 import TarjetaProducto from '../../marketplace/TarjetaProducto';
+import PortadaVisarka, { SeccionVacantes } from './PortadaVisarka';
 
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -17,25 +18,6 @@ const accesoCliente = (pedir) => `/cliente?acceso=entrar${pedir ? `&pedir=${pedi
 // Barberos, barberías, domiciliarios y tiendas también entran con su cuenta de cliente y
 // desde ahí pasan a su acceso (destino).
 const accesoRol = (destino, registro = false) => `/cliente?acceso=${registro ? 'registro' : 'entrar'}&destino=${destino}`;
-
-const BANNERS = [
-  {
-    id: 'ya', etiqueta: 'Domicilio express', titulo: 'Solicita tu barbero ya', texto: 'Un profesional disponible sale hacia tu casa u oficina en minutos.',
-    cta: 'Solicitar servicio ya', Icono: Zap, fondo: 'from-emerald-500 via-teal-500 to-cyan-600', pedir: 'inmediato',
-  },
-  {
-    id: 'agenda', etiqueta: 'Con anticipación', titulo: 'Agenda el día y la hora', texto: 'Elige a tu barbero favorito y reserva para cuando lo necesites.',
-    cta: 'Agendar mi cita', Icono: CalendarDays, fondo: 'from-blue-600 via-sky-500 to-cyan-500', pedir: 'anticipacion',
-  },
-  {
-    id: 'combo', etiqueta: 'Corte + barba', titulo: 'La barbería llega a tu puerta', texto: 'Degradados, barba, color y más, con herramientas profesionales.',
-    cta: 'Pedir a domicilio', Icono: Scissors, fondo: 'from-indigo-600 via-violet-600 to-fuchsia-500', pedir: 'inmediato',
-  },
-  {
-    id: 'visagismo', etiqueta: 'Nuevo', titulo: 'Asesoría visagista', texto: 'Tu barbero escanea tu rostro y te deja la ficha del corte ideal.',
-    cta: 'Quiero mi asesoría', Icono: ScanFace, fondo: 'from-slate-900 via-slate-800 to-sky-900', pedir: 'anticipacion',
-  },
-];
 
 const MINI_BANNERS = [
   { titulo: 'Pide en segundos', texto: 'Sin llamadas ni esperas', Icono: Zap, color: 'from-emerald-400 to-teal-500', pedir: 'inmediato' },
@@ -73,6 +55,7 @@ const SISTEMA_BARBERIAS = [
 // Carga Firebase cuando el navegador está libre, para no frenar el primer pintado.
 function useDatosInicio() {
   const [productos, setProductos] = useState(null);
+  const [vacantes, setVacantes] = useState(null);
   useEffect(() => {
     const cierres = [];
     let vivo = true;
@@ -82,12 +65,15 @@ function useDatosInicio() {
       cierres.push(fs.onSnapshot(fs.query(fs.collection(db, 'marketplace'), fs.where('activo', '==', true), fs.limit(24)), (s) => {
         setProductos(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.creadoEn?.toMillis?.() || 0) - (a.creadoEn?.toMillis?.() || 0)));
       }, () => setProductos([])));
+      cierres.push(fs.onSnapshot(fs.query(fs.collection(db, 'vacantes'), fs.where('estado', '==', 'abierta'), fs.limit(40)), (s) => {
+        setVacantes(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.creadoEn?.seconds || 0) - (a.creadoEn?.seconds || 0)));
+      }, () => setVacantes([])));
     };
     const programar = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
     const id = programar(cargar, { timeout: 1200 });
     return () => { vivo = false; cierres.forEach((c) => c()); (window.cancelIdleCallback || clearTimeout)(id); };
   }, []);
-  return { productos };
+  return { productos, vacantes };
 }
 
 // ¿Hay un cliente con sesión en este dispositivo? (La sesión del cliente es independiente
@@ -114,46 +100,10 @@ function useSesion() {
   return sesion;
 }
 
-function CarruselBanners({ onIr }) {
-  const [i, setI] = useState(0);
-  const [pausa, setPausa] = useState(false);
-  useEffect(() => {
-    if (pausa) return undefined;
-    const t = setTimeout(() => setI((x) => (x + 1) % BANNERS.length), 5200);
-    return () => clearTimeout(t);
-  }, [i, pausa]);
-  const b = BANNERS[i];
-  return (
-    <div className="relative" onMouseEnter={() => setPausa(true)} onMouseLeave={() => setPausa(false)}>
-      <div key={b.id} className={`vk-banner-entra relative overflow-hidden rounded-[2rem] bg-gradient-to-br ${b.fondo} text-white p-5 sm:p-7 min-h-[15.5rem] shadow-2xl shadow-blue-950/30`}>
-        <div className="vk-orbita absolute -right-16 -top-16 w-64 h-64 rounded-full border-[18px] border-white/10 border-t-white/25" />
-        <div className="absolute -left-10 -bottom-14 w-44 h-44 rounded-full bg-white/10 blur-xl" />
-        <b.Icono size={120} className="vk-flotar absolute right-4 bottom-4 text-white/15" strokeWidth={1.4} />
-        <span className="relative inline-flex items-center gap-1.5 bg-white/20 ring-1 ring-white/30 text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full">
-          <Sparkles size={12} /> {b.etiqueta}
-        </span>
-        <h2 className="relative text-2xl sm:text-3xl font-black mt-3 max-w-xs leading-tight">{b.titulo}</h2>
-        <p className="relative text-sm text-white/85 mt-1.5 max-w-xs">{b.texto}</p>
-        <button type="button" onClick={() => onIr(accesoCliente(b.pedir))} className="vk-presion vk-destello relative mt-5 bg-white text-slate-900 font-extrabold text-sm pl-4 pr-3 py-3 rounded-full inline-flex items-center gap-1.5 shadow-lg cursor-pointer">
-          {b.cta} <ChevronRight size={16} />
-        </button>
-      </div>
-      <div className="flex gap-1.5 mt-3 px-1" role="tablist" aria-label="Banners">
-        {BANNERS.map((x, n) => (
-          <button key={x.id} type="button" role="tab" aria-selected={n === i} aria-label={x.titulo} onClick={() => setI(n)} className="h-1.5 flex-1 rounded-full bg-white/25 overflow-hidden cursor-pointer">
-            {n === i && <span className="vk-progreso block h-full bg-white rounded-full" style={{ animationDuration: '5.2s', animationPlayState: pausa ? 'paused' : 'running' }} />}
-            {n < i && <span className="block h-full bg-white/70" />}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function HomePrincipal() {
   const navigate = useNavigate();
   const sesion = useSesion();
-  const { productos } = useDatosInicio();
+  const { productos, vacantes } = useDatosInicio();
   const vitrina = useVitrina();
   const [menu, setMenu] = useState(false);
 
@@ -161,7 +111,7 @@ export default function HomePrincipal() {
   if (sesion.tipo === 'cliente') return <Navigate to="/cliente" replace />;
 
   const ir = (ruta) => navigate(ruta);
-  const enlaces = [['#domicilio', 'A domicilio'], ['#marketplace', 'Marketplace'], ['#barberias', 'Para barberías']];
+  const enlaces = [['#domicilio', 'A domicilio'], ['#barberias-cerca', 'Barberías'], ['#vacantes', 'Vacantes'], ['#barberias', 'Para barberías']];
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/70 text-slate-800">
@@ -200,33 +150,8 @@ export default function HomePrincipal() {
       </header>
 
       <main className="pt-16">
-        {/* Portada */}
-        <section id="domicilio" className="bg-vk-intenso text-white relative overflow-hidden rounded-b-[2.5rem] sm:rounded-b-[3.5rem] scroll-mt-16">
-          <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-white/10 pointer-events-none" />
-          <div className="absolute -left-24 bottom-0 w-80 h-80 rounded-full bg-cyan-300/15 pointer-events-none" />
-          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-16 sm:pt-14 sm:pb-20 grid lg:grid-cols-[1.05fr_1fr] gap-8 items-center">
-            <div className="vk-aparecer">
-              <span className="inline-flex items-center gap-2 bg-white/15 ring-1 ring-white/25 px-3 py-1.5 rounded-full text-xs font-bold">
-                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" /> Barbería profesional a domicilio en Bogotá
-              </span>
-              <h1 className="text-[2.1rem] leading-[1.1] sm:text-5xl font-black mt-4 tracking-tight">
-                Tu barbero llega a tu puerta, <span className="text-cyan-200">hoy o cuando quieras.</span>
-              </h1>
-              <p className="text-sky-100 mt-3 text-base sm:text-lg max-w-lg">
-                Crea tu cuenta de cliente, guarda tu dirección y pide desde tu panel: al instante o con cita. Sigue la llegada en vivo y califica al terminar.
-              </p>
-              <div className="flex flex-wrap gap-2.5 mt-5">
-                <button type="button" onClick={() => ir(accesoCliente('inmediato'))} className="vk-presion vk-destello bg-white text-blue-800 font-extrabold text-sm px-5 py-3.5 rounded-full shadow-xl shadow-blue-950/30 inline-flex items-center gap-2 cursor-pointer">
-                  <Zap size={17} className="text-emerald-500" /> Solicitar servicio ya
-                </button>
-                <button type="button" onClick={() => ir('/cliente?acceso=registro')} className="vk-presion bg-white/15 ring-1 ring-white/30 text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center gap-2 cursor-pointer">
-                  Crear mi cuenta <ChevronRight size={16} />
-                </button>
-              </div>
-            </div>
-            <CarruselBanners onIr={ir} />
-          </div>
-        </section>
+        {/* Portada: qué es VISARKA en una mirada */}
+        <PortadaVisarka ir={ir} accesoCliente={accesoCliente} accesoRol={accesoRol} />
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12 sm:space-y-16 py-8 sm:py-12">
           {/* Beneficios */}
@@ -291,19 +216,22 @@ export default function HomePrincipal() {
           </section>
 
           {/* Profesionales a domicilio y barberías (aleatorio en cada visita) */}
-          <section>
+          <section id="domicilio" className="scroll-mt-20">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-orange-700 bg-orange-50 px-2.5 py-1 rounded-full">🛵 A domicilio</span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Barberos que van a tu casa</h2>
             <p className="text-sm text-slate-500">Con perfil verificado y horas libres para atenderte.</p>
             <TarjetasBarberos lista={vitrina.barberos} onElegir={(p) => ir(`/reservar/${p.id}`)} />
           </section>
 
-          <section>
+          <section id="barberias-cerca" className="scroll-mt-20">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-violet-700 bg-violet-50 px-2.5 py-1 rounded-full">💈 Barberías</span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Barberías VISARKA</h2>
             <p className="text-sm text-slate-500">Elige una y agenda tu cita en el local.</p>
             <TarjetasBarberias lista={vitrina.barberias} onElegir={(e) => ir(rutaBarberia(e))} />
           </section>
+
+          {/* Vacantes: clasificados de las barberías */}
+          <SeccionVacantes vacantes={vacantes} />
 
           {/* Marketplace */}
           <section id="marketplace" className="scroll-mt-20">

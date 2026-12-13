@@ -16,6 +16,8 @@ const ProfesionalesActivos = lazy(() => import('./pages/profesionales/vistaclien
 const AdminGuard = lazy(() => import('./pages/admin/AdminGuard.jsx'));
 const Catalogo = lazy(() => import('./components/Catalogo'));
 const PanelCliente = lazy(() => import('./pages/clientes/PanelCliente.jsx'));
+const PaginaVacantes = lazy(() => import('./vacantes/PaginaVacantes.jsx'));
+const DetalleVacante = lazy(() => import('./vacantes/DetalleVacante.jsx'));
 // VISARKA Mensajería Express
 const LandingMensajeria = lazy(() => import('./mensajeria/LandingMensajeria.jsx'));
 const AccesoMensajeria = lazy(() => import('./mensajeria/AccesoMensajeria.jsx'));
@@ -77,6 +79,8 @@ export default function App() {
             <Route path="/catalog" element={<Catalogo />} />
             {/* Panel del cliente: perfil, solicitudes en curso, pendientes e historial */}
             <Route path="/cliente" element={<PanelCliente />} />
+            <Route path="/vacantes" element={<PaginaVacantes />} />
+            <Route path="/vacantes/:id" element={<DetalleVacante />} />
             <Route path="/bookings" element={<Navigate to="/cliente?seccion=servicios" replace />} />
             <Route path="/profile" element={<Navigate to="/cliente?seccion=perfil" replace />} />
             <Route path="/register" element={<div className="text-center py-20">Sección de Registro</div>} />

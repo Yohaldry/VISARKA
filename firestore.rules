@@ -54,6 +54,12 @@ service cloud.firestore {
              .concat(['inhabilitado', 'motivoInhabilitado', 'inhabilitadoEn', 'membresiaReferidos', 'refPremiado']))
         && request.resource.data.get('aprobadoEn', request.time) == request.time;
     }
+    // Un profesional vinculado a una barbería ajena no puede abrir la suya sin desvincularse.
+    function vinculadoAOtra(id) {
+      return exists(/databases/$(database)/documents/profesionales/$(id))
+        && get(/databases/$(database)/documents/profesionales/$(id)).data.get('estadoVinculacion', '') == 'aceptado'
+        && get(/databases/$(database)/documents/profesionales/$(id)).data.get('establecimientoId', '') != id;
+    }
     match /profesionales/{id} {
       allow read: if true;
       allow create: if esAdmin() || altaPropia(id, ['establecimientoId', 'estadoVinculacion']);
@@ -63,7 +69,8 @@ service cloud.firestore {
     }
     match /establecimientos/{id} {
       allow read: if true;
-      allow create: if (esAdmin() && !request.resource.data.keys().hasAny(camposMembresia())) || altaPropia(id, []);
+      allow create: if (esAdmin() && !request.resource.data.keys().hasAny(camposMembresia()))
+        || (altaPropia(id, []) && !vinculadoAOtra(id));
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosBarberia()));
       allow delete: if esAdmin();
@@ -77,6 +84,42 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid));
       allow update, delete: if esAdmin();
     }
+    // Hoja de vida del profesional (certificados, fotos de trabajos, habilidades):
+    // pública para que las barberías la vean al revisar una postulación.
+    match /profesionales/{id}/hojaVida/{doc} {
+      allow read: if true;
+      allow write: if esAdmin() || (conSesion() && request.auth.uid == id);
+    }
+    // Vacantes que publican las barberías (clasificados públicos de VISARKA).
+    match /vacantes/{id} {
+      allow read: if true;
+      allow create: if conSesion() && request.resource.data.establecimientoId == request.auth.uid
+        && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid))
+        && request.resource.data.postulados == 0;
+      allow update: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid
+        && request.resource.data.establecimientoId == request.auth.uid)
+        // Al postularse, el profesional solo suma 1 al contador de postulados.
+        || (conSesion() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['postulados'])
+          && request.resource.data.postulados == resource.data.postulados + 1
+          && existsAfter(/databases/$(database)/documents/postulaciones/$(id + '_' + request.auth.uid)));
+      allow delete: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid);
+    }
+    // Postulaciones: id = <vacante>_<profesional>. Las ve el profesional y la barbería dueña.
+    match /postulaciones/{id} {
+      allow read: if esAdmin() || (conSesion() && (resource.data.profesionalId == request.auth.uid
+        || resource.data.establecimientoId == request.auth.uid));
+      allow create: if conSesion() && request.resource.data.profesionalId == request.auth.uid
+        && id == request.resource.data.vacanteId + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/profesionales/$(request.auth.uid))
+        && get(/databases/$(database)/documents/vacantes/$(request.resource.data.vacanteId)).data.estado == 'abierta'
+        && request.resource.data.establecimientoId
+           == get(/databases/$(database)/documents/vacantes/$(request.resource.data.vacanteId)).data.establecimientoId
+        && request.resource.data.estado == 'nueva';
+      allow update: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'vistaEn', 'notaBarberia']));
+      allow delete: if esAdmin() || (conSesion() && resource.data.profesionalId == request.auth.uid);
+    }
+
     // Citas que no se pudieron agendar por el límite del plan Gratis (para el resumen semanal).
     match /citasPerdidas/{id} {
       allow read: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid);

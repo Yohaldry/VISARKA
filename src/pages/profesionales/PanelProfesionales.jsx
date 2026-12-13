@@ -12,6 +12,8 @@ import { esGratis, LIMITES_GRATIS, estadoBarbero } from '../../barberias/membres
 import { VistaPro, ModalPro, BloqueoPro } from './MembresiaBarbero';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
+import { fijarMoneda, fmtDinero, monedaDePais } from '../../components/ubicacion/moneda';
+import HojaEnPanel from '../../vacantes/HojaEnPanel';
 import EfectosTemporada from '../../components/efectos/EfectosTemporada';
 import useTemporada from '../../components/efectos/useTemporada';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
@@ -136,6 +138,7 @@ export default function PanelProfesionales() {
   const [formServicio, setFormServicio] = useState({ nombre: '', descripcion: '', precio: '', duracion: '45 min', categoria: 'servicio' });
 
   const [barberData, setBarberData] = useState(null);
+  fijarMoneda(monedaDePais(barberData?.pais));
   // VISARKA Pro: sin él solo se usan Finanzas y los servicios internos.
   const estadoPro = estadoBarbero(barberData || {});
   const pro = estadoPro.activa;
@@ -149,6 +152,8 @@ export default function PanelProfesionales() {
   const [zonasTrabajo, setZonasTrabajo] = useState([]);
   const [experiencia, setExperiencia] = useState('1 a 3 años');
   const [ciudad, setCiudad] = useState('Bogotá D.C.');
+  const [pais, setPais] = useState('Colombia');
+  const [estadoGeo, setEstadoGeo] = useState('');
   const [especialidad, setEspecialidad] = useState('Fade & Visagismo');
   const [citasFirestore, setCitasFirestore] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -270,6 +275,8 @@ export default function PanelProfesionales() {
             setBarberData({ id: docSnap.id, ...d });
             setNombre(d.nombre || 'Profesional'); 
             setCiudad(d.ciudad || 'Bogotá D.C.');
+            setPais(d.pais || 'Colombia');
+            setEstadoGeo(d.estado || '');
             setExperiencia(d.experiencia || '1 a 3 años'); 
             setEspecialidad(d.especialidad || 'Fade & Visagismo');
             setDescripcion(d.descripcion || '');
@@ -534,13 +541,19 @@ export default function PanelProfesionales() {
       <EfectosTemporada tema={temporada.tema} activa={temporada.activos} />
       <header className="fixed top-0 left-0 right-0 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/70 px-3 sm:px-5 py-2.5 flex items-center justify-between z-40">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-10 h-10 rounded-2xl overflow-hidden bg-vk-suave ring-1 ring-sky-200 flex items-center justify-center p-1.5 shrink-0">
-            <img 
-              src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png" 
-              alt="Logo ARKANAVISION" 
-              className="w-full h-full object-contain"
-            />
-          </div>
+          {barberData?.foto ? (
+            <button type="button" onClick={() => setIsModalOpen(true)} aria-label="Tu perfil" className="vk-presion w-10 h-10 rounded-2xl overflow-hidden ring-2 ring-sky-300 shadow-sm shrink-0 cursor-pointer">
+              <img src={barberData.foto} alt="" className="w-full h-full object-cover" />
+            </button>
+          ) : (
+            <div className="w-10 h-10 rounded-2xl overflow-hidden bg-vk-suave ring-1 ring-sky-200 flex items-center justify-center p-1.5 shrink-0">
+              <img
+                src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png"
+                alt="VISARKA"
+                className="w-full h-full object-contain"
+              />
+            </div>
+          )}
           {perfilCargando && !barberData ? (
             <div className="flex flex-col gap-1 animate-pulse">
               <div className="vk-esqueleto h-4 w-24" />
@@ -1210,7 +1223,7 @@ export default function PanelProfesionales() {
                     const nombresServiciosStr = listaServicios.map(s => s.nombre).join(', ');
                     
                     const sumaTotal = listaServicios.reduce((acc, s) => acc + (s.precioNum || 0), 0);
-                    const totalFormateado = sumaTotal > 0 ? `$${sumaTotal.toLocaleString('es-CO')} COP` : '$0 COP';
+                    const totalFormateado = sumaTotal > 0 ? fmtDinero(sumaTotal) : fmtDinero(0);
 
                     const estVinculadoId = barberData?.establecimientoId || barberData?.establecimiento || null;
 
@@ -1725,6 +1738,8 @@ export default function PanelProfesionales() {
               </div>
             </section>
 
+            {authUser?.uid && <HojaEnPanel db={db} uid={authUser.uid} perfil={barberData || {}} />}
+
             {/* Link de reservas */}
             <section className="bg-vk-suave ring-1 ring-sky-200 rounded-3xl p-4">
               <div className="flex items-center gap-3">
@@ -1858,8 +1873,8 @@ export default function PanelProfesionales() {
 
             <EditarPerfil
               abierto={isModalOpen}
-              valores={{ nombre, descripcion, foto, telefono, correoPerfil, zonasTrabajo, experiencia, ciudad, especialidad, porcentaje }}
-              cambiar={(campo, valor) => ({ nombre: setNombre, descripcion: setDescripcion, telefono: setTelefono, zonasTrabajo: setZonasTrabajo, experiencia: setExperiencia, ciudad: setCiudad, especialidad: setEspecialidad, porcentaje: setPorcentaje })[campo]?.(valor)}
+              valores={{ nombre, descripcion, foto, telefono, correoPerfil, zonasTrabajo, experiencia, ciudad, pais, estado: estadoGeo, especialidad, porcentaje }}
+              cambiar={(campo, valor) => campo === 'ubicacion' ? (setPais(valor.pais), setEstadoGeo(valor.estado || ''), setCiudad(valor.ciudad || '')) : ({ nombre: setNombre, descripcion: setDescripcion, telefono: setTelefono, zonasTrabajo: setZonasTrabajo, experiencia: setExperiencia, ciudad: setCiudad, especialidad: setEspecialidad, porcentaje: setPorcentaje })[campo]?.(valor)}
               onFoto={handleFileChange}
               guardando={loading}
               onCerrar={() => setIsModalOpen(false)}
@@ -1877,6 +1892,9 @@ export default function PanelProfesionales() {
                     zonasTrabajo: Array.isArray(zonasTrabajo) ? zonasTrabajo : [],
                     experiencia: experiencia ?? '',
                     ciudad: ciudad ?? '',
+                    pais: pais || 'Colombia',
+                    estado: estadoGeo || '',
+                    moneda: monedaDePais(pais),
                     especialidad: especialidad ?? '',
                     porcentaje: porcentaje !== '' && porcentaje !== undefined ? Number(porcentaje) : 0
                   });
@@ -1940,7 +1958,7 @@ export default function PanelProfesionales() {
               if (!isNaN(num)) suma += num;
             }
           });
-          return suma > 0 ? `$${suma.toLocaleString('es-CO')} COP` : (citaSeleccionada.precioTotal || '$0');
+          return suma > 0 ? fmtDinero(suma) : (citaSeleccionada.precioTotal || '$0');
         };
 
         return (

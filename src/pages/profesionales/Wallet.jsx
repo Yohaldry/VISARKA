@@ -8,6 +8,7 @@ import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../compon
 import { choca, duracionDeSeleccion, huecosLibres, ocupadosDelDia } from './agendaBarberia/ocupacion';
 import { horaCorta } from './agendaBarberia/utilAgenda';
 import { minutosDe } from '../../barberias/utilBarberia';
+import { moneda, fmtDinero, useTasaBs, paisDe } from '../../components/ubicacion/moneda';
 
 const aHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
@@ -439,6 +440,7 @@ const Wallet = ({ pro = true, onVerPro } = {}) => {
   const [modalEliminarOpen, setModalEliminarOpen] = useState(false);
   const [servicioAEliminar, setServicioAEliminar] = useState(null);
   const [barberData, setBarberData] = useState(null);
+  const tasaBs = useTasaBs(Boolean(barberData) && Boolean(paisDe(barberData?.pais).conversion));
   const [rankingBarberos, setRankingBarberos] = useState([]);
   const [rankingCargado, setRankingCargado] = useState(false);
 const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
@@ -2085,8 +2087,11 @@ useEffect(() => {
         ) : (
           <p className="text-[1.65rem] leading-tight font-black tracking-tight mt-0.5 truncate">
             <NumeroAnimado valor={Math.round(gananciaBarbero)} />
-            <span className="text-xs font-bold text-sky-100 ml-1">COP</span>
+            <span className="text-xs font-bold text-sky-100 ml-1">{moneda()}</span>
           </p>
+        )}
+        {!loading && tasaBs && (
+          <p className="text-[11px] font-bold text-sky-100/90 tabular-nums">≈ {fmtDinero(gananciaBarbero * tasaBs, 'VES')}</p>
         )}
       </div>
       <button
@@ -2123,7 +2128,7 @@ useEffect(() => {
 
     <div className="relative mt-2.5 pt-2 border-t border-white/15 flex justify-between items-center text-[11px] gap-2">
       <span className="text-sky-100/90 font-medium">Caja del período</span>
-      <span className="font-extrabold">{loading ? '—' : <><NumeroAnimado valor={totalWallet} /> COP</>}</span>
+      <span className="font-extrabold text-right">{loading ? '—' : <><NumeroAnimado valor={totalWallet} /> {moneda()}</>}{!loading && tasaBs && <span className="block text-[10px] font-bold text-sky-100/80">≈ {fmtDinero(totalWallet * tasaBs, 'VES')}</span>}</span>
     </div>
   </div>
 
@@ -2252,7 +2257,7 @@ useEffect(() => {
                       Comisión Ganada ({obtenerTextoFechaRecuadro()})
                     </span>
                     <span className="text-lg font-black text-indigo-700">
-                      +${Math.round(totalComisionesPeriodo).toLocaleString()} COP
+                      +${Math.round(totalComisionesPeriodo).toLocaleString()} {moneda()}
                     </span>
                   </div>
                   <div className="w-28">
@@ -2348,7 +2353,7 @@ useEffect(() => {
                       />
                       <input
                         type="number"
-                        placeholder="Monto COP"
+                        placeholder={`Monto ${moneda()}`}
                         value={nuevoProductoMonto || ''}
                         onChange={(e) => setNuevoProductoMonto(e.target.value)}
                         className="bg-white border border-indigo-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-bold text-indigo-700 shadow-inner"
@@ -2357,7 +2362,7 @@ useEffect(() => {
                     <div className="flex items-center justify-between text-[11px] bg-white/80 border border-indigo-100 px-3 py-2 rounded-xl">
                       <span className="text-slate-600 font-bold">Tu comisión ({pctComisionNum}%):</span>
                       <span className="font-black text-indigo-700">
-                        +${Math.round(gananciaComisionEnVivo).toLocaleString()} COP
+                        +${Math.round(gananciaComisionEnVivo).toLocaleString()} {moneda()}
                       </span>
                     </div>
                     <div className="flex gap-2 pt-0.5">
@@ -2537,7 +2542,7 @@ useEffect(() => {
 
                   <form onSubmit={guardarMetaDiaria} className="space-y-3 text-xs">
                     <div className="space-y-1">
-                      <label className="font-bold text-slate-500 uppercase text-[10px]">Nuevo Monto Objetivo (COP):</label>
+                      <label className="font-bold text-slate-500 uppercase text-[10px]">Nuevo Monto Objetivo ({moneda()}):</label>
                       <input 
                         type="text" 
                         required
@@ -2582,7 +2587,7 @@ useEffect(() => {
             <h2 className="text-3xl sm:text-4xl font-black text-cyan-300">
               ${totalDomicilios100.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
             </h2>
-            <span className="text-sky-200 font-bold text-xs">COP</span>
+            <span className="text-sky-200 font-bold text-xs">{moneda()}</span>
           </div>
 
           <div className="mt-2 text-xs text-slate-300 flex items-center gap-1.5 font-medium">
@@ -2903,7 +2908,7 @@ useEffect(() => {
                       <Calendar size={14} className="text-blue-700" /> {grupo.fecha}
                     </span>
                     <span className="text-xs font-black text-blue-900 bg-blue-100/80 px-3 py-1.5 rounded-xl border border-blue-200 shadow-2xs">
-                      Total 100%: ${grupo.totalCaja.toLocaleString()} COP
+                      Total 100%: ${grupo.totalCaja.toLocaleString()} {moneda()}
                     </span>
                   </div>
 
@@ -2929,7 +2934,7 @@ useEffect(() => {
 
                         <div className="text-right flex flex-col items-end gap-1.5">
                           <p className="text-sm font-black text-blue-950">
-                            ${parsearPrecioCita(cita).toLocaleString()} COP
+                            ${parsearPrecioCita(cita).toLocaleString()} {moneda()}
                           </p>
                           <button
                             onClick={() => { setCitaSeleccionadaDetalle(cita); setModalCitaDetalleOpen(true); }}
@@ -2965,7 +2970,7 @@ useEffect(() => {
               <p><strong className="text-blue-900">Teléfono:</strong> {citaSeleccionadaDetalle.telefono || 'No especificado'}</p>
               <p><strong className="text-blue-900">Fecha y Hora:</strong> {citaSeleccionadaDetalle.fecha} - {citaSeleccionadaDetalle.hora}</p>
               <p><strong className="text-blue-900">Estado:</strong> <span className="text-emerald-700 font-bold uppercase">{citaSeleccionadaDetalle.estado}</span></p>
-              <p className="pt-2 border-t border-sky-200"><strong className="text-blue-950">Valor Total (100%):</strong> <span className="text-blue-900 font-black text-sm">${parsearPrecioCita(citaSeleccionadaDetalle).toLocaleString()} COP</span></p>
+              <p className="pt-2 border-t border-sky-200"><strong className="text-blue-950">Valor Total (100%):</strong> <span className="text-blue-900 font-black text-sm">${parsearPrecioCita(citaSeleccionadaDetalle).toLocaleString()} {moneda()}</span></p>
             </div>
 
             <button
@@ -3334,7 +3339,7 @@ useEffect(() => {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Total (COP)</label>
+                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Total ({moneda()})</label>
                   <input
                     type="number"
                     required
@@ -3361,7 +3366,7 @@ useEffect(() => {
                 <input
                   type="text"
                   disabled
-                  value={`$${gananciaCalculadaEnVivo.toLocaleString(undefined, { maximumFractionDigits: 0 })} COP`}
+                  value={`$${gananciaCalculadaEnVivo.toLocaleString(undefined, { maximumFractionDigits: 0 })} ${moneda()}`}
                   className="w-full bg-blue-50 border border-blue-200 rounded-2xl px-3 py-2 text-[16px] text-blue-900 font-black shadow-inner cursor-not-allowed"
                 />
               </div>
@@ -3457,7 +3462,7 @@ useEffect(() => {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Total (COP)</label>
+                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Total ({moneda()})</label>
                   <input
                     type="number"
                     required
@@ -3485,7 +3490,7 @@ useEffect(() => {
                 <input
                   type="text"
                   disabled
-                  value={`$${gananciaEditCalculadaEnVivo.toLocaleString(undefined, { maximumFractionDigits: 0 })} COP`}
+                  value={`$${gananciaEditCalculadaEnVivo.toLocaleString(undefined, { maximumFractionDigits: 0 })} ${moneda()}`}
                   className="w-full bg-blue-50 border border-blue-200 rounded-2xl px-3 py-2 text-[16px] text-blue-900 font-black shadow-inner cursor-not-allowed"
                 />
               </div>
@@ -3584,7 +3589,7 @@ useEffect(() => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Precio (COP)</label>
+                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Precio ({moneda()})</label>
                   <input
                     type="number"
                     required
@@ -3660,7 +3665,7 @@ useEffect(() => {
                 />
                 <input 
                   type="number" 
-                  placeholder="Monto COP" 
+                  placeholder={`Monto ${moneda()}`} 
                   value={nuevoEgresoMonto || ''} 
                   onChange={e => setNuevoEgresoMonto(e.target.value)}
                   className="bg-white border border-rose-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-bold text-rose-600 shadow-inner"
@@ -3824,7 +3829,7 @@ useEffect(() => {
                 />
                 <input 
                   type="number" 
-                  placeholder="Monto COP" 
+                  placeholder={`Monto ${moneda()}`} 
                   value={nuevaPropinaMonto || ''} 
                   onChange={e => setNuevaPropinaMonto(e.target.value)}
                   className="bg-white border border-emerald-200 rounded-xl p-2.5 text-[16px] text-slate-900 outline-none font-bold text-emerald-600 shadow-inner"

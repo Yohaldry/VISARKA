@@ -533,3 +533,14 @@ input[type="time"]::-webkit-date-and-time-value {
 .vk-pro-ficha::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,236,160,.55) 50%, transparent 70%); transform: translateX(-120%); animation: vk-pro-brillo 3.2s ease-in-out infinite; pointer-events: none; }
 @keyframes vk-pro-brillo { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .vk-pro-ficha::after { animation: none; } }
+
+/* Portada principal */
+@keyframes vk-aurora { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(40px, -30px) scale(1.1); } 66% { transform: translate(-30px, 25px) scale(0.95); } }
+.vk-aurora { animation: vk-aurora 18s ease-in-out infinite; }
+@keyframes vk-palabra { from { opacity: 0; transform: translateY(70%); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.vk-palabra { animation: vk-palabra 0.6s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vk-moto { 0% { left: 4%; } 85%, 100% { left: 78%; } }
+.vk-moto { animation: vk-moto 4.5s ease-in-out infinite; }
+@keyframes vk-barra { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.vk-barra { transform-origin: bottom; animation: vk-barra 0.9s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .vk-aurora, .vk-palabra, .vk-moto, .vk-barra { animation: none; } }

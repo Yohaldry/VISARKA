@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { collection, doc, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import {
   Home, CalendarClock, UserRound, Zap, CalendarDays, Star, LogOut, MapPin, ChevronRight,
   AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace, Plus, ShoppingBag, Package, ArrowLeftRight,
@@ -245,11 +245,13 @@ export default function PanelCliente() {
   const [hojaPedir, setHojaPedir] = useState(false);
   const [hojaCuentas, setHojaCuentas] = useState(() => params.get('cuentas') === '1');
   const [solicitud, setSolicitud] = useState(null);
+  const [bloqueoBarberia, setBloqueoBarberia] = useState('');
   const [entrando, setEntrando] = useState('');
   const [cuentas, setCuentas] = useState(null);
   // Desde la página principal ("Registrar mi barbería", "Soy barbero"…): primero la cuenta
   // de cliente y luego se pasa directo al acceso de ese rol.
   const destino = rolPorId(params.get('destino'))?.id || '';
+  const vacantePendiente = params.get('vacante');
   const [formEditado, setForm] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -358,6 +360,16 @@ export default function PanelCliente() {
         navigate(await entrarAlRol(id));
         return;
       }
+      // Quien trabaja en una barbería ajena primero debe desvincularse para abrir la suya.
+      if (id === 'establecimiento' && usuario?.uid) {
+        const pr = await getDoc(doc(db, 'profesionales', usuario.uid)).catch(() => null);
+        const d = pr?.exists() ? pr.data() : null;
+        if (d?.establecimientoId && d.establecimientoId !== usuario.uid && d.estadoVinculacion === 'aceptado') {
+          cerrarCuentas();
+          setBloqueoBarberia(d.establecimientoNombre || 'otra barbería');
+          return;
+        }
+      }
       // Profesional y establecimiento: entran de una vez a su panel (sin solicitud).
       if ((id === 'barbero' || id === 'establecimiento') && estado !== 'inhabilitado') {
         setEntrando(id);
@@ -395,13 +407,18 @@ export default function PanelCliente() {
     navigate('/', { replace: true });
   };
 
+  // Venía de postularse a una vacante: al entrar vuelve a ella y sigue la postulación.
+  useEffect(() => {
+    if (vacantePendiente && usuario && !cargando) navigate(`/vacantes/${encodeURIComponent(vacantePendiente)}?postular=1`, { replace: true });
+  }, [vacantePendiente, usuario, cargando, navigate]);
+
   // ---------- Sin sesión ----------
   if (!cargando && !usuario) {
     return (
       <AccesoCompleto
         modo={acceso || 'entrar'}
         onModo={setAcceso}
-        destino={destino}
+        destino={vacantePendiente ? 'vacante' : destino}
         pedir={pedirPendiente}
         onVolver={() => navigate('/')}
         onListo={() => setAcceso(null)}
@@ -678,6 +695,22 @@ export default function PanelCliente() {
                 <span className="flex-1"><span className="block font-black">Con anticipación</span><span className="block text-xs text-white/85">Elige profesional, día y hora</span></span>
                 <ChevronRight size={18} />
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {bloqueoBarberia && (
+        <div className="fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget) setBloqueoBarberia(''); }}>
+          <div className="vk-aparecer w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl text-center">
+            <span className="mx-auto w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-2xl">⚠️</span>
+            <h3 className="mt-3 text-lg font-black text-slate-900">Desvincúlate primero de tu barbería actual</h3>
+            <p className="mt-1.5 text-sm text-slate-600">
+              Hoy trabajas vinculado a <b>{bloqueoBarberia}</b>. Para abrir y activar tu propia barbería en VISARKA, primero desvincúlate de ella desde tu panel de profesional: Finanzas y agenda → Agenda → menú de la vista → «Desvincularme».
+            </p>
+            <div className="mt-4 grid gap-2">
+              <button type="button" onClick={() => { setBloqueoBarberia(''); pasarA('barbero'); }} className="vk-presion bg-vk text-white font-extrabold rounded-2xl py-3">Ir a mi panel de profesional</button>
+              <button type="button" onClick={() => setBloqueoBarberia('')} className="vk-presion bg-slate-100 text-slate-700 font-bold rounded-2xl py-3">Entendido</button>
             </div>
           </div>
         </div>

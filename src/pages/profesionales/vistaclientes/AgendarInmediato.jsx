@@ -13,6 +13,7 @@ import FormularioDatosCliente from '../../../clientes/FormularioDatosCliente';
 import BarraCliente from '../../../clientes/BarraCliente';
 import SelectorServicios from '../../../clientes/SelectorServicios';
 import { fmtCOP, leerServicios, serviciosParaGuardar } from '../../../clientes/servicios';
+import { fijarMoneda, moneda, monedaDePais } from '../../../components/ubicacion/moneda';
 import { iniciales, nombreProfesional, fotoProfesional } from '../../../clientes/profesionalesInfo';
 import { useProfesionalesPublicos, useCalificacionesProfesionales, atiendeEnZona, zonasDe } from '../../../clientes/profesionalesDisponibles';
 
@@ -129,6 +130,7 @@ export default function AgendarInmediato() {
     setAviso('');
     if (elegido?.id !== p.id) { setServicios(null); setCantidades({}); }
     setElegido(p);
+    fijarMoneda(monedaDePais(p?.pais));
     setVista('servicios');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -163,7 +165,7 @@ export default function AgendarInmediato() {
         ...direccion,
         servicios: lista,
         serviciosDetalle: lista,
-        precioTotal: `${fmtCOP(total)} COP`,
+        precioTotal: `${fmtCOP(total)} ${moneda()}`,
         descripcion: descripcion.trim(),
         profesionalId: elegido.id,
         profesionalDestinoId: elegido.id,

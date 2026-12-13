@@ -3,10 +3,13 @@ const lleno = (v) => (Array.isArray(v) ? v.length > 0 : String(v ?? '').trim() !
 
 const CAMPOS_BARBERO = [
   ['foto', 'Foto de perfil'], ['nombre', 'Nombre'], ['telefono', 'Teléfono'], ['ciudad', 'Ciudad'],
-  ['especialidad', 'Especialidad'], ['descripcion', 'Descripción'], ['experiencia', 'Experiencia'], ['zonasTrabajo', 'Zonas de trabajo'],
+  ['especialidad', 'Especialidad'], ['descripcion', 'Descripción'], ['experiencia', 'Experiencia'],
 ];
+// El mapa de zonas existe solo para Bogotá: a quien trabaja en otra ciudad no se le pide.
+export const trabajaEnBogota = (p = {}) => /^bogot/i.test(String(p.ciudad || '').trim()) && (!p.pais || p.pais === 'Colombia');
 export const faltantesBarbero = (p = {}) => [
   ...CAMPOS_BARBERO.filter(([k]) => !lleno(p[k])).map(([, t]) => t),
+  ...(trabajaEnBogota(p) && !lleno(p.zonasTrabajo) ? ['Zonas de trabajo'] : []),
   ...(lleno(p.correo) || lleno(p.email) ? [] : ['Correo']),
 ];
 export const perfilBarberoCompleto = (p) => !p.inhabilitado && faltantesBarbero(p).length === 0;

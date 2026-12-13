@@ -4,7 +4,7 @@ import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitas
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import {
-  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock,
+  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase,
 } from 'lucide-react';
 import { accesoCliente, pasarACliente } from '../clientes/pasarRol';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
@@ -18,6 +18,7 @@ import { vincularDueno } from './duenoBarbero';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
+const VacantesBarberia = lazy(() => import('./VacantesBarberia'));
 const FinanzasBarberia = lazy(() => import('./FinanzasBarberia'));
 const MarketplaceBarberia = lazy(() => import('./MarketplaceBarberia'));
 const AjustesBarberia = lazy(() => import('./AjustesBarberia'));
@@ -31,6 +32,7 @@ const SECCIONES = [
   { id: 'agenda', texto: 'Agenda', Icono: CalendarDays },
   { id: 'clientes', texto: 'Clientes', Icono: Contact },
   { id: 'equipo', texto: 'Equipo', Icono: Users },
+  { id: 'vacantes', texto: 'Vacantes', Icono: Briefcase },
   { id: 'finanzas', texto: 'Finanzas', Icono: Wallet },
   { id: 'servicios', texto: 'Servicios', Icono: Scissors },
   { id: 'inventario', texto: 'Inventario', Icono: Package },
@@ -145,6 +147,7 @@ export default function PanelBarberia() {
       {seccion === 'agenda' && <AgendaBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} />}
       {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} limite={gratis ? LIMITES_GRATIS.clientes : null} />}
       {seccion === 'equipo' && <EquipoBarberia {...props} />}
+      {seccion === 'vacantes' && <VacantesBarberia {...props} />}
       {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
       {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={sesion.usuario} limite={gratis ? LIMITES_GRATIS.servicios : null} onLimite={avisarLimite} /></div>}
       {seccion === 'inventario' && <div className="space-y-4"><Encabezado titulo="Inventario" texto="Entradas, salidas y stock mínimo de tus productos." /><Inventario establecimientoId={uid} /></div>}

@@ -11,6 +11,7 @@ import FormularioDatosCliente from './FormularioDatosCliente';
 import ModalAccesoCliente from './ModalAccesoCliente';
 import SelectorServicios from './SelectorServicios';
 import { fmtCOP, leerServicios, serviciosParaGuardar } from './servicios';
+import { fijarMoneda, moneda, monedaDePais } from '../components/ubicacion/moneda';
 import {
   PERFIL_VACIO, CAMPOS_DIRECCION, camposFaltantes, camposFaltantesDe, correoValido, normalizarTelefono,
   buscarClientePorTelefono, datosClienteParaCita, nombreCompleto,
@@ -69,6 +70,7 @@ const BotonPrincipal = ({ children, cargando, disabled, onClick, type = 'button'
 
 export default function FlujoReserva({ barberoId, prof, sesion }) {
   const navigate = useNavigate();
+  fijarMoneda(monedaDePais(prof?.pais));
   const hoy = hoyLocal();
   const nombreProf = prof ? ([prof.nombre, prof.apellido].filter(Boolean).join(' ').trim() || 'Profesional') : '';
   const fotoProf = prof?.foto || prof?.fotoUrl || '';
@@ -277,7 +279,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
         fecha,
         hora,
         servicios: serviciosParaGuardar(elegidos),
-        precioTotal: `${fmtCOP(total)} COP`,
+        precioTotal: `${fmtCOP(total)} ${moneda()}`,
         estado: 'confirmada',
         tipoReserva: 'link_profesional',
         createdAt: new Date().toISOString(),

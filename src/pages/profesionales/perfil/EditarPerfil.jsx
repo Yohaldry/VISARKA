@@ -1,6 +1,8 @@
 import React, { useRef } from 'react';
-import { X, Camera, Loader2, Save, User, Phone, Mail, MapPin, Award, Scissors, Percent, FileText, Lock } from 'lucide-react';
+import { X, Camera, Loader2, Save, User, Phone, Mail, Award, Scissors, Percent, FileText, Lock } from 'lucide-react';
 import MapaLocalidades from './MapaLocalidades';
+import { trabajaEnBogota } from '../../../components/perfilCompleto';
+import SelectorUbicacion from '../../../components/ubicacion/SelectorUbicacion';
 
 const claseInput = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 focus:bg-white rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400';
 
@@ -64,16 +66,17 @@ export default function EditarPerfil({ abierto, valores, cambiar, onFoto, onGuar
               <Campo icono={Award} etiqueta="Experiencia">
                 <input value={v.experiencia} onChange={set('experiencia')} placeholder="Ej: 5 años" className={claseInput} />
               </Campo>
-              <Campo icono={MapPin} etiqueta="Ciudad">
-                <input value={v.ciudad} onChange={set('ciudad')} placeholder="Bogotá D.C." className={claseInput} />
-              </Campo>
-              <Campo icono={Percent} etiqueta="Porcentaje">
+              <Campo icono={Percent} etiqueta="Porcentaje" >
                 <input type="number" inputMode="numeric" value={v.porcentaje} onChange={set('porcentaje')} placeholder="0" className={claseInput} />
               </Campo>
             </div>
             <Campo icono={FileText} etiqueta="Sobre ti" ayuda="Cuéntales tu estilo y experiencia.">
               <textarea rows={3} value={v.descripcion} onChange={set('descripcion')} placeholder="Especialista en degradados y perfilado de barba…" className={`${claseInput} resize-none`} />
             </Campo>
+          </Seccion>
+
+          <Seccion titulo="Dónde trabajas" subtitulo="Tus cuentas se llevan en la moneda de tu país.">
+            <SelectorUbicacion valor={{ pais: v.pais, estado: v.estado, ciudad: v.ciudad }} onCambiar={(u) => cambiar('ubicacion', u)} />
           </Seccion>
 
           <Seccion titulo="Contacto">
@@ -90,9 +93,11 @@ export default function EditarPerfil({ abierto, valores, cambiar, onFoto, onGuar
             </div>
           </Seccion>
 
+{trabajaEnBogota(v) && (
           <Seccion titulo="Zonas donde trabajas" subtitulo="Toca el mapa para elegir. Solo te llegan solicitudes de estas zonas.">
             <MapaLocalidades seleccion={zonas} onCambiar={(l) => cambiar('zonasTrabajo', l)} />
           </Seccion>
+          )}
         </div>
 
         <div className="sticky bottom-0 mt-auto bg-white/95 backdrop-blur border-t border-slate-200/70 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex gap-2">

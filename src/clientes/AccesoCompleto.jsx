@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   ArrowLeft, Scissors, Store, Bike, ShoppingBag, UserRound, BadgeCheck, ShieldCheck, Lock,
-  CalendarDays, Wallet, Link2, Users, Gift, MapPin, Sparkles, Package, Clock,
+  CalendarDays, Wallet, Link2, Users, Gift, MapPin, Sparkles, Package, Clock, Briefcase, FileText,
 } from 'lucide-react';
 import ModalAccesoCliente from './ModalAccesoCliente';
 import { LOGO_VISARKA } from './cuentaCliente';
@@ -70,6 +70,17 @@ const CONTEXTOS = {
     titulo: 'Para pedir tu barbero, primero inicia sesión',
     texto: 'Así sabemos a dónde llegar y puedes seguir tu servicio en tiempo real.',
   },
+  vacante: {
+    Icono: Briefcase,
+    etiqueta: 'Vacantes VISARKA',
+    titulo: 'Para postularte a esta vacante, primero inicia sesión',
+    texto: 'Con tu cuenta VISARKA te postulas con tu hoja de vida y tus certificados. La barbería la recibe al instante.',
+    beneficios: [
+      { Icono: FileText, texto: 'Tu hoja de vida con foto, experiencia y certificados' },
+      { Icono: Briefcase, texto: 'Postúlate a varias barberías con la misma hoja' },
+      { Icono: BadgeCheck, texto: 'Sigue en qué va cada postulación' },
+    ],
+  },
   cliente: {
     Icono: Sparkles,
     etiqueta: 'Tu cuenta VISARKA',
@@ -91,7 +102,13 @@ export default function AccesoCompleto({ modo, onModo, destino, pedir, onVolver,
   const ctx = CONTEXTOS[clave] || CONTEXTOS.cliente;
   const esRol = !!destino;
 
-  const pasos = esRol
+  const pasos = destino === 'vacante'
+    ? [
+        { titulo: 'Crea tu cuenta o inicia sesión', texto: 'Gratis y en un minuto.' },
+        { titulo: 'Completa tu hoja de vida', texto: 'Foto, experiencia y tus certificados.' },
+        { titulo: 'Envía tu postulación', texto: 'La barbería te contacta por WhatsApp.' },
+      ]
+    : esRol
     ? [
         { titulo: 'Crea tu cuenta de cliente', texto: 'Gratis y en un minuto. Si ya la tienes, solo inicia sesión.' },
         { titulo: 'Pasa a tu panel', texto: ctx.solicitud },
