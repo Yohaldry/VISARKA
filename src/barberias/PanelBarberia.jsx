@@ -88,7 +88,7 @@ export default function PanelBarberia() {
   if (!uid) {
     const textos = {
       barbero: ['Esta cuenta es de barbero', 'Pasa a tu panel de barbero desde tu cuenta.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
-      'sin-establecimiento': ['Esta cuenta no tiene una barbería aprobada', 'Desde tu cuenta envía la solicitud «Pasar a barbería». VISARKA la revisa y la aprueba.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
+      'sin-establecimiento': ['Esta cuenta no tiene una barbería aprobada', 'Desde tu cuenta envía la solicitud «Pasar a establecimiento». VISARKA la revisa y la aprueba.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
       red: ['Sin conexión', 'No pudimos verificar tu cuenta. Revisa tu internet.', '/panelestablecimientos', 'Reintentar'],
     }[sesion.error] || ['Inicia sesión', 'Entra con tu cuenta VISARKA y pasa a tu barbería.', accesoCliente('establecimiento'), 'Iniciar sesión'];
     return (

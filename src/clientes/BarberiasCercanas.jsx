@@ -1,5 +1,7 @@
+import { rutaBarberia } from '../barberias/enlaceBarberia';
 import React, { useEffect, useMemo, useState } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { contarVinculados, perfilBarberiaCompleto } from '../components/perfilCompleto';
 import { agendaEnLinea } from '../barberias/membresia';
 import { CalendarDays, LocateFixed, MapPin, Navigation, Store } from 'lucide-react';
 import { dbCliente } from '../components/firebase';
@@ -25,8 +27,17 @@ export default function BarberiasCercanas({ ciudad = '', limite = 6 }) {
 
   useEffect(() => {
     let vivo = true;
-    getDocs(collection(dbCliente, 'establecimientos'))
-      .then((s) => { if (vivo) setBarberias(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => !e.inhabilitado && e.nombre && agendaEnLinea(e))); })
+    // Solo las barberías completas: perfil, servicios, barberos vinculados y horario.
+    Promise.all([
+      getDocs(collection(dbCliente, 'establecimientos')),
+      getDocs(query(collection(dbCliente, 'profesionales'), where('establecimientoId', '!=', ''))).catch(() => null),
+    ])
+      .then(([s, pros]) => {
+        if (!vivo) return;
+        const equipo = (pros?.docs || []).map((d) => ({ id: d.id, ...d.data() }));
+        setBarberias(s.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .filter((e) => perfilBarberiaCompleto(e, contarVinculados(equipo, e.id)) && agendaEnLinea(e)));
+      })
       .catch((e) => { console.error(e); if (vivo) setBarberias([]); });
     return () => { vivo = false; };
   }, []);
@@ -100,7 +111,7 @@ export default function BarberiasCercanas({ ciudad = '', limite = 6 }) {
                     {e.km != null && <span className="text-[11px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">{textoKm(e.km)}</span>}
                   </div>
                   <div className="grid grid-cols-2 gap-2 mt-4">
-                    <a href={`/agendaestablecimiento?id=${e.id}`} className="vk-presion h-10 rounded-xl bg-vk text-white text-sm font-extrabold flex items-center justify-center gap-1.5"><CalendarDays size={15} /> Agendar</a>
+                    <a href={rutaBarberia(e)} className="vk-presion h-10 rounded-xl bg-vk text-white text-sm font-extrabold flex items-center justify-center gap-1.5"><CalendarDays size={15} /> Agendar</a>
                     {mapa ? (
                       <a href={mapa} target="_blank" rel="noreferrer" className="vk-presion h-10 rounded-xl bg-slate-100 text-slate-700 text-sm font-extrabold flex items-center justify-center gap-1.5"><Navigation size={15} /> Cómo llegar</a>
                     ) : <span className="h-10 rounded-xl bg-slate-50 text-slate-400 text-xs font-bold flex items-center justify-center">Sin mapa</span>}

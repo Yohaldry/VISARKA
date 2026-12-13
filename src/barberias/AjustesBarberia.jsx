@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound } from 'lucide-react';
 import { faltantesBarberia } from '../components/perfilCompleto';
+import { urlBarberia } from './enlaceBarberia';
 import { db } from '../components/firebase';
 import { DIAS, HORARIO_DEFECTO } from './utilBarberia';
 import { Boton, Campo, Encabezado, claseInput } from './ui';
 
-export default function AjustesBarberia({ uid, establecimiento, onAviso, onSalir }) {
+export default function AjustesBarberia({ uid, establecimiento, activos = [], onAviso, onSalir }) {
   const [f, setF] = useState(() => ({
     nombre: establecimiento.nombre || '', whatsapp: establecimiento.whatsapp || establecimiento.telefono || '',
     direccion: establecimiento.direccion || '', ciudad: establecimiento.ciudad || 'Bogotá',
@@ -33,10 +34,10 @@ export default function AjustesBarberia({ uid, establecimiento, onAviso, onSalir
     };
     img.src = URL.createObjectURL(archivo);
   };
-  const faltan = faltantesBarberia({ ...establecimiento, ...f, foto });
+  const faltan = faltantesBarberia({ ...establecimiento, ...f, foto, horarioBarberia: horario }, activos.length);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const setDia = (id, k, v) => setHorario((h) => ({ ...h, [id]: { ...h[id], [k]: v } }));
-  const enlace = `${window.location.origin}/agendaestablecimiento?id=${uid}`;
+  const enlace = urlBarberia({ ...establecimiento, id: uid });
 
   const guardar = async () => {
     if (!f.nombre.trim()) return onAviso('Escribe el nombre de la barbería.');
@@ -92,7 +93,7 @@ export default function AjustesBarberia({ uid, establecimiento, onAviso, onSalir
           </div>
         </div>
         <p className={`text-xs font-semibold rounded-2xl px-3 py-2 ${faltan.length ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'}`}>
-          {faltan.length ? `Para salir en la página principal de VISARKA te falta: ${faltan.join(', ')}.` : '✓ Tu perfil está completo: sales en la página principal de VISARKA (recuerda tocar Guardar).'}
+          {faltan.length ? `Para que tu link de reserva funcione y salgas en la web de VISARKA te falta: ${faltan.join(', ')}.` : '✓ Tu perfil está completo: sales en la web de VISARKA y tu link de reserva funciona (recuerda tocar Guardar).'}
         </p>
         <div className="grid sm:grid-cols-2 gap-3">
           <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseInput} /></Campo>

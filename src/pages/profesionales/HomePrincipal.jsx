@@ -1,3 +1,4 @@
+import { rutaBarberia } from '../../barberias/enlaceBarberia';
 import React, { useEffect, useState } from 'react';
 import { TarjetasBarberias, TarjetasBarberos, useVitrina } from './VitrinaInicio';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -301,7 +302,7 @@ export default function HomePrincipal() {
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-violet-700 bg-violet-50 px-2.5 py-1 rounded-full">💈 Barberías</span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Barberías VISARKA</h2>
             <p className="text-sm text-slate-500">Elige una y agenda tu cita en el local.</p>
-            <TarjetasBarberias lista={vitrina.barberias} onElegir={(e) => ir(`/agendaestablecimiento?id=${e.id}`)} />
+            <TarjetasBarberias lista={vitrina.barberias} onElegir={(e) => ir(rutaBarberia(e))} />
           </section>
 
           {/* Marketplace */}

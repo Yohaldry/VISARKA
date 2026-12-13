@@ -1,5 +1,5 @@
 import { Bike, CheckCircle2, ChevronRight, Clock3, Loader2, Lock, Scissors, ShoppingBag, Store, XCircle } from 'lucide-react';
-import { ROLES_VISARKA } from './pasarRol';
+import { ROLES_VISIBLES } from './pasarRol';
 
 const ICONOS = { barbero: Scissors, establecimiento: Store, domiciliario: Bike, tienda: ShoppingBag };
 const COLORES = {
@@ -23,11 +23,11 @@ const TEXTOS = {
   ninguna: (r) => r.texto,
 };
 
-// Los cuatro paneles a los que se pasa desde la cuenta de cliente, con su estado.
+// Los paneles a los que se pasa desde la cuenta de cliente, con su estado.
 export default function CuentasVisarka({ cuentas, onElegir, entrando = '' }) {
   return (
     <div className="grid grid-cols-1 gap-2">
-      {ROLES_VISARKA.map((r) => {
+      {ROLES_VISIBLES.map((r) => {
         const Icono = ICONOS[r.id];
         const estado = cuentas?.[r.id]?.estado || 'ninguna';
         const [chip, IconoChip, claseChip] = CHIPS[estado];
@@ -39,7 +39,8 @@ export default function CuentasVisarka({ cuentas, onElegir, entrando = '' }) {
               {estado === 'aprobado' && <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 ring-2 ring-white flex items-center justify-center"><CheckCircle2 size={13} /></span>}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-extrabold text-slate-900 text-sm">{r.titulo}</span>
+              <span className="block font-extrabold text-slate-900 text-sm leading-tight">{r.titulo}</span>
+              {r.para && <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">{r.para}</span>}
               <span className="block text-xs text-slate-500 truncate">{TEXTOS[estado](r)}</span>
               {cuentas && (
                 <span className={`mt-1 inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full ring-1 ${claseChip}`}>

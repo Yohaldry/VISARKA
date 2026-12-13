@@ -7,7 +7,7 @@ import { agendaEnLinea, proActivo } from '../../barberias/membresia';
   Vitrina de la página principal: barberos a domicilio y barberías.
   Solo salen perfiles completos (con foto) y con horas disponibles; el orden cambia en cada visita.
 */
-import { perfilBarberiaCompleto, perfilBarberoCompleto } from '../../components/perfilCompleto';
+import { contarVinculados, perfilBarberiaCompleto, perfilBarberoCompleto } from '../../components/perfilCompleto';
 
 const barajar = (lista) => {
   const a = [...lista];
@@ -48,11 +48,12 @@ export function useVitrina() {
         if (s.ocupado || !s.barberoId || !s.fecha) return;
         if (!proximo[s.barberoId] || s.fecha < proximo[s.barberoId]) proximo[s.barberoId] = s.fecha;
       });
-      const barberos = (pros?.docs || []).map((d) => ({ id: d.id, ...d.data() }))
+      const todos = (pros?.docs || []).map((d) => ({ id: d.id, ...d.data() }));
+      const barberos = todos
         .filter((p) => perfilBarberoCompleto(p) && proActivo(p) && proximo[p.id])
         .map((p) => ({ ...p, proximo: proximo[p.id] }));
       const barberias = (ests?.docs || []).map((d) => ({ id: d.id, ...d.data() }))
-        .filter((e) => perfilBarberiaCompleto(e) && agendaEnLinea(e))
+        .filter((e) => perfilBarberiaCompleto(e, contarVinculados(todos, e.id)) && agendaEnLinea(e))
         .map((e) => ({ ...e, apertura: proximaApertura(e, hoy) }))
         .filter((e) => e.apertura);
       setDatos({ barberos: barajar(barberos), barberias: barajar(barberias) });

@@ -60,6 +60,15 @@ service cloud.firestore {
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosBarberia()));
       allow delete: if esAdmin();
     }
+    // Nombre corto del link de reservas de cada barbería (visarka.com/barberia/<slug>).
+    // Uno por barbería y para siempre: así el QR impreso nunca deja de funcionar.
+    match /enlacesBarberia/{slug} {
+      allow read: if true;
+      allow create: if conSesion() && slug.matches('^[a-z0-9-]{3,40}$')
+        && request.resource.data.establecimientoId == request.auth.uid
+        && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid));
+      allow update, delete: if esAdmin();
+    }
     // Citas que no se pudieron agendar por el límite del plan Gratis (para el resumen semanal).
     match /citasPerdidas/{id} {
       allow read: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid);

@@ -1,3 +1,4 @@
+import { rutaBarberia } from '../barberias/enlaceBarberia';
 import React, { useMemo, useState } from 'react';
 import { Search, Store, MapPin, Users, Package, ExternalLink, Phone } from 'lucide-react';
 import { Boton, Encabezado, Vacio, claseInput } from '../barberias/ui';
@@ -66,7 +67,7 @@ export default function BarberiasAdmin({ datos, onAviso }) {
                 <div className="bg-slate-50 rounded-xl px-2.5 py-1.5"><p className="text-[10px] text-slate-500 font-bold">Servicios</p><p className="font-black tabular-nums">{fin.finalizadas}</p></div>
               </div>
               <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100 mt-auto">
-                <a href={`/agendaestablecimiento?id=${e.id}`} target="_blank" rel="noreferrer" className="vk-presion inline-flex items-center justify-center gap-1.5 font-extrabold text-sm py-2 rounded-xl bg-slate-100 text-slate-700"><ExternalLink size={14} /> Su agenda</a>
+                <a href={rutaBarberia(e)} target="_blank" rel="noreferrer" className="vk-presion inline-flex items-center justify-center gap-1.5 font-extrabold text-sm py-2 rounded-xl bg-slate-100 text-slate-700"><ExternalLink size={14} /> Su agenda</a>
                 <Boton variante={e.inhabilitado ? 'exito' : 'peligro'} onClick={() => setHabilitacion(e)} className="py-2">{e.inhabilitado ? 'Habilitar' : 'Inhabilitar'}</Boton>
               </div>
             </article>

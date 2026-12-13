@@ -7,8 +7,9 @@ import {
 } from './utilBarberia';
 import { MapaDia } from './AgendaBarberia';
 import { AvatarBarbero, Boton, Kpi } from './ui';
+import EnlaceReservas from './EnlaceReservas';
 
-export default function ResumenBarberia({ establecimiento, equipo, activos, citas, registros, gastos, onCita, onNueva, ir }) {
+export default function ResumenBarberia({ uid, establecimiento, equipo, activos, citas, registros, gastos, onCita, onNueva, ir }) {
   const hoy = hoyISO();
   const delDia = useMemo(() => citasDelDia(citas, hoy), [citas, hoy]);
   const fin = useMemo(() => calcularFinanzas({ citas, registros, gastos, equipo: activos, rango: [hoy, hoy] }), [citas, registros, gastos, activos, hoy]);
@@ -30,6 +31,8 @@ export default function ResumenBarberia({ establecimiento, equipo, activos, cita
           <Boton onClick={() => onNueva({ fecha: hoy })}><Plus size={16} /> Nueva cita</Boton>
         </div>
       </div>
+
+      <EnlaceReservas uid={uid} establecimiento={establecimiento} activos={activos} ir={ir} />
 
       {(pendientesVinculo.length > 0 || bajoStock.length > 0) && (
         <div className="grid sm:grid-cols-2 gap-2">

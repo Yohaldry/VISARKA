@@ -11,12 +11,26 @@ export const faltantesBarbero = (p = {}) => [
 ];
 export const perfilBarberoCompleto = (p) => !p.inhabilitado && faltantesBarbero(p).length === 0;
 
-export const faltantesBarberia = (e = {}) => [
+// Una barbería sale en VISARKA (página principal, vista del cliente y link de reservas) solo
+// con el perfil completo, al menos un servicio, al menos un barbero vinculado y su horario.
+const DIAS_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+export const horarioConfigurado = (e = {}) => {
+  const h = e.horarioBarberia;
+  return !!h && DIAS_SEMANA.some((d) => h[d] && h[d].abierto !== false && h[d].inicio && h[d].fin);
+};
+export const barberoVinculadoA = (p = {}, estId) => !!estId && p.establecimientoId === estId
+  && !['pendiente', 'rechazado'].includes(p.estadoVinculacion) && !p.inhabilitado;
+export const contarVinculados = (profesionales = [], estId) => profesionales.filter((p) => barberoVinculadoA(p, estId)).length;
+
+// "barberos": cuántos barberos tiene vinculados (aceptados).
+export const faltantesBarberia = (e = {}, barberos = 0) => [
   ...(lleno(e.foto) ? [] : ['Foto o logo']),
   ...(lleno(e.nombre) ? [] : ['Nombre']),
   ...(lleno(e.whatsapp) || lleno(e.telefono) ? [] : ['WhatsApp']),
   ...(lleno(e.direccion) ? [] : ['Dirección']),
   ...(lleno(e.ciudad) ? [] : ['Ciudad']),
-  ...(Array.isArray(e.servicios) && e.servicios.length ? [] : ['Servicios']),
+  ...(Array.isArray(e.servicios) && e.servicios.length ? [] : ['Al menos un servicio']),
+  ...(barberos > 0 ? [] : ['Al menos un barbero vinculado']),
+  ...(horarioConfigurado(e) ? [] : ['Horario de atención']),
 ];
-export const perfilBarberiaCompleto = (e) => !e.inhabilitado && faltantesBarberia(e).length === 0;
+export const perfilBarberiaCompleto = (e, barberos = 0) => !e.inhabilitado && faltantesBarberia(e, barberos).length === 0;

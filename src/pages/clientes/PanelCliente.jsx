@@ -422,7 +422,7 @@ export default function PanelCliente() {
             </span>
           </button>
           <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={abrirCuentas} aria-label="Pasar a barbero, barbería, domiciliario o tienda" className="vk-presion h-10 pl-3 pr-3.5 rounded-full bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"><ArrowLeftRight size={16} /> Pasar a</button>
+          <button type="button" onClick={abrirCuentas} aria-label="Pasar a profesional o a establecimiento" className="vk-presion h-10 pl-3 pr-3.5 rounded-full bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"><ArrowLeftRight size={16} /> Pasar a</button>
           <button type="button" onClick={salir} aria-label="Cerrar sesión" className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={18} /></button>
           </div>
         </div>

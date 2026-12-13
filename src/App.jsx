@@ -9,7 +9,7 @@ import RedirigirAcceso from './components/RedirigirAcceso.jsx';
 // código de los paneles, el wallet ni el admin.
 const PanelProfesionales = lazy(() => import('./pages/profesionales/PanelProfesionales.jsx'));
 const PanelBarberia = lazy(() => import('./barberias/PanelBarberia.jsx'));
-const AgendaEstablecimiento = lazy(() => import('./pages/profesionales/establecimientos/AgendaEstablecimiento.jsx'));
+const ReservaBarberia = lazy(() => import('./barberias/ReservaBarberia.jsx'));
 const CalendarioBarberos = lazy(() => import('./pages/calendariobarberos/CalendarioBarberos.jsx'));
 const BarberBookingView = lazy(() => import('./pages/profesionales/BarberBookingView.jsx'));
 const ProfesionalesActivos = lazy(() => import('./pages/profesionales/vistaclientes/ProfesionalesActivos.jsx'));
@@ -65,8 +65,10 @@ export default function App() {
             {/* Panel de Establecimientos (destino del login de establecimientos) */}
             <Route path="/panelestablecimientos" element={<PanelBarberia />} />
 
-            {/* Agenda pública del establecimiento (/agendaestablecimiento?id=...) */}
-            <Route path="/agendaestablecimiento" element={<AgendaEstablecimiento />} />
+            {/* Link de reservas de cada barbería: /barberia/<nombre-corto o id>.
+                El link anterior (/agendaestablecimiento?id=...) sigue funcionando. */}
+            <Route path="/barberia/:ref" element={<ReservaBarberia />} />
+            <Route path="/agendaestablecimiento" element={<ReservaBarberia />} />
 
             {/* Ruta del Panel Admin (requiere sesión y estar en la colección 'admins') */}
             <Route path="/admin" element={<AdminGuard />} />

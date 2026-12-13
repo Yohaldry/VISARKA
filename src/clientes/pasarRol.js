@@ -7,11 +7,13 @@ import { guardarRolPreferido } from '../mensajeria/useSesionMx';
 import { olvidarCliente } from './sesionRecordada';
 
 export const ROLES_VISARKA = [
-  { id: 'barbero', nombre: 'barbero', titulo: 'Pasar a barbero', texto: 'Agenda, domicilios y tus finanzas', panel: '/panelprofesionales' },
-  { id: 'establecimiento', nombre: 'barbería', titulo: 'Pasar a barbería', texto: 'El panel de tu barbería y tu equipo', panel: '/panelestablecimientos' },
+  { id: 'barbero', nombre: 'profesional', titulo: 'Pasar a profesional', para: 'Para barberos', visible: true, texto: 'Agenda, domicilios y tus finanzas', panel: '/panelprofesionales' },
+  { id: 'establecimiento', nombre: 'establecimiento', titulo: 'Pasar a establecimiento', para: 'Para barberías', visible: true, texto: 'El panel de tu barbería y tu equipo', panel: '/panelestablecimientos' },
   { id: 'domiciliario', nombre: 'domiciliario', titulo: 'Pasar a domiciliario', texto: 'Recibe pedidos de Mensajería Express', panel: '/mensajeria/panel', registro: '/mensajeria/domiciliarios' },
   { id: 'tienda', nombre: 'tienda', titulo: 'Pasar a tienda', texto: 'Envía tus pedidos con domiciliarios', panel: '/mensajeria/panel', registro: '/mensajeria/tiendas' },
 ];
+// Por ahora, desde la cuenta de cliente solo se pasa a profesional o a establecimiento.
+export const ROLES_VISIBLES = ROLES_VISARKA.filter((r) => r.visible);
 
 export const rolPorId = (id) => ROLES_VISARKA.find((r) => r.id === id) || null;
 
