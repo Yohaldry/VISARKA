@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, Snowflake
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente, pasarACliente } from '../../clientes/pasarRol';
@@ -12,6 +12,7 @@ import { esGratis, LIMITES_GRATIS, estadoBarbero } from '../../barberias/membres
 import { VistaPro, ModalPro, BloqueoPro } from './MembresiaBarbero';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
+import NieveVentarron from '../../components/NieveVentarron';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
 import Wallet from './Wallet';
 import WalletConAgenda from './agendaBarberia/WalletConAgenda';
@@ -95,6 +96,7 @@ export default function PanelProfesionales() {
   const salirSeleccion = () => { setModoSeleccion(false); setSeleccionados(new Set()); setConfirmarBorradoMasivo(false); };
   const alternarSeleccion = (id) => setSeleccionados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [menuHamburguesaAbierto, setMenuHamburguesaAbierto] = useState(false);
+  const [nieve, setNieve] = useState(() => { try { return localStorage.getItem('vk_nieve') !== '0'; } catch { return true; } });
   const [asesoriaAbierta, setAsesoriaAbierta] = useState(false);
   const [verPro, setVerPro] = useState(false);
   const [modalPro, setModalPro] = useState('');
@@ -528,6 +530,7 @@ export default function PanelProfesionales() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 font-sans flex flex-col justify-between pb-36 relative select-none">
+      <NieveVentarron activa={nieve} />
       <header className="fixed top-0 left-0 right-0 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/70 px-3 sm:px-5 py-2.5 flex items-center justify-between z-40">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-10 h-10 rounded-2xl overflow-hidden bg-vk-suave ring-1 ring-sky-200 flex items-center justify-center p-1.5 shrink-0">
@@ -729,6 +732,23 @@ export default function PanelProfesionales() {
                     <span className="min-w-0">
                       <span className="block text-sm font-extrabold text-slate-900">Asesoría Visagista</span>
                       <span className="block text-[11px] text-slate-500 font-medium">Escáner facial y ficha técnica</span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setNieve((v) => { try { localStorage.setItem('vk_nieve', v ? '0' : '1'); } catch { /* sin almacenamiento */ } return !v; })}
+                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-sky-50 flex items-center gap-3 cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center shrink-0">
+                      <Snowflake className="w-[18px] h-[18px]" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-extrabold text-slate-900">Nieve</span>
+                      <span className="block text-[11px] text-slate-500 font-medium">Ventarrón de nieve en tu panel</span>
+                    </span>
+                    <span className={`w-10 h-6 rounded-full p-0.5 transition-colors ${nieve ? 'bg-sky-500' : 'bg-slate-300'}`}>
+                      <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${nieve ? 'translate-x-4' : ''}`} />
                     </span>
                   </button>
 
