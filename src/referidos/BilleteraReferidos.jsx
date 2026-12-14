@@ -5,6 +5,7 @@ import {
 import {
   PORCENTAJE_REFERIDO, RETIRO_MINIMO, TIPOS_REFERIDO, fechaCorta, linkReferido, solicitarRetiro, useBilleteraReferidos, useMisReferidos, usdTxt,
 } from './referidos';
+import EtiquetaMembresia, { conMembresia } from './EtiquetaMembresia';
 
 const METODOS = ['Nequi', 'Bancolombia', 'Daviplata', 'Llave Bre-B', 'Binance (USDT)', 'Zelle', 'PayPal', 'Pago Móvil', 'Otro'];
 
@@ -17,9 +18,10 @@ const Fondo = ({ children, onCerrar }) => (
 );
 
 // Billetera de referidos: invitar por tipo, ver lo ganado y pedir retiros (paneles de profesional y de establecimiento).
-export default function BilleteraReferidos({ uid, nombre, correo }) {
+export default function BilleteraReferidos({ uid, nombre, correo, tipos = ['establecimiento', 'profesional'], tituloRed = 'Tu red de referidos' }) {
   const b = useBilleteraReferidos(uid);
-  const referidos = useMisReferidos(uid, correo);
+  const todos = useMisReferidos(uid, correo);
+  const referidos = todos.filter((r) => tipos.includes(r.tipo)).map((r) => ({ ...r, conMemb: conMembresia(r) })).sort((x, y) => Number(y.conMemb) - Number(x.conMemb));
   const [elegir, setElegir] = useState(''); // 'copiar' | 'compartir'
   const [copiado, setCopiado] = useState('');
   const [retiro, setRetiro] = useState(false);
@@ -44,7 +46,7 @@ export default function BilleteraReferidos({ uid, nombre, correo }) {
     ...(b.retiros || []).map((r) => ({ ...r, clase: 'retiro' })),
   ].sort((x, y) => (y.creadoEn?.seconds || 9e12) - (x.creadoEn?.seconds || 9e12))
     .filter((m) => ver === 'todo' || m.clase === ver);
-  const establecimientos = referidos.filter((r) => r.tipo === 'establecimiento').length;
+  const establecimientos = todos.filter((r) => r.tipo === 'establecimiento').length;
 
   return (
     <div className="space-y-4">
@@ -84,25 +86,37 @@ export default function BilleteraReferidos({ uid, nombre, correo }) {
         </div>
         <div className="flex gap-2 mt-3 text-xs">
           <span className="flex-1 rounded-xl bg-slate-50 px-2.5 py-2 flex items-center gap-1.5"><Store size={14} className="text-violet-600" /><b>{establecimientos}</b> establecimientos</span>
-          <span className="flex-1 rounded-xl bg-slate-50 px-2.5 py-2 flex items-center gap-1.5"><Scissors size={14} className="text-sky-600" /><b>{referidos.length - establecimientos}</b> profesionales</span>
+          <span className="flex-1 rounded-xl bg-slate-50 px-2.5 py-2 flex items-center gap-1.5"><Scissors size={14} className="text-sky-600" /><b>{todos.length - establecimientos}</b> profesionales</span>
         </div>
       </section>
 
-      {/* Referidos */}
+      {/* Red de referidos en forma de árbol */}
       {referidos.length > 0 && (
         <section className="rounded-3xl bg-white ring-1 ring-slate-200/80 p-4 shadow-sm">
-          <p className="font-black text-slate-900 flex items-center gap-2"><Users size={17} className="text-emerald-600" /> Tus referidos</p>
-          <ul className="mt-2 divide-y divide-slate-100">
-            {referidos.slice(0, 30).map((r) => {
-              const pagos = (b.comisiones || []).filter((c) => c.referidoId === r.id);
+          <p className="font-black text-slate-900 flex items-center gap-2"><Users size={17} className="text-emerald-600" /> {tituloRed}</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">{referidos.filter((r) => r.conMemb).length} con membresía · {referidos.filter((r) => !r.conMemb).length} sin membresía</p>
+          <div className="mt-3 flex items-center gap-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-2xl p-2.5 shadow-md shadow-emerald-500/20">
+            <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center"><Gift size={17} /></span>
+            <p className="font-black text-sm">Tú · {referidos.length} referido{referidos.length === 1 ? '' : 's'}</p>
+          </div>
+          <ul className="ml-4">
+            {referidos.slice(0, 60).map((r, i, arr) => {
+              const ganado = (b.comisiones || []).filter((c) => c.referidoId === r.id).reduce((t, c) => t + Number(c.usd || 0), 0);
+              const ultimo = i === arr.length - 1;
               return (
-                <li key={`${r.tipo}-${r.id}`} className="py-2.5 flex items-center gap-2.5">
-                  <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${r.tipo === 'establecimiento' ? 'bg-violet-50 text-violet-600' : 'bg-sky-50 text-sky-600'}`}>{r.tipo === 'establecimiento' ? <Store size={16} /> : <Scissors size={16} />}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900 truncate">{[r.nombre, r.apellido].filter(Boolean).join(' ') || 'Sin nombre aún'}</p>
-                    <p className="text-[11px] text-slate-500">{TIPOS_REFERIDO[r.tipo].nombre}{pagos.length ? ` · ${pagos.length} pago${pagos.length > 1 ? 's' : ''}` : ' · aún sin membresía'}</p>
+                <li key={`${r.tipo}-${r.id}`} className="relative pl-4">
+                  <span className={`absolute left-0 top-0 w-px bg-emerald-200 ${ultimo ? 'h-7' : 'h-full'}`} />
+                  <span className="absolute left-0 top-7 w-3 h-px bg-emerald-200" />
+                  <div className="py-1.5">
+                    <div className={`flex items-center gap-2.5 rounded-2xl p-2 ring-1 ${r.conMemb ? 'ring-emerald-200 bg-emerald-50/40' : 'ring-slate-200 bg-white'}`}>
+                      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${r.tipo === 'establecimiento' ? 'bg-violet-50 text-violet-600' : 'bg-sky-50 text-sky-600'}`}>{r.tipo === 'establecimiento' ? <Store size={16} /> : <Scissors size={16} />}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-slate-900 truncate">{[r.nombre, r.apellido].filter(Boolean).join(' ') || 'Sin nombre aún'}</p>
+                        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">{TIPOS_REFERIDO[r.tipo].nombre}</p>
+                        <EtiquetaMembresia r={r} ganado={ganado} />
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-sm font-black text-emerald-700">{usdTxt(pagos.reduce((t, c) => t + Number(c.usd || 0), 0))}</span>
                 </li>
               );
             })}

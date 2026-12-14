@@ -3,6 +3,8 @@ import { collection, onSnapshot } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import { db, auth } from '../../components/firebase';
 import BilleteraReferidos from '../../referidos/BilleteraReferidos';
+import EtiquetaMembresia from '../../referidos/EtiquetaMembresia';
+import { useBilleteraReferidos } from '../../referidos/referidos';
 import {
   Users, ChevronRight, ChevronDown, X, GitBranch, Layers, Zap, Sprout, Network, Crown, Mail, CalendarDays,
 } from 'lucide-react';
@@ -27,7 +29,7 @@ const Avatar = ({ p, tam = 'w-11 h-11', texto = 'text-sm', nivel = 0 }) => (
 );
 
 // Nodo del árbol con sus invitados (colapsable).
-function Nodo({ nodo, nivel, abiertos, alternar, elegir, ultimo }) {
+function Nodo({ nodo, nivel, abiertos, alternar, elegir, ultimo, ganancias = {} }) {
   const abierto = abiertos.has(nodo.id);
   const hijos = nodo.hijos;
   return (
@@ -41,6 +43,7 @@ function Nodo({ nodo, nivel, abiertos, alternar, elegir, ultimo }) {
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-extrabold text-slate-900 truncate">{nombreDe(nodo.p)}</span>
             <span className="block text-[11px] text-slate-500 truncate">Nivel {nivel} · {nodo.total ? `${nodo.total} en su red` : 'Sin invitados'}</span>
+            <EtiquetaMembresia r={{ ...nodo.p, tipo: 'profesional' }} ganado={ganancias[nodo.id] || 0} />
           </span>
           {nodo.hijos.length > 0 && <span className="shrink-0 text-[11px] font-black text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5">+{nodo.hijos.length}</span>}
         </button>
@@ -53,7 +56,7 @@ function Nodo({ nodo, nivel, abiertos, alternar, elegir, ultimo }) {
       </div>
       {abierto && hijos.length > 0 && (
         <ul>
-          {hijos.map((h, i) => <Nodo key={h.id} nodo={h} nivel={nivel + 1} abiertos={abiertos} alternar={alternar} elegir={elegir} ultimo={i === hijos.length - 1} />)}
+          {hijos.map((h, i) => <Nodo key={h.id} nodo={h} nivel={nivel + 1} abiertos={abiertos} alternar={alternar} elegir={elegir} ultimo={i === hijos.length - 1} ganancias={ganancias} />)}
         </ul>
       )}
     </li>
@@ -67,6 +70,8 @@ export default function Comunidad() {
   const [foco, setFoco] = useState([]); // camino de ids desde mí hasta la rama que estoy viendo
   const [abiertos, setAbiertos] = useState(() => new Set());
   const [detalle, setDetalle] = useState(null);
+  const { comisiones } = useBilleteraReferidos(miUid);
+  const ganancias = useMemo(() => (comisiones || []).reduce((m, c) => ({ ...m, [c.referidoId]: (m[c.referidoId] || 0) + Number(c.usd || 0) }), {}), [comisiones]);
 
   useEffect(() => onAuthStateChanged(auth, (u) => { setMiCorreo(u?.email || ''); setMiUid(u?.uid || ''); }), []);
   useEffect(() => onSnapshot(collection(db, 'profesionales'), (s) => setProfesionales(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setProfesionales([])), []);
@@ -148,7 +153,7 @@ export default function Comunidad() {
       </section>
 
       {/* Ganancias e invitaciones por tipo */}
-      {miUid && <BilleteraReferidos uid={miUid} correo={miCorreo} nombre={yo?.id !== 'yo' ? nombreDe(yo) : ''} />}
+      {miUid && <BilleteraReferidos uid={miUid} correo={miCorreo} nombre={yo?.id !== 'yo' ? nombreDe(yo) : ''} tipos={['establecimiento']} tituloRed="Establecimientos que referiste" />}
 
       {/* Niveles */}
       {porNivel.length > 0 && (
@@ -220,7 +225,7 @@ export default function Comunidad() {
             ) : (
               <ul className="mt-1 ml-3 sm:ml-5">
                 {actual.hijos.map((h, i) => (
-                  <Nodo key={h.id} nodo={h} nivel={nivelBase + 1} abiertos={abiertos} alternar={alternar} elegir={setDetalle} ultimo={i === actual.hijos.length - 1} />
+                  <Nodo key={h.id} nodo={h} nivel={nivelBase + 1} abiertos={abiertos} alternar={alternar} elegir={setDetalle} ultimo={i === actual.hijos.length - 1} ganancias={ganancias} />
                 ))}
               </ul>
             )}
