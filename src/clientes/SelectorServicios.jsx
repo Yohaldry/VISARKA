@@ -1,12 +1,88 @@
-import React, { useState } from 'react';
-import { Scissors, Package, Plus, Minus } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Scissors, Package, Plus, Minus, Star, Flame, Clock, Search, X } from 'lucide-react';
 import { fmtCOP } from './servicios';
+import { ordenarCatalogo } from './popularidad';
 
-// Lista de servicios con botones + y − para pedir el mismo servicio varias veces.
-export default function SelectorServicios({ servicios, cantidades, onCambiar }) {
+const durTxt = (s) => (s.duracionMin ? `${s.duracionMin} min` : /\d/.test(String(s.duracion || '')) ? String(s.duracion).toLowerCase() : '');
+
+function Cantidad({ s, c, onCambiar, claro }) {
+  if (!c) {
+    return (
+      <button type="button" onClick={() => onCambiar(s.id, 1)} aria-label={`Agregar ${s.nombre}`}
+        className={`vk-presion h-9 pl-2.5 pr-3 rounded-full text-[13px] font-extrabold flex items-center gap-1 cursor-pointer shadow-sm ${claro ? 'bg-white text-slate-900' : 'bg-vk text-white shadow-sky-500/30'}`}>
+        <Plus size={15} strokeWidth={3} /> Agregar
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center bg-white rounded-full ring-1 ring-blue-200 shadow-sm">
+      <button type="button" onClick={() => onCambiar(s.id, -1)} aria-label={`Quitar uno de ${s.nombre}`} className="vk-presion w-9 h-9 rounded-full flex items-center justify-center text-blue-700 cursor-pointer"><Minus size={15} strokeWidth={3} /></button>
+      <span className="w-5 text-center font-black text-slate-900 tabular-nums" aria-live="polite">{c}</span>
+      <button type="button" onClick={() => onCambiar(s.id, 1)} aria-label={`Agregar otro ${s.nombre}`} className="vk-presion w-9 h-9 rounded-full flex items-center justify-center bg-vk text-white cursor-pointer"><Plus size={15} strokeWidth={3} /></button>
+    </div>
+  );
+}
+
+const Insignia = ({ s }) => (s.masPedido
+  ? <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 text-white px-2 py-0.5 text-[10px] font-black shadow"><Flame size={11} /> Más pedido</span>
+  : s.recomendado ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 text-amber-950 px-2 py-0.5 text-[10px] font-black shadow"><Star size={11} className="fill-amber-950" /> Recomendado</span> : null);
+
+// Tarjeta grande con foto (catálogo).
+function TarjetaFoto({ s, c, onCambiar, n }) {
+  return (
+    <div style={{ animationDelay: `${Math.min(n, 8) * 40}ms` }}
+      className={`vk-aparecer group relative rounded-3xl overflow-hidden bg-slate-900 shadow-md transition ${c ? 'ring-[3px] ring-blue-500 shadow-blue-500/25' : 'ring-1 ring-slate-200'}`}>
+      <div className="relative aspect-[4/5]">
+        <img src={s.foto} alt={s.nombre} loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+        <div className="absolute left-2 top-2"><Insignia s={s} /></div>
+        {c > 0 && <span className="absolute right-2 top-2 min-w-7 h-7 px-2 rounded-full bg-blue-600 text-white text-xs font-black flex items-center justify-center ring-2 ring-white">{c}</span>}
+        <div className="absolute inset-x-0 bottom-0 p-2.5 text-white">
+          <p className="font-black leading-tight text-[15px] line-clamp-2 drop-shadow">{s.nombre}</p>
+          <p className="text-[11px] text-white/75 flex items-center gap-1 mt-0.5">{durTxt(s) && <><Clock size={11} /> {durTxt(s)}</>}</p>
+          <div className="mt-2 flex items-center justify-between gap-1.5">
+            <span className="text-base font-black tabular-nums">{fmtCOP(s.precio)}</span>
+            <Cantidad s={s} c={c} onCambiar={onCambiar} claro />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Fila elegante sin foto.
+function FilaServicio({ s, c, onCambiar, n }) {
+  return (
+    <div style={{ animationDelay: `${Math.min(n, 8) * 35}ms` }}
+      className={`vk-aparecer rounded-2xl p-3 flex items-center gap-3 transition-colors ${c ? 'bg-vk-suave ring-2 ring-blue-500' : 'bg-white ring-1 ring-slate-200/80 shadow-sm'}`}>
+      <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${s.destacado ? 'bg-gradient-to-br from-amber-300 to-orange-400 text-white' : c ? 'bg-vk text-white' : 'bg-gradient-to-br from-slate-100 to-slate-200 text-blue-600'}`}>
+        {s.masPedido ? <Flame size={18} /> : s.recomendado ? <Star size={18} /> : s.paquete ? <Package size={18} /> : <Scissors size={18} />}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-1.5 min-w-0"><span className="font-extrabold text-slate-900 leading-tight truncate">{s.nombre}</span></span>
+        {s.destacado && <span className="block mt-0.5"><Insignia s={s} /></span>}
+        <span className="block text-xs text-slate-500 truncate">{[durTxt(s), s.descripcion && s.descripcion !== durTxt(s) ? s.descripcion : ''].filter(Boolean).join(' · ') || 'Servicio profesional'}</span>
+        <span className="block text-sm font-black text-slate-900 tabular-nums mt-0.5">{fmtCOP(s.precio)}{c > 1 && <span className="text-xs font-bold text-blue-700"> · {fmtCOP(s.precio * c)}</span>}</span>
+      </span>
+      <span className="shrink-0"><Cantidad s={s} c={c} onCambiar={onCambiar} /></span>
+    </div>
+  );
+}
+
+// Catálogo de servicios: recomendados primero (marcados por el dueño o los más pedidos),
+// los que tienen foto en tarjetas grandes y el resto en filas.
+export default function SelectorServicios({ servicios, cantidades, onCambiar, conteo = {} }) {
   const [verPaquetes, setVerPaquetes] = useState(false);
+  const [buscar, setBuscar] = useState('');
   const hayPaquetes = (servicios || []).some((s) => s.paquete);
-  const lista = (servicios || []).filter((s) => s.paquete === (hayPaquetes && verPaquetes));
+  const ordenados = useMemo(() => ordenarCatalogo(servicios || [], conteo), [servicios, conteo]);
+  const q = buscar.trim().toLowerCase();
+  const lista = ordenados.filter((s) => s.paquete === (hayPaquetes && verPaquetes) && (!q || s.nombre.toLowerCase().includes(q)));
+  const conFoto = lista.filter((s) => s.foto);
+  const sinFoto = lista.filter((s) => !s.foto);
+  const destacadosSinFoto = sinFoto.filter((s) => s.destacado);
+  const resto = sinFoto.filter((s) => !s.destacado);
 
   return (
     <div>
@@ -17,38 +93,52 @@ export default function SelectorServicios({ servicios, cantidades, onCambiar }) 
           ))}
         </div>
       )}
+      {(servicios || []).length > 6 && (
+        <label className="relative block mb-3">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar servicio" className="w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-2xl pl-10 pr-9 py-2.5 text-base sm:text-sm outline-none" />
+          {buscar && <button type="button" onClick={() => setBuscar('')} aria-label="Borrar" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"><X size={16} /></button>}
+        </label>
+      )}
       {!servicios ? (
-        <div className="space-y-2">{[0, 1, 2].map((n) => <div key={n} className="vk-esqueleto h-20 rounded-2xl" />)}</div>
+        <div className="grid grid-cols-2 gap-2.5">{[0, 1, 2, 3].map((n) => <div key={n} className="vk-esqueleto aspect-[4/5] rounded-3xl" />)}</div>
       ) : lista.length === 0 ? (
-        <p className="text-sm text-slate-500 text-center py-8">Este profesional aún no publica {verPaquetes ? 'paquetes' : 'servicios'}.</p>
+        <p className="text-sm text-slate-500 text-center py-8">{q ? 'No encontramos ese servicio.' : `Aún no hay ${verPaquetes ? 'paquetes' : 'servicios'} publicados.`}</p>
       ) : (
-        <div className="space-y-2">
-          {lista.map((s, n) => {
-            const c = cantidades[s.id] || 0;
-            return (
-              <div key={s.id} style={{ animationDelay: `${Math.min(n, 6) * 35}ms` }}
-                className={`vk-aparecer rounded-2xl p-3.5 flex items-center gap-3 transition-colors ${c ? 'bg-vk-suave ring-2 ring-blue-500' : 'bg-slate-50 ring-1 ring-slate-200/80'}`}>
-                <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${c ? 'bg-vk text-white' : 'bg-white text-blue-600 ring-1 ring-slate-200'}`}>{s.paquete ? <Package size={18} /> : <Scissors size={18} />}</span>
-                <span className="flex-1 min-w-0">
-                  <span className="block font-extrabold text-slate-900 leading-tight">{s.nombre}</span>
-                  <span className="block text-xs text-slate-500 truncate">{s.descripcion || s.duracion || 'Servicio profesional'}</span>
-                  <span className="block text-sm font-black text-slate-900 tabular-nums mt-0.5">{fmtCOP(s.precio)}{c > 1 && <span className="text-xs font-bold text-blue-700"> · {fmtCOP(s.precio * c)}</span>}</span>
-                </span>
-                {c === 0 ? (
-                  <button type="button" onClick={() => onCambiar(s.id, 1)} aria-label={`Agregar ${s.nombre}`} className="vk-presion shrink-0 h-10 pl-3 pr-3.5 rounded-full bg-white ring-1 ring-blue-200 text-blue-700 text-sm font-extrabold flex items-center gap-1 cursor-pointer"><Plus size={16} strokeWidth={3} /> Agregar</button>
-                ) : (
-                  <div className="shrink-0 flex items-center bg-white rounded-full ring-1 ring-blue-200 shadow-sm">
-                    <button type="button" onClick={() => onCambiar(s.id, -1)} aria-label={`Quitar uno de ${s.nombre}`} className="vk-presion w-10 h-10 rounded-full flex items-center justify-center text-blue-700 cursor-pointer"><Minus size={16} strokeWidth={3} /></button>
-                    <span className="w-6 text-center font-black text-slate-900 tabular-nums" aria-live="polite">{c}</span>
-                    <button type="button" onClick={() => onCambiar(s.id, 1)} aria-label={`Agregar otro ${s.nombre}`} className="vk-presion w-10 h-10 rounded-full flex items-center justify-center bg-vk text-white cursor-pointer"><Plus size={16} strokeWidth={3} /></button>
-                  </div>
-                )}
+        <div className="space-y-4">
+          {conFoto.length > 0 && (
+            <section>
+              <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">{conFoto.some((s) => s.destacado) ? '✨ Destacados y catálogo' : '✨ Catálogo'}</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {conFoto.map((s, n) => <TarjetaFoto key={s.id} s={s} n={n} c={cantidades[s.id] || 0} onCambiar={onCambiar} />)}
               </div>
-            );
-          })}
+            </section>
+          )}
+          {destacadosSinFoto.length > 0 && (
+            <section>
+              <p className="text-[11px] font-black uppercase tracking-wider text-amber-700 mb-2">★ Recomendados</p>
+              <div className="space-y-2">{destacadosSinFoto.map((s, n) => <FilaServicio key={s.id} s={s} n={n} c={cantidades[s.id] || 0} onCambiar={onCambiar} />)}</div>
+            </section>
+          )}
+          {resto.length > 0 && (
+            <section>
+              {(conFoto.length > 0 || destacadosSinFoto.length > 0) && <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">Más servicios</p>}
+              <div className="space-y-2">{resto.map((s, n) => <FilaServicio key={s.id} s={s} n={n} c={cantidades[s.id] || 0} onCambiar={onCambiar} />)}</div>
+            </section>
+          )}
         </div>
       )}
       <p className="text-[11px] text-slate-500 mt-3 text-center">¿Son varias personas? Usa <b>+</b> para pedir el mismo servicio varias veces.</p>
     </div>
+  );
+}
+
+// Barra inferior fija (total + Siguiente), siempre visible mientras se eligen los servicios.
+export function BarraFija({ children }) {
+  return createPortal(
+    <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-3 flex items-center gap-3">{children}</div>
+    </div>,
+    document.body,
   );
 }

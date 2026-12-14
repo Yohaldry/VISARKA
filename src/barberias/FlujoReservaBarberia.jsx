@@ -7,12 +7,15 @@ import {
 } from 'lucide-react';
 import { dbCliente as db } from '../components/firebase';
 import ModalAccesoCliente from '../clientes/ModalAccesoCliente';
-import SelectorServicios from '../clientes/SelectorServicios';
+import { usePopularidad } from '../clientes/popularidad';
+import SelectorServicios, { BarraFija } from '../clientes/SelectorServicios';
 import { fmtCOP } from '../clientes/servicios';
 import { buscarClientePorTelefono, correoValido, normalizarTelefono, nombreCompleto } from '../clientes/cuentaCliente';
 import { iniciales } from '../clientes/profesionalesInfo';
 import { duracionDe, estadoDe, hora12, minutosDe, turnoBarbero } from './utilBarberia';
 import { hayCupo } from './membresia';
+import { fijarMoneda } from '../components/ubicacion/moneda';
+import { monedaBarberia } from '../components/precios';
 
 /*
   Reserva paso a paso en una barbería (mismo diseño que el link del profesional):
@@ -65,6 +68,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const navigate = useNavigate();
   const hoy = hoyLocal();
   const raiz = useRef(null);
+  fijarMoneda(monedaBarberia(est));
+  const conteo = usePopularidad(db, estId);
 
   const servicios = useMemo(() => (Array.isArray(est?.servicios) ? est.servicios : [])
     .filter((s) => s && (s.nombre || s.servicio) && s.activo !== false)
@@ -75,6 +80,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
       precio: Number(String(s.precio ?? s.total ?? '').replace(/[^\d]/g, '')) || 0,
       duracionMin: Number(s.duracion) || 30,
       color: s.color || '',
+      foto: s.foto || '',
+      recomendado: Boolean(s.recomendado),
       paquete: false,
     })), [est]);
 
@@ -536,11 +543,12 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             {!horaSigueLibre && (
               <p className="mb-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Alguien acaba de tomar las {hora?.texto}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
             )}
-            <SelectorServicios servicios={servicios} cantidades={cantidades} onCambiar={cambiarCantidad} />
+            <SelectorServicios servicios={servicios} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
             {unidades > 0 && horaSigueLibre && !asignado && (
               <p className="mt-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Estos servicios toman {duracion} min y no alcanzan a las {hora?.texto}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
             )}
-            <div className="sticky bottom-0 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 mt-4 bg-white/95 backdrop-blur border-t border-slate-100 px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
+            <div className="h-24" aria-hidden="true" />
+            <BarraFija>
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-slate-500 font-semibold">{unidades ? `${unidades} ${unidades === 1 ? 'servicio' : 'servicios'} · ${duracion} min` : 'Elige al menos uno'}</p>
                 <p className="text-xl font-black text-slate-900 tabular-nums">{fmtCOP(total)}</p>
@@ -548,7 +556,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               <button type="button" disabled={!unidades || !horaSigueLibre || !asignado} onClick={() => ir('telefono')} className="vk-presion px-6 py-3.5 rounded-2xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer bg-vk text-white shadow-lg shadow-sky-500/30 disabled:bg-none disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
                 Siguiente <ChevronRight size={16} />
               </button>
-            </div>
+            </BarraFija>
           </div>
         )}
 

@@ -13,6 +13,7 @@ const LOGO_VISARKA = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241
 // A qué sección del panel lleva cada dato que falta.
 const DONDE = {
   'Al menos un servicio': 'servicios',
+  'Corregir precios de servicios': 'servicios',
   'Al menos un barbero vinculado': 'equipo',
 };
 

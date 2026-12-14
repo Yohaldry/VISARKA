@@ -1,3 +1,5 @@
+import { monedaBarberia, serviciosPrecioBajo } from './precios';
+
 // Qué datos necesita un perfil para salir en la página principal de VISARKA.
 const lleno = (v) => (Array.isArray(v) ? v.length > 0 : String(v ?? '').trim() !== '');
 
@@ -35,5 +37,7 @@ export const faltantesBarberia = (e = {}, barberos = 0) => [
   ...(Array.isArray(e.servicios) && e.servicios.length ? [] : ['Al menos un servicio']),
   ...(barberos > 0 ? [] : ['Al menos un barbero vinculado']),
   ...(horarioConfigurado(e) ? [] : ['Horario de atención']),
+  ...(Number.isFinite(e.ubicacion?.lat) && Number.isFinite(e.ubicacion?.lng) ? [] : ['Ubicación en el mapa']),
+  ...(serviciosPrecioBajo(e.servicios, monedaBarberia(e)).length ? ['Corregir precios de servicios'] : []),
 ];
 export const perfilBarberiaCompleto = (e, barberos = 0) => !e.inhabilitado && faltantesBarberia(e, barberos).length === 0;

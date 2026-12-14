@@ -9,7 +9,8 @@ import { dbCliente as db } from '../components/firebase';
 import { horaAMinutos } from '../pages/profesionales/agenda/agendaUtils';
 import FormularioDatosCliente from './FormularioDatosCliente';
 import ModalAccesoCliente from './ModalAccesoCliente';
-import SelectorServicios from './SelectorServicios';
+import { usePopularidad } from './popularidad';
+import SelectorServicios, { BarraFija } from './SelectorServicios';
 import { fmtCOP, leerServicios, serviciosParaGuardar } from './servicios';
 import { fijarMoneda, moneda, monedaDePais } from '../components/ubicacion/moneda';
 import {
@@ -71,6 +72,7 @@ const BotonPrincipal = ({ children, cargando, disabled, onClick, type = 'button'
 export default function FlujoReserva({ barberoId, prof, sesion }) {
   const navigate = useNavigate();
   fijarMoneda(monedaDePais(prof?.pais));
+  const conteo = usePopularidad(db, barberoId);
   const hoy = hoyLocal();
   const nombreProf = prof ? ([prof.nombre, prof.apellido].filter(Boolean).join(' ').trim() || 'Profesional') : '';
   const fotoProf = prof?.foto || prof?.fotoUrl || '';
@@ -517,8 +519,9 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
             {!horaSigueLibre && (
               <p className="mb-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Alguien acaba de tomar las {hora}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
             )}
-            <SelectorServicios servicios={servicios} cantidades={cantidades} onCambiar={cambiarCantidad} />
-            <div className="sticky bottom-0 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 mt-4 bg-white/95 backdrop-blur border-t border-slate-100 px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3">
+            <SelectorServicios servicios={servicios} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
+            <div className="h-24" aria-hidden="true" />
+            <BarraFija>
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-slate-500 font-semibold">{unidades ? `${unidades} ${unidades === 1 ? 'servicio' : 'servicios'}` : 'Elige al menos uno'}</p>
                 <p className="text-xl font-black text-slate-900 tabular-nums">{fmtCOP(total)}</p>
@@ -526,7 +529,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
               <button type="button" disabled={!unidades || !horaSigueLibre} onClick={() => ir('telefono')} className="vk-presion px-6 py-3.5 rounded-2xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer bg-vk text-white shadow-lg shadow-sky-500/30 disabled:bg-none disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
                 Siguiente <ChevronRight size={16} />
               </button>
-            </div>
+            </BarraFija>
           </div>
         )}
 

@@ -150,6 +150,12 @@ service cloud.firestore {
 
     // Servicios de cada barbero: cada uno crea, edita y borra solo los suyos; VISARKA (admin)
     // puede cargar la carta de precios a todos.
+    // Servicios más pedidos (conteo público que el dueño actualiza desde su panel).
+    match /popularidad/{uid} {
+      allow read: if true;
+      allow write: if conSesion() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['conteo', 'actualizado']);
+    }
     match /servicios/{id} {
       allow read: if true;
       allow create: if esAdmin() || (conSesion() && request.resource.data.barberoId == request.auth.uid);

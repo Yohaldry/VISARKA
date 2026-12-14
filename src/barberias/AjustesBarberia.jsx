@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound } from 'lucide-react';
 import { faltantesBarberia } from '../components/perfilCompleto';
+import { PAISES } from '../components/ubicacion/moneda';
 import { urlBarberia } from './enlaceBarberia';
 import { db } from '../components/firebase';
 import { DIAS, HORARIO_DEFECTO } from './utilBarberia';
@@ -10,7 +11,7 @@ import { Boton, Campo, Encabezado, claseInput } from './ui';
 export default function AjustesBarberia({ uid, establecimiento, activos = [], onAviso, onSalir }) {
   const [f, setF] = useState(() => ({
     nombre: establecimiento.nombre || '', whatsapp: establecimiento.whatsapp || establecimiento.telefono || '',
-    direccion: establecimiento.direccion || '', ciudad: establecimiento.ciudad || 'Bogotá',
+    direccion: establecimiento.direccion || '', ciudad: establecimiento.ciudad || 'Bogotá', pais: establecimiento.pais || 'Colombia',
   }));
   const [horario, setHorario] = useState(() => ({ ...HORARIO_DEFECTO, ...(establecimiento.horarioBarberia || {}) }));
   const [guardando, setGuardando] = useState(false);
@@ -34,7 +35,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
     };
     img.src = URL.createObjectURL(archivo);
   };
-  const faltan = faltantesBarberia({ ...establecimiento, ...f, foto, horarioBarberia: horario }, activos.length);
+  const faltan = faltantesBarberia({ ...establecimiento, ...f, foto, horarioBarberia: horario, ubicacion }, activos.length);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const setDia = (id, k, v) => setHorario((h) => ({ ...h, [id]: { ...h[id], [k]: v } }));
   const enlace = urlBarberia({ ...establecimiento, id: uid });
@@ -44,7 +45,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
     setGuardando(true);
     try {
       await updateDoc(doc(db, 'establecimientos', uid), {
-        nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), foto,
+        nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), pais: f.pais, foto,
         horarioBarberia: horario, ...(ubicacion ? { ubicacion } : {}),
       });
       // Los productos ya publicados toman el nombre y el WhatsApp nuevos.
@@ -99,11 +100,12 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
           <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseInput} /></Campo>
           <Campo etiqueta="WhatsApp" ayuda="Lo usan los clientes para pedir tus productos."><input inputMode="tel" value={f.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} placeholder="300 123 4567" className={claseInput} /></Campo>
           <Campo etiqueta="Dirección"><input value={f.direccion} onChange={(e) => set('direccion', e.target.value)} className={claseInput} /></Campo>
+          <Campo etiqueta="País" ayuda="Define la moneda de tus precios."><select value={f.pais} onChange={(e) => set('pais', e.target.value)} className={claseInput}>{PAISES.map((p) => <option key={p.id} value={p.id}>{p.bandera} {p.id} ({p.moneda})</option>)}</select></Campo>
           <Campo etiqueta="Ciudad"><input value={f.ciudad} onChange={(e) => set('ciudad', e.target.value)} className={claseInput} /></Campo>
         </div>
         <div className="flex flex-wrap items-center gap-2 bg-slate-50 rounded-2xl px-3 py-2.5">
           <span className="text-xs text-slate-600 flex-1 min-w-[12rem]">
-            {ubicacion ? <>Ubicación en el mapa guardada <b>({ubicacion.lat.toFixed(4)}, {ubicacion.lng.toFixed(4)})</b>. Apareces en “Barberías cerca de ti”.</> : 'Guarda la ubicación (estando en la barbería) para aparecer a los clientes cercanos.'}
+            {ubicacion ? <>Ubicación en el mapa guardada <b>({ubicacion.lat.toFixed(4)}, {ubicacion.lng.toFixed(4)})</b>. Apareces en “Barberías cerca de ti”.</> : <b className="text-amber-800">Obligatorio: estando dentro de tu barbería, toca “Usar mi ubicación”. Sin ella no sales en el mapa ni en la web.</b>}
           </span>
           <Boton variante="borde" onClick={tomarUbicacion} disabled={ubicando}>{ubicando ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />} {ubicacion ? 'Actualizar ubicación' : 'Usar mi ubicación'}</Boton>
         </div>

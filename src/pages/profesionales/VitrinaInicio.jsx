@@ -57,6 +57,16 @@ export function useVitrina() {
         .map((e) => ({ ...e, apertura: proximaApertura(e, hoy) }))
         .filter((e) => e.apertura);
       setDatos({ barberos: barajar(barberos), barberias: barajar(barberias) });
+      // Si el visitante ya dio permiso de ubicación, solo ve las barberías de su zona (≤ 25 km).
+      const permiso = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+      if (permiso?.state === 'granted' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+          if (!vivo) return;
+          const yo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          const km = (u) => { if (!u || !Number.isFinite(u.lat)) return Infinity; const r = Math.PI / 180; const h = Math.sin(((u.lat - yo.lat) * r) / 2) ** 2 + Math.cos(yo.lat * r) * Math.cos(u.lat * r) * Math.sin(((u.lng - yo.lng) * r) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+          setDatos((d) => ({ ...d, barberias: (d.barberias || []).map((e) => ({ ...e, km: km(e.ubicacion) })).filter((e) => e.km <= 25).sort((a, b) => a.km - b.km) }));
+        }, () => {}, { timeout: 10000, maximumAge: 600000 });
+      }
     };
     const programar = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
     const id = programar(() => { cargar().catch(() => vivo && setDatos({ barberos: [], barberias: [] })); }, { timeout: 1200 });
@@ -105,18 +115,24 @@ export function TarjetasBarberias({ lista, onElegir }) {
         const hoyAbre = a.iso === hoy;
         return (
           <button key={e.id} type="button" onClick={() => onElegir(e)} style={{ animationDelay: `${n * 45}ms` }}
-            className="vk-aparecer vk-presion snap-start shrink-0 w-[9.5rem] rounded-3xl bg-white ring-1 ring-slate-200/80 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all overflow-hidden text-left cursor-pointer">
-            <span className="relative block h-24 bg-slate-900">
-              {e.foto ? <img src={e.foto} alt={e.nombre} loading="lazy" className="w-full h-full object-cover" /> : <span className="w-full h-full flex items-center justify-center text-2xl font-black text-white">{iniciales(e.nombre)}</span>}
-              <span className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
-              <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-slate-800"><Store size={10} /> Barbería</span>
-              <span className={`absolute left-2 bottom-1.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-black ${hoyAbre ? 'bg-emerald-500 text-white' : 'bg-white/90 text-slate-800'}`}>
-                {hoyAbre ? `Abierto hoy · hasta ${hora(a.fin)}` : `Abre ${cuando(a.iso, hoy)}`}
-              </span>
+            className="vk-aparecer vk-presion group snap-start shrink-0 w-[13.5rem] rounded-[1.6rem] bg-white ring-1 ring-slate-200/80 shadow-sm hover:shadow-xl hover:shadow-violet-500/10 hover:-translate-y-0.5 transition-all overflow-hidden text-left cursor-pointer">
+            <span className="relative block h-28 bg-gradient-to-br from-slate-900 to-violet-950 overflow-hidden">
+              {e.foto
+                ? <img src={e.foto} alt={e.nombre} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                : <span className="w-full h-full flex items-center justify-center text-3xl font-black text-white/90">{iniciales(e.nombre)}</span>}
+              <span className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent" />
+              <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2 py-0.5 text-[10px] font-black text-violet-700 shadow-sm"><Store size={11} /> Barbería</span>
             </span>
-            <span className="block p-2.5">
-              <span className="block text-[13px] font-extrabold text-slate-900 truncate">{e.nombre}</span>
-              <span className="flex items-center gap-1 text-[10.5px] text-slate-500 truncate"><MapPin size={11} className="shrink-0" /> <span className="truncate">{e.ciudad}</span></span>
+            <span className="block px-3 pt-2.5 pb-3">
+              <span className="block text-[15px] leading-tight font-black text-slate-900 truncate">{e.nombre}</span>
+              <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-slate-500 min-w-0"><MapPin size={12} className="shrink-0 text-violet-500" /> <span className="truncate">{[e.km != null && Number.isFinite(e.km) ? `${e.km < 1 ? `${Math.round(e.km * 1000)} m` : `${e.km.toFixed(1)} km`}` : '', e.barrio, e.ciudad].filter(Boolean).join(' · ')}</span></span>
+              <span className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                <span className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap ${hoyAbre ? 'text-emerald-600' : 'text-amber-600'}`}>
+                  <span className={`w-2 h-2 rounded-full ${hoyAbre ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
+                  {hoyAbre ? `Abierto · hasta ${hora(a.fin)}` : `Abre ${cuando(a.iso, hoy).toLowerCase()} ${hora(a.inicio)}`}
+                </span>
+                <span className="shrink-0 text-[11px] font-black text-violet-700">Agendar ›</span>
+              </span>
             </span>
           </button>
         );

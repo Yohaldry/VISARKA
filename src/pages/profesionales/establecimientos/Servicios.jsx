@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Scissors, X, CheckCircle2, AlertCircle, Edit3, Trash2, Palette, Plus, CheckSquare, Square } from 'lucide-react';
+import { Scissors, X, CheckCircle2, AlertCircle, Edit3, Trash2, Palette, Plus, CheckSquare, Square, Star, ImagePlus } from 'lucide-react';
+import { errorPrecio, precioBajo, monedaBarberia } from '../../../components/precios';
+import { comprimirFoto } from '../../../clientes/solicitudesRol';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db, auth } from '../../../components/firebase';
 
@@ -24,6 +26,10 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
   const [duracionServicio, setDuracionServicio] = useState('30');
   const [colorServicio, setColorServicio] = useState('#3b82f6');
   const [editandoIndex, setEditandoIndex] = useState(null);
+  const [fotoServicio, setFotoServicio] = useState('');
+  const [recomendado, setRecomendado] = useState(false);
+  const [errorForm, setErrorForm] = useState('');
+  const [moneda, setMoneda] = useState('COP');
 
   const [seleccionados, setSeleccionados] = useState([]);
   const [modalConfirmacionMultiple, setModalConfirmacionMultiple] = useState(false);
@@ -46,6 +52,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         const data = docSnap.data();
+        setMoneda(monedaBarberia(data));
         if (data.servicios && Array.isArray(data.servicios)) {
           setServicios(data.servicios);
         }
@@ -74,6 +81,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
     setPrecioServicio('');
     setDuracionServicio('30');
     setColorServicio('#3b82f6');
+    setFotoServicio(''); setRecomendado(false); setErrorForm('');
     setEditandoIndex(null);
     setModalAbierto(true);
   };
@@ -85,6 +93,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
     setPrecioServicio(serv.precio || '');
     setDuracionServicio(String(serv.duracion || 30));
     setColorServicio(serv.color || '#3b82f6');
+    setFotoServicio(serv.foto || ''); setRecomendado(Boolean(serv.recomendado)); setErrorForm(errorPrecio(serv.precio, moneda));
     setEditandoIndex(index);
     setModalAbierto(true);
   };
@@ -92,6 +101,8 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
   const handleGuardarServicio = async (e) => {
     e.preventDefault();
     if (!nombreServicio || !precioServicio) return;
+    const errP = errorPrecio(precioServicio, moneda);
+    if (errP) { setErrorForm(errP); return; }
 
     setLoading(true);
     setErrorMsg('');
@@ -103,7 +114,9 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
         descripcion: descripcionServicio.trim(),
         precio: Number(precioServicio),
         duracion: Number(duracionServicio) || 30,
-        color: colorServicio || '#3b82f6'
+        color: colorServicio || '#3b82f6',
+        foto: fotoServicio || '',
+        recomendado: Boolean(recomendado)
       };
 
       if (editandoIndex !== null) {
@@ -262,8 +275,13 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
                       </button>
                     </div>
 
+                    {serv.foto && <img src={serv.foto} alt="" className="w-full h-16 object-cover rounded-md" />}
+                    {serv.recomendado && <span className="inline-flex items-center gap-0.5 text-[8px] font-black text-amber-700 bg-amber-100 rounded-full px-1.5 py-0.5"><Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" /> Recomendado</span>}
                     {serv.descripcion && (
                       <p className="text-[8px] text-slate-500 leading-tight line-clamp-1">{serv.descripcion}</p>
+                    )}
+                    {precioBajo(serv, moneda) && (
+                      <button type="button" onClick={() => iniciarEdicion(index)} className="w-full text-left text-[8.5px] font-black text-red-700 bg-red-50 ring-1 ring-red-200 rounded-md px-1.5 py-1 cursor-pointer">⚠ Precio incorrecto en {moneda}: corrígelo</button>
                     )}
                   </div>
 
@@ -331,13 +349,13 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="block text-[9px] font-bold text-slate-600 uppercase">Precio ($)</label>
+                  <label className="block text-[9px] font-bold text-slate-600 uppercase">Precio ({moneda})</label>
                   <input 
                     type="number"
                     required
                     placeholder="Ej. 35000"
                     value={precioServicio}
-                    onChange={(e) => setPrecioServicio(e.target.value)}
+                    onChange={(e) => { setPrecioServicio(e.target.value); setErrorForm(''); }}
                     className="w-full bg-blue-50/50 border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-600"
                   />
                 </div>
@@ -359,6 +377,22 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
                     <option value="100">100 Min</option>
                     <option value="120">120 Min</option>
                   </select>
+                </div>
+              </div>
+
+              {errorForm && <p className="text-[11px] font-bold text-red-700 bg-red-50 ring-1 ring-red-200 rounded-lg px-2.5 py-2">{errorForm}</p>}
+
+              <div className="grid grid-cols-[auto_1fr] gap-2.5 items-center">
+                <label className="relative w-20 h-20 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/40 flex flex-col items-center justify-center text-[8px] font-bold text-blue-700 cursor-pointer overflow-hidden">
+                  {fotoServicio ? <img src={fotoServicio} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <><ImagePlus className="w-5 h-5 mb-0.5" /> Foto</>}
+                  <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setFotoServicio(await comprimirFoto(f, 420, 0.62)); }} />
+                </label>
+                <div className="space-y-1.5">
+                  <p className="text-[9px] text-slate-500 leading-snug">Foto opcional: los servicios con foto se ven en el catálogo de tus clientes.</p>
+                  {fotoServicio && <button type="button" onClick={() => setFotoServicio('')} className="text-[9px] font-bold text-red-600 cursor-pointer">Quitar foto</button>}
+                  <button type="button" onClick={() => setRecomendado((v) => !v)} className={`flex items-center gap-1.5 text-[10px] font-black rounded-lg px-2.5 py-1.5 cursor-pointer ${recomendado ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' : 'bg-slate-100 text-slate-600'}`}>
+                    <Star className={`w-3.5 h-3.5 ${recomendado ? 'fill-amber-500 text-amber-500' : ''}`} /> {recomendado ? 'Recomendado: sale primero' : 'Marcar como recomendado'}
+                  </button>
                 </div>
               </div>
 

@@ -3,15 +3,24 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { contarVinculados, perfilBarberiaCompleto } from '../components/perfilCompleto';
 import { agendaEnLinea } from '../barberias/membresia';
-import { CalendarDays, LocateFixed, MapPin, Navigation, Store } from 'lucide-react';
+import { horarioDia } from '../barberias/utilBarberia';
+import { CalendarDays, Clock3, LocateFixed, MapPin, Navigation, Sparkles, Store, Sunrise, X } from 'lucide-react';
 import { dbCliente } from '../components/firebase';
 import { distanciaKm } from '../mensajeria/mx';
+import MapaBarberias from './MapaBarberias';
 
-// Barberías (establecimientos) cerca del cliente para ir a cortarse el cabello.
-// Las que guardaron su ubicación se ordenan por distancia; las demás se muestran después,
-// primero las de la misma ciudad del cliente.
-
+/*
+  Barberías cerca del cliente: mapa panorámico con su ubicación, las barberías en verde (cerca)
+  o amarillo (más lejos, pero activas), filtro por kilómetros o por ciudad y recomendaciones
+  (la más cercana, la que abre más temprano, las abiertas ahora). Nunca salen barberías de
+  otra ciudad o país lejos del cliente.
+*/
+const CERCA_KM = 3;
+const RADIOS = [2, 5, 10, 20];
 const textoKm = (km) => (km == null ? '' : km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`);
+const hora = (m) => { const h = Math.floor(m / 60); return `${h % 12 || 12}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''} ${h >= 12 ? 'p. m.' : 'a. m.'}`; };
+const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const norm = (t = '') => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
 function enlaceMapa(e) {
   if (e.ubicacion?.lat != null) return `https://www.google.com/maps/dir/?api=1&destination=${e.ubicacion.lat},${e.ubicacion.lng}`;
@@ -19,15 +28,27 @@ function enlaceMapa(e) {
   return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null;
 }
 
-export default function BarberiasCercanas({ ciudad = '', limite = 6 }) {
+// Estado de hoy: abierta ahora, abre más tarde o cerrada (y cuándo abre mañana).
+function estadoHoy(e, ahora = new Date()) {
+  const min = ahora.getHours() * 60 + ahora.getMinutes();
+  const h = horarioDia(e, isoDe(ahora));
+  if (h.abierto && min >= h.inicio && min < h.fin) return { tipo: 'abierta', texto: `Abierta · hasta ${hora(h.fin)}`, inicio: h.inicio, fin: h.fin };
+  if (h.abierto && min < h.inicio) return { tipo: 'luego', texto: `Abre hoy ${hora(h.inicio)}`, inicio: h.inicio };
+  const m = new Date(ahora); m.setDate(m.getDate() + 1);
+  const hm = horarioDia(e, isoDe(m));
+  return { tipo: 'cerrada', texto: hm.abierto ? `Abre mañana ${hora(hm.inicio)}` : 'Cerrada hoy', inicio: hm.abierto ? hm.inicio + 1440 : 99999 };
+}
+
+export default function BarberiasCercanas() {
   const [barberias, setBarberias] = useState(null);
   const [yo, setYo] = useState(null);
   const [estadoGps, setEstadoGps] = useState('inicial'); // inicial | buscando | listo | negado
-  const [verTodas, setVerTodas] = useState(false);
+  const [radio, setRadio] = useState(() => Number(localStorage.getItem('vk_radio_barberias')) || 5);
+  const [ciudad, setCiudad] = useState(() => localStorage.getItem('vk_ciudad_cliente') || '');
+  const [elegida, setElegida] = useState(null);
 
   useEffect(() => {
     let vivo = true;
-    // Solo las barberías completas: perfil, servicios, barberos vinculados y horario.
     Promise.all([
       getDocs(collection(dbCliente, 'establecimientos')),
       getDocs(query(collection(dbCliente, 'profesionales'), where('establecimientoId', '!=', ''))).catch(() => null),
@@ -48,85 +69,167 @@ export default function BarberiasCercanas({ ciudad = '', limite = 6 }) {
     navigator.geolocation.getCurrentPosition(
       (p) => { setYo({ lat: p.coords.latitude, lng: p.coords.longitude }); setEstadoGps('listo'); },
       () => setEstadoGps('negado'),
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 },
     );
   };
-
-  // Si el permiso ya estaba concedido, se ubica sin preguntar.
   useEffect(() => {
     navigator.permissions?.query({ name: 'geolocation' }).then((r) => { if (r.state === 'granted') ubicar(); }).catch(() => {});
   }, []);
 
+  const cambiarRadio = (r) => { setRadio(r); setElegida(null); try { localStorage.setItem('vk_radio_barberias', String(r)); } catch { /* sin almacenamiento */ } };
+  const cambiarCiudad = (c) => { setCiudad(c); setElegida(null); try { localStorage.setItem('vk_ciudad_cliente', c); } catch { /* sin almacenamiento */ } };
+
+  const ciudades = useMemo(() => [...new Set((barberias || []).map((e) => String(e.ciudad || '').trim()).filter(Boolean))].sort(), [barberias]);
+
+  // Con GPS: solo las que están dentro del radio. Sin GPS: solo las de la ciudad elegida.
   const lista = useMemo(() => {
     if (!barberias) return [];
-    const c = ciudad.trim().toLowerCase();
-    return barberias
-      .map((e) => ({ ...e, km: distanciaKm(yo, e.ubicacion) }))
-      .sort((a, b) => {
-        if (a.km != null && b.km != null) return a.km - b.km;
-        if (a.km != null) return -1;
-        if (b.km != null) return 1;
-        const ma = String(a.ciudad || '').toLowerCase() === c ? 0 : 1;
-        const mb = String(b.ciudad || '').toLowerCase() === c ? 0 : 1;
-        return ma - mb || String(a.nombre).localeCompare(String(b.nombre));
-      });
-  }, [barberias, yo, ciudad]);
+    const ahora = new Date();
+    const base = barberias.map((e) => {
+      const km = distanciaKm(yo, e.ubicacion);
+      return { ...e, km, cerca: km != null ? km <= Math.min(CERCA_KM, radio) : true, hoy: estadoHoy(e, ahora) };
+    });
+    if (yo) return base.filter((e) => e.km != null && e.km <= radio).sort((a, b) => a.km - b.km);
+    if (!ciudad) return [];
+    return base.filter((e) => norm(e.ciudad) === norm(ciudad)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+  }, [barberias, yo, radio, ciudad]);
 
-  const visibles = verTodas ? lista : lista.slice(0, limite);
+  // Recomendaciones según cercanía y horario.
+  const sugerencias = useMemo(() => {
+    if (lista.length < 1) return [];
+    const s = [];
+    const masCerca = yo ? lista[0] : null;
+    if (masCerca) s.push({ id: 'cerca', Icono: MapPin, color: 'from-emerald-500 to-teal-500', titulo: `${masCerca.nombre} es la más cercana`, texto: `A ${textoKm(masCerca.km)} de ti · ${masCerca.hoy.texto}`, e: masCerca });
+    const porAbrir = lista.filter((e) => e.hoy.tipo !== 'abierta');
+    if (porAbrir.length && porAbrir.length === lista.length) {
+      const temprano = [...porAbrir].sort((a, b) => a.hoy.inicio - b.hoy.inicio || (a.km ?? 0) - (b.km ?? 0))[0];
+      const otra = porAbrir.find((e) => e.id !== temprano.id && e.hoy.inicio > temprano.hoy.inicio);
+      s.push({ id: 'temprano', Icono: Sunrise, color: 'from-amber-400 to-orange-500', titulo: `${temprano.nombre} abre más temprano`, texto: `${temprano.hoy.texto}${otra ? ` · ${Math.round((otra.hoy.inicio - temprano.hoy.inicio) / 60 * 10) / 10} h antes que ${otra.nombre}` : ''}${temprano.km != null ? ` · a ${textoKm(temprano.km)}` : ''}`, e: temprano });
+    } else {
+      const abiertas = lista.filter((e) => e.hoy.tipo === 'abierta');
+      if (abiertas.length) {
+        const tarde = [...abiertas].sort((a, b) => b.hoy.fin - a.hoy.fin)[0];
+        const unica = abiertas.filter((e) => e.hoy.fin === tarde.hoy.fin).length === 1 && abiertas.length > 1;
+        s.push({ id: 'abiertas', Icono: Clock3, color: 'from-sky-500 to-blue-600', titulo: `${abiertas.length} ${abiertas.length === 1 ? 'abierta' : 'abiertas'} ahora cerca de ti`, texto: unica ? `${tarde.nombre} atiende hasta más tarde (${hora(tarde.hoy.fin)})` : `Atienden hasta las ${hora(tarde.hoy.fin)}`, e: tarde });
+      }
+      // La que abre más temprano (hoy si aún no abre; si no, mañana).
+      const proxima = (e) => e.hoy.tipo === 'luego' ? e.hoy.inicio : (e.hoy.tipo === 'cerrada' ? e.hoy.inicio : horarioDia(e, isoDe(new Date(Date.now() + 864e5))).inicio + 1440);
+      const orden = lista.map((e) => ({ e, ini: proxima(e) })).filter((x) => Number.isFinite(x.ini) && x.ini < 99999).sort((a, b) => a.ini - b.ini || (a.e.km ?? 0) - (b.e.km ?? 0));
+      const pri = orden[0];
+      const otra = pri && orden.find((x) => x.ini > pri.ini);
+      if (pri && otra) {
+        const dif = Math.round((otra.ini - pri.ini) / 60 * 10) / 10;
+        const cuando = pri.ini >= 1440 ? `mañana ${hora(pri.ini - 1440)}` : `hoy ${hora(pri.ini)}`;
+        s.push({ id: 'temprano', Icono: Sunrise, color: 'from-amber-400 to-orange-500', titulo: `${pri.e.nombre} abre más temprano`, texto: `Abre ${cuando} · ${dif} h antes que ${otra.e.nombre}${pri.e.km != null ? ` · a ${textoKm(pri.e.km)}` : ''}`, e: pri.e });
+      }
+    }
+    return s.slice(0, 3);
+  }, [lista, yo]);
 
   return (
-    <section aria-labelledby="titulo-cercanas">
-      <div className="flex items-center justify-between gap-2 mb-2 px-1">
-        <h2 id="titulo-cercanas" className="text-base font-black text-slate-900">Barberías cerca de ti</h2>
-        {estadoGps !== 'listo' && (
-          <button type="button" onClick={ubicar} disabled={estadoGps === 'buscando'} className="text-xs font-bold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full flex items-center gap-1 cursor-pointer disabled:opacity-60">
+    <section aria-labelledby="titulo-cercanas" className="space-y-3">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div>
+          <h2 id="titulo-cercanas" className="text-base font-black text-slate-900">Barberías cerca de ti</h2>
+          <p className="text-[11px] text-slate-500">{yo ? `A ${radio} km a la redonda` : ciudad ? `En ${ciudad}` : 'Activa tu ubicación o elige tu ciudad'}</p>
+        </div>
+        {estadoGps !== 'listo' ? (
+          <button type="button" onClick={ubicar} disabled={estadoGps === 'buscando'} className="vk-presion text-xs font-bold text-white bg-vk px-3 py-2 rounded-full flex items-center gap-1 cursor-pointer disabled:opacity-60 shadow-md shadow-sky-500/25">
             <LocateFixed size={14} /> {estadoGps === 'buscando' ? 'Ubicando…' : 'Usar mi ubicación'}
           </button>
+        ) : (
+          <span className="text-[11px] font-extrabold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full flex items-center gap-1"><Navigation size={12} /> Ubicado</span>
         )}
       </div>
-      {estadoGps === 'negado' && <p className="text-xs text-amber-800 bg-amber-50 rounded-xl px-3 py-2 mb-2">No pudimos obtener tu ubicación. Activa el permiso de ubicación para ordenarlas por distancia.</p>}
+
+      {/* Filtros */}
+      <div className="flex gap-1.5 overflow-x-auto scrollbar-none -mx-1 px-1">
+        {yo ? RADIOS.map((r) => (
+          <button key={r} type="button" onClick={() => cambiarRadio(r)} className={`vk-presion shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition ${radio === r ? 'bg-slate-900 text-white' : 'bg-white ring-1 ring-slate-200 text-slate-600'}`}>{r} km</button>
+        )) : (
+          <select value={ciudad} onChange={(e) => cambiarCiudad(e.target.value)} className="bg-white ring-1 ring-slate-200 rounded-full px-3 py-1.5 text-sm font-bold text-slate-700 outline-none">
+            <option value="">Elige tu ciudad</option>
+            {ciudades.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
+      </div>
+      {estadoGps === 'negado' && <p className="text-xs text-amber-800 bg-amber-50 rounded-xl px-3 py-2">No pudimos obtener tu ubicación. Activa el permiso o elige tu ciudad.</p>}
+
       {barberias === null ? (
-        <div className="flex gap-3 overflow-hidden">{[0, 1].map((i) => <div key={i} className="vk-esqueleto h-36 w-64 shrink-0 rounded-3xl" />)}</div>
-      ) : lista.length === 0 ? (
-        <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-6 text-center">
-          <Store size={26} className="mx-auto text-slate-300" />
-          <p className="font-extrabold text-slate-900 mt-1">Aún no hay barberías en tu zona</p>
-          <p className="text-sm text-slate-500">Pronto verás aquí las barberías VISARKA cercanas.</p>
-        </div>
+        <div className="vk-esqueleto h-72 rounded-3xl" />
       ) : (
         <>
-          <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x sm:grid sm:grid-cols-2 sm:overflow-visible">
-            {visibles.map((e) => {
-              const mapa = enlaceMapa(e);
-              return (
-                <article key={e.id} className="snap-start shrink-0 w-[16.5rem] sm:w-auto bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 shadow-sm flex flex-col">
-                  <div className="flex items-start gap-3">
-                    <span className="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 overflow-hidden">
-                      {e.foto || e.logo ? <img src={e.foto || e.logo} alt="" className="w-full h-full object-cover" /> : <Store size={20} />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-extrabold text-slate-900 truncate">{e.nombre}</p>
-                      <p className="text-xs text-slate-500 truncate flex items-center gap-1"><MapPin size={12} className="shrink-0" /> {[e.direccion, e.ciudad].filter(Boolean).join(', ') || 'Dirección por confirmar'}</p>
-                    </div>
-                    {e.km != null && <span className="text-[11px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">{textoKm(e.km)}</span>}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 mt-4">
-                    <a href={rutaBarberia(e)} className="vk-presion h-10 rounded-xl bg-vk text-white text-sm font-extrabold flex items-center justify-center gap-1.5"><CalendarDays size={15} /> Agendar</a>
-                    {mapa ? (
-                      <a href={mapa} target="_blank" rel="noreferrer" className="vk-presion h-10 rounded-xl bg-slate-100 text-slate-700 text-sm font-extrabold flex items-center justify-center gap-1.5"><Navigation size={15} /> Cómo llegar</a>
-                    ) : <span className="h-10 rounded-xl bg-slate-50 text-slate-400 text-xs font-bold flex items-center justify-center">Sin mapa</span>}
-                  </div>
+          <MapaBarberias yo={yo} barberias={lista} elegida={elegida} onElegir={(e) => setElegida((x) => (x?.id === e.id ? null : e))} />
+
+          {elegida && (
+            <article className="vk-aparecer -mt-14 mx-2 relative z-10 bg-white rounded-3xl shadow-xl ring-1 ring-slate-200 p-3.5">
+              <button type="button" onClick={() => setElegida(null)} aria-label="Cerrar" className="absolute right-2.5 top-2.5 w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"><X size={15} /></button>
+              <Fila e={elegida} grande />
+            </article>
+          )}
+
+          {sugerencias.length > 0 && (
+            <div className="grid gap-2">
+              {sugerencias.map((s, n) => (
+                <button key={s.id} type="button" onClick={() => setElegida(s.e)} style={{ animationDelay: `${n * 80}ms` }}
+                  className="vk-aparecer vk-presion w-full text-left rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-sm p-3 flex items-center gap-3 cursor-pointer">
+                  <span className={`w-10 h-10 rounded-2xl bg-gradient-to-br ${s.color} text-white flex items-center justify-center shrink-0`}><s.Icono size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-slate-400"><Sparkles size={11} /> Te recomendamos</span>
+                    <span className="block text-sm font-extrabold text-slate-900 truncate">{s.titulo}</span>
+                    <span className="block text-xs text-slate-500 truncate">{s.texto}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {lista.length === 0 ? (
+            <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-6 text-center">
+              <Store size={26} className="mx-auto text-slate-300" />
+              <p className="font-extrabold text-slate-900 mt-1">{yo ? `No hay barberías a ${radio} km` : ciudad ? `Aún no hay barberías en ${ciudad}` : 'Dinos dónde estás'}</p>
+              <p className="text-sm text-slate-500">{yo ? (radio < 20 ? 'Prueba ampliando la distancia.' : 'Pronto verás aquí las barberías VISARKA cercanas.') : 'Activa tu ubicación para ver las barberías a tu alrededor.'}</p>
+              {yo && radio < 20 && <button type="button" onClick={() => cambiarRadio(RADIOS[RADIOS.indexOf(radio) + 1] || 20)} className="mt-3 text-sm font-extrabold text-blue-700 cursor-pointer">Ampliar a {RADIOS[RADIOS.indexOf(radio) + 1] || 20} km</button>}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {lista.map((e, n) => (
+                <article key={e.id} style={{ animationDelay: `${Math.min(n, 8) * 50}ms` }}
+                  className={`vk-aparecer bg-white rounded-3xl p-3 shadow-sm ring-1 transition ${elegida?.id === e.id ? 'ring-2 ring-blue-500' : 'ring-slate-200/80'}`}>
+                  <Fila e={e} onFoco={() => setElegida(e)} />
                 </article>
-              );
-            })}
-          </div>
-          {lista.length > limite && (
-            <button type="button" onClick={() => setVerTodas((v) => !v)} className="w-full mt-1 text-sm font-bold text-blue-700 py-2 cursor-pointer">
-              {verTodas ? 'Ver menos' : `Ver las ${lista.length} barberías`}
-            </button>
+              ))}
+            </div>
           )}
         </>
       )}
     </section>
+  );
+}
+
+function Fila({ e, grande, onFoco }) {
+  const mapa = enlaceMapa(e);
+  return (
+    <div>
+      <button type="button" onClick={onFoco} className="w-full flex items-start gap-3 text-left cursor-pointer">
+        <span className={`${grande ? 'w-14 h-14' : 'w-12 h-12'} rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 overflow-hidden ring-2 ${e.cerca ? 'ring-emerald-400' : 'ring-amber-300'}`}>
+          {e.foto ? <img src={e.foto} alt="" className="w-full h-full object-cover" /> : <Store size={20} />}
+        </span>
+        <span className="min-w-0 flex-1 pr-8">
+          <span className="block font-black text-slate-900 truncate">{e.nombre}</span>
+          <span className="block text-xs text-slate-500 truncate">{[e.direccion, e.ciudad].filter(Boolean).join(', ')}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-1.5">
+            {e.km != null && <span className={`text-[10.5px] font-black px-2 py-0.5 rounded-full ${e.cerca ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{textoKm(e.km)} · {e.cerca ? 'Cerca' : 'Un poco más lejos'}</span>}
+            <span className={`text-[10.5px] font-extrabold flex items-center gap-1 ${e.hoy.tipo === 'abierta' ? 'text-emerald-600' : 'text-slate-500'}`}><span className={`w-1.5 h-1.5 rounded-full ${e.hoy.tipo === 'abierta' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />{e.hoy.texto}</span>
+          </span>
+        </span>
+      </button>
+      <div className="grid grid-cols-2 gap-2 mt-3">
+        <a href={rutaBarberia(e)} className="vk-presion h-10 rounded-xl bg-vk text-white text-sm font-extrabold flex items-center justify-center gap-1.5"><CalendarDays size={15} /> Agendar</a>
+        {mapa ? (
+          <a href={mapa} target="_blank" rel="noreferrer" className="vk-presion h-10 rounded-xl bg-slate-100 text-slate-700 text-sm font-extrabold flex items-center justify-center gap-1.5"><Navigation size={15} /> Cómo llegar</a>
+        ) : <span className="h-10 rounded-xl bg-slate-50 text-slate-400 text-xs font-bold flex items-center justify-center">Sin mapa</span>}
+      </div>
+    </div>
   );
 }

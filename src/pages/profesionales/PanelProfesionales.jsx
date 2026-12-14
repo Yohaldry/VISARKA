@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
@@ -13,6 +13,9 @@ import { VistaPro, ModalPro, BloqueoPro } from './MembresiaBarbero';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import { fijarMoneda, fmtDinero, monedaDePais } from '../../components/ubicacion/moneda';
+import { errorPrecio, precioBajo } from '../../components/precios';
+import { comprimirFoto } from '../../clientes/solicitudesRol';
+import { useGuardarPopularidad } from '../../clientes/popularidad';
 import HojaEnPanel from '../../vacantes/HojaEnPanel';
 import EfectosTemporada from '../../components/efectos/EfectosTemporada';
 import useTemporada from '../../components/efectos/useTemporada';
@@ -156,6 +159,8 @@ export default function PanelProfesionales() {
   const [estadoGeo, setEstadoGeo] = useState('');
   const [especialidad, setEspecialidad] = useState('Fade & Visagismo');
   const [citasFirestore, setCitasFirestore] = useState([]);
+  const citasPropiasPop = useMemo(() => citasFirestore.filter((c) => !c.esBloqueo && !c.establecimientoId && c.origen !== 'barberia'), [citasFirestore]);
+  useGuardarPopularidad(db, authUser?.uid, citasPropiasPop);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [notificacionesAbiertas, setNotificacionesAbiertas] = useState(false);
   const { tema, alternar: alternarTema } = useTemaPanel();
@@ -454,6 +459,9 @@ export default function PanelProfesionales() {
   const handleGuardarServicio = async (e) => {
     e.preventDefault();
     if (!formServicio.nombre || !formServicio.precio) return alert('Nombre y precio son obligatorios');
+    const errP = errorPrecio(formServicio.precio, monedaDePais(barberData?.pais));
+    if (errP) { setFormServicio((f) => ({ ...f, errorPrecio: errP })); return; }
+    const extra = { foto: formServicio.foto || '', recomendado: Boolean(formServicio.recomendado) };
 
     try {
       const colorSeleccionado = formServicio.color || (formServicio.categoria === 'paquete' ? '#3b82f6' : '#eab308');
@@ -465,7 +473,8 @@ export default function PanelProfesionales() {
           precio: formServicio.precio,
           duracion: formServicio.duracion,
           categoria: formServicio.categoria || 'servicio',
-          color: colorSeleccionado
+          color: colorSeleccionado,
+          ...extra
         });
         setSuccessMsg('Elemento actualizado con éxito');
       } else {
@@ -476,7 +485,8 @@ export default function PanelProfesionales() {
           precio: formServicio.precio,
           duracion: formServicio.duracion,
           categoria: formServicio.categoria || 'servicio',
-          color: colorSeleccionado
+          color: colorSeleccionado,
+          ...extra
         });
         setSuccessMsg('Elemento agregado con éxito');
       }
@@ -1455,6 +1465,8 @@ export default function PanelProfesionales() {
                               </span>
                               {grupo && <span className="text-[8px] px-2 py-0.5 rounded-lg font-bold uppercase border" style={{ background: `${grupo.color}14`, borderColor: `${grupo.color}55`, color: grupo.color }}>{grupo.nombre}</span>}
                               <p className="text-[11px] font-bold text-slate-800">{serv.nombre}</p>
+                              {serv.recomendado && <span className="text-[8px] font-black text-amber-700 bg-amber-100 rounded-lg px-1.5 py-0.5">★ Recomendado</span>}
+                              {precioBajo(serv, monedaDePais(barberData?.pais)) && <span className="text-[8px] font-black text-red-700 bg-red-50 border border-red-200 rounded-lg px-1.5 py-0.5">⚠ Corrige el precio</span>}
                               {pestanaActiva !== 'internos' && (
                                 <span className="text-[8px] bg-slate-200/70 border border-slate-300 text-slate-600 px-2 py-0.5 rounded-lg font-bold">Duración: {serv.duracion}</span>
                               )}
@@ -1475,7 +1487,8 @@ export default function PanelProfesionales() {
                                   precio: serv.precio, 
                                   duracion: pestanaActiva === 'internos' ? 'interno' : (serv.duracion || '45 min'),
                                   categoria: serv.categoria || 'servicio',
-                                  color: serv.color || (serv.categoria === 'paquete' ? (esInterno ? '#059669' : '#3b82f6') : (esInterno ? '#10b981' : '#0ea5e9'))
+                                  color: serv.color || (serv.categoria === 'paquete' ? (esInterno ? '#059669' : '#3b82f6') : (esInterno ? '#10b981' : '#0ea5e9')),
+                                  foto: serv.foto || '', recomendado: Boolean(serv.recomendado)
                                 });
                                 setShowServicioModal(true);
                               }}
@@ -1605,7 +1618,7 @@ export default function PanelProfesionales() {
                           required
                           placeholder="EJ: $45.000" 
                           value={formServicio.precio} 
-                          onChange={e => setFormServicio({...formServicio, precio: e.target.value})}
+                          onChange={e => setFormServicio({...formServicio, precio: e.target.value, errorPrecio: ''})}
                           className={`w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-[11px] text-slate-800 outline-none ${
                             pestanaActiva === 'internos' ? 'focus:border-emerald-500' : 'focus:border-sky-500'
                           }`} 
@@ -1624,6 +1637,22 @@ export default function PanelProfesionales() {
                         </div>
                       )}
                     </div>
+
+                    {formServicio.errorPrecio && <p className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{formServicio.errorPrecio}</p>}
+                    {pestanaActiva !== 'internos' && (
+                      <div className="flex items-center gap-2.5">
+                        <label className="relative w-16 h-16 rounded-xl border-2 border-dashed border-sky-200 bg-sky-50/50 flex flex-col items-center justify-center text-[8px] font-bold text-sky-700 cursor-pointer overflow-hidden shrink-0">
+                          {formServicio.foto ? <img src={formServicio.foto} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <>📷 Foto</>}
+                          <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const foto = await comprimirFoto(f, 420, 0.62); setFormServicio((x) => ({ ...x, foto })); } }} />
+                        </label>
+                        <div className="space-y-1.5 min-w-0">
+                          <p className="text-[9px] text-slate-500 leading-snug">Foto opcional para tu catálogo de reservas.{formServicio.foto && <button type="button" onClick={() => setFormServicio((x) => ({ ...x, foto: '' }))} className="ml-1 font-bold text-red-600 cursor-pointer">Quitar</button>}</p>
+                          <button type="button" onClick={() => setFormServicio((x) => ({ ...x, recomendado: !x.recomendado }))} className={`text-[10px] font-black rounded-lg px-2.5 py-1.5 cursor-pointer ${formServicio.recomendado ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-600 border border-slate-200'}`}>
+                            {formServicio.recomendado ? '★ Recomendado: sale primero' : '☆ Marcar como recomendado'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex gap-2 pt-3 border-t border-slate-100">
                       <button 

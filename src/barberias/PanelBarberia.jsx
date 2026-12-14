@@ -1,4 +1,6 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { db as dbPanel } from '../components/firebase';
+import { useGuardarPopularidad } from '../clientes/popularidad';
 import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimite, SeccionBloqueada } from './Membresia';
 import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitasPerdidas, citasDelDia, avisarLimite, LIMITES_GRATIS } from './membresia';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
@@ -57,6 +59,8 @@ export default function PanelBarberia() {
   const sesion = useSesionBarberia();
   const uid = sesion.usuario?.uid;
   const datos = useDatosBarberia(uid);
+  const citasPropias = useMemo(() => (datos.citas || []).filter((c) => c.establecimientoId === uid), [datos.citas, uid]);
+  useGuardarPopularidad(dbPanel, uid, citasPropias);
   const clientes = useClientesBarberia(uid);
   const [seccion, setSeccionEstado] = useState(leerSeccion);
   const [mas, setMas] = useState(false);

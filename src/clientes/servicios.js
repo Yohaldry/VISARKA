@@ -7,7 +7,7 @@ export const fmtCOP = (n) => (moneda() === 'COP' ? `$${Math.round(n || 0).toLoca
 export const leerServicios = (docs) => docs.map((d) => {
   const x = d.data();
   const precio = Number(x.precioNum || String(x.precio || '').replace(/[^\d]/g, '') || 35000) || 35000;
-  return { id: d.id, nombre: x.nombre || x.name || 'Servicio', descripcion: x.descripcion || '', precio, duracion: x.duracion || '', paquete: x.categoria === 'paquete' };
+  return { id: d.id, nombre: x.nombre || x.name || 'Servicio', descripcion: x.descripcion || '', precio, duracion: x.duracion || '', paquete: x.categoria === 'paquete', foto: x.foto || '', recomendado: Boolean(x.recomendado) };
 }).filter((x) => !String(x.duracion).toLowerCase().includes('interno'));
 
 // Servicios elegidos con su cantidad, listos para guardar en la cita o solicitud.
