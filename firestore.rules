@@ -163,6 +163,14 @@ service cloud.firestore {
         && request.resource.data.barberoId == request.auth.uid);
       allow delete: if esAdmin() || (conSesion() && resource.data.barberoId == request.auth.uid);
     }
+    // Zona aproximada (~500 m) donde un cliente buscó: la ven los profesionales conectados.
+    match /busquedas/{uid} {
+      allow read: if conSesion();
+      allow write: if conSesion() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lat', 'lng', 'actualizado'])
+        && request.resource.data.lat is number && request.resource.data.lng is number;
+    }
+
     match /profesionalesactivos/{id} {
       allow read: if true;
       allow write: if conSesion();

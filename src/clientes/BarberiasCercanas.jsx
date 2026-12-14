@@ -7,6 +7,8 @@ import { horarioDia } from '../barberias/utilBarberia';
 import { Bike, CalendarDays, ChevronRight, Clock3, LocateFixed, MapPin, Navigation, Radar, Sparkles, Store, Sunrise, X } from 'lucide-react';
 import { useProfesionalesPublicos } from './profesionalesDisponibles';
 import { centroCiudad, zonaProfesional } from './zonasCoordenadas';
+import { authCliente } from '../components/firebase';
+import { registrarBusqueda } from './demanda';
 import { dbCliente } from '../components/firebase';
 import { distanciaKm } from '../mensajeria/mx';
 import MapaBarberias from './MapaBarberias';
@@ -18,7 +20,7 @@ import MapaBarberias from './MapaBarberias';
   otra ciudad o país lejos del cliente.
 */
 const CERCA_KM = 3;
-const RADIOS = [2, 5, 10, 20];
+const RADIOS = [8, 15, 25, 40];
 const textoKm = (km) => (km == null ? '' : km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`);
 const hora = (m) => { const h = Math.floor(m / 60); return `${h % 12 || 12}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''} ${h >= 12 ? 'p. m.' : 'a. m.'}`; };
 const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -45,7 +47,7 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
   const [barberias, setBarberias] = useState(null);
   const [yo, setYo] = useState(null);
   const [estadoGps, setEstadoGps] = useState('inicial'); // inicial | buscando | listo | negado
-  const [radio, setRadio] = useState(() => Number(localStorage.getItem('vk_radio_barberias')) || 5);
+  const [radio, setRadio] = useState(() => Math.max(8, Number(localStorage.getItem('vk_radio_barberias')) || 8));
   const [ciudad, setCiudad] = useState(() => localStorage.getItem('vk_ciudad_cliente') || '');
   const { activos } = useProfesionalesPublicos();
   const [escaneando, setEscaneando] = useState(true);
@@ -73,7 +75,12 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
     if (!navigator.geolocation) { setEstadoGps('negado'); return; }
     setEstadoGps('buscando');
     navigator.geolocation.getCurrentPosition(
-      (p) => { setYo({ lat: p.coords.latitude, lng: p.coords.longitude }); setEstadoGps('listo'); },
+      (p) => {
+        const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        setYo(pos); setEstadoGps('listo');
+        // Deja su zona aproximada para que los profesionales vean dónde hay clientes buscando.
+        registrarBusqueda(dbCliente, authCliente.currentUser?.uid, pos);
+      },
       () => setEstadoGps('negado'),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 },
     );
@@ -244,8 +251,8 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
             <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-6 text-center">
               <Store size={26} className="mx-auto text-slate-300" />
               <p className="font-extrabold text-slate-900 mt-1">{yo ? `No hay establecimientos a ${radio} km` : ciudad ? `Aún no hay establecimientos en ${ciudad}` : 'Dinos dónde estás'}</p>
-              <p className="text-sm text-slate-500">{yo ? (radio < 20 ? 'Prueba ampliando la distancia.' : 'Pronto verás aquí los establecimientos VISARKA cercanos.') : 'Activa tu ubicación o elige tu ciudad para ver lo que hay a tu alrededor.'}</p>
-              {yo && radio < 20 && <button type="button" onClick={() => cambiarRadio(RADIOS[RADIOS.indexOf(radio) + 1] || 20)} className="mt-3 text-sm font-extrabold text-blue-700 cursor-pointer">Ampliar a {RADIOS[RADIOS.indexOf(radio) + 1] || 20} km</button>}
+              <p className="text-sm text-slate-500">{yo ? (radio < 40 ? 'Prueba ampliando la distancia.' : 'Pronto verás aquí los establecimientos VISARKA cercanos.') : 'Activa tu ubicación o elige tu ciudad para ver lo que hay a tu alrededor.'}</p>
+              {yo && radio < 40 && <button type="button" onClick={() => cambiarRadio(RADIOS[RADIOS.indexOf(radio) + 1] || 40)} className="mt-3 text-sm font-extrabold text-blue-700 cursor-pointer">Ampliar a {RADIOS[RADIOS.indexOf(radio) + 1] || 40} km</button>}
             </div>
           ) : (
             <div className="space-y-2">

@@ -348,9 +348,14 @@ export default function PanelCliente() {
   }, [usuario]);
   const tieneOtraCuenta = !!cuentas && Object.values(cuentas).some((c) => c.estado !== 'ninguna');
   // Un profesional que entró por aquí sin perfil de cliente ve de una vez sus cuentas.
-  const [cuentasCerradas, setCuentasCerradas] = useState(false);
-  const verCuentas = hojaCuentas || (!cuentasCerradas && !cargando && !!usuario && !perfil && !destino && tieneOtraCuenta);
-  const cerrarCuentas = () => { setHojaCuentas(false); setCuentasCerradas(true); };
+  // Solo se abre al tocar «Pasar a» (o una vez si llega con ?cuentas=1, que se quita de la dirección).
+  const verCuentas = hojaCuentas;
+  useEffect(() => {
+    if (params.get('cuentas') !== '1') return;
+    const u = new URL(window.location.href); u.searchParams.delete('cuentas');
+    window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const cerrarCuentas = () => setHojaCuentas(false);
   const abrirCuentas = () => { setHojaCuentas(true); recargarCuentas(); };
 
   // Aprobado: pasa directo a su panel con la misma sesión. Si no, la solicitud o su estado.

@@ -10,7 +10,8 @@ import {
 import { ocultarCorreo, ocultarTelefono } from '../../barberias/clientesBarberia';
 import { horaEnTurnoBarberia, limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
 import { HojaInferior, DeslizarParaConfirmar, Insignia, EstadoVacio, Icono, EstilosAgenda } from './agenda/componentesBase';
-import MapaSolicitudes from './agenda/MapaSolicitudes';
+import MapaDemanda from './agenda/MapaDemanda';
+import { useDemanda, zonaAprox } from '../../clientes/demanda';
 
 // Citas que agenda la barbería: el barbero las ve, pero solo la barbería las modifica,
 // y el contacto del cliente se muestra en parte.
@@ -61,6 +62,9 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   const [serviciosSeleccionadosCita, setServiciosSeleccionadosCita] = useState([]);
   const [filtroDiaSemana, setFiltroDiaSemana] = useState('');
   const [enLinea, setEnLinea] = useState(false);
+  // Posición del profesional conectado: se muestra en su mapa y a los clientes solo su zona (~1 km).
+  const [miPosicion, setMiPosicion] = useState(null);
+  const demanda = useDemanda(db, enLinea);
   const [modalConfirmarEncendido, setModalConfirmarEncendido] = useState(false);
   const [solicitudesEnLinea, setSolicitudesEnLinea] = useState([]);
   const [detalleSolicitudModal, setDetalleSolicitudModal] = useState(null);
@@ -470,6 +474,22 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     } catch (e) { console.error(e); }
   };
 
+  useEffect(() => {
+    if (!enLinea || !barberoId || !navigator.geolocation) return undefined;
+    let ultima = '';
+    const guardar = (p) => {
+      const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+      setMiPosicion(pos);
+      const z = zonaAprox(pos, 0.01);
+      const k = `${z.lat},${z.lng}`;
+      if (k === ultima) return;
+      ultima = k;
+      setDoc(doc(db, 'profesionalesactivos', barberoId), { ubicacionZona: z, ubicacionZonaEn: new Date().toISOString() }, { merge: true }).catch(() => {});
+    };
+    const id = navigator.geolocation.watchPosition(guardar, () => {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 20000 });
+    return () => navigator.geolocation.clearWatch(id);
+  }, [enLinea, barberoId]);
+
   const solicitarCambioEstado = (objetivoEncendido) => {
     desbloquearAudio();
     if (objetivoEncendido) {
@@ -830,7 +850,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
         <button type="button" onClick={() => setMostrarMapa(m => !m)} className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer">{mostrarMapa ? 'Ocultar mapa' : 'Ver mapa'}</button>
       </div>
       {mostrarMapa && (
-        <MapaSolicitudes enLinea={enLinea} solicitudes={solicitudesConMapa} seleccionada={solicitudEnMapa}
+        <MapaDemanda enLinea={enLinea} demanda={demanda} yo={miPosicion} solicitudes={solicitudesConMapa} seleccionada={solicitudEnMapa}
           onSeleccionar={(sol) => { setSolicitudEnMapa(sol); abrirDetalleSolicitud(sol); }} />
       )}
       {!enLinea ? (

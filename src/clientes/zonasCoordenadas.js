@@ -26,7 +26,27 @@ const hash = (t) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.char
 
 // Zona pública de un profesional: { zona, lat, lng } con un pequeño corrimiento según su id,
 // para que dos profesionales de la misma zona no queden encima y nunca se vea su punto real.
+const NOMBRES = {
+  suba: 'Suba', usaquen: 'Usaquén', engativa: 'Engativá', 'barrios unidos': 'Barrios Unidos', chapinero: 'Chapinero', fontibon: 'Fontibón',
+  teusaquillo: 'Teusaquillo', 'santa fe': 'Santa Fe', 'los martires': 'Los Mártires', 'la candelaria': 'La Candelaria', 'puente aranda': 'Puente Aranda',
+  'antonio narino': 'Antonio Nariño', kennedy: 'Kennedy', bosa: 'Bosa', tunjuelito: 'Tunjuelito', 'rafael uribe uribe': 'Rafael Uribe Uribe',
+  'san cristobal': 'San Cristóbal', 'ciudad bolivar': 'Ciudad Bolívar', usme: 'Usme', sumapaz: 'Sumapaz',
+};
+// Nombre de la localidad más cercana a un punto (o null si está lejos de todas).
+export function zonaCercana(pt) {
+  let mejor = null; let dm = Infinity;
+  Object.entries(ZONAS).forEach(([k, [la, ln]]) => {
+    const d = Math.hypot((la - pt.lat) * 111, (ln - pt.lng) * 111 * Math.cos((pt.lat * Math.PI) / 180));
+    if (d < dm) { dm = d; mejor = k; }
+  });
+  if (dm > 5) return null;
+  return NOMBRES[mejor] || mejor.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function zonaProfesional(p = {}) {
+  // Si está conectado y compartió su ubicación, se usa su zona real (redondeada a ~1 km).
+  const u = p.ubicacionZona;
+  if (u && Number.isFinite(u.lat) && Number.isFinite(u.lng)) return { zona: zonaCercana(u) || p.ciudad || 'Cerca', lat: u.lat, lng: u.lng, real: true };
   const zonas = [...(Array.isArray(p.zonasTrabajo) ? p.zonasTrabajo : []), p.localidad, p.zona].filter(Boolean);
   let zona = null; let c = null;
   for (const z of zonas) {
