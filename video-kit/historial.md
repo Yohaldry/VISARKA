@@ -9,9 +9,13 @@
 | 2026-12-10 | 2026-12-10 | Alcance | Mito o realidad / quiz | Por qué tu fade dura 3 semanas (crecimiento del pelo) | ¿Por qué tu fade se ve perdido a las tres semanas? |
 | 2026-12-10 | 2026-12-11 | Comunidad | Simulación de chat de WhatsApp | POV barbero en diciembre (cupos, cancelaciones, confirmar 1 día antes) | POV: eres barbero, y llegó diciembre |
 | 2026-12-10 | 2026-12-12 | Venta | Tipografía cinética + pantallas | Enlace de reservas (cliente agenda solo, agenda por barbero, comisión automática) | Son las once de la noche y te acaban de agendar, sin escribirte |
+| 2026-12-13 | 2026-12-13 | Alcance | Top / ranking con contador | Top 5 cortes 2026 (buzz cut, mullet moderno, wolf cut, boy bangs, taper fade) | ¿Tu corte está en el top de este año? |
+| 2026-12-13 | 2026-12-14 | Comunidad | Datos y gráficas animadas | Lo que cuesta el cliente que no llega (4 %+4 % Zenoti, 62 % Fresha, cuenta de $4,68 M al año) y 3 tips | Ese cliente que no llegó te costó más de lo que crees |
+| 2026-12-13 | 2026-12-15 | Venta | Tutorial de pantallas (teléfono) | Domicilios en VISARKA (zonas, horarios, interruptor, aceptar, en camino → finalizar, finanzas) | Mientras esperas clientes en la barbería, alguien cerca de ti quiere un corte a domicilio |
 
 ## YouTube (horizontal)
 
 | Creado | YouTube publicar el | Tema | Título | Gancho |
 |---|---|---|---|---|
 | 2026-12-10 | 2026-12-10 | 5 jugadas para facturar más en diciembre | Barbero: 5 jugadas para facturar más en diciembre | Diciembre puede ser tu mejor mes o el mes en que más plata dejas en la silla |
+| 2026-12-13 | 2026-12-13 | Cortes 2026 que llenan tu agenda (top 5 + 4 pasos para venderlos) | Cortes 2026: el top 5 que llena tu agenda de barbería | Si en enero tu agenda está vacía, puede que no sea tu técnica |
