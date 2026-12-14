@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import { db, auth } from '../../components/firebase';
+import BilleteraReferidos from '../../referidos/BilleteraReferidos';
 import {
-  Users, Copy, Check, Share2, ChevronRight, ChevronDown, X, GitBranch, Layers, Zap, Sprout, Network, Crown, Mail, CalendarDays,
+  Users, ChevronRight, ChevronDown, X, GitBranch, Layers, Zap, Sprout, Network, Crown, Mail, CalendarDays,
 } from 'lucide-react';
 
 const clave = (t = '') => String(t).trim().toLowerCase();
@@ -61,16 +62,15 @@ function Nodo({ nodo, nivel, abiertos, alternar, elegir, ultimo }) {
 
 export default function Comunidad() {
   const [miCorreo, setMiCorreo] = useState(auth.currentUser?.email || '');
+  const [miUid, setMiUid] = useState(auth.currentUser?.uid || '');
   const [profesionales, setProfesionales] = useState(null);
-  const [copiado, setCopiado] = useState(false);
   const [foco, setFoco] = useState([]); // camino de ids desde mí hasta la rama que estoy viendo
   const [abiertos, setAbiertos] = useState(() => new Set());
   const [detalle, setDetalle] = useState(null);
 
-  useEffect(() => onAuthStateChanged(auth, (u) => setMiCorreo(u?.email || '')), []);
+  useEffect(() => onAuthStateChanged(auth, (u) => { setMiCorreo(u?.email || ''); setMiUid(u?.uid || ''); }), []);
   useEffect(() => onSnapshot(collection(db, 'profesionales'), (s) => setProfesionales(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setProfesionales([])), []);
 
-  const linkReferido = miCorreo ? `${window.location.origin}/panelprofesionales?register=true&ref=${encodeURIComponent(miCorreo)}` : '';
 
   // Árbol de referidos a partir del campo "ref" (correo de quien invitó).
   const { arbol, yo, porNivel, ramas } = useMemo(() => {
@@ -85,19 +85,19 @@ export default function Comunidad() {
     const visto = new Set();
     const construir = (p, profundidad) => {
       visto.add(p.id);
-      const hijos = profundidad > 8 ? [] : (porRef.get(clave(p.email)) || [])
+      const hijos = profundidad > 8 ? [] : [...(porRef.get(clave(p.email)) || []), ...(p.id && p.id !== 'yo' ? porRef.get(clave(p.id)) || [] : [])]
         .filter((h) => !visto.has(h.id) && clave(h.email) !== clave(p.email))
         .map((h) => construir(h, profundidad + 1))
         .sort((a, b) => b.total - a.total || nombreDe(a.p).localeCompare(nombreDe(b.p)));
       return { id: p.id, p, hijos, total: hijos.reduce((a, h) => a + 1 + h.total, 0) };
     };
-    const mio = lista.find((p) => clave(p.email) === clave(miCorreo)) || { id: 'yo', email: miCorreo, nombre: 'Tú' };
+    const mio = lista.find((p) => p.id === miUid) || lista.find((p) => clave(p.email) === clave(miCorreo)) || { id: 'yo', email: miCorreo, nombre: 'Tú' };
     const raiz = construir(mio, 0);
     const niveles = [];
     const recorrer = (n, nv) => n.hijos.forEach((h) => { niveles[nv] = (niveles[nv] || 0) + 1; recorrer(h, nv + 1); });
     recorrer(raiz, 0);
     return { arbol: raiz, yo: mio, porNivel: niveles, ramas: raiz.hijos };
-  }, [profesionales, miCorreo]);
+  }, [profesionales, miCorreo, miUid]);
 
   // Rama que se está viendo (por defecto, la mía).
   const actual = foco.reduce((n, id) => n?.hijos.find((h) => h.id === id) || n, arbol);
@@ -115,17 +115,6 @@ export default function Comunidad() {
     setDetalle(null);
     setAbiertos(new Set([nodo.id]));
     setTimeout(() => document.getElementById('arbol-red')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-  };
-
-  const copiar = () => {
-    if (!linkReferido) return;
-    navigator.clipboard?.writeText(linkReferido);
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2200);
-  };
-  const compartir = () => {
-    if (navigator.share) navigator.share({ title: 'Únete a VISARKA', text: 'Te invito a trabajar con VISARKA', url: linkReferido }).catch(() => {});
-    else copiar();
   };
 
   const cargando = profesionales === null;
@@ -158,18 +147,8 @@ export default function Comunidad() {
         </div>
       </section>
 
-      {/* Invitar */}
-      <section className="bg-white ring-1 ring-emerald-100 rounded-3xl p-4 shadow-sm">
-        <p className="text-sm font-black text-slate-900">Invita y haz crecer tu red</p>
-        <p className="text-xs text-slate-500 mt-0.5">Quien se registre con tu link queda en tu red, y sus invitados también.</p>
-        <div className="mt-3 flex items-center gap-2 bg-emerald-50/70 ring-1 ring-emerald-200 rounded-2xl pl-3.5 pr-1.5 py-1.5">
-          <span className="flex-1 min-w-0 text-xs font-semibold text-emerald-900 truncate">{linkReferido || 'Cargando tu link…'}</span>
-          <button type="button" onClick={copiar} className={`vk-presion shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${copiado ? 'bg-emerald-600 text-white' : 'bg-white ring-1 ring-emerald-200 text-emerald-700'}`}>
-            {copiado ? <><Check size={14} strokeWidth={3} /> Copiado</> : <><Copy size={14} /> Copiar</>}
-          </button>
-        </div>
-        <button type="button" onClick={compartir} className="vk-presion w-full mt-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-sm py-3 rounded-2xl shadow-md shadow-emerald-500/25 cursor-pointer flex items-center justify-center gap-2"><Share2 size={16} /> Compartir invitación</button>
-      </section>
+      {/* Ganancias e invitaciones por tipo */}
+      {miUid && <BilleteraReferidos uid={miUid} correo={miCorreo} nombre={yo?.id !== 'yo' ? nombreDe(yo) : ''} />}
 
       {/* Niveles */}
       {porNivel.length > 0 && (

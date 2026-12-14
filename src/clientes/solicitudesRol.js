@@ -50,7 +50,8 @@ export const comprimirFoto = (archivo, lado = 900, calidad = 0.7) => new Promise
   img.src = URL.createObjectURL(archivo);
 });
 
-const leerRef = () => { try { return sessionStorage.getItem('vk_ref') || ''; } catch { return ''; } };
+// Quien lo invitó (se guarda al abrir un link de referido y se usa al crear su panel).
+const leerRef = () => { try { return sessionStorage.getItem('vk_ref') || localStorage.getItem('vk_ref') || ''; } catch { return ''; } };
 
 // La envía el cliente desde su panel (sesión de cliente).
 export async function enviarSolicitud(usuario, rol, datos) {

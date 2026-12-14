@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight } from 'lucide-react';
+import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { useDatosAdmin } from './datosAdmin';
 import ResumenAdmin from './ResumenAdmin';
@@ -9,6 +9,8 @@ import BarberiasAdmin from './BarberiasAdmin';
 import ClientesAdmin from './ClientesAdmin';
 import MarketplaceAdmin from './MarketplaceAdmin';
 import MembresiasAdmin from './MembresiasAdmin';
+import ReferidosAdmin from './ReferidosAdmin';
+import { useRetirosAdmin } from '../referidos/referidos';
 
 const PanelAdminMx = lazy(() => import('../mensajeria/PanelAdminMx.jsx'));
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
@@ -18,6 +20,7 @@ const SECCIONES = [
   { id: 'profesionales', txt: 'Barberos', Icono: Scissors },
   { id: 'barberias', txt: 'Barberías', Icono: Store },
   { id: 'membresias', txt: 'Membresías', Icono: Crown },
+  { id: 'referidos', txt: 'Referidos', Icono: Gift },
   { id: 'clientes', txt: 'Clientes', Icono: Users },
   { id: 'marketplace', txt: 'Marketplace', Icono: ShoppingBag },
 ];
@@ -38,6 +41,7 @@ export default function AdminVisarka({ usuario }) {
   const [ficha, setFicha] = useState(null);
   const [aviso, setAviso] = useState('');
   const datos = useDatosAdmin();
+  const retiros = useRetirosAdmin();
 
   const setArea = (a) => { setAreaEstado(a); escribir({ area: a === 'barberos' ? '' : a }); window.scrollTo({ top: 0 }); };
   const ir = (s, filtro) => {
@@ -65,7 +69,8 @@ export default function AdminVisarka({ usuario }) {
   const actual = SECCIONES.find((s) => s.id === seccion);
   const permisosFaltan = Object.keys(datos.errores).length > 0;
   const pagosPorAprobar = (datos.pagosMembresia || []).filter((p) => p.estado === 'pendiente').length;
-  const burbuja = (id) => (id === 'membresias' ? pagosPorAprobar : 0);
+  const retirosPendientes = (retiros || []).filter((r) => r.estado === 'pendiente').length;
+  const burbuja = (id) => (id === 'membresias' ? pagosPorAprobar : id === 'referidos' ? retirosPendientes : 0);
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-800 lg:pl-64">
@@ -126,6 +131,7 @@ export default function AdminVisarka({ usuario }) {
             {seccion === 'clientes' && <ClientesAdmin datos={datos} />}
             {seccion === 'marketplace' && <MarketplaceAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'membresias' && <MembresiasAdmin datos={datos} onAviso={mostrarAviso} />}
+            {seccion === 'referidos' && <ReferidosAdmin datos={datos} onAviso={mostrarAviso} />}
           </div>
         )}
       </main>

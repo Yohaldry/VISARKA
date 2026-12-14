@@ -6,7 +6,7 @@ import { accesoCliente } from '../clientes/pasarRol';
 export default function RedirigirAcceso() {
   const [params] = useSearchParams();
   const ref = params.get('ref');
-  if (ref) { try { sessionStorage.setItem('vk_ref', ref); } catch { /* sin almacenamiento */ } }
+  if (ref) { try { sessionStorage.setItem('vk_ref', ref); localStorage.setItem('vk_ref', ref); } catch { /* sin almacenamiento */ } }
   const tipo = params.get('tipo');
   const destino = tipo === 'barbero' ? 'barbero' : tipo === 'establecimiento' ? 'establecimiento' : '';
   return <Navigate to={accesoCliente(destino, params.get('register') === 'true' || !!ref)} replace />;

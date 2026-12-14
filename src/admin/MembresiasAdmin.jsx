@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { registrarComision, usdTxt } from '../referidos/referidos';
 import { Crown, Check, X, Clock3, AlertTriangle, MessageCircle, Store, Receipt, Pause, Search, Scissors } from 'lucide-react';
 import { Boton, Encabezado, Vacio, Modal, Campo, claseInput, Kpi } from '../barberias/ui';
 import { ChipMembresia } from '../barberias/Membresia';
@@ -48,7 +49,9 @@ export default function MembresiasAdmin({ datos, onAviso }) {
     setCargando(p.id);
     try {
       const r = await aprobarPago(p);
-      onAviso(`Aprobado: ${p.nombre || (p.profesionalId ? 'barbero' : 'barbería')} · plan ${PLANES[p.plan].nombre} hasta el ${fechaLarga(r.vence)}${r.referido ? ` · ${r.referido} gana 1 mes por referido` : ''}`);
+      // 10 % para quien lo refirió (no detiene la aprobación si falla).
+      const com = await registrarComision(p).catch((e) => { console.warn('Comisión de referido', e?.code || e); return null; });
+      onAviso(`Aprobado: ${p.nombre || (p.profesionalId ? 'barbero' : 'barbería')} · plan ${PLANES[p.plan]?.nombre || 'Pro'} hasta el ${fechaLarga(r.vence)}${r.referido ? ` · ${r.referido} gana 1 mes por referido` : ''}${com ? ` · ${com.nombre} gana ${usdTxt(com.usd)}` : ''}`);
     } catch (e) {
       console.error(e);
       onAviso(e.message === 'ya-revisado' ? 'Ese pago ya fue revisado' : e.code === 'sin-perfil' ? 'Ese barbero no tiene perfil de barbero aprobado' : `No se pudo aprobar el pago (${e.code || e.message || 'error'})`);

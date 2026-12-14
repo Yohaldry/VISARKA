@@ -4,7 +4,7 @@ import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitas
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import {
-  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase,
+  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
 } from 'lucide-react';
 import { accesoCliente, pasarACliente } from '../clientes/pasarRol';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
@@ -19,6 +19,7 @@ import { vincularDueno } from './duenoBarbero';
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
 const VacantesBarberia = lazy(() => import('./VacantesBarberia'));
+const BilleteraReferidos = lazy(() => import('../referidos/BilleteraReferidos'));
 const FinanzasBarberia = lazy(() => import('./FinanzasBarberia'));
 const MarketplaceBarberia = lazy(() => import('./MarketplaceBarberia'));
 const AjustesBarberia = lazy(() => import('./AjustesBarberia'));
@@ -39,6 +40,7 @@ const SECCIONES = [
   { id: 'marketplace', texto: 'Marketplace', Icono: ShoppingBag },
   { id: 'ajustes', texto: 'Ajustes', Icono: Settings },
   { id: 'membresia', texto: 'Membresía', Icono: Crown },
+  { id: 'referidos', texto: 'Referidos', Icono: Gift },
 ];
 const EN_BARRA = ['resumen', 'agenda', 'equipo', 'finanzas'];
 
@@ -153,6 +155,7 @@ export default function PanelBarberia() {
       {seccion === 'inventario' && <div className="space-y-4"><Encabezado titulo="Inventario" texto="Entradas, salidas y stock mínimo de tus productos." /><Inventario establecimientoId={uid} /></div>}
       {seccion === 'marketplace' && <MarketplaceBarberia {...props} />}
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
+      {seccion === 'referidos' && <div className="space-y-4 max-w-2xl"><Encabezado titulo="Referidos" texto="Invita establecimientos y profesionales: ganas el 10 % de cada membresía que paguen." /><BilleteraReferidos uid={uid} nombre={establecimiento?.nombre || ''} correo={establecimiento?.email || ''} /></div>}
       {seccion === 'membresia' && <VistaMembresia uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} />}
     </Suspense>
   );
