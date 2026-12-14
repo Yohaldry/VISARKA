@@ -488,22 +488,19 @@ export default function PanelCliente() {
       <main className="max-w-2xl mx-auto px-4 pt-4 space-y-5">
         {tab === 'inicio' && (
           <>
-            <section className="relative overflow-hidden rounded-[2rem] bg-[#0a1124] text-white p-5 shadow-xl shadow-slate-900/20">
-              <div className="absolute -right-16 -top-20 w-60 h-60 rounded-full bg-vk opacity-40 blur-3xl" />
-              <div className="absolute -left-10 -bottom-16 w-44 h-44 rounded-full bg-emerald-400/20 blur-2xl" />
-              <p className="relative text-sm text-white/60 font-semibold">¿Qué necesitas hoy?</p>
-              <h1 className="relative text-2xl font-black mt-0.5">Pide tu barbero a domicilio</h1>
-              <div className="relative grid grid-cols-2 gap-3 mt-4">
-                <button type="button" onClick={() => solicitar('inmediato')} disabled={cargando} className="vk-presion vk-destello relative overflow-hidden rounded-3xl p-4 text-left cursor-pointer bg-gradient-to-br from-emerald-400 to-teal-600 shadow-lg shadow-emerald-500/30 disabled:opacity-60">
-                  <span className="absolute right-3 top-3 flex w-2.5 h-2.5"><span className="absolute inset-0 rounded-full bg-white animate-ping opacity-70" /><span className="relative w-2.5 h-2.5 rounded-full bg-white" /></span>
-                  <span className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center"><Zap size={22} /></span>
-                  <span className="block font-black text-lg mt-3 leading-tight">Barbero ya</span>
-                  <span className="block text-xs text-white/85">Llega hoy a tu dirección</span>
+            <BarberiasCercanas ciudadCliente={perfil?.ciudad || ''} onPedirDomicilio={solicitar} />
+
+            <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-3 shadow-sm">
+              <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide px-1">¿Qué necesitas hoy?</p>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                <button type="button" onClick={() => solicitar('inmediato')} disabled={cargando} className="vk-presion relative overflow-hidden rounded-2xl px-3 py-2.5 text-left cursor-pointer bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md shadow-emerald-500/25 disabled:opacity-60 flex items-center gap-2">
+                  <span className="absolute right-2 top-2 flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-white animate-ping opacity-70" /><span className="relative w-2 h-2 rounded-full bg-white" /></span>
+                  <span className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><Zap size={16} /></span>
+                  <span className="min-w-0"><span className="block font-black text-sm leading-tight">A domicilio ya</span><span className="block text-[10.5px] text-white/85 leading-tight">Un profesional va a tu casa</span></span>
                 </button>
-                <button type="button" onClick={() => solicitar('anticipacion')} disabled={cargando} className="vk-presion relative overflow-hidden rounded-3xl p-4 text-left cursor-pointer bg-vk shadow-lg shadow-sky-500/30 disabled:opacity-60">
-                  <span className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center"><CalendarDays size={22} /></span>
-                  <span className="block font-black text-lg mt-3 leading-tight">Con anticipación</span>
-                  <span className="block text-xs text-white/85">Elige día, hora y barbero</span>
+                <button type="button" onClick={() => solicitar('anticipacion')} disabled={cargando} className="vk-presion relative overflow-hidden rounded-2xl px-3 py-2.5 text-left cursor-pointer bg-vk text-white shadow-md shadow-sky-500/25 disabled:opacity-60 flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><CalendarDays size={16} /></span>
+                  <span className="min-w-0"><span className="block font-black text-sm leading-tight">Agendar</span><span className="block text-[10.5px] text-white/85 leading-tight">Elige día, hora y profesional</span></span>
                 </button>
               </div>
             </section>
@@ -515,9 +512,9 @@ export default function PanelCliente() {
                 { id: 'tienda', texto: 'Tienda', Icono: ShoppingBag, color: 'bg-emerald-50 text-emerald-600' },
                 { id: 'perfil', texto: 'Mi dirección', Icono: MapPin, color: 'bg-indigo-50 text-indigo-600', alerta: !completo },
               ].map(({ id, texto, Icono, color, burbuja, alerta }) => (
-                <button key={id} type="button" onClick={() => setTab(id)} className="vk-presion bg-white ring-1 ring-slate-200/80 rounded-2xl py-3 px-1 flex flex-col items-center gap-1.5 cursor-pointer shadow-sm">
-                  <span className={`relative w-11 h-11 rounded-2xl flex items-center justify-center ${color}`}>
-                    <Icono size={20} />
+                <button key={id} type="button" onClick={() => setTab(id)} className="vk-presion bg-white ring-1 ring-slate-200/80 rounded-2xl py-2 px-1 flex flex-col items-center gap-1 cursor-pointer shadow-sm">
+                  <span className={`relative w-9 h-9 rounded-xl flex items-center justify-center ${color}`}>
+                    <Icono size={17} />
                     {burbuja > 0 && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{burbuja}</span>}
                     {alerta && <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-500 ring-2 ring-white" />}
                   </span>
@@ -573,7 +570,6 @@ export default function PanelCliente() {
               )}
             </section>
 
-            <BarberiasCercanas />
 
             {grupos.historial.some((x) => !x.calificacion && (String(x.estado).toLowerCase() === 'finalizada' || x.etapa === 'finalizada')) && (
               <button type="button" onClick={() => { setTab('servicios'); setGrupo('historial'); }} className="vk-presion w-full bg-white ring-1 ring-amber-200 rounded-3xl p-4 flex items-center gap-3 text-left cursor-pointer">

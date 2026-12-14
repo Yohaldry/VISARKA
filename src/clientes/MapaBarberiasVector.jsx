@@ -47,6 +47,16 @@ function pin(e, i, activa, onElegir) {
   </div>`;
   return el;
 }
+function zonaPro(g, i) {
+  const el = document.createElement('div');
+  el.className = 'vkm-zona';
+  el.title = `${g.cantidad} a domicilio en ${g.zona}`;
+  el.innerHTML = `<div class="vkm-zona-caja" style="animation-delay:${450 + i * 110}ms">
+    <span class="vkm-zona-bola"><span class="vkm-onda"></span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6h2l3 11.5M5.5 17.5L9 9h6l-3 8.5"/></svg>${g.cantidad}</span>
+    <span class="vkm-zona-nombre">${limpio(g.zona)}</span>
+  </div>`;
+  return el;
+}
 function puntoYo() {
   const el = document.createElement('div');
   el.className = 'vkm-yo';
@@ -54,11 +64,12 @@ function puntoYo() {
   return el;
 }
 
-export default function MapaBarberiasVector({ yo, barberias = [], elegida, onElegir, radioKm, className = 'h-72', onFallo }) {
+export default function MapaBarberiasVector({ yo, barberias = [], profesionales = [], elegida, onElegir, radioKm, className = 'h-72', onFallo }) {
   const caja = useRef(null);
   const mapa = useRef(null);
   const marcas = useRef([]);
   const marcaYo = useRef(null);
+  const marcasPro = useRef([]);
   const elegir = useRef(onElegir);
   useEffect(() => { elegir.current = onElegir; });
   const [listo, setListo] = useState(false);
@@ -97,12 +108,15 @@ export default function MapaBarberiasVector({ yo, barberias = [], elegida, onEle
       m.addSource('vk-radio', { type: 'geojson', data: vacio });
       m.addLayer({ id: 'vk-radio-relleno', type: 'fill', source: 'vk-radio', paint: { 'fill-color': '#0ea5e9', 'fill-opacity': 0.07 } });
       m.addLayer({ id: 'vk-radio-borde', type: 'line', source: 'vk-radio', paint: { 'line-color': '#0ea5e9', 'line-width': 2, 'line-opacity': 0.55, 'line-dasharray': [2, 2] } });
+      m.addSource('vk-zonas', { type: 'geojson', data: vacio });
+      m.addLayer({ id: 'vk-zonas-relleno', type: 'fill', source: 'vk-zonas', paint: { 'fill-color': '#8b5cf6', 'fill-opacity': 0.14 } });
+      m.addLayer({ id: 'vk-zonas-borde', type: 'line', source: 'vk-zonas', paint: { 'line-color': '#8b5cf6', 'line-width': 1.5, 'line-opacity': 0.5 } });
       m.addSource('vk-ruta', { type: 'geojson', lineMetrics: true, data: vacio });
       m.addLayer({ id: 'vk-ruta-borde', type: 'line', source: 'vk-ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10 } });
       m.addLayer({ id: 'vk-ruta', type: 'line', source: 'vk-ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#10b981', 'line-width': 5 } });
       setListo(true);
     });
-    return () => { clearTimeout(sinEstilo); marcas.current.forEach((x) => x.remove()); marcaYo.current?.remove(); m.remove(); mapa.current = null; };
+    return () => { clearTimeout(sinEstilo); marcas.current.forEach((x) => x.remove()); marcaYo.current?.remove(); marcasPro.current.forEach((x) => x.remove()); m.remove(); mapa.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Radio de búsqueda y punto del cliente.
@@ -129,14 +143,24 @@ export default function MapaBarberiasVector({ yo, barberias = [], elegida, onEle
       });
   }, [listo, firma]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Zonas con profesionales a domicilio: una mancha violeta de ~1 km y la cantidad.
+  const firmaPro = JSON.stringify(profesionales.map((g) => [g.id, g.lat, g.lng, g.cantidad]));
+  useEffect(() => {
+    const m = mapa.current;
+    if (!listo || !m) return;
+    m.getSource('vk-zonas')?.setData({ type: 'FeatureCollection', features: profesionales.map((g) => circulo(g, 1.1)) });
+    marcasPro.current.forEach((x) => x.remove());
+    marcasPro.current = profesionales.map((g, i) => new maplibregl.Marker({ element: zonaPro(g, i), anchor: 'center' }).setLngLat([g.lng, g.lat]).addTo(m));
+  }, [listo, firmaPro]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Vuelo de cámara: encuadra al cliente y las barberías (o la elegida) con el mapa inclinado.
-  const firmaVista = JSON.stringify([yo?.lat, yo?.lng, radioKm, elegida?.id, barberias.map((e) => e.id)]);
+  const firmaVista = JSON.stringify([yo?.lat, yo?.lng, radioKm, elegida?.id, barberias.map((e) => e.id), profesionales.map((g) => g.id)]);
   useEffect(() => {
     const m = mapa.current;
     if (!listo || !m) return;
     const pts = elegida?.ubicacion
       ? [...(yo ? [yo] : []), elegida.ubicacion]
-      : [...(yo ? [yo] : []), ...barberias.map((e) => e.ubicacion)].filter((p) => p && Number.isFinite(p.lat));
+      : [...(yo ? [yo] : []), ...barberias.map((e) => e.ubicacion), ...profesionales].filter((p) => p && Number.isFinite(p.lat));
     if (yo && radioKm && !elegida && pts.length < 2) {
       const r = circulo(yo, radioKm).geometry.coordinates[0];
       r.forEach(([lng, lat]) => pts.push({ lat, lng }));
@@ -199,6 +223,7 @@ export default function MapaBarberiasVector({ yo, barberias = [], elegida, onEle
         {yo && <span className="bg-white/95 rounded-full px-2 py-0.5 shadow flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-500" /> Tú</span>}
         <span className="bg-white/95 rounded-full px-2 py-0.5 shadow flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Cerca</span>
         <span className="bg-white/95 rounded-full px-2 py-0.5 shadow flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400" /> Más lejos</span>
+        {profesionales.length > 0 && <span className="bg-white/95 rounded-full px-2 py-0.5 shadow flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-violet-500" /> A domicilio</span>}
       </div>
     </div>
   );

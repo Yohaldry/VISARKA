@@ -4,7 +4,9 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { contarVinculados, perfilBarberiaCompleto } from '../components/perfilCompleto';
 import { agendaEnLinea } from '../barberias/membresia';
 import { horarioDia } from '../barberias/utilBarberia';
-import { CalendarDays, Clock3, LocateFixed, MapPin, Navigation, Sparkles, Store, Sunrise, X } from 'lucide-react';
+import { Bike, CalendarDays, ChevronRight, Clock3, LocateFixed, MapPin, Navigation, Radar, Sparkles, Store, Sunrise, X } from 'lucide-react';
+import { useProfesionalesPublicos } from './profesionalesDisponibles';
+import { centroCiudad, zonaProfesional } from './zonasCoordenadas';
 import { dbCliente } from '../components/firebase';
 import { distanciaKm } from '../mensajeria/mx';
 import MapaBarberias from './MapaBarberias';
@@ -39,12 +41,16 @@ function estadoHoy(e, ahora = new Date()) {
   return { tipo: 'cerrada', texto: hm.abierto ? `Abre mañana ${hora(hm.inicio)}` : 'Cerrada hoy', inicio: hm.abierto ? hm.inicio + 1440 : 99999 };
 }
 
-export default function BarberiasCercanas() {
+export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio }) {
   const [barberias, setBarberias] = useState(null);
   const [yo, setYo] = useState(null);
   const [estadoGps, setEstadoGps] = useState('inicial'); // inicial | buscando | listo | negado
   const [radio, setRadio] = useState(() => Number(localStorage.getItem('vk_radio_barberias')) || 5);
   const [ciudad, setCiudad] = useState(() => localStorage.getItem('vk_ciudad_cliente') || '');
+  const { activos } = useProfesionalesPublicos();
+  const [escaneando, setEscaneando] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setEscaneando(false), 2600); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (!ciudad && ciudadCliente) setCiudad(ciudadCliente); }, [ciudadCliente]); // eslint-disable-line react-hooks/exhaustive-deps
   const [elegida, setElegida] = useState(null);
 
   useEffect(() => {
@@ -73,7 +79,9 @@ export default function BarberiasCercanas() {
     );
   };
   useEffect(() => {
-    navigator.permissions?.query({ name: 'geolocation' }).then((r) => { if (r.state === 'granted') ubicar(); }).catch(() => {});
+    // Apenas entra, el mapa empieza a buscar: pide la ubicación salvo que la haya negado.
+    if (!navigator.permissions?.query) { ubicar(); return; }
+    navigator.permissions.query({ name: 'geolocation' }).then((r) => { if (r.state !== 'denied') ubicar(); else setEstadoGps('negado'); }).catch(() => ubicar());
   }, []);
 
   const cambiarRadio = (r) => { setRadio(r); setElegida(null); try { localStorage.setItem('vk_radio_barberias', String(r)); } catch { /* sin almacenamiento */ } };
@@ -93,6 +101,27 @@ export default function BarberiasCercanas() {
     if (!ciudad) return [];
     return base.filter((e) => norm(e.ciudad) === norm(ciudad)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
   }, [barberias, yo, radio, ciudad]);
+
+  // Profesionales a domicilio disponibles, agrupados por zona (nunca su punto real).
+  const zonasPro = useMemo(() => {
+    const ref = yo || centroCiudad(ciudad);
+    if (!ref) return [];
+    const grupos = new Map();
+    (activos || []).forEach((p) => {
+      const z = zonaProfesional(p);
+      if (!z) return;
+      const km = distanciaKm(ref, z);
+      if (km == null || km > (yo ? radio : 30)) return;
+      const k = String(z.zona || 'Zona').toLowerCase();
+      const g = grupos.get(k) || { id: `zona-${k}`, zona: z.zona || 'Tu zona', lat: z.lat, lng: z.lng, cantidad: 0, km, fotos: [] };
+      g.cantidad += 1; g.km = Math.min(g.km, km);
+      if (p.foto && g.fotos.length < 3) g.fotos.push(p.foto);
+      grupos.set(k, g);
+    });
+    return [...grupos.values()].map((g) => ({ ...g, cerca: yo ? g.km <= Math.min(CERCA_KM, radio) : true })).sort((a, b) => a.km - b.km);
+  }, [activos, yo, radio, ciudad]);
+  const totalPro = zonasPro.reduce((n, g) => n + g.cantidad, 0);
+  const buscando = escaneando || estadoGps === 'buscando' || barberias === null;
 
   // Recomendaciones según cercanía y horario.
   const sugerencias = useMemo(() => {
@@ -130,8 +159,8 @@ export default function BarberiasCercanas() {
     <section aria-labelledby="titulo-cercanas" className="space-y-3">
       <div className="flex items-center justify-between gap-2 px-1">
         <div>
-          <h2 id="titulo-cercanas" className="text-base font-black text-slate-900">Barberías cerca de ti</h2>
-          <p className="text-[11px] text-slate-500">{yo ? `A ${radio} km a la redonda` : ciudad ? `En ${ciudad}` : 'Activa tu ubicación o elige tu ciudad'}</p>
+          <h2 id="titulo-cercanas" className="text-base font-black text-slate-900">Cerca de ti</h2>
+          <p className="text-[11px] text-slate-500">{yo || ciudad ? 'Establecimientos y profesionales a domicilio' : 'Activa tu ubicación o elige tu ciudad'}</p>
         </div>
         {estadoGps !== 'listo' ? (
           <button type="button" onClick={ubicar} disabled={estadoGps === 'buscando'} className="vk-presion text-xs font-bold text-white bg-vk px-3 py-2 rounded-full flex items-center gap-1 cursor-pointer disabled:opacity-60 shadow-md shadow-sky-500/25">
@@ -155,11 +184,38 @@ export default function BarberiasCercanas() {
       </div>
       {estadoGps === 'negado' && <p className="text-xs text-amber-800 bg-amber-50 rounded-xl px-3 py-2">No pudimos obtener tu ubicación. Activa el permiso o elige tu ciudad.</p>}
 
-      {barberias === null ? (
-        <div className="vk-esqueleto h-72 rounded-3xl" />
-      ) : (
+      <div className="relative">
+        <MapaBarberias yo={yo} radioKm={yo ? radio : null} barberias={lista} profesionales={buscando ? [] : zonasPro} elegida={elegida} onElegir={(e) => setElegida((x) => (x?.id === e.id ? null : e))} />
+        {buscando ? (
+          <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
+            <div className="vk-radar-barrido" />
+            <span className="absolute left-1/2 top-3 -translate-x-1/2 bg-slate-900/85 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-full flex items-center gap-1.5 whitespace-nowrap shadow-lg">
+              <Radar size={13} className="animate-spin" /> {estadoGps === 'buscando' ? 'Ubicándote…' : 'Buscando establecimientos y profesionales…'}
+            </span>
+          </div>
+        ) : (yo || ciudad) && (
+          <span className="vk-aparecer absolute left-1/2 top-3 -translate-x-1/2 bg-white/95 text-slate-800 text-[11px] font-extrabold px-3 py-1.5 rounded-full shadow-lg ring-1 ring-slate-200 whitespace-nowrap pointer-events-none">
+            {lista.length} {lista.length === 1 ? 'establecimiento' : 'establecimientos'} · {totalPro} a domicilio
+          </span>
+        )}
+      </div>
+
+      {!buscando && totalPro > 0 && (
+        <button type="button" onClick={() => onPedirDomicilio?.('inmediato')} className="vk-aparecer vk-presion w-full rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white p-3 flex items-center gap-3 text-left cursor-pointer shadow-lg shadow-violet-500/25">
+          <span className="flex -space-x-2 shrink-0">
+            {zonasPro.flatMap((g) => g.fotos).slice(0, 3).map((f, i) => <img key={i} src={f} alt="" className="w-8 h-8 rounded-full object-cover ring-2 ring-white" />)}
+            {!zonasPro.some((g) => g.fotos.length) && <span className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center"><Bike size={17} /></span>}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-black">{totalPro} {totalPro === 1 ? 'profesional disponible' : 'profesionales disponibles'} a domicilio</span>
+            <span className="block text-[11px] text-white/80 truncate">En {zonasPro.slice(0, 3).map((g) => g.zona).join(', ')}{zonasPro[0] && yo ? ` · el más cerca a ${textoKm(zonasPro[0].km)}` : ''}</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0" />
+        </button>
+      )}
+
+      {barberias === null ? null : (
         <>
-          <MapaBarberias yo={yo} radioKm={yo ? radio : null} barberias={lista} elegida={elegida} onElegir={(e) => setElegida((x) => (x?.id === e.id ? null : e))} />
 
           {elegida && (
             <article className="vk-aparecer -mt-14 mx-2 relative z-10 bg-white rounded-3xl shadow-xl ring-1 ring-slate-200 p-3.5">
@@ -187,8 +243,8 @@ export default function BarberiasCercanas() {
           {lista.length === 0 ? (
             <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-6 text-center">
               <Store size={26} className="mx-auto text-slate-300" />
-              <p className="font-extrabold text-slate-900 mt-1">{yo ? `No hay barberías a ${radio} km` : ciudad ? `Aún no hay barberías en ${ciudad}` : 'Dinos dónde estás'}</p>
-              <p className="text-sm text-slate-500">{yo ? (radio < 20 ? 'Prueba ampliando la distancia.' : 'Pronto verás aquí las barberías VISARKA cercanas.') : 'Activa tu ubicación para ver las barberías a tu alrededor.'}</p>
+              <p className="font-extrabold text-slate-900 mt-1">{yo ? `No hay establecimientos a ${radio} km` : ciudad ? `Aún no hay establecimientos en ${ciudad}` : 'Dinos dónde estás'}</p>
+              <p className="text-sm text-slate-500">{yo ? (radio < 20 ? 'Prueba ampliando la distancia.' : 'Pronto verás aquí los establecimientos VISARKA cercanos.') : 'Activa tu ubicación o elige tu ciudad para ver lo que hay a tu alrededor.'}</p>
               {yo && radio < 20 && <button type="button" onClick={() => cambiarRadio(RADIOS[RADIOS.indexOf(radio) + 1] || 20)} className="mt-3 text-sm font-extrabold text-blue-700 cursor-pointer">Ampliar a {RADIOS[RADIOS.indexOf(radio) + 1] || 20} km</button>}
             </div>
           ) : (

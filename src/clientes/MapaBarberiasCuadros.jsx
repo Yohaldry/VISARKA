@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigation, Store } from 'lucide-react';
+import { Bike, Navigation, Store } from 'lucide-react';
 
 // Mapa panorámico (OpenStreetMap) con el cliente y las barberías: verde = cerca, amarillo = más lejos.
 const TAM = 256;
@@ -9,7 +9,7 @@ const lat2y = (lat, z) => {
   return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * TAM * 2 ** z;
 };
 
-export default function MapaBarberiasCuadros({ yo, barberias = [], elegida, onElegir, className = 'h-72' }) {
+export default function MapaBarberiasCuadros({ yo, barberias = [], profesionales = [], elegida, onElegir, className = 'h-72' }) {
   const caja = useRef(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function MapaBarberiasCuadros({ yo, barberias = [], elegida, onEl
   const vista = useMemo(() => {
     const { w, h } = tam;
     if (!w || !h) return null;
-    const todos = [...(yo ? [yo] : []), ...puntos.map((e) => e.ubicacion)];
+    const todos = [...(yo ? [yo] : []), ...puntos.map((e) => e.ubicacion), ...profesionales];
     const foco = elegida?.ubicacion && yo ? [yo, elegida.ubicacion] : null;
     const usar = foco || todos;
     let z; let cx; let cy;
@@ -52,7 +52,7 @@ export default function MapaBarberiasCuadros({ yo, barberias = [], elegida, onEl
       }
     }
     return { z, tiles, pos: (p) => ({ x: lon2x(p.lng, z) - x0, y: lat2y(p.lat, z) - y0 }) };
-  }, [tam, yo, puntos, elegida]);
+  }, [tam, yo, puntos, elegida, profesionales]);
 
   return (
     <div ref={caja} className={`relative overflow-hidden rounded-3xl bg-sky-50 ring-1 ring-slate-200 shadow-inner ${className}`}>
@@ -72,6 +72,16 @@ export default function MapaBarberiasCuadros({ yo, barberias = [], elegida, onEl
               </svg>
             );
           })()}
+          {profesionales.map((g, i) => {
+            const q = vista.pos(g);
+            return (
+              <span key={g.id} className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none vk-pin-caer" style={{ left: q.x, top: q.y, zIndex: 2, animationDelay: `${300 + i * 90}ms` }}>
+                <span className="absolute w-24 h-24 rounded-full bg-violet-500/15 ring-1 ring-violet-400/40" />
+                <span className="relative h-7 px-2 rounded-full bg-violet-600 text-white text-[11px] font-black flex items-center gap-1 ring-[3px] ring-white shadow-lg"><Bike size={12} />{g.cantidad}</span>
+                <span className="relative mt-0.5 text-[9.5px] font-extrabold text-violet-800 bg-white/90 px-1.5 rounded">{g.zona}</span>
+              </span>
+            );
+          })}
           {puntos.map((e, i) => {
             const q = vista.pos(e.ubicacion);
             const activa = elegida?.id === e.id;
