@@ -4,7 +4,12 @@ import { Scissors, Package, Plus, Minus, Star, Flame, Clock, Search, X } from 'l
 import { fmtCOP } from './servicios';
 import { ordenarCatalogo } from './popularidad';
 
-const durTxt = (s) => (s.duracionMin ? `${s.duracionMin} min` : /\d/.test(String(s.duracion || '')) ? String(s.duracion).toLowerCase() : '');
+const durTxt = (s) => {
+  if (s.duracionMin) return `${s.duracionMin} min`;
+  const d = String(s.duracion ?? '').trim().toLowerCase();
+  if (/^\d+$/.test(d)) return `${d} min`;
+  return /\d/.test(d) ? d : '';
+};
 
 function Cantidad({ s, c, onCambiar, claro }) {
   if (!c) {
