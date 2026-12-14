@@ -5,9 +5,9 @@ import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../components/firebase';
 import { abrirPerfilRol } from '../clientes/solicitudesRol';
 
-export async function vincularDueno(uid, est = {}) {
+export async function vincularDueno(uid, est = {}, base = db) {
   if (!uid) return false;
-  const ref = doc(db, 'profesionales', uid);
+  const ref = doc(base, 'profesionales', uid);
   const s = await getDoc(ref);
   if (!s.exists()) return false;
   const p = s.data();

@@ -544,3 +544,24 @@ input[type="time"]::-webkit-date-and-time-value {
 @keyframes vk-barra { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .vk-barra { transform-origin: bottom; animation: vk-barra 0.9s cubic-bezier(.2,.8,.2,1) both; }
 @media (prefers-reduced-motion: reduce) { .vk-aurora, .vk-palabra, .vk-moto, .vk-barra { animation: none; } }
+
+/* Enlace de paneles (establecimiento + profesional) */
+@keyframes vk-enlace-izq { from { transform: translateX(-60px); opacity: 0; } 30% { opacity: 1; } to { transform: translateX(0); opacity: 1; } }
+@keyframes vk-enlace-der { from { transform: translateX(60px); opacity: 0; } 30% { opacity: 1; } to { transform: translateX(0); opacity: 1; } }
+@keyframes vk-enlace-linea { from { transform: translateY(-50%) scaleX(0); } to { transform: translateY(-50%) scaleX(1); } }
+@keyframes vk-enlace-chispa { 0% { left: 22%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 76%; opacity: 0; } }
+@keyframes vk-enlace-barra { from { width: 4%; } to { width: 96%; } }
+@keyframes vk-enlace-junta-izq { to { transform: translateX(calc(9rem - 40px)) scale(0.4); opacity: 0; } }
+@keyframes vk-enlace-junta-der { to { transform: translateX(calc(-9rem + 40px)) scale(0.4); opacity: 0; } }
+@keyframes vk-enlace-centro { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 70% { transform: scale(1.12) rotate(8deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+.vk-enlace-izq { animation: vk-enlace-izq .8s cubic-bezier(.2,.8,.2,1) both; }
+.vk-enlace-der { animation: vk-enlace-der .8s cubic-bezier(.2,.8,.2,1) both; }
+.vk-enlace-linea { transform-origin: center; animation: vk-enlace-linea .7s .6s cubic-bezier(.2,.8,.2,1) both; }
+.vk-enlace-chispa { animation: vk-enlace-chispa 1.35s 1.1s ease-in-out infinite both; }
+.vk-enlace-barra { animation: vk-enlace-barra 3.1s cubic-bezier(.3,.6,.3,1) both; }
+.vk-enlace-centro { opacity: 0; transform: scale(0); }
+.vk-enlace-listo .vk-enlace-izq { animation: vk-enlace-junta-izq .55s cubic-bezier(.6,0,.4,1) both; }
+.vk-enlace-listo .vk-enlace-der { animation: vk-enlace-junta-der .55s cubic-bezier(.6,0,.4,1) both; }
+.vk-enlace-listo .vk-enlace-linea { opacity: 0; transition: opacity .3s; }
+.vk-enlace-listo .vk-enlace-centro { animation: vk-enlace-centro .7s .35s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .vk-enlace-chispa { animation: none; opacity: 0; } }

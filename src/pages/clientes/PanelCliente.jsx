@@ -9,6 +9,8 @@ import CuentasVisarka from '../../clientes/CuentasVisarka';
 import { cerrarTodo, entrarAlRol, irARegistroMx, rolPorId } from '../../clientes/pasarRol';
 import { abrirPerfilRol, estadoCuentas } from '../../clientes/solicitudesRol';
 import SolicitudRol from '../../clientes/SolicitudRol';
+import ConfirmarPanel from '../../clientes/ConfirmarPanel';
+import { vincularDueno } from '../../barberias/duenoBarbero';
 import { dbCliente as db } from '../../components/firebase';
 import {
   LOGO_VISARKA, PERFIL_VACIO, useClienteSesion, perfilCompleto, camposFaltantes, porcentajePerfil,
@@ -246,6 +248,7 @@ export default function PanelCliente() {
   const [hojaCuentas, setHojaCuentas] = useState(() => params.get('cuentas') === '1');
   const [solicitud, setSolicitud] = useState(null);
   const [bloqueoBarberia, setBloqueoBarberia] = useState('');
+  const [confirmarPanel, setConfirmarPanel] = useState(null); // { rol, enlazar, fase }
   const [entrando, setEntrando] = useState('');
   const [cuentas, setCuentas] = useState(null);
   // Desde la página principal ("Registrar mi barbería", "Soy barbero"…): primero la cuenta
@@ -370,11 +373,11 @@ export default function PanelCliente() {
           return;
         }
       }
-      // Profesional y establecimiento: entran de una vez a su panel (sin solicitud).
+      // Profesional y establecimiento: primero confirma que quiere iniciar ese panel.
       if ((id === 'barbero' || id === 'establecimiento') && estado !== 'inhabilitado') {
-        setEntrando(id);
-        await abrirPerfilRol(usuario, perfil || {}, id);
-        navigate(await entrarAlRol(id));
+        const otro = id === 'barbero' ? 'establecimiento' : 'barbero';
+        cerrarCuentas();
+        setConfirmarPanel({ rol: id, enlazar: c?.[otro]?.estado === 'aprobado' });
         return;
       }
       if ((id === 'tienda' || id === 'domiciliario') && estado === 'ninguna') {
@@ -401,6 +404,36 @@ export default function PanelCliente() {
     pasarA(destino, cuentas);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destino, cargando, usuario, cuentas]);
+
+  // Crea el panel elegido; si ya tenía el otro, los enlaza en una sola vista.
+  const iniciarPanel = async () => {
+    const { rol, enlazar } = confirmarPanel;
+    try {
+      if (enlazar) setConfirmarPanel({ rol, enlazar, fase: 'enlazando' });
+      else setEntrando(rol);
+      const inicio = Date.now();
+      await abrirPerfilRol(usuario, perfil || {}, rol);
+      if (enlazar) {
+        const est = await getDoc(doc(db, 'establecimientos', usuario.uid)).catch(() => null);
+        await vincularDueno(usuario.uid, est?.exists() ? est.data() : {}, db);
+        await new Promise((r) => setTimeout(r, Math.max(0, 3200 - (Date.now() - inicio))));
+        setConfirmarPanel({ rol, enlazar, fase: 'listo' });
+        return;
+      }
+      setConfirmarPanel(null);
+      navigate(await entrarAlRol(rol));
+    } catch (e) {
+      console.error(e);
+      setConfirmarPanel(null);
+      mostrarAviso('No pudimos abrir ese panel. Intenta de nuevo.');
+    } finally {
+      setEntrando('');
+    }
+  };
+  const entrarEnlazado = async () => {
+    setEntrando('establecimiento');
+    try { navigate(await entrarAlRol('establecimiento')); } catch { mostrarAviso('No pudimos abrir tu panel. Intenta de nuevo.'); setEntrando(''); }
+  };
 
   const salir = async () => {
     await cerrarTodo();
@@ -698,6 +731,11 @@ export default function PanelCliente() {
             </div>
           </div>
         </div>
+      )}
+
+      {confirmarPanel && (
+        <ConfirmarPanel {...confirmarPanel} cargando={!!entrando} onConfirmar={iniciarPanel} onEntrar={entrarEnlazado}
+          onCerrar={() => { if (!confirmarPanel.fase) setConfirmarPanel(null); }} />
       )}
 
       {bloqueoBarberia && (
