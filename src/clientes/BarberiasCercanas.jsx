@@ -159,7 +159,7 @@ export default function BarberiasCercanas() {
         <div className="vk-esqueleto h-72 rounded-3xl" />
       ) : (
         <>
-          <MapaBarberias yo={yo} barberias={lista} elegida={elegida} onElegir={(e) => setElegida((x) => (x?.id === e.id ? null : e))} />
+          <MapaBarberias yo={yo} radioKm={yo ? radio : null} barberias={lista} elegida={elegida} onElegir={(e) => setElegida((x) => (x?.id === e.id ? null : e))} />
 
           {elegida && (
             <article className="vk-aparecer -mt-14 mx-2 relative z-10 bg-white rounded-3xl shadow-xl ring-1 ring-slate-200 p-3.5">
