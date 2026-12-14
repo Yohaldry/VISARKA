@@ -70,7 +70,7 @@ const Esqueleto = ({ ancho }) => [0, 1, 2, 3].map((n) => <div key={n} className=
 export function TarjetasBarberos({ lista, onElegir }) {
   const hoy = hoyISO();
   if (lista === null) return <div className="flex gap-2.5 overflow-hidden mt-4"><Esqueleto ancho="w-[7.5rem]" /></div>;
-  if (!lista.length) return <p className="text-sm text-slate-500 py-4">Pronto verás aquí a nuestros profesionales a domicilio.</p>;
+  if (!lista.length) return <Proximamente emoji="🛵" color="from-sky-500 to-blue-600" titulo="Próximamente tendremos profesionales disponibles" texto="Muy pronto verás aquí a los barberos que van hasta tu casa. ¡Vuelve pronto!" />;
   return (
     <div className="flex gap-2.5 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-4 pb-3 snap-x">
       {lista.map((p, n) => {
@@ -97,7 +97,7 @@ export function TarjetasBarberos({ lista, onElegir }) {
 export function TarjetasBarberias({ lista, onElegir }) {
   const hoy = hoyISO();
   if (lista === null) return <div className="flex gap-2.5 overflow-hidden mt-4"><Esqueleto ancho="w-[9.5rem]" /></div>;
-  if (!lista.length) return <p className="text-sm text-slate-500 py-4">Pronto verás aquí las barberías VISARKA.</p>;
+  if (!lista.length) return <Proximamente emoji="💈" color="from-violet-500 to-fuchsia-600" titulo="Próximamente podrás ver los establecimientos de belleza cerca de tu zona" texto="Estamos sumando barberías y salones cerca de ti. ¡Vuelve pronto!" />;
   return (
     <div className="flex gap-2.5 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-4 pb-3 snap-x">
       {lista.map((e, n) => {
@@ -121,6 +121,21 @@ export function TarjetasBarberias({ lista, onElegir }) {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// Aviso con estilo VISARKA cuando todavía no hay nada para mostrar.
+function Proximamente({ emoji, color, titulo, texto }) {
+  return (
+    <div className="vk-aparecer relative overflow-hidden mt-3 rounded-3xl bg-gradient-to-br from-sky-50 via-white to-indigo-50 ring-1 ring-blue-100 p-4 sm:p-5 flex items-center gap-3.5 shadow-sm">
+      <span aria-hidden className={`absolute -right-10 -top-10 w-36 h-36 rounded-full bg-gradient-to-br ${color} opacity-15 blur-2xl`} />
+      <span className={`vk-flotar relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br ${color} flex items-center justify-center text-2xl shadow-lg shrink-0`}>{emoji}</span>
+      <div className="relative min-w-0">
+        <span className="inline-block text-[10px] font-extrabold uppercase tracking-widest text-blue-700 bg-white ring-1 ring-blue-100 rounded-full px-2 py-0.5">Próximamente</span>
+        <p className="mt-1 font-black text-slate-900 text-sm sm:text-base leading-tight">{titulo}</p>
+        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{texto}</p>
+      </div>
     </div>
   );
 }

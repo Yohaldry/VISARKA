@@ -42,7 +42,8 @@ export default function EfectosTemporada({ tema, activa = true }) {
 
   useEffect(() => {
     if (!activa || !tema) return undefined;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    // Muchos Android activan «reducir movimiento» (ahorro de batería): no se apaga, va más suave.
+    const suave = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const cv = lienzo.current;
     if (!cv) return undefined;
     const ctx = cv.getContext('2d');
@@ -87,20 +88,24 @@ export default function EfectosTemporada({ tema, activa = true }) {
       if (g.mov === 'sube') { p.x = Math.random() * ancho; p.y = inicial ? Math.random() * alto : alto + 30; }
       else if (g.mov === 'cruza') { p.y = azar(alto * 0.05, alto * 0.7); p.x = inicial ? Math.random() * ancho : (p.dir > 0 ? -40 : ancho + 40); }
       else if (g.mov === 'flota') { p.x = Math.random() * ancho; p.y = Math.random() * alto; p.vida = 0; p.dura = azar(6, 11); }
-      else { p.x = Math.random() * (ancho + 120); p.y = inicial ? Math.random() * alto : -30 - Math.random() * alto * 0.3; }
+      else { p.x = Math.random() * (ancho + 120) - 60; p.y = inicial ? Math.random() * alto : -30 - Math.random() * alto * 0.3; }
       return p;
     };
 
-    const medir = () => {
+    // Cubre siempre toda la pantalla, también cuando la barra del navegador de Android se esconde.
+    const medir = (regenerar = true) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      ancho = window.innerWidth;
-      alto = window.innerHeight;
+      const antes = alto;
+      ancho = Math.max(window.innerWidth, document.documentElement.clientWidth || 0);
+      alto = Math.max(window.innerHeight, window.visualViewport?.height || 0, window.screen?.height || 0);
+      if (!regenerar && antes && alto !== antes) for (const p of parts) p.y = (p.y / antes) * alto;
       cv.width = ancho * dpr;
       cv.height = alto * dpr;
       cv.style.width = `${ancho}px`;
       cv.style.height = `${alto}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const base = Math.min(220, Math.max(70, (ancho * alto) / 3600));
+      if (!regenerar && parts.length) return;
+      const base = Math.min(220, Math.max(70, (ancho * alto) / 3600)) * (suave ? 0.6 : 1);
       parts = [];
       for (const g of tema.grupos) {
         const n = Math.max(2, Math.round(base * g.cantidad));
@@ -113,11 +118,11 @@ export default function EfectosTemporada({ tema, activa = true }) {
       if (m === 'sube') return p.y < -40;
       if (m === 'cruza') return p.dir > 0 ? p.x > ancho + 50 : p.x < -50;
       if (m === 'flota') return p.vida > p.dura;
-      return p.y > alto + 30 || p.x < -60;
+      return p.y > alto + 30;
     };
 
     const cuadro = (ahora) => {
-      const dt = Math.min(0.05, (ahora - ultimo) / 1000);
+      const dt = Math.min(0.05, (ahora - ultimo) / 1000) * (suave ? 0.6 : 1);
       ultimo = ahora;
       t += dt;
       const g = vientoDe(tema.viento, t);
@@ -155,7 +160,8 @@ export default function EfectosTemporada({ tema, activa = true }) {
           p.y += Math.cos(p.osc * 0.7) * 10 * dt;
         }
         if (fuera(p)) { p = crear(p.g, false); parts[i] = p; }
-        if (mov === 'cae' && p.x < -60) p.x = ancho + 40;
+        // El viento saca los copos por un lado y entran por el otro a la misma altura: la nieve cubre siempre toda la pantalla.
+        if (mov === 'cae') { if (p.x < -60) p.x += ancho + 120; else if (p.x > ancho + 60) p.x -= ancho + 120; }
 
         let alfa = p.alfa;
         if (mov === 'flota') alfa *= Math.sin(Math.min(1, p.vida / p.dura) * Math.PI);
@@ -165,9 +171,17 @@ export default function EfectosTemporada({ tema, activa = true }) {
           if (p.r > 6) {
             const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
             gr.addColorStop(0, 'rgba(255,255,255,0.95)');
-            gr.addColorStop(1, 'rgba(255,255,255,0)');
+            gr.addColorStop(0.6, 'rgba(241,245,249,0.75)');
+            gr.addColorStop(1, tema.sombra ? 'rgba(148,163,184,0)' : 'rgba(255,255,255,0)');
             ctx.fillStyle = gr;
-          } else ctx.fillStyle = '#ffffff';
+          } else {
+            // Borde gris suave dibujado en el lienzo (el filtro CSS no funciona bien en Android).
+            if (tema.sombra) {
+              ctx.fillStyle = 'rgba(71,85,105,0.38)';
+              ctx.beginPath(); ctx.arc(p.x, p.y + 0.4, p.r + 1.1, 0, TAU); ctx.fill();
+            }
+            ctx.fillStyle = '#ffffff';
+          }
           ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
         } else if (p.g.tipo === 'confeti') {
           ctx.save();
@@ -218,13 +232,18 @@ export default function EfectosTemporada({ tema, activa = true }) {
       if (!document.hidden) { ultimo = performance.now(); raf = requestAnimationFrame(cuadro); }
     };
 
+    let anchoPrevio = 0;
+    const alCambiar = () => { const w = window.innerWidth; medir(w !== anchoPrevio); anchoPrevio = w; };
     medir();
+    anchoPrevio = window.innerWidth;
     raf = requestAnimationFrame(cuadro);
-    window.addEventListener('resize', medir);
+    window.addEventListener('resize', alCambiar);
+    window.visualViewport?.addEventListener('resize', alCambiar);
     document.addEventListener('visibilitychange', visibilidad);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', medir);
+      window.removeEventListener('resize', alCambiar);
+      window.visualViewport?.removeEventListener('resize', alCambiar);
       document.removeEventListener('visibilitychange', visibilidad);
       ctx.clearRect(0, 0, ancho, alto);
     };
@@ -237,8 +256,8 @@ export default function EfectosTemporada({ tema, activa = true }) {
         ref={lienzo}
         aria-hidden="true"
         data-efecto={tema.id}
-        className="fixed inset-0 z-[45] pointer-events-none"
-        style={tema.sombra ? { filter: 'drop-shadow(0 0 1.5px rgba(71,85,105,0.75)) drop-shadow(0 1px 2px rgba(71,85,105,0.35))' } : undefined}
+        className="fixed left-0 top-0 z-[45] pointer-events-none"
+        style={{ transform: 'translateZ(0)' }}
       />
       {tema.relampagos && (
         <div ref={capaRelampago} aria-hidden="true" className="fixed inset-0 z-[44] pointer-events-none bg-violet-100" style={{ opacity: 0 }} />
