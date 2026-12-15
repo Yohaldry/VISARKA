@@ -15,6 +15,7 @@
 | 2026-12-13 | 2026-12-16 | Alcance | Curiosidad en pizarra | Fuerza del pelo: 1 pelo aguanta 100 g, ~100.000 pelos, hasta 12 toneladas (≈2 elefantes), tan fuerte como el aluminio | Tu cabeza podría colgar a dos elefantes. Sí, con el pelo |
 | 2026-12-13 | 2026-12-17 | Comunidad | Historia con personajes | 4 clientes que todo barbero conoce (solo las puntitas → rapado, foto del futbolista, el que se mueve, 1 hora tarde) | Barbero, ¿cuál de estos clientes te tocó hoy? |
 | 2026-12-14 | 2026-12-18 | Venta | Premium oscuro | Marketplace de VISARKA para Navidad (publicar producto con foto/precio/categoría, Pedir por WhatsApp, inventario con stock bajo, ocultar sin borrar) | Faltan siete días para Navidad, y tu cliente todavía no sabe qué regalar |
+| 2026-12-15 | 2026-12-19 | Alcance | Mito o realidad / quiz | 3 mitos del pelo: raparse no lo engrosa (punta roma, estudio de 1928), el estrés saca canas (realidad en ratones, Harvard/Nature 2020, daño permanente), el pelo no crece después de morir (la piel se retrae) | ¿Raparte hace que el pelo te salga más grueso? |
 
 ## YouTube (horizontal)
 
@@ -25,3 +26,4 @@
 | 2026-12-13 | 2026-12-14 | Historia de los barberos cirujanos (monjes, menú, poste, Ambroise Paré, 1540–1745) + VISARKA (enlace de reservas, agenda, comisión, liquidación) | Barberos cirujanos: la historia oscura de tu barbería | Hace quinientos años, el mismo hombre que te cortaba el pelo también te sacaba una muela |
 | 2026-12-13 | 2026-12-15 | Corte según tu forma de rostro (ovalado, redondo, cuadrado, alargado, diamante) + VISARKA (asesoría visagista, enlace de reservas) | Corte según tu rostro: 5 formas y el error más común | Tu corte no está mal. Está mal para tu cara |
 | 2026-12-14 | 2026-12-16 | El poder de un corte: primera impresión en 100 ms (Princeton 2006), mal día de pelo (Yale 2000, 120 jóvenes), momento héroe, volver a tiempo + VISARKA (enlace de reservas, agenda, clientes) · novenas | El poder de un corte: tu pelo habla en 0,1 segundos | Tu corte habla por ti, en una décima de segundo |
+| 2026-12-15 | 2026-12-17 | Enero sin clientes: 5 jugadas (agendar antes de que se pare, cita fija, reservas sin contestar con 37 % de llamadas perdidas según Zenoti, vender mantenimiento, meta diaria) + VISARKA (enlace de reservas, agenda por barbero, comisión automática, billetera por quincena con meta diaria) | Enero sin clientes: 5 jugadas para llenar tu barbería | Enero es el mes en que más barberos se quedan mirando el celular, esperando un cliente que no llega |
