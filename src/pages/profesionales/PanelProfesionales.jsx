@@ -31,6 +31,7 @@ import RankingProfesionales from './RankingProfesionales';
 import EditarPerfil from './perfil/EditarPerfil';
 const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
+import FotoObligatoria from '../../components/FotoObligatoria';
 import { useTransicionModales } from '../../components/transicionModales';
 import { ocultarTelefono } from '../../barberias/clientesBarberia';
 
@@ -163,6 +164,7 @@ export default function PanelProfesionales() {
   useGuardarPopularidad(db, authUser?.uid, citasPropiasPop);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [notificacionesAbiertas, setNotificacionesAbiertas] = useState(false);
+  const [notifAbierta, setNotifAbierta] = useState(null);
   const { tema, alternar: alternarTema } = useTemaPanel();
 
   const [nuevaFechaFinCita, setNuevaFechaFinCita] = useState('');
@@ -549,6 +551,31 @@ export default function PanelProfesionales() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 font-sans flex flex-col justify-between pb-36 relative select-none">
       <EfectosTemporada tema={temporada.tema} activa={temporada.activos} />
+      {/* Foto de perfil obligatoria: no se puede usar el panel sin ella. */}
+      {notifAbierta && (
+        <div className="vk-capa fixed inset-0 z-[80] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setNotifAbierta(null)} role="dialog" aria-modal="true" aria-label="Detalle de la notificación">
+          <div className="vk-aparecer w-full max-w-lg bg-white rounded-[2rem] shadow-2xl overflow-hidden max-h-[88dvh] flex flex-col">
+            <div className="bg-vk-intenso text-white px-5 pt-5 pb-6 relative">
+              <button type="button" onClick={() => setNotifAbierta(null)} aria-label="Cerrar" className="absolute right-4 top-4 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"><X size={18} /></button>
+              <span className="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-3xl">{notifAbierta.icono}</span>
+              <p className="text-[11px] font-extrabold uppercase tracking-widest text-sky-100 mt-3">{notifAbierta.det?.titulo || 'Notificación'}</p>
+              <h2 className="text-xl font-black leading-snug mt-0.5 pr-8">{notifAbierta.texto}</h2>
+              <p className="text-xs text-white/80 mt-1">{new Date(notifAbierta.momento).toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' })} · {tiempoRelativo(notifAbierta.momento)}</p>
+            </div>
+            <dl className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto">
+              {(notifAbierta.det?.filas || []).filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '').map(([k, v]) => (
+                <div key={k} className={`bg-slate-50 rounded-2xl px-3.5 py-2.5 ${String(v).length > 40 ? 'sm:col-span-2' : ''}`}>
+                  <dt className="text-[11px] font-bold text-slate-400 uppercase">{k}</dt>
+                  <dd className="text-sm font-semibold text-slate-800 break-words">{String(v)}</dd>
+                </div>
+              ))}
+              {!(notifAbierta.det?.filas || []).some(([, v]) => v && String(v).trim()) && <p className="text-sm text-slate-500">No hay más información de este movimiento.</p>}
+            </dl>
+            <div className="px-5 pb-5"><button type="button" onClick={() => setNotifAbierta(null)} className="vk-presion w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-sm py-3.5 rounded-2xl cursor-pointer">Cerrar</button></div>
+          </div>
+        </div>
+      )}
+      {barberData?.id && !perfilCargando && !barberData.foto && <FotoObligatoria db={db} coleccion="profesionales" id={barberData.id} onGuardada={(f) => setFoto(f)} />}
       <header className="fixed top-0 left-0 right-0 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/70 px-3 sm:px-5 py-2.5 flex items-center justify-between z-40">
         <div className="flex items-center gap-2.5 min-w-0">
           {barberData?.foto ? (
@@ -654,9 +681,11 @@ export default function PanelProfesionales() {
                     notificaciones.map((notif, i) => {
                       const nueva = notif.momento > notifResaltarDesde;
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={notif.id}
-                          className={`vk-aparecer p-2.5 rounded-2xl transition flex items-start gap-2.5 ${nueva ? 'bg-vk-suave ring-1 ring-sky-200' : 'hover:bg-slate-50'}`}
+                          onClick={() => { setNotifAbierta(notif); setNotificacionesAbiertas(false); }}
+                          className={`vk-aparecer w-full text-left p-2.5 rounded-2xl transition flex items-start gap-2.5 cursor-pointer ${nueva ? 'bg-vk-suave ring-1 ring-sky-200' : 'hover:bg-slate-50'}`}
                           style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}
                         >
                           <span className="w-9 h-9 rounded-full bg-white ring-1 ring-slate-200 flex items-center justify-center text-base shrink-0">{notif.icono}</span>
@@ -665,7 +694,7 @@ export default function PanelProfesionales() {
                             <span className="text-[11px] text-slate-400 mt-0.5 block">{tiempoRelativo(notif.momento)}</span>
                           </div>
                           {nueva && <span className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0" aria-label="Nueva" />}
-                        </div>
+                        </button>
                       );
                     })
                   )}

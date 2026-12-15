@@ -40,7 +40,7 @@ service cloud.firestore {
     // Los perfiles de profesional y establecimiento los crea el mismo usuario desde su cuenta de cliente.
     // La membresía (plan, vencimiento y pagos) solo la escribe VISARKA al aprobar un pago.
     function camposMembresia() {
-      return ['membresiaPlan', 'membresiaVence', 'membresiaPagos', 'membresiaActualizadaEn'];
+      return ['membresiaPlan', 'membresiaVence', 'membresiaPagos', 'membresiaActualizadaEn', 'membresiaCortesia', 'membresiaCortesiaEn'];
     }
     // Además, la barbería no puede cambiar el inicio de su prueba ni quién la refirió.
     function camposProtegidosBarberia() {
@@ -166,7 +166,8 @@ service cloud.firestore {
     // Zona aproximada (~500 m) donde un cliente buscó: la ven los profesionales conectados.
     match /busquedas/{uid} {
       allow read: if conSesion();
-      allow write: if conSesion() && request.auth.uid == uid
+      allow delete: if conSesion() && request.auth.uid == uid;
+      allow create, update: if conSesion() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['lat', 'lng', 'actualizado'])
         && request.resource.data.lat is number && request.resource.data.lng is number;
     }

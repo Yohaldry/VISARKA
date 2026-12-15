@@ -8,7 +8,7 @@ import { Bike, CalendarDays, ChevronRight, Clock3, LocateFixed, MapPin, Navigati
 import { useProfesionalesPublicos } from './profesionalesDisponibles';
 import { centroCiudad, zonaProfesional } from './zonasCoordenadas';
 import { authCliente } from '../components/firebase';
-import { registrarBusqueda } from './demanda';
+import { usePresenciaBusqueda } from './demanda';
 import { dbCliente } from '../components/firebase';
 import { distanciaKm } from '../mensajeria/mx';
 import MapaBarberias from './MapaBarberias';
@@ -46,6 +46,8 @@ function estadoHoy(e, ahora = new Date()) {
 export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio }) {
   const [barberias, setBarberias] = useState(null);
   const [yo, setYo] = useState(null);
+  // Mientras el cliente tenga esta vista abierta, su zona cuenta como demanda; al salir se borra.
+  usePresenciaBusqueda(dbCliente, authCliente.currentUser?.uid, yo);
   const [estadoGps, setEstadoGps] = useState('inicial'); // inicial | buscando | listo | negado
   const [radio, setRadio] = useState(() => Math.max(8, Number(localStorage.getItem('vk_radio_barberias')) || 8));
   const [ciudad, setCiudad] = useState(() => localStorage.getItem('vk_ciudad_cliente') || '');
@@ -78,8 +80,6 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
       (p) => {
         const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
         setYo(pos); setEstadoGps('listo');
-        // Deja su zona aproximada para que los profesionales vean dónde hay clientes buscando.
-        registrarBusqueda(dbCliente, authCliente.currentUser?.uid, pos);
       },
       () => setEstadoGps('negado'),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 },

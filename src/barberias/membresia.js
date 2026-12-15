@@ -328,6 +328,19 @@ export async function activarManual(estId, plan, meses) {
     tx.update(ref, { membresiaPlan: plan, membresiaVence: Timestamp.fromDate(sumarMeses(base, meses)), membresiaActualizadaEn: serverTimestamp() });
   });
 }
+// Prelanzamiento: 1 año gratis de todo (plan Total para barberías, Pro para profesionales).
+// No crea ningún pago, así que no suma a los ingresos ni genera comisión de referidos.
+export const CUPO_PRELANZAMIENTO = 50;
+export async function activarPrelanzamiento(tipo, id) {
+  const col = tipo === 'barberia' ? 'establecimientos' : 'profesionales';
+  return runTransaction(db, async (tx) => {
+    const ref = doc(db, col, id);
+    const d = await tx.get(ref);
+    const actual = aFecha(d.data()?.membresiaVence);
+    const base = actual && actual.getTime() > Date.now() ? actual : new Date();
+    tx.update(ref, { membresiaPlan: tipo === 'barberia' ? 'total' : 'pro', membresiaVence: Timestamp.fromDate(sumarMeses(base, 12)), membresiaCortesia: 'prelanzamiento', membresiaCortesiaEn: serverTimestamp(), membresiaActualizadaEn: serverTimestamp() });
+  });
+}
 export const pausarMembresia = (estId) => updateDoc(doc(db, 'establecimientos', estId), { membresiaVence: Timestamp.fromDate(new Date()), membresiaActualizadaEn: serverTimestamp() });
 
 export const mensajeVencida = (e) => `Hola ${e.nombre || ''}, tu membresía VISARKA ${PLANES[e.membresiaPlan]?.nombre || ''} venció${e.membresiaVence ? ` el ${fechaLarga(aFecha(e.membresiaVence))}` : ''}. Tu barbería pasó al plan Gratis (10 citas al día y 2 barberos). Renueva para recuperar todo: deposita a la llave ${LLAVE_PAGO} y envía la evidencia desde tu panel → Membresía.`;

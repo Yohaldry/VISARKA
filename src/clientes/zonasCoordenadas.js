@@ -2,7 +2,7 @@
 // Sirve para mostrar a los profesionales a domicilio por zona, nunca en su punto real.
 import { normalizarTexto as norm } from './profesionalesDisponibles';
 
-const ZONAS = {
+export const ZONAS = {
   suba: [4.741, -74.084], usaquen: [4.721, -74.032], engativa: [4.704, -74.110], 'barrios unidos': [4.667, -74.071],
   chapinero: [4.648, -74.060], fontibon: [4.674, -74.141], teusaquillo: [4.642, -74.090], 'santa fe': [4.611, -74.064],
   'los martires': [4.604, -74.091], 'la candelaria': [4.597, -74.073], 'puente aranda': [4.616, -74.113],
@@ -26,7 +26,7 @@ const hash = (t) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.char
 
 // Zona pública de un profesional: { zona, lat, lng } con un pequeño corrimiento según su id,
 // para que dos profesionales de la misma zona no queden encima y nunca se vea su punto real.
-const NOMBRES = {
+export const NOMBRES = {
   suba: 'Suba', usaquen: 'Usaquén', engativa: 'Engativá', 'barrios unidos': 'Barrios Unidos', chapinero: 'Chapinero', fontibon: 'Fontibón',
   teusaquillo: 'Teusaquillo', 'santa fe': 'Santa Fe', 'los martires': 'Los Mártires', 'la candelaria': 'La Candelaria', 'puente aranda': 'Puente Aranda',
   'antonio narino': 'Antonio Nariño', kennedy: 'Kennedy', bosa: 'Bosa', tunjuelito: 'Tunjuelito', 'rafael uribe uribe': 'Rafael Uribe Uribe',

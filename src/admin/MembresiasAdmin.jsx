@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { registrarComision, usdTxt } from '../referidos/referidos';
-import { Crown, Check, X, Clock3, AlertTriangle, MessageCircle, Store, Receipt, Pause, Search, Scissors } from 'lucide-react';
+import { Crown, Check, X, Clock3, AlertTriangle, MessageCircle, Store, Receipt, Pause, Search, Scissors, Rocket, Gift } from 'lucide-react';
 import { Boton, Encabezado, Vacio, Modal, Campo, claseInput, Kpi } from '../barberias/ui';
 import { ChipMembresia } from '../barberias/Membresia';
 import {
   PLANES, estadoMembresia, aprobarPago, rechazarPago, activarManual, pausarMembresia, mensajeVencida, fechaLarga, usd,
-  estadoBarbero, activarManualBarbero, pausarBarbero, PLAN_PRO,
+  estadoBarbero, activarManualBarbero, pausarBarbero, PLAN_PRO, activarPrelanzamiento, CUPO_PRELANZAMIENTO,
 } from '../barberias/membresia';
 import { normalizar } from './datosAdmin';
 import { Filtros } from './uiAdmin';
@@ -67,7 +67,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
         <Kpi titulo="Vencidas (plan Gratis)" valor={vencidas.length} detalle={`${porVencer.length} por vencer · ${filas.filter((f) => f.m.enPrueba).length} en prueba · ${barberos.filter((x) => x.m.activa).length} barberos Pro`} Icono={AlertTriangle} color="bg-rose-50 text-rose-600" />
         <Kpi titulo="Ingresos del mes" valor={pesos(ingresosMes)} detalle="Pagos aprobados" Icono={Receipt} color="bg-emerald-50 text-emerald-600" />
       </div>
-      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['barberias', 'Barberías'], ['barberos', 'Barberos Pro'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
+      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['prelanzamiento', 'Prelanzamiento'], ['barberias', 'Barberías'], ['barberos', 'Barberos Pro'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
 
       {vista === 'aprobar' && (porAprobar.length === 0 ? <Vacio Icono={Check} titulo="No hay pagos por aprobar" texto="Cuando una barbería envíe su captura aparecerá aquí." /> : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -97,6 +97,8 @@ export default function MembresiasAdmin({ datos, onAviso }) {
           })}
         </div>
       ))}
+
+      {vista === 'prelanzamiento' && <Prelanzamiento datos={datos} onAviso={onAviso} />}
 
       {vista === 'barberias' && (
         <>
@@ -198,6 +200,93 @@ export default function MembresiasAdmin({ datos, onAviso }) {
             <Campo etiqueta="Meses" grupo><Filtros etiqueta="Meses" opciones={[[1, '1 mes'], [2, '2 meses'], [3, '3 meses'], [6, '6 meses']]} valor={manual.meses} onCambiar={(meses) => setManual({ ...manual, meses })} /></Campo>
             <p className="text-xs text-slate-500">Si la membresía sigue vigente, los meses se suman a su vencimiento.</p>
           </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// Prelanzamiento: 1 año gratis para los establecimientos y profesionales elegidos.
+// Se buscan por correo; no crea pagos, así que no suma a ingresos ni a comisiones.
+function Prelanzamiento({ datos, onAviso }) {
+  const [correo, setCorreo] = useState('');
+  const [tipo, setTipo] = useState('barberia');
+  const [cargando, setCargando] = useState('');
+  const [confirmar, setConfirmar] = useState(null);
+  const estabs = datos.establecimientos || [];
+  const pros = datos.profesionales || [];
+  const conCortesia = (l) => l.filter((x) => x.membresiaCortesia === 'prelanzamiento');
+  const usadosE = conCortesia(estabs).length;
+  const usadosP = conCortesia(pros).length;
+  const q = normalizar(correo.trim());
+  const fuente = tipo === 'barberia' ? estabs : pros;
+  const resultados = q.length < 3 ? [] : fuente.filter((x) => normalizar([x.email, x.correo, x.nombre, x.apellido].filter(Boolean).join(' ')).includes(q)).slice(0, 12);
+  const nombre = (x) => (tipo === 'barberia' ? x.nombre : [x.nombre, x.apellido].filter(Boolean).join(' ')) || x.email || 'Sin nombre';
+
+  const activar = async (x) => {
+    setConfirmar(null);
+    setCargando(x.id);
+    try {
+      await activarPrelanzamiento(tipo, x.id);
+      onAviso(`${nombre(x)}: ${tipo === 'barberia' ? 'plan Total' : 'VISARKA Pro'} gratis por 1 año`);
+    } catch (e) { console.error(e); onAviso(`No se pudo activar (${e.code || e.message || 'error'})`); } finally { setCargando(''); }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-3xl p-5 text-white bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 shadow-lg shadow-blue-600/20">
+        <p className="text-xs font-extrabold uppercase tracking-widest text-white/80 flex items-center gap-1.5"><Rocket size={14} /> Prelanzamiento oficial</p>
+        <h2 className="text-xl font-black mt-1">1 año gratis con todos los beneficios</h2>
+        <p className="text-sm text-white/85 mt-1">Busca por correo y activa. No se registra ningún pago: no suma a los ingresos ni a las estadísticas.</p>
+        <div className="grid grid-cols-2 gap-2 mt-4">
+          <div className="bg-white/15 rounded-2xl p-3"><p className="text-[11px] font-bold text-white/80">Establecimientos</p><p className="text-2xl font-black tabular-nums">{usadosE}<span className="text-sm font-bold text-white/70"> / {CUPO_PRELANZAMIENTO}</span></p></div>
+          <div className="bg-white/15 rounded-2xl p-3"><p className="text-[11px] font-bold text-white/80">Profesionales</p><p className="text-2xl font-black tabular-nums">{usadosP}</p></div>
+        </div>
+      </div>
+
+      <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 space-y-3">
+        <Filtros etiqueta="Tipo" opciones={[['barberia', 'Establecimientos'], ['profesional', 'Profesionales']]} valor={tipo} onCambiar={setTipo} />
+        <label className="relative block">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="Correo electrónico" className={`${claseInput} pl-9`} />
+        </label>
+        {q.length >= 3 && resultados.length === 0 && <p className="text-sm text-slate-500 text-center py-3">Ningún {tipo === 'barberia' ? 'establecimiento' : 'profesional'} con ese correo.</p>}
+        <div className="space-y-2">
+          {resultados.map((x) => {
+            const m = tipo === 'barberia' ? estadoMembresia(x) : estadoBarbero(x);
+            const ya = x.membresiaCortesia === 'prelanzamiento';
+            return (
+              <div key={x.id} className="flex items-center gap-3 bg-slate-50 rounded-2xl p-3">
+                <span className="w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center text-blue-600 shrink-0">{tipo === 'barberia' ? <Store size={18} /> : <Scissors size={18} />}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-extrabold text-slate-900 text-sm truncate">{nombre(x)}</span>
+                  <span className="block text-xs text-slate-500 truncate">{x.email || x.correo || 'Sin correo'} · {m.activa ? `activa hasta el ${fechaLarga(m.vence)}` : 'sin membresía'}</span>
+                </span>
+                {ya ? <span className="shrink-0 text-xs font-extrabold text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 rounded-full px-3 py-1.5 flex items-center gap-1"><Gift size={13} /> Activada</span> : (
+                  <Boton className="!text-xs !px-3 !py-2 shrink-0" disabled={cargando === x.id || (tipo === 'barberia' && usadosE >= CUPO_PRELANZAMIENTO)} onClick={() => setConfirmar(x)}><Gift size={14} /> 1 año gratis</Boton>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {tipo === 'barberia' && usadosE >= CUPO_PRELANZAMIENTO && <p className="text-xs font-bold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2">Ya activaste los {CUPO_PRELANZAMIENTO} establecimientos del prelanzamiento.</p>}
+      </div>
+
+      {(conCortesia(estabs).length + conCortesia(pros).length) > 0 && (
+        <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4">
+          <h3 className="font-black text-slate-900 mb-2">Activados en el prelanzamiento</h3>
+          <div className="divide-y divide-slate-100 text-sm">
+            {[...conCortesia(estabs).map((x) => ['Establecimiento', x.nombre || x.email, estadoMembresia(x)]), ...conCortesia(pros).map((x) => ['Profesional', [x.nombre, x.apellido].filter(Boolean).join(' ') || x.email, estadoBarbero(x)])].map(([t, n, m], i) => (
+              <p key={i} className="flex justify-between gap-2 py-2"><span className="truncate"><b>{n}</b> <span className="text-slate-400">· {t}</span></span><span className="text-slate-500 shrink-0">hasta {fechaLarga(m.vence)}</span></p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {confirmar && (
+        <Modal titulo="Activar 1 año gratis" subtitulo={nombre(confirmar)} onCerrar={() => setConfirmar(null)}
+          pie={<Boton className="w-full" onClick={() => activar(confirmar)}><Gift size={16} /> Activar {tipo === 'barberia' ? 'plan Total' : 'VISARKA Pro'} por 12 meses</Boton>}>
+          <p className="text-sm text-slate-600">{tipo === 'barberia' ? 'El establecimiento tendrá todo el plan Total (agenda, finanzas, inventario y Marketplace)' : 'El profesional tendrá VISARKA Pro (domicilios, link de reservas, servicios externos y visagismo)'} durante 12 meses, sin pago. Si ya tenía membresía activa, el año se suma al final.</p>
         </Modal>
       )}
     </div>

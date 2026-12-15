@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where, addDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import {
-  Star, MapPin, ChevronRight, Check, Loader2, Home, PencilLine, X, Radar, Zap, CheckCircle2, Clock, Scissors, Navigation,
+  Star, MapPin, ChevronRight, Check, Loader2, Home, PencilLine, X, Radar, Zap, CheckCircle2, Clock, Scissors, Navigation, HandCoins,
 } from 'lucide-react';
 import { dbCliente as db } from '../../../components/firebase';
 import {
@@ -11,6 +11,7 @@ import {
 import ModalAccesoCliente from '../../../clientes/ModalAccesoCliente';
 import FormularioDatosCliente from '../../../clientes/FormularioDatosCliente';
 import BarraCliente from '../../../clientes/BarraCliente';
+import OfertaDomicilio from './OfertaDomicilio';
 import SelectorServicios from '../../../clientes/SelectorServicios';
 import { fmtCOP, leerServicios, serviciosParaGuardar } from '../../../clientes/servicios';
 import { fijarMoneda, moneda, monedaDePais } from '../../../components/ubicacion/moneda';
@@ -70,6 +71,8 @@ export default function AgendarInmediato() {
   const [cancelar, setCancelar] = useState(false);
   const [motivo, setMotivo] = useState(MOTIVOS_CANCELACION[0]);
   const [otroMotivo, setOtroMotivo] = useState('');
+  // «Haz tu oferta»: se abre si la eligió o si tiene una oferta en curso.
+  const [ofertando, setOfertando] = useState(() => { try { return Boolean(sessionStorage.getItem('visarka_oferta_domicilio')) || new URLSearchParams(window.location.search).get('oferta') === '1'; } catch { return false; } });
 
   // Unos segundos de búsqueda en el radar antes de mostrar resultados.
   useEffect(() => { const t = setTimeout(() => setBuscando(false), 1900); return () => clearTimeout(t); }, []);
@@ -204,6 +207,8 @@ export default function AgendarInmediato() {
 
   const fotoElegido = elegido ? fotoProfesional(elegido) : '';
   const nombreElegido = elegido ? nombreProfesional(elegido) : '';
+
+  if (ofertando && !solicitudId) return <OfertaDomicilio onVolver={() => { setOfertando(false); window.scrollTo({ top: 0 }); }} />;
 
   // ---------- Solicitud enviada: esperando o aceptada ----------
   if (solicitudId) {
@@ -418,6 +423,15 @@ export default function AgendarInmediato() {
       </header>
 
       <main className="max-w-3xl mx-auto px-3 sm:px-6 -mt-5 relative space-y-4">
+        <button type="button" onClick={() => { setOfertando(true); window.scrollTo({ top: 0 }); }}
+          className="vk-presion vk-aparecer w-full text-left bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-3xl p-4 shadow-lg shadow-emerald-600/25 flex items-center gap-3.5 cursor-pointer">
+          <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0"><HandCoins size={24} /></span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-black text-lg leading-tight">Haz tu oferta</span>
+            <span className="block text-xs text-white/90">Tú pones el precio y llega a todos a la vez. El primero que acepte va en camino.</span>
+          </span>
+          <ChevronRight size={20} className="shrink-0" />
+        </button>
         {aviso && <p className="vk-aparecer bg-amber-50 ring-1 ring-amber-200 text-amber-900 text-sm font-semibold rounded-2xl p-3.5 shadow-sm">{aviso}</p>}
         {zonasDisponibles.length > 0 && (
           <div className="bg-white ring-1 ring-slate-200/80 rounded-2xl shadow-lg shadow-slate-900/5 p-2 flex gap-1.5 overflow-x-auto scrollbar-none">

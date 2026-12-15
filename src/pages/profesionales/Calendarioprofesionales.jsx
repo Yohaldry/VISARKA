@@ -12,6 +12,7 @@ import { horaEnTurnoBarberia, limpiarHorasEnBarberia } from '../../barberias/vin
 import { HojaInferior, DeslizarParaConfirmar, Insignia, EstadoVacio, Icono, EstilosAgenda } from './agenda/componentesBase';
 import MapaDemanda from './agenda/MapaDemanda';
 import { useDemanda, zonaAprox } from '../../clientes/demanda';
+import { esOferta, tomarOferta, contraofertar, precioDeOferta } from '../../clientes/ofertas';
 
 // Citas que agenda la barbería: el barbero las ve, pero solo la barbería las modifica,
 // y el contacto del cliente se muestra en parte.
@@ -92,6 +93,10 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   const [filtroFechaGestion, setFiltroFechaGestion] = useState('');
   const [solicitudEnMapa, setSolicitudEnMapa] = useState(null);
   const [solicitudEntrante, setSolicitudEntrante] = useState(null);
+  const [contraModal, setContraModal] = useState(null); // { sol, precio, minutos }
+  const [ocultas, setOcultas] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('vk_ofertas_ocultas') || '[]')); } catch { return new Set(); } });
+  const ocultasRef = useRef(ocultas);
+  ocultasRef.current = ocultas;
   const [segundosAviso, setSegundosAviso] = useState(SEGUNDOS_AVISO);
   const [mostrarMapa, setMostrarMapa] = useState(true);
   const [confirmacion, setConfirmacion] = useState(null);
@@ -237,6 +242,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       const lista = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
         .filter(s => (s.estado || 'pendiente').toLowerCase() === 'pendiente')
+        .filter(s => !(s.tipoSolicitud === 'oferta' && ocultasRef.current.has(s.id)))
         .filter(s => {
           const destino = s.profesionalId || s.profesionalDestinoId || s.barberoId || s.profesionalUid || s.idProfesional || '';
           if (!destino) return !s.soloProfesional;
@@ -247,7 +253,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       setSolicitudesEnLinea(lista);
     }, (e) => console.error(e));
     return () => unsub();
-  }, [barberoId, authUid]);
+  }, [barberoId, authUid, ocultas]);
 
   const estaEnMiZona = (sol) => {
     const obj = norm(sol.zona || sol.direccion || '');
@@ -263,6 +269,13 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   };
 
   const resolverServiciosCliente = (sol) => {
+    // Oferta del cliente: los servicios valen lo que ofertó (o lo acordado en la contraoferta).
+    if (esOferta(sol)) {
+      const items = Array.isArray(sol.servicios) ? sol.servicios : [];
+      const base = items.reduce((a, it) => a + (Number(it.precioNum) || 0), 0) || 1;
+      const total = precioDeOferta(sol);
+      return items.map((it) => { const n = Math.round(((Number(it.precioNum) || 0) / base) * total); return { nombre: it.nombre || 'Servicio', precioNum: n, precio: formatearCOP(n) }; });
+    }
     const raw = Array.isArray(sol?.servicios) ? sol.servicios : [];
     const preciosDetalle = Array.isArray(sol?.serviciosDetalle) ? sol.serviciosDetalle : [];
 
@@ -317,7 +330,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       servicio: serviciosRes.length ? serviciosRes.map(s => s.nombre).join(', ') : 'Servicio',
       serviciosResueltos: serviciosRes,
       zonaTexto: sol.zona || sol.direccion || 'Bogotá',
-      valor: sol.precioTotal || (serviciosRes.length ? formatearCOP(totalNum) : 'N/A'),
+      valor: esOferta(sol) ? formatearCOP(precioDeOferta(sol)) : (sol.precioTotal || (serviciosRes.length ? formatearCOP(totalNum) : 'N/A')),
+      miContraoferta: sol.contraofertas?.[barberoId] || null,
       enZona: estaEnMiZona(sol),
       coords: ubic.coords,
       pin: ubic.pin
@@ -382,66 +396,78 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     }
   };
 
-  const pedirRechazo = (sol) => setConfirmacion({
+  const ocultarOferta = (sol) => {
+    setOcultas((o) => { const n = new Set(o); n.add(sol.id); try { localStorage.setItem('vk_ofertas_ocultas', JSON.stringify([...n].slice(-200))); } catch { /* */ } return n; });
+    if (detalleSolicitudModal?.id === sol.id) setDetalleSolicitudModal(null);
+    if (solicitudEntrante?.id === sol.id) setSolicitudEntrante(null);
+    mostrarAviso('Oferta descartada.');
+  };
+
+  const pedirRechazo = (sol) => (esOferta(sol) ? ocultarOferta(sol) : setConfirmacion({
     titulo: 'Rechazar solicitud',
     texto: `La solicitud de ${sol.clienteNombre || 'este cliente'} se eliminará y no podrás recuperarla.`,
     boton: 'Sí, rechazar',
     peligro: true,
     accion: () => handleEliminarSolicitudLista(sol.id),
-  });
+  }));
+
+  // Acepta una solicitud u oferta. Con transacción: si otro profesional la tomó primero, avisa.
+  const aceptarSolicitud = async (sol, serviciosSel, minutos) => {
+    const momento = new Date();
+    const llegada = new Date(momento.getTime() + minutos * 60000);
+    const fecha = fechaLocal(llegada);
+    const hora = llegada.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const serviciosLimpios = normalizarServicios(serviciosSel);
+    const precioTotal = esOferta(sol)
+      ? formatearCOP(precioDeOferta(sol))
+      : serviciosLimpios.length ? formatearCOP(serviciosLimpios.reduce((a, s) => a + s.precioNum, 0)) : 'N/A';
+    let nombreYo = '';
+    try { const p = await getDoc(doc(db, 'profesionales', barberoId)); const d = p.data() || {}; nombreYo = [d.nombre, d.apellido].filter(Boolean).join(' ') || d.name || ''; } catch { /* sin nombre */ }
+    const gane = await tomarOferta(db, sol.id, {
+      aceptadaEn: momento.toISOString(), barberoId, profesionalId: barberoId, ...(nombreYo ? { profesionalNombre: nombreYo } : {}),
+      etapa: 'aceptada', minutosLlegada: minutos, ...(esOferta(sol) ? { precioAcordado: precioDeOferta(sol) } : {}),
+    });
+    if (!gane) return { hora, gane: false };
+    await addDoc(collection(db, 'citas'), {
+      barberoId,
+      nombreCliente: sol.clienteNombre || 'Cliente',
+      clienteNombre: sol.clienteNombre || 'Cliente',
+      clienteId: sol.clienteId || null,
+      telefono: sol.clienteTelefono || '',
+      clienteTelefono: sol.clienteTelefono || '',
+      email: sol.email || sol.clienteEmail || '',
+      clienteEmail: sol.clienteEmail || sol.email || '',
+      direccion: sol.direccion || '',
+      zona: sol.zona || '',
+      torreApto: sol.torreApto || '',
+      referencia: sol.referencia || '',
+      parqueadero: sol.parqueadero || '',
+      parqueaderoMoto: Boolean(sol.parqueaderoMoto),
+      servicios: serviciosLimpios,
+      precioTotal,
+      descripcion: sol.descripcion || '',
+      fecha,
+      hora,
+      estado: 'confirmada',
+      origen: 'serviciosenlinea',
+      ...(esOferta(sol) ? { deOferta: true } : {}),
+      solicitudId: sol.id,
+      etapa: 'aceptada',
+      minutosLlegada: minutos,
+      aceptadaEn: momento.toISOString()
+    });
+    return { hora, gane: true };
+  };
 
   const confirmarAceptarSolicitud = async () => {
     const sol = confirmarSolicitudModal;
     if (!sol || !barberoId || aceptando) return;
     setAceptando(true);
     try {
-      const momento = new Date();
-      const llegada = new Date(momento.getTime() + minutosLlegada * 60000);
-      const fecha = fechaLocal(llegada);
-      const hora = llegada.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-      const serviciosLimpios = normalizarServicios(serviciosAceptarSel);
-      const precioTotal = serviciosLimpios.length
-        ? formatearCOP(serviciosLimpios.reduce((a, s) => a + s.precioNum, 0))
-        : 'N/A';
-
-      await addDoc(collection(db, 'citas'), {
-        barberoId,
-        nombreCliente: sol.clienteNombre || 'Cliente',
-        clienteNombre: sol.clienteNombre || 'Cliente',
-        clienteId: sol.clienteId || null,
-        telefono: sol.clienteTelefono || '',
-        clienteTelefono: sol.clienteTelefono || '',
-        email: sol.email || sol.clienteEmail || '',
-        clienteEmail: sol.clienteEmail || sol.email || '',
-        direccion: sol.direccion || '',
-        zona: sol.zona || '',
-        torreApto: sol.torreApto || '',
-        referencia: sol.referencia || '',
-        parqueadero: sol.parqueadero || '',
-        parqueaderoMoto: Boolean(sol.parqueaderoMoto),
-        servicios: serviciosLimpios,
-        precioTotal,
-        descripcion: sol.descripcion || '',
-        fecha,
-        hora,
-        estado: 'confirmada',
-        origen: 'serviciosenlinea',
-        solicitudId: sol.id,
-        etapa: 'aceptada',
-        minutosLlegada,
-        aceptadaEn: momento.toISOString()
-      });
-
-      await updateDoc(doc(db, 'serviciosenlinea', sol.id), {
-        estado: 'aceptada',
-        aceptadaEn: momento.toISOString(),
-        barberoId,
-        etapa: 'aceptada',
-        minutosLlegada
-      });
-
+      const { hora, gane } = await aceptarSolicitud(sol, serviciosAceptarSel, minutosLlegada);
       setConfirmarSolicitudModal(null);
       setDetalleSolicitudModal(null);
+      if (!gane) { mostrarAviso('Otro profesional la tomó primero.', 'error'); return; }
       setTab('en_curso');
       onIrAAgenda?.();
       mostrarAviso(`Servicio aceptado · ${sol.clienteNombre || 'Cliente'} · llegada ${hora}`);
@@ -452,6 +478,39 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       setAceptando(false);
     }
   };
+
+  // Contraoferta del profesional a una oferta del cliente.
+  const enviarContraoferta = async () => {
+    const c = contraModal;
+    if (!c || !barberoId) return;
+    try {
+      const p = await getDoc(doc(db, 'profesionales', barberoId)); const d = p.data() || {};
+      await contraofertar(db, c.sol.id, { id: barberoId, barberoId, tipo: 'profesional', nombre: [d.nombre, d.apellido].filter(Boolean).join(' ') || d.name || 'Profesional', foto: d.foto || d.fotoPerfil || d.photoURL || '' }, c.precio, c.minutos);
+      setContraModal(null);
+      mostrarAviso(`Contraoferta enviada: ${formatearCOP(c.precio)}`);
+    } catch (e) {
+      console.error(e);
+      mostrarAviso('No se pudo enviar la contraoferta.', 'error');
+    }
+  };
+
+  // Si el cliente acepta mi contraoferta, el servicio se confirma solo.
+  const confirmandoRef = useRef(new Set());
+  useEffect(() => {
+    if (!barberoId) return undefined;
+    return onSnapshot(query(collection(db, 'serviciosenlinea'), where('aceptoContraofertaDe', '==', barberoId), where('estado', '==', 'contraoferta_aceptada')), (snap) => {
+      snap.docs.forEach(async (d) => {
+        if (confirmandoRef.current.has(d.id)) return;
+        confirmandoRef.current.add(d.id);
+        const sol = { id: d.id, ...d.data() };
+        try {
+          const { hora, gane } = await aceptarSolicitud(sol, resolverServiciosCliente(sol), Number(sol.minutosLlegada) || 30);
+          if (gane) { setTab('en_curso'); onIrAAgenda?.(); mostrarAviso(`¡${sol.clienteNombre || 'El cliente'} aceptó tu contraoferta! Llegada ${hora}`); }
+        } catch (e) { console.error(e); confirmandoRef.current.delete(d.id); }
+      });
+    }, () => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [barberoId]);
 
   const guardarEstadoDomicilios = async (estado) => {
     if (!barberoId) return;
@@ -821,12 +880,13 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <Insignia tono={sol.enZona ? 'emerald' : 'amber'}>{sol.enZona ? 'En tu zona' : 'Fuera de tu zona'}</Insignia>
+              {esOferta(sol) && <Insignia tono="emerald">Oferta del cliente</Insignia>}
               {sol.creadoEn && <span className="text-[11px] font-semibold text-slate-400">{tiempoTranscurrido(sol.creadoEn, ahora)}</span>}
             </div>
             <p className="text-base font-extrabold text-slate-900 mt-1.5 truncate">{sol.cliente}</p>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-[10px] font-bold text-slate-400 uppercase">Ganancia</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase">{esOferta(sol) ? 'Ofrece' : 'Ganancia'}</p>
             <p className="text-lg font-black text-slate-900 leading-tight">{sol.valor}</p>
           </div>
         </div>
@@ -836,10 +896,21 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
           {sol.descripcion && <p className="text-xs text-slate-500 bg-slate-50 rounded-xl px-3 py-2 line-clamp-2">“{sol.descripcion}”</p>}
         </div>
       </button>
-      <div className="grid grid-cols-[auto_1fr] gap-2 px-4 pb-4">
-        <button type="button" onClick={() => pedirRechazo(sol)} className="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer transition">Rechazar</button>
-        <button type="button" onClick={() => abrirConfirmarSolicitud(sol)} className="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold cursor-pointer transition shadow-md shadow-emerald-600/25">Aceptar servicio</button>
-      </div>
+      {esOferta(sol) ? (
+        <div className="px-4 pb-4 space-y-2">
+          {sol.miContraoferta && <p className="text-xs font-bold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2">Tu contraoferta: {formatearCOP(sol.miContraoferta.precio)} · esperando al cliente</p>}
+          <div className="grid grid-cols-[auto_auto_1fr] gap-2">
+            <button type="button" onClick={() => pedirRechazo(sol)} className="px-3 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer transition">Descartar</button>
+            <button type="button" onClick={() => setContraModal({ sol, precio: precioDeOferta(sol) + 5000, minutos: 30 })} className="px-3 py-3 rounded-2xl bg-amber-50 ring-1 ring-amber-200 text-amber-800 text-sm font-extrabold cursor-pointer transition">Reofertar</button>
+            <button type="button" onClick={() => abrirConfirmarSolicitud(sol)} className="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold cursor-pointer transition shadow-md shadow-emerald-600/25">Aceptar {sol.valor}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-[auto_1fr] gap-2 px-4 pb-4">
+          <button type="button" onClick={() => pedirRechazo(sol)} className="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer transition">Rechazar</button>
+          <button type="button" onClick={() => abrirConfirmarSolicitud(sol)} className="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold cursor-pointer transition shadow-md shadow-emerald-600/25">Aceptar servicio</button>
+        </div>
+      )}
     </article>
   );
 
@@ -1157,7 +1228,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
         pie={
           <div className="grid grid-cols-[auto_1fr] gap-2">
             <button type="button" onClick={() => pedirRechazo(detalleSolicitudModal)} className="px-5 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer">Rechazar</button>
-            <button type="button" onClick={() => abrirConfirmarSolicitud(detalleSolicitudModal)} className="py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold cursor-pointer shadow-md shadow-emerald-600/25">Aceptar servicio</button>
+            <button type="button" onClick={() => abrirConfirmarSolicitud(detalleSolicitudModal)} className="py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold cursor-pointer shadow-md shadow-emerald-600/25">{esOferta(detalleSolicitudModal) ? 'Aceptar oferta' : 'Aceptar servicio'}</button>
+            {esOferta(detalleSolicitudModal) && <button type="button" onClick={() => { const sol = detalleSolicitudModal; setDetalleSolicitudModal(null); setContraModal({ sol, precio: precioDeOferta(sol) + 5000, minutos: 30 }); }} className="col-span-2 py-3 rounded-2xl bg-amber-50 ring-1 ring-amber-200 text-amber-800 text-sm font-extrabold cursor-pointer">Reofertar otro precio</button>}
           </div>
         }>
         <div className="space-y-4">
@@ -1224,6 +1296,38 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     </HojaInferior>
   );
 
+  const hojaContra = contraModal && (() => {
+    const ref = contraModal.sol.rangoReferencia || {};
+    const base = precioDeOferta(contraModal.sol);
+    return (
+      <HojaInferior abierta onCerrar={() => setContraModal(null)} titulo="Reofertar" subtitulo={`${contraModal.sol.clienteNombre || 'El cliente'} ofrece ${formatearCOP(base)}`}
+        pie={<button type="button" onClick={enviarContraoferta} disabled={!(contraModal.precio >= 2000)} className="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-sm font-extrabold cursor-pointer shadow-md shadow-amber-500/25">Enviar contraoferta · {formatearCOP(contraModal.precio || 0)}</button>}>
+        <div className="space-y-4">
+          <div className="text-center">
+            <p className="text-xs font-bold text-slate-500 uppercase">Tu precio</p>
+            <input type="number" inputMode="numeric" step={1000} min={2000} value={contraModal.precio || ''} onChange={(e) => setContraModal((c) => ({ ...c, precio: Number(e.target.value) }))}
+              className="mt-1 w-full text-center text-4xl font-black text-slate-900 bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-amber-500 rounded-2xl py-3 outline-none tabular-nums" />
+            {ref.tipico ? <p className="text-xs text-slate-500 mt-1.5">Lo normal en VISARKA: {formatearCOP(ref.min)} – {formatearCOP(ref.max)} (típico {formatearCOP(ref.tipico)})</p> : null}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[2000, 5000, 10000].map((m) => (
+              <button key={m} type="button" onClick={() => setContraModal((c) => ({ ...c, precio: base + m }))} className={`py-2.5 rounded-2xl text-sm font-extrabold cursor-pointer ${contraModal.precio === base + m ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-700'}`}>+{formatearCOP(m)}</button>
+            ))}
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-500 uppercase mb-2">¿En cuánto tiempo llegas?</p>
+            <div className="grid grid-cols-4 gap-2">
+              {OPCIONES_LLEGADA.map((m) => (
+                <button key={m} type="button" onClick={() => setContraModal((c) => ({ ...c, minutos: m }))} className={`py-3 rounded-2xl text-sm font-extrabold cursor-pointer ${contraModal.minutos === m ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'}`}>{m} min</button>
+              ))}
+            </div>
+          </div>
+          <p className="text-xs text-slate-500">Si el cliente la acepta, el servicio queda confirmado solo y te aparece en curso.</p>
+        </div>
+      </HojaInferior>
+    );
+  })();
+
   const avisoEntrante = solicitudEntrante && (() => {
     const sol = solicitudesConMapa.find(s => s.id === solicitudEntrante.id) || solicitudEntrante;
     const progreso = segundosAviso / SEGUNDOS_AVISO;
@@ -1231,7 +1335,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       <HojaInferior abierta cerrarAlTocarFondo={false} onCerrar={() => setSolicitudEntrante(null)}
         pie={
           <div className="space-y-2">
-            <button type="button" onClick={() => abrirConfirmarSolicitud(sol)} className="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-extrabold cursor-pointer shadow-lg shadow-emerald-600/30">Aceptar servicio</button>
+            <button type="button" onClick={() => abrirConfirmarSolicitud(sol)} className="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-extrabold cursor-pointer shadow-lg shadow-emerald-600/30">{esOferta(sol) ? `Aceptar oferta · ${sol.valor || formatearCOP(precioDeOferta(sol))}` : 'Aceptar servicio'}</button>
+            {esOferta(sol) && <button type="button" onClick={() => { setSolicitudEntrante(null); setContraModal({ sol, precio: precioDeOferta(sol) + 5000, minutos: 30 }); }} className="w-full py-3 rounded-2xl bg-amber-50 ring-1 ring-amber-200 text-amber-800 text-sm font-extrabold cursor-pointer">Reofertar otro precio</button>}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => { setSolicitudEntrante(null); abrirDetalleSolicitud(sol); }} className="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold cursor-pointer">Ver detalle</button>
               <button type="button" onClick={() => setSolicitudEntrante(null)} className="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold cursor-pointer">Ahora no</button>
@@ -1519,6 +1624,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
 
       {detalleSolicitud}
       {hojaAceptar}
+      {hojaContra}
       {detalleCita}
       {hojaGestion}
       {hojaAgregarHoras}

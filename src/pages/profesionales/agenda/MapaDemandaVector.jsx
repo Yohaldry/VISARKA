@@ -3,6 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import urlTrabajador from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Maximize2, Minimize2, Power } from 'lucide-react';
+import { localidadesConDemanda } from '../../../clientes/localidades';
 
 maplibregl.setWorkerUrl(urlTrabajador);
 
@@ -37,6 +38,19 @@ export default function MapaDemandaVector({ enLinea, demanda = [], solicitudes =
     m.on('error', (e) => { if (!m.isStyleLoaded() && /style|Failed to fetch|NetworkError/i.test(String(e?.error?.message || e?.error || ''))) onFallo?.(); });
     m.on('load', () => {
       clearTimeout(sinEstilo);
+      // Localidades: cada una con su color suave y su borde; en verde las que tienen demanda.
+      const base = localidadesConDemanda([]);
+      m.addSource('localidades', { type: 'geojson', data: base.geojson });
+      m.addSource('localidades-centros', { type: 'geojson', data: base.centros });
+      m.addLayer({ id: 'loc-color', type: 'fill', source: 'localidades', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.12, 'fill-opacity-transition': { duration: 800 } } });
+      m.addLayer({ id: 'loc-demanda', type: 'fill', source: 'localidades', paint: { 'fill-color': '#10b981', 'fill-opacity': 0, 'fill-opacity-transition': { duration: 900 } } });
+      m.addLayer({ id: 'loc-borde', type: 'line', source: 'localidades', paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 14, 2.5], 'line-opacity': 0.75 } });
+      m.addLayer({ id: 'loc-borde-demanda', type: 'line', source: 'localidades', filter: ['>', ['get', 'demanda'], 0], paint: { 'line-color': '#059669', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.5, 14, 3.5], 'line-opacity': 0 } });
+      try {
+        m.addLayer({ id: 'loc-nombre', type: 'symbol', source: 'localidades-centros', minzoom: 10.5,
+          layout: { 'text-field': ['get', 'nombre'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-transform': 'uppercase', 'text-letter-spacing': 0.06, 'text-allow-overlap': false },
+          paint: { 'text-color': '#334155', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.6 } });
+      } catch (e) { console.warn(e); }
       m.addSource('demanda', { type: 'geojson', data: vacio });
       m.addLayer({
         id: 'demanda-calor', type: 'heatmap', source: 'demanda',
@@ -60,12 +74,23 @@ export default function MapaDemandaVector({ enLinea, demanda = [], solicitudes =
   useEffect(() => {
     const m = mapa.current;
     if (!listo || !m) return undefined;
-    m.getSource('demanda')?.setData({ type: 'FeatureCollection', features: enLinea ? demanda.map((d) => ({ type: 'Feature', properties: { peso: d.peso || 1 }, geometry: { type: 'Point', coordinates: [d.lng, d.lat] } })) : [] });
+    // Dentro de Bogotá y Soacha la demanda se pinta por localidad; fuera, como mancha suave.
+    const { geojson, fuera } = localidadesConDemanda(enLinea ? demanda : []);
+    m.getSource('localidades')?.setData(geojson);
+    m.getSource('demanda')?.setData({ type: 'FeatureCollection', features: fuera.map((d) => ({ type: 'Feature', properties: { peso: d.peso || 1 }, geometry: { type: 'Point', coordinates: [d.lng, d.lat] } })) });
     m.setPaintProperty('demanda-calor', 'heatmap-opacity', enLinea ? 0.9 : 0);
+    const opDemanda = (k) => ['*', ['get', 'nivel'], k];
+    m.setPaintProperty('loc-demanda', 'fill-opacity', enLinea ? opDemanda(0.55) : 0);
+    m.setPaintProperty('loc-borde-demanda', 'line-opacity', enLinea ? 0.9 : 0);
     if (!enLinea || quieto()) return undefined;
     let id; const ini = performance.now(); let ult = 0;
     const latir = (t) => {
-      if (t - ult > 120) { ult = t; m.setPaintProperty('demanda-calor', 'heatmap-intensity', ['interpolate', ['linear'], ['zoom'], 9, 1 + 0.35 * Math.sin((t - ini) / 700), 15, 2.4 + 0.6 * Math.sin((t - ini) / 700)]); }
+      if (t - ult > 120) {
+        ult = t;
+        const o = 0.5 + 0.12 * Math.sin((t - ini) / 650);
+        m.setPaintProperty('loc-demanda', 'fill-opacity', opDemanda(o));
+        m.setPaintProperty('demanda-calor', 'heatmap-intensity', ['interpolate', ['linear'], ['zoom'], 9, 1 + 0.35 * Math.sin((t - ini) / 700), 15, 2.4 + 0.6 * Math.sin((t - ini) / 700)]);
+      }
       id = requestAnimationFrame(latir);
     };
     id = requestAnimationFrame(latir);
@@ -124,18 +149,13 @@ export default function MapaDemandaVector({ enLinea, demanda = [], solicitudes =
     } catch (e) { console.warn(e); }
   }, [listo, firmaVista, grande]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const total = demanda.reduce((n, d) => n + (d.peso || 1), 0);
   return (
     <div className={`${grande ? 'fixed inset-0 z-[55] rounded-none' : 'relative h-64 rounded-3xl'} overflow-hidden ring-1 ring-slate-200 bg-slate-100`}>
       <div ref={caja} className={`mxv-mapa w-full h-full transition-[filter] duration-700 ${enLinea ? '' : 'grayscale opacity-70'}`} />
       <button type="button" onClick={() => setGrande((g) => !g)} className="absolute left-3 top-3 bg-white/95 shadow ring-1 ring-slate-200 text-slate-800 text-xs font-extrabold px-3 py-1.5 rounded-full flex items-center gap-1.5 cursor-pointer">
         {grande ? <><Minimize2 size={13} /> Cerrar</> : <><Maximize2 size={13} /> Ampliar mapa</>}
       </button>
-      {enLinea ? (
-        <span className="vk-aparecer absolute right-3 top-3 bg-emerald-600 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-full shadow flex items-center gap-1.5 pointer-events-none">
-          <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> {total ? `${total} ${total === 1 ? 'cliente buscando' : 'clientes buscando'}` : 'Buscando demanda…'}
-        </span>
-      ) : (
+      {!enLinea && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <span className="bg-slate-900/80 text-white text-xs font-extrabold px-3 py-2 rounded-full flex items-center gap-1.5"><Power size={13} /> Mapa apagado · conéctate para ver la demanda</span>
         </div>

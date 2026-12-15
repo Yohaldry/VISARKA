@@ -53,32 +53,43 @@ export default function useNotificacionesProfesional(uid) {
     const subs = [
       escuchar('citas', query(collection(db, 'citas'), where('barberoId', '==', uid)), (c, l) => {
         const quien = nombreCliente(c);
+        const servs = (Array.isArray(c.servicios) ? c.servicios : []).map((x) => (typeof x === 'string' ? x : x?.nombre)).filter(Boolean).join(', ') || c.servicio || '';
+        const det = { titulo: c.origen === 'serviciosenlinea' ? 'Servicio a domicilio' : 'Cita', filas: [
+          ['Cliente', quien], ['Servicios', servs], ['Fecha', [c.fecha, c.hora].filter(Boolean).join(' · ')], ['Total', c.precioTotal ? (typeof c.precioTotal === 'number' ? cop(c.precioTotal) : c.precioTotal) : ''],
+          ['Dirección', [c.direccion, c.torreApto].filter(Boolean).join(' · ')], ['Zona', c.zona], ['Barbería', c.establecimientoNombre], ['Estado', c.estado], ['Notas', c.descripcion || c.notas],
+        ] };
         const creada = ms(c.creadoEn) || ms(c.createdAt) || ms(c.aceptadaEn);
         if (creada) {
           l.push(c.origen === 'serviciosenlinea'
-            ? { id: `c-${c.id}`, icono: '🛵', texto: `Aceptaste el domicilio de ${quien}`, momento: creada }
-            : { id: `c-${c.id}`, icono: '📅', texto: `Nueva cita de ${quien} · ${c.fecha || ''} ${c.hora || ''}`.trim(), momento: creada });
+            ? { id: `c-${c.id}`, icono: '🛵', texto: `Aceptaste el domicilio de ${quien}`, momento: creada, det }
+            : { id: `c-${c.id}`, icono: '📅', texto: `Nueva cita de ${quien} · ${c.fecha || ''} ${c.hora || ''}`.trim(), momento: creada, det });
         }
-        if (ETAPA_TEXTO[c.etapa] && ms(c.etapaActualizadaEn)) l.push({ id: `e-${c.id}-${c.etapa}`, icono: '📍', texto: `${ETAPA_TEXTO[c.etapa]} ${quien}`, momento: ms(c.etapaActualizadaEn) });
-        if (ms(c.finalizadaEn)) l.push({ id: `f-${c.id}`, icono: '✅', texto: `Finalizaste el servicio de ${quien}`, momento: ms(c.finalizadaEn) });
-        if (String(c.estado).toLowerCase().startsWith('cancelad') && ms(c.canceladoEn)) l.push({ id: `x-${c.id}`, icono: '❌', texto: `Se canceló la cita de ${quien}`, momento: ms(c.canceladoEn) });
+        if (ETAPA_TEXTO[c.etapa] && ms(c.etapaActualizadaEn)) l.push({ id: `e-${c.id}-${c.etapa}`, icono: '📍', texto: `${ETAPA_TEXTO[c.etapa]} ${quien}`, momento: ms(c.etapaActualizadaEn), det });
+        if (ms(c.finalizadaEn)) l.push({ id: `f-${c.id}`, icono: '✅', texto: `Finalizaste el servicio de ${quien}`, momento: ms(c.finalizadaEn), det });
+        if (String(c.estado).toLowerCase().startsWith('cancelad') && ms(c.canceladoEn)) l.push({ id: `x-${c.id}`, icono: '❌', texto: `Se canceló la cita de ${quien}`, momento: ms(c.canceladoEn), det: { ...det, filas: [...det.filas, ['Motivo', c.motivoCancelacion]] } });
       }),
       escuchar('solicitudes', query(collection(db, 'serviciosenlinea'), where('profesionalId', '==', uid)), (s, l) => {
         const t = ms(s.creadoEn);
-        if (t) l.push({ id: `s-${s.id}`, icono: '🔔', texto: `Nueva solicitud a domicilio de ${s.clienteNombre || 'un cliente'}`, momento: t });
-        if (s.estado === 'cancelada' && ms(s.canceladoEn)) l.push({ id: `sx-${s.id}`, icono: '🚫', texto: `${s.clienteNombre || 'El cliente'} canceló su solicitud`, momento: ms(s.canceladoEn) });
+        const det = { titulo: 'Solicitud a domicilio', filas: [
+          ['Cliente', s.clienteNombre], ['Servicios', (s.servicios || []).map((x) => (typeof x === 'string' ? x : x?.nombre)).filter(Boolean).join(', ')],
+          ['Total', s.precioTotal], ['Dirección', [s.direccion, s.torreApto].filter(Boolean).join(' · ')], ['Zona', s.zona], ['Referencia', s.referencia], ['Estado', s.estado], ['Nota del cliente', s.descripcion],
+        ] };
+        if (t) l.push({ id: `s-${s.id}`, icono: '🔔', texto: `Nueva solicitud a domicilio de ${s.clienteNombre || 'un cliente'}`, momento: t, det });
+        if (s.estado === 'cancelada' && ms(s.canceladoEn)) l.push({ id: `sx-${s.id}`, icono: '🚫', texto: `${s.clienteNombre || 'El cliente'} canceló su solicitud`, momento: ms(s.canceladoEn), det: { ...det, filas: [...det.filas, ['Motivo', s.motivoCancelacion]] } });
       }),
       escuchar('wallet', query(collection(db, 'wallet'), where('barberId', '==', uid)), (w, l) => {
         const t = ms(w.createdAt);
-        if (t) l.push({ id: `w-${w.id}`, icono: '💰', texto: `Registraste ${w.servicio || 'un servicio'} de ${w.cliente || 'cliente'} · ${cop(w.total)}`, momento: t });
+        if (t) l.push({ id: `w-${w.id}`, icono: '💰', texto: `Registraste ${w.servicio || 'un servicio'} de ${w.cliente || 'cliente'} · ${cop(w.total)}`, momento: t,
+          det: { titulo: 'Registro en Finanzas', filas: [['Cliente', w.cliente], ['Servicio', w.servicio], ['Total', cop(w.total)], ['Tu ganancia', w.ganancia != null ? cop(w.ganancia) : ''], ['Método de pago', w.metodoPago || w.metodo], ['Fecha', w.fecha]] } });
       }),
       escuchar('bloqueos', query(collection(db, 'bloqueos'), where('barberoId', '==', uid)), (b, l) => {
         const t = ms(b.creadoEn) || ms(b.createdAt);
-        if (t) l.push({ id: `b-${b.id}`, icono: '⛔', texto: `Bloqueaste ${b.fechaStr || b.fecha || ''} · ${b.motivo || 'No disponible'}`, momento: t });
+        if (t) l.push({ id: `b-${b.id}`, icono: '⛔', texto: `Bloqueaste ${b.fechaStr || b.fecha || ''} · ${b.motivo || 'No disponible'}`, momento: t,
+          det: { titulo: 'Bloqueo de agenda', filas: [['Fecha', b.fechaStr || b.fecha], ['Desde', b.horaInicio || b.inicio || b.desde], ['Hasta', b.horaFin || b.fin || b.hasta], ['Motivo', b.motivo || 'No disponible']] } });
       }),
       escuchar('calificaciones', query(collection(db, 'calificaciones'), where('barberoId', '==', uid)), (r, l) => {
         const t = ms(r.creadoEn);
-        if (t) l.push({ id: `r-${r.id}`, icono: '⭐', texto: `${(r.clienteNombre || 'Un cliente').split(' ')[0]} te calificó con ${r.estrellas} ${r.estrellas === 1 ? 'estrella' : 'estrellas'}${r.comentario ? `: “${r.comentario}”` : ''}`, momento: t });
+        if (t) l.push({ det: { titulo: 'Calificación', filas: [['Cliente', r.clienteNombre], ['Estrellas', '★'.repeat(Math.max(0, Math.min(5, Number(r.estrellas) || 0)))], ['Comentario', r.comentario]] }, id: `r-${r.id}`, icono: '⭐', texto: `${(r.clienteNombre || 'Un cliente').split(' ')[0]} te calificó con ${r.estrellas} ${r.estrellas === 1 ? 'estrella' : 'estrellas'}${r.comentario ? `: “${r.comentario}”` : ''}`, momento: t });
       }),
     ];
     return () => subs.forEach((u) => u());

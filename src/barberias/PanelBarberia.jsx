@@ -4,8 +4,9 @@ import { useGuardarPopularidad } from '../clientes/popularidad';
 import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimite, SeccionBloqueada } from './Membresia';
 import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitasPerdidas, citasDelDia, avisarLimite, LIMITES_GRATIS } from './membresia';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
+import FotoObligatoria from '../components/FotoObligatoria';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
-import {
+import { Bike,
   LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
 } from 'lucide-react';
 import { accesoCliente, pasarACliente } from '../clientes/pasarRol';
@@ -25,6 +26,7 @@ const BilleteraReferidos = lazy(() => import('../referidos/BilleteraReferidos'))
 const FinanzasBarberia = lazy(() => import('./FinanzasBarberia'));
 const MarketplaceBarberia = lazy(() => import('./MarketplaceBarberia'));
 const AjustesBarberia = lazy(() => import('./AjustesBarberia'));
+const DomiciliosBarberia = lazy(() => import('./DomiciliosBarberia'));
 const Servicios = lazy(() => import('../pages/profesionales/establecimientos/Servicios'));
 const Inventario = lazy(() => import('../pages/profesionales/establecimientos/InventarioEstablecimiento'));
 
@@ -33,6 +35,7 @@ const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visa
 const SECCIONES = [
   { id: 'resumen', texto: 'Resumen', Icono: LayoutDashboard },
   { id: 'agenda', texto: 'Agenda', Icono: CalendarDays },
+  { id: 'domicilios', texto: 'Domicilios', Icono: Bike },
   { id: 'clientes', texto: 'Clientes', Icono: Contact },
   { id: 'equipo', texto: 'Equipo', Icono: Users },
   { id: 'vacantes', texto: 'Vacantes', Icono: Briefcase },
@@ -152,6 +155,7 @@ export default function PanelBarberia() {
       {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} />}
       {seccion === 'agenda' && <AgendaBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} />}
       {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} limite={gratis ? LIMITES_GRATIS.clientes : null} />}
+      {seccion === 'domicilios' && <DomiciliosBarberia {...props} />}
       {seccion === 'equipo' && <EquipoBarberia {...props} />}
       {seccion === 'vacantes' && <VacantesBarberia {...props} />}
       {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
@@ -166,6 +170,7 @@ export default function PanelBarberia() {
 
   return (
     <div className={`min-h-dvh bg-slate-100/70 text-slate-800 ${angosta ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}`}>
+      {!establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
       {/* Barra lateral (computador) */}
       <aside className={`hidden lg:flex fixed inset-y-0 left-0 ${angosta ? 'w-[4.5rem]' : 'w-64'} bg-[#0a1124] text-white flex-col z-40`}>
         <div className={`${angosta ? 'px-3.5 justify-center' : 'px-5'} pt-6 pb-5 flex items-center gap-3`}>
