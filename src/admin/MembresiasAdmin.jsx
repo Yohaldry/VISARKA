@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { collection, doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { db as dbAdminMemb } from '../components/firebase';
 import { registrarComision, usdTxt } from '../referidos/referidos';
 import { Crown, Check, X, Clock3, AlertTriangle, MessageCircle, Store, Receipt, Pause, Search, Scissors, Rocket, Gift } from 'lucide-react';
 import { Boton, Encabezado, Vacio, Modal, Campo, claseInput, Kpi } from '../barberias/ui';
@@ -223,6 +225,33 @@ function Prelanzamiento({ datos, onAviso }) {
   const resultados = q.length < 3 ? [] : fuente.filter((x) => normalizar([x.email, x.correo, x.nombre, x.apellido].filter(Boolean).join(' ')).includes(q)).slice(0, 12);
   const nombre = (x) => (tipo === 'barberia' ? x.nombre : [x.nombre, x.apellido].filter(Boolean).join(' ')) || x.email || 'Sin nombre';
 
+  const [postulaciones, setPostulaciones] = useState([]);
+  const [rechazo, setRechazo] = useState(null);
+  const [motivoRechazo, setMotivoRechazo] = useState('');
+  useEffect(() => onSnapshot(collection(dbAdminMemb, 'postulacionesPrelanzamiento'), (s) => {
+    const l = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    l.sort((a, b) => (b.creadoEn?.seconds || 0) - (a.creadoEn?.seconds || 0));
+    setPostulaciones(l);
+  }, (e) => console.error(e)), []);
+  const pendientesP = postulaciones.filter((x) => x.estado === 'pendiente');
+  const aprobarPost = async (x) => {
+    if (x.tipo === 'barberia' && usadosE >= CUPO_PRELANZAMIENTO) { onAviso(`Ya se usaron los ${CUPO_PRELANZAMIENTO} cupos de establecimientos`); return; }
+    setCargando(x.id);
+    try {
+      await activarPrelanzamiento(x.tipo, x.uid);
+      await updateDoc(doc(dbAdminMemb, 'postulacionesPrelanzamiento', x.id), { estado: 'aprobada', revisadoEn: serverTimestamp() });
+      onAviso(`${x.nombre}: postulación aprobada, 1 año gratis activo`);
+    } catch (e) { console.error(e); onAviso(`No se pudo aprobar (${e.code || e.message || 'error'})`); } finally { setCargando(''); }
+  };
+  const rechazarPost = async () => {
+    const x = rechazo; setRechazo(null);
+    try {
+      await updateDoc(doc(dbAdminMemb, 'postulacionesPrelanzamiento', x.id), { estado: 'rechazada', motivoRechazo: motivoRechazo.trim().slice(0, 300), revisadoEn: serverTimestamp() });
+      onAviso(`${x.nombre}: postulación rechazada`);
+    } catch (e) { console.error(e); onAviso(`No se pudo rechazar (${e.code || 'error'})`); }
+    setMotivoRechazo('');
+  };
+
   const activar = async (x) => {
     setConfirmar(null);
     setCargando(x.id);
@@ -244,7 +273,34 @@ function Prelanzamiento({ datos, onAviso }) {
         </div>
       </div>
 
+      <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4">
+        <h3 className="font-black text-slate-900 flex items-center gap-2">Postulaciones por revisar {pendientesP.length > 0 && <span className="text-xs font-black text-white bg-rose-500 rounded-full px-2 py-0.5">{pendientesP.length}</span>}</h3>
+        <p className="text-xs text-slate-500 mt-0.5 mb-3">Establecimientos y profesionales que pidieron entrar al programa desde su panel.</p>
+        {pendientesP.length === 0 ? <p className="text-sm text-slate-400 text-center py-3">No hay postulaciones pendientes.</p> : (
+          <div className="space-y-2.5">
+            {pendientesP.map((x) => (
+              <div key={x.id} className="bg-slate-50 rounded-2xl p-3.5">
+                <div className="flex items-start gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center text-blue-600 shrink-0">{x.tipo === 'barberia' ? <Store size={18} /> : <Scissors size={18} />}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-extrabold text-slate-900 text-sm">{x.nombre} <span className="text-[11px] font-bold text-slate-400">· {x.tipo === 'barberia' ? 'Establecimiento' : 'Profesional'}</span></span>
+                    <span className="block text-xs text-slate-500 break-words">{[x.email, x.whatsapp, x.ciudad, x.tamano && (x.tipo === 'barberia' ? `${x.tamano} barberos` : `${x.tamano} años`), x.instagram].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </div>
+                <p className="text-sm text-slate-700 mt-2 bg-white rounded-xl px-3 py-2 ring-1 ring-slate-200/70">“{x.motivo}”</p>
+                <div className="flex gap-2 mt-2.5">
+                  {x.whatsapp && <a href={`https://wa.me/${x.whatsapp.replace(/\D/g, '').length === 10 ? '57' + x.whatsapp.replace(/\D/g, '') : x.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center" aria-label="WhatsApp"><MessageCircle size={17} /></a>}
+                  <Boton variante="secundario" className="!text-xs flex-1" onClick={() => setRechazo(x)}><X size={14} /> Rechazar</Boton>
+                  <Boton className="!text-xs flex-[2]" disabled={cargando === x.id} onClick={() => aprobarPost(x)}><Check size={14} /> Aprobar · 1 año gratis</Boton>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 space-y-3">
+        <h3 className="font-black text-slate-900">Activar directamente por correo</h3>
         <Filtros etiqueta="Tipo" opciones={[['barberia', 'Establecimientos'], ['profesional', 'Profesionales']]} valor={tipo} onCambiar={setTipo} />
         <label className="relative block">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -281,6 +337,13 @@ function Prelanzamiento({ datos, onAviso }) {
             ))}
           </div>
         </div>
+      )}
+
+      {rechazo && (
+        <Modal titulo="Rechazar postulación" subtitulo={rechazo.nombre} onCerrar={() => setRechazo(null)}
+          pie={<Boton className="w-full" onClick={rechazarPost}><X size={16} /> Rechazar</Boton>}>
+          <Campo etiqueta="Motivo (lo verá en su panel)"><input className={claseInput} value={motivoRechazo} onChange={(e) => setMotivoRechazo(e.target.value)} placeholder="Ej: completa la foto y la ubicación de tu barbería" /></Campo>
+        </Modal>
       )}
 
       {confirmar && (

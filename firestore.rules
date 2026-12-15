@@ -536,6 +536,24 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['beneficiarioId', 'nombre', 'usd', 'metodo', 'cuenta', 'titular', 'estado', 'creadoEn']);
       allow update, delete: if esAdmin();
     }
+    // Postulaciones al prelanzamiento (1 año gratis). Id: '<tipo>_<uid>'.
+    function camposPostulacion(id) {
+      return request.resource.data.keys().hasOnly(['uid', 'tipo', 'estado', 'nombre', 'email', 'whatsapp', 'ciudad', 'tamano', 'instagram', 'motivo', 'creadoEn'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.tipo in ['barberia', 'profesional']
+        && id == request.resource.data.tipo + '_' + request.auth.uid
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 600
+        && exists(/databases/$(database)/documents/$(request.resource.data.tipo == 'barberia' ? 'establecimientos' : 'profesionales')/$(request.auth.uid));
+    }
+    match /postulacionesPrelanzamiento/{id} {
+      allow read: if esAdmin() || (conSesion() && (id == 'barberia_' + request.auth.uid || id == 'profesional_' + request.auth.uid));
+      allow create: if conSesion() && camposPostulacion(id);
+      allow update: if esAdmin() || (conSesion() && resource.data.uid == request.auth.uid
+        && resource.data.estado == 'rechazada' && camposPostulacion(id));
+      allow delete: if esAdmin();
+    }
+
     match /pagosMembresia/{id} {
       allow read: if esAdmin() || (conSesion() && (resource.data.get('establecimientoId', '') == request.auth.uid
         || resource.data.get('profesionalId', '') == request.auth.uid));

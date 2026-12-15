@@ -3,6 +3,7 @@ import {
   Crown, Check, Copy, CalendarDays, Sparkles, Lock, Upload, Clock3, ShieldCheck, AlertTriangle, Camera, Loader2, Zap, Receipt, Gift, Share2, Users, X,
 } from 'lucide-react';
 import { Modal, Boton } from './ui';
+import PostulacionPrelanzamiento from '../components/PostulacionPrelanzamiento';
 import {
   PLANES, LLAVE_PAGO, WHATSAPP_SOPORTE, estadoMembresia, useTasaDolar, aPesos, usd, fechaLarga, enviarPago, usePagosBarberia,
   LIMITES_GRATIS, DIAS_PRUEBA, useReferidos, enlaceReferido,
@@ -351,6 +352,7 @@ export default function VistaMembresia({ uid, establecimiento, onAviso }) {
   const enlace = enlaceReferido(uid);
   return (
     <div className="space-y-5">
+      <div className="max-w-4xl"><PostulacionPrelanzamiento tipo="barberia" uid={uid} perfil={establecimiento} /></div>
       {estado.activa ? (
         <Felicitacion claseExtra="rounded-[2rem] max-w-4xl"
           titulo={`Tu barbería tiene el plan ${PLANES[estado.plan].nombre}`}

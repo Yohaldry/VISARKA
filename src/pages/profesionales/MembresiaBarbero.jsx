@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Crown, Check, Lock, Clock3, Receipt, Bike, ScanFace, Tag, Wallet, X, Sparkles } from 'lucide-react';
 import { Modal, Boton } from '../../barberias/ui';
 import { ModalPago, Felicitacion } from '../../barberias/Membresia';
+import PostulacionPrelanzamiento from '../../components/PostulacionPrelanzamiento';
 import {
   PLAN_PRO, WHATSAPP_SOPORTE, estadoBarbero, usePagosBarbero, enviarPagoBarbero, useTasaDolar, aPesos, usd, fechaLarga,
 } from '../../barberias/membresia';
@@ -75,6 +76,7 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso }) {
         )}
 
         <div className="p-4 sm:p-5 space-y-4">
+          <PostulacionPrelanzamiento tipo="profesional" uid={uid} perfil={barbero || {}} compacto />
           {!estado.activa && (<>
           <article className="rounded-[1.75rem] bg-white ring-1 ring-slate-200 p-5">
             <div className="flex items-end gap-1.5">
