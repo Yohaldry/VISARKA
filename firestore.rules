@@ -44,7 +44,12 @@ service cloud.firestore {
     }
     // Además, la barbería no puede cambiar el inicio de su prueba ni quién la refirió.
     function camposProtegidosBarberia() {
-      return camposMembresia().concat(['membresiaReferidos', 'refPremiado', 'ref', 'aprobadoEn', 'createdAt']);
+      return camposMembresia().concat(['membresiaReferidos', 'refPremiado', 'ref', 'aprobadoEn', 'createdAt', 'duenoId']);
+    }
+    // Dueño de una barbería: la principal tiene el id de su cuenta; cada sucursal guarda duenoId.
+    function duenoDe(est) {
+      return conSesion() && est is string && est != '' && (est == request.auth.uid
+        || get(/databases/$(database)/documents/establecimientos/$(est)).data.get('duenoId', '') == request.auth.uid);
     }
     // Alta inmediata: el mismo usuario crea su perfil de profesional o de establecimiento,
     // sin membresía, sin habilitación ni vinculación, y con la fecha de alta del servidor.
@@ -70,7 +75,13 @@ service cloud.firestore {
     match /establecimientos/{id} {
       allow read: if true;
       allow create: if (esAdmin() && !request.resource.data.keys().hasAny(camposMembresia()))
-        || (altaPropia(id, []) && !vinculadoAOtra(id));
+        || (altaPropia(id, []) && !vinculadoAOtra(id))
+        // Sucursal nueva de la misma marca: la crea el dueño de la barbería principal.
+        || (conSesion() && id != request.auth.uid
+            && request.resource.data.get('duenoId', '') == request.auth.uid
+            && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid))
+            && !request.resource.data.keys().hasAny(camposMembresia().concat(['inhabilitado', 'ref', 'refPremiado', 'membresiaReferidos', 'aprobadoEn']))
+            && request.resource.data.get('createdAt', request.time) == request.time);
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosBarberia()));
       allow delete: if esAdmin();
@@ -80,8 +91,8 @@ service cloud.firestore {
     match /enlacesBarberia/{slug} {
       allow read: if true;
       allow create: if conSesion() && slug.matches('^[a-z0-9-]{3,40}$')
-        && request.resource.data.establecimientoId == request.auth.uid
-        && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid));
+        && duenoDe(request.resource.data.establecimientoId)
+        && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId));
       allow update, delete: if esAdmin();
     }
     // Hoja de vida del profesional (certificados, fotos de trabajos, habilidades):
@@ -93,21 +104,21 @@ service cloud.firestore {
     // Vacantes que publican las barberías (clasificados públicos de VISARKA).
     match /vacantes/{id} {
       allow read: if true;
-      allow create: if conSesion() && request.resource.data.establecimientoId == request.auth.uid
-        && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid))
+      allow create: if conSesion() && duenoDe(request.resource.data.establecimientoId)
+        && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId))
         && request.resource.data.postulados == 0;
-      allow update: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid
-        && request.resource.data.establecimientoId == request.auth.uid)
+      allow update: if esAdmin() || (conSesion() && duenoDe(resource.data.establecimientoId)
+        && duenoDe(request.resource.data.establecimientoId))
         // Al postularse, el profesional solo suma 1 al contador de postulados.
         || (conSesion() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['postulados'])
           && request.resource.data.postulados == resource.data.postulados + 1
           && existsAfter(/databases/$(database)/documents/postulaciones/$(id + '_' + request.auth.uid)));
-      allow delete: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid);
+      allow delete: if esAdmin() || (conSesion() && duenoDe(resource.data.establecimientoId));
     }
     // Postulaciones: id = <vacante>_<profesional>. Las ve el profesional y la barbería dueña.
     match /postulaciones/{id} {
       allow read: if esAdmin() || (conSesion() && (resource.data.profesionalId == request.auth.uid
-        || resource.data.establecimientoId == request.auth.uid));
+        || duenoDe(resource.data.establecimientoId)));
       allow create: if conSesion() && request.resource.data.profesionalId == request.auth.uid
         && id == request.resource.data.vacanteId + '_' + request.auth.uid
         && exists(/databases/$(database)/documents/profesionales/$(request.auth.uid))
@@ -115,14 +126,14 @@ service cloud.firestore {
         && request.resource.data.establecimientoId
            == get(/databases/$(database)/documents/vacantes/$(request.resource.data.vacanteId)).data.establecimientoId
         && request.resource.data.estado == 'nueva';
-      allow update: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid
+      allow update: if esAdmin() || (conSesion() && duenoDe(resource.data.establecimientoId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'vistaEn', 'notaBarberia']));
       allow delete: if esAdmin() || (conSesion() && resource.data.profesionalId == request.auth.uid);
     }
 
     // Citas que no se pudieron agendar por el límite del plan Gratis (para el resumen semanal).
     match /citasPerdidas/{id} {
-      allow read: if esAdmin() || (conSesion() && resource.data.establecimientoId == request.auth.uid);
+      allow read: if esAdmin() || (conSesion() && duenoDe(resource.data.establecimientoId));
       allow create: if request.resource.data.keys().hasOnly(['establecimientoId', 'fecha', 'origen', 'creadoEn'])
         && request.resource.data.establecimientoId is string
         && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId))
@@ -207,14 +218,14 @@ service cloud.firestore {
     match /citas/{id} {
       allow read: if true;
       allow create: if request.resource.data.get('origen', '') != 'barberia'
-        || (conSesion() && request.auth.uid == request.resource.data.get('establecimientoId', ''))
+        || (conSesion() && duenoDe(request.resource.data.get('establecimientoId', '')))
         || (vinculadoA(request.resource.data.get('establecimientoId', ''))
             && request.resource.data.get('barberoId', '') == request.auth.uid
             && request.resource.data.get('estado', '') == 'confirmada');
       allow update: if conSesion() && (
         esAdmin()
         || (resource.data.get('origen', '') == 'barberia'
-            ? (request.auth.uid == resource.data.get('establecimientoId', '')
+            ? (duenoDe(resource.data.get('establecimientoId', ''))
                || (request.auth.uid == resource.data.get('barberoId', '')
                    && vinculadoA(resource.data.get('establecimientoId', ''))
                    && cambioDeAgenda()))
@@ -222,22 +233,22 @@ service cloud.firestore {
       allow delete: if conSesion() && (
         esAdmin()
         || resource.data.get('origen', '') != 'barberia'
-        || request.auth.uid == resource.data.get('establecimientoId', ''));
+        || duenoDe(resource.data.get('establecimientoId', '')));
     }
 
     // Clientes de cada barbería: solo esa barbería los ve y los edita. Un barbero vinculado
     // puede crear uno al agendar (sin leer la lista ni sobrescribir uno existente).
     match /clientesBarberia/{id} {
       allow read, update, delete: if conSesion()
-        && (resource.data.establecimientoId == request.auth.uid || esAdmin());
-      allow create: if conSesion() && (request.resource.data.establecimientoId == request.auth.uid
+        && (duenoDe(resource.data.establecimientoId) || esAdmin());
+      allow create: if conSesion() && (duenoDe(request.resource.data.establecimientoId)
         || (vinculadoA(request.resource.data.establecimientoId) && request.resource.data.get('creadoPor', '') == 'barbero'));
     }
     // Historial de vinculaciones: lo escriben la barbería o el barbero al desvincularse; lo leen ambos.
     match /vinculaciones/{id} {
-      allow read: if conSesion() && (resource.data.establecimientoId == request.auth.uid
+      allow read: if conSesion() && (duenoDe(resource.data.establecimientoId)
         || resource.data.barberoId == request.auth.uid || esAdmin());
-      allow create, update: if conSesion() && (request.resource.data.establecimientoId == request.auth.uid
+      allow create, update: if conSesion() && (duenoDe(request.resource.data.establecimientoId)
         || request.resource.data.barberoId == request.auth.uid);
       allow delete: if esAdmin();
     }
@@ -261,12 +272,12 @@ service cloud.firestore {
     match /marketplace/{id} {
       allow read: if true;
       allow create: if conSesion()
-        && request.resource.data.establecimientoId == request.auth.uid
-        && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid));
+        && duenoDe(request.resource.data.establecimientoId)
+        && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId));
       allow update: if conSesion()
-        && resource.data.establecimientoId == request.auth.uid
-        && request.resource.data.establecimientoId == request.auth.uid;
-      allow delete: if conSesion() && resource.data.establecimientoId == request.auth.uid;
+        && duenoDe(resource.data.establecimientoId)
+        && duenoDe(request.resource.data.establecimientoId);
+      allow delete: if conSesion() && duenoDe(resource.data.establecimientoId);
     }
     match /egresos/{id} {
       allow read, write: if conSesion();
@@ -555,12 +566,12 @@ service cloud.firestore {
     }
 
     match /pagosMembresia/{id} {
-      allow read: if esAdmin() || (conSesion() && (resource.data.get('establecimientoId', '') == request.auth.uid
+      allow read: if esAdmin() || (conSesion() && (duenoDe(resource.data.get('establecimientoId', ''))
         || resource.data.get('profesionalId', '') == request.auth.uid));
       allow create: if conSesion() && request.resource.data.estado == 'pendiente'
         && request.resource.data.foto is string && request.resource.data.foto.size() > 1000 && request.resource.data.foto.size() < 900000
-        && ((request.resource.data.get('establecimientoId', '') == request.auth.uid
-            && exists(/databases/$(database)/documents/establecimientos/$(request.auth.uid))
+        && ((duenoDe(request.resource.data.get('establecimientoId', ''))
+            && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.get('establecimientoId', '')))
             && request.resource.data.plan in ['agenda', 'total']
             && request.resource.data.keys().hasOnly(['establecimientoId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn']))
           || (request.resource.data.get('profesionalId', '') == request.auth.uid

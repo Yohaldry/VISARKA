@@ -36,7 +36,7 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
 
       <EnlaceReservas uid={uid} establecimiento={establecimiento} activos={activos} ir={ir} />
 
-      <TuSilla uid={uid} establecimiento={establecimiento} activos={activos} citas={citas} registros={registros} gastos={gastos} onNueva={onNueva} />
+      {!establecimiento?.duenoId && <TuSilla uid={uid} establecimiento={establecimiento} activos={activos} citas={citas} registros={registros} gastos={gastos} onNueva={onNueva} />}
 
       {(pendientesVinculo.length > 0 || bajoStock.length > 0) && (
         <div className="grid sm:grid-cols-2 gap-2">

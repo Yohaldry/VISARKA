@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { db as dbPanel } from '../components/firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { useGuardarPopularidad } from '../clientes/popularidad';
 import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimite, SeccionBloqueada } from './Membresia';
 import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitasPerdidas, citasDelDia, avisarLimite, LIMITES_GRATIS } from './membresia';
@@ -7,7 +8,7 @@ import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import FotoObligatoria from '../components/FotoObligatoria';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import { Bike,
-  LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
+  Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
 } from 'lucide-react';
 import { accesoCliente, pasarACliente } from '../clientes/pasarRol';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
@@ -18,6 +19,7 @@ import { hoyISO } from './utilBarberia';
 import { Encabezado } from './ui';
 import { useClientesBarberia } from './clientesBarberia';
 import { vincularDueno } from './duenoBarbero';
+import { useSucursales, leerSucursalActiva, guardarSucursalActiva } from './sucursales';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
@@ -27,6 +29,7 @@ const FinanzasBarberia = lazy(() => import('./FinanzasBarberia'));
 const MarketplaceBarberia = lazy(() => import('./MarketplaceBarberia'));
 const AjustesBarberia = lazy(() => import('./AjustesBarberia'));
 const DomiciliosBarberia = lazy(() => import('./DomiciliosBarberia'));
+const SucursalesBarberia = lazy(() => import('./SucursalesBarberia'));
 const Servicios = lazy(() => import('../pages/profesionales/establecimientos/Servicios'));
 const Inventario = lazy(() => import('../pages/profesionales/establecimientos/InventarioEstablecimiento'));
 
@@ -43,6 +46,7 @@ const SECCIONES = [
   { id: 'servicios', texto: 'Servicios', Icono: Scissors },
   { id: 'inventario', texto: 'Inventario', Icono: Package },
   { id: 'marketplace', texto: 'Marketplace', Icono: ShoppingBag },
+  { id: 'sucursales', texto: 'Sucursales', Icono: Building2 },
   { id: 'ajustes', texto: 'Ajustes', Icono: Settings },
   { id: 'membresia', texto: 'Membresía', Icono: Crown },
   { id: 'referidos', texto: 'Referidos', Icono: Gift },
@@ -60,7 +64,30 @@ function Pantalla({ children }) {
 
 export default function PanelBarberia() {
   const sesion = useSesionBarberia();
-  const uid = sesion.usuario?.uid;
+  const duenoUid = sesion.usuario?.uid;
+  const sucursales = useSucursales(duenoUid);
+  const [elegida, setElegida] = useState(null);
+  // Sede abierta: la principal (id de la cuenta) o una sucursal propia guardada en este equipo.
+  let uid = duenoUid;
+  if (duenoUid) {
+    const pedida = elegida || leerSucursalActiva(duenoUid);
+    if (pedida !== duenoUid && sucursales === null) uid = null; // esperando la lista de sucursales
+    else if (pedida === duenoUid || (sucursales || []).some((x) => x.id === pedida)) uid = pedida;
+  }
+  const cambiarSede = (id, seccion = 'resumen') => {
+    guardarSucursalActiva(duenoUid, id);
+    const url = new URL(window.location.href);
+    if (seccion === 'resumen') url.searchParams.delete('s'); else url.searchParams.set('s', seccion);
+    window.history.replaceState(null, '', url);
+    window.scrollTo({ top: 0 });
+    setElegida(id);
+  };
+  if (duenoUid && !uid) return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
+  return <PanelSede key={uid || 'sin'} sesion={sesion} uid={uid} duenoUid={duenoUid} sucursales={sucursales || []} onCambiarSede={cambiarSede} />;
+}
+
+function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
+  const esPrincipal = uid === duenoUid;
   const datos = useDatosBarberia(uid);
   const citasPropias = useMemo(() => (datos.citas || []).filter((c) => c.establecimientoId === uid), [datos.citas, uid]);
   useGuardarPopularidad(dbPanel, uid, citasPropias);
@@ -70,9 +97,14 @@ export default function PanelBarberia() {
   // Dueño que también es barbero: su perfil de profesional se une a su barbería (una sola vista).
   const estCargado = !!datos?.establecimiento;
   useEffect(() => {
-    if (!uid || !estCargado) return;
+    if (!uid || !estCargado || !esPrincipal) return;
     vincularDueno(uid, datos.establecimiento).catch((e) => console.warn('Vincular dueño', e?.code || e));
   }, [uid, estCargado]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [principalSede, setPrincipalSede] = useState(null);
+  useEffect(() => {
+    if (esPrincipal || !duenoUid) return undefined;
+    return onSnapshot(doc(dbPanel, 'establecimientos', duenoUid), (x) => setPrincipalSede(x.exists() ? { id: x.id, ...x.data() } : null), () => {});
+  }, [esPrincipal, duenoUid]);
   const [citaAbierta, setCitaAbierta] = useState(null);
   const [nueva, setNueva] = useState(null);
   const [editar, setEditar] = useState(null);
@@ -122,6 +154,7 @@ export default function PanelBarberia() {
   }
 
   const { establecimiento, equipo, activos, exBarberos, citas, registros, gastos } = datos;
+  const principalDatos = esPrincipal ? establecimiento : (principalSede || { id: duenoUid, nombre: establecimiento?.marca });
   if (establecimiento?.inhabilitado) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} />;
   const props = { uid, establecimiento, equipo, activos, exBarberos, citas, registros, gastos, onAviso: mostrarAviso };
   // Membresía: el plan Gratis usa todo con límites; finanzas, inventario y marketplace piden el plan Total.
@@ -147,6 +180,7 @@ export default function PanelBarberia() {
   const gratis = membresia.gratis;
   const citasHoy = citasDelDia(citas, hoyISO());
   const actual = SECCIONES.find((s) => s.id === seccion);
+  const todasSedes = [{ ...(principalDatos || {}), id: duenoUid }, ...sucursales];
   // En la agenda el menú lateral se reduce a iconos para dar todo el ancho al calendario.
   const angosta = seccion === 'agenda';
 
@@ -159,12 +193,13 @@ export default function PanelBarberia() {
       {seccion === 'equipo' && <EquipoBarberia {...props} />}
       {seccion === 'vacantes' && <VacantesBarberia {...props} />}
       {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
-      {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={sesion.usuario} limite={gratis ? LIMITES_GRATIS.servicios : null} onLimite={avisarLimite} /></div>}
+      {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={{ uid }} limite={gratis ? LIMITES_GRATIS.servicios : null} onLimite={avisarLimite} /></div>}
       {seccion === 'inventario' && <div className="space-y-4"><Encabezado titulo="Inventario" texto="Entradas, salidas y stock mínimo de tus productos." /><Inventario establecimientoId={uid} /></div>}
       {seccion === 'marketplace' && <MarketplaceBarberia {...props} />}
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
-      {seccion === 'referidos' && <div className="space-y-4 max-w-2xl"><Encabezado titulo="Referidos" texto="Invita establecimientos y profesionales: ganas el 10 % de cada membresía que paguen." /><BilleteraReferidos uid={uid} nombre={establecimiento?.nombre || ''} correo={establecimiento?.email || ''} /></div>}
-      {seccion === 'membresia' && <VistaMembresia uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} />}
+      {seccion === 'referidos' && <div className="space-y-4 max-w-2xl"><Encabezado titulo="Referidos" texto="Invita establecimientos y profesionales: ganas el 10 % de cada membresía que paguen." /><BilleteraReferidos uid={duenoUid} nombre={establecimiento?.nombre || ''} correo={establecimiento?.email || ''} /></div>}
+      {seccion === 'sucursales' && <SucursalesBarberia duenoUid={duenoUid} principal={esPrincipal ? establecimiento : principalDatos} sucursales={sucursales} activaId={uid} onCambiar={onCambiarSede} onAviso={mostrarAviso} />}
+      {seccion === 'membresia' && <VistaMembresia duenoUid={duenoUid} uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} />}
     </Suspense>
   );
 
@@ -177,7 +212,15 @@ export default function PanelBarberia() {
           <span className="w-11 h-11 rounded-2xl bg-white p-1.5 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className={`min-w-0 ${angosta ? 'hidden' : ''}`}>
             <p className="font-black truncate">{establecimiento.nombre || 'Mi barbería'}</p>
-            <p className="text-[11px] font-bold text-cyan-300 tracking-widest">VISARKA BARBERÍAS</p>
+            {todasSedes.length > 1 ? (
+              <label className="relative mt-1 flex items-center gap-1 text-[11px] font-extrabold text-cyan-300">
+                <Building2 size={12} className="shrink-0" />
+                <select value={uid} onChange={(e) => onCambiarSede(e.target.value, seccion === 'sucursales' ? 'resumen' : seccion)} aria-label="Cambiar de sucursal" className="appearance-none bg-transparent pr-4 truncate max-w-full cursor-pointer outline-none">
+                  {todasSedes.map((x) => <option key={x.id} value={x.id} className="text-slate-900">{x.id === duenoUid ? `${x.nombreSucursal || 'Principal'}` : x.nombreSucursal || x.nombre}</option>)}
+                </select>
+                <ChevronDown size={12} className="absolute right-0 pointer-events-none" />
+              </label>
+            ) : <p className="text-[11px] font-bold text-cyan-300 tracking-widest">VISARKA BARBERÍAS</p>}
           </div>
         </div>
         <div className={`mx-4 mb-3 flex items-center justify-between gap-2 rounded-2xl bg-white/5 ring-1 ring-white/10 pl-3 pr-1.5 py-1.5 ${angosta ? 'hidden' : ''}`}>
@@ -206,7 +249,15 @@ export default function PanelBarberia() {
           <span className="w-9 h-9 rounded-xl bg-vk-suave ring-1 ring-sky-200 p-1 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-black text-slate-900 truncate">{establecimiento.nombre || 'Mi barbería'}</p>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{actual?.texto}</p>
+            {todasSedes.length > 1 ? (
+              <label className="relative flex items-center gap-1 text-[11px] font-extrabold text-blue-700">
+                <Building2 size={12} className="shrink-0" />
+                <select value={uid} onChange={(e) => onCambiarSede(e.target.value, seccion === 'sucursales' ? 'resumen' : seccion)} aria-label="Cambiar de sucursal" className="appearance-none bg-transparent pr-4 truncate max-w-full cursor-pointer outline-none">
+                  {todasSedes.map((x) => <option key={x.id} value={x.id} className="text-slate-900">{x.id === duenoUid ? `${x.nombreSucursal || 'Principal'}` : x.nombreSucursal || x.nombre}</option>)}
+                </select>
+                <ChevronDown size={12} className="absolute right-0 pointer-events-none" />
+              </label>
+            ) : <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{actual?.texto}</p>}
           </div>
           <InterruptorTema tema={tema} onAlternar={alternarTema} />
           <button type="button" onClick={() => abrirNueva({})} aria-label="Nueva cita" className="vk-presion w-10 h-10 rounded-full bg-vk text-white flex items-center justify-center shadow-md shadow-sky-500/30 cursor-pointer"><Plus size={20} /></button>
