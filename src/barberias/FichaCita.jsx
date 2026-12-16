@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import useAncho from './useAncho';
 import { Plus, X } from 'lucide-react';
 import { deISO, pesos } from './utilBarberia';
 import { horaCorta } from '../pages/profesionales/agendaBarberia/utilAgenda';
@@ -18,18 +19,6 @@ const fechaCabecera = (iso) => deISO(iso).toLocaleDateString('es-CO', { weekday:
     barbero y precio, el total y la acción principal.
   En el teléfono ocupa toda la pantalla y el cliente pasa arriba de los servicios.
 */
-const MQ = '(min-width: 768px)';
-function useAncho() {
-  const [ancho, setAncho] = useState(() => typeof window !== 'undefined' && window.matchMedia(MQ).matches);
-  useEffect(() => {
-    const m = window.matchMedia(MQ);
-    const f = () => setAncho(m.matches);
-    m.addEventListener('change', f);
-    return () => m.removeEventListener('change', f);
-  }, []);
-  return ancho;
-}
-
 export default function FichaCita({
   cliente, fecha, ini, fin, estado, origen, servicios = [], total, onAnadir, textoAnadir = 'Añadir servicio', children, pie, onCerrar,
 }) {

@@ -88,6 +88,11 @@
   60% { transform: scale(1.05); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
+.vk-pop {
+  display: inline-flex;
+  animation: vk-zona-pop 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) { .vk-pop { animation: none; } }
 @keyframes vk-zona-onda {
   0% { transform: scale(0.3); opacity: 0.9; }
   100% { transform: scale(2.2); opacity: 0; }
