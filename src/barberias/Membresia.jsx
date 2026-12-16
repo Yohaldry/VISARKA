@@ -342,7 +342,7 @@ const ESTADO_PAGO = {
 };
 
 // Sección «Membresía» del panel de la barbería.
-export default function VistaMembresia({ uid, duenoUid, establecimiento, onAviso }) {
+export default function VistaMembresia({ uid, duenoUid, establecimiento, onAviso, vinculados = 0, onIrAjustes }) {
   const estado = estadoMembresia(establecimiento);
   const pagos = usePagosBarberia(uid);
   const pendiente = pagos.find((p) => p.estado === 'pendiente');
@@ -352,7 +352,7 @@ export default function VistaMembresia({ uid, duenoUid, establecimiento, onAviso
   const enlace = enlaceReferido(uid);
   return (
     <div className="space-y-5">
-      {(!duenoUid || duenoUid === uid) && <div className="max-w-4xl"><PostulacionPrelanzamiento tipo="barberia" uid={uid} perfil={establecimiento} /></div>}
+      {(!duenoUid || duenoUid === uid) && <div className="max-w-4xl"><PostulacionPrelanzamiento tipo="barberia" uid={uid} perfil={establecimiento} vinculados={vinculados} onCompletar={onIrAjustes} /></div>}
       {duenoUid && duenoUid !== uid && <p className="max-w-4xl text-sm font-semibold text-blue-900 bg-blue-50 ring-1 ring-blue-200 rounded-2xl px-4 py-3">Membresía de la sucursal <b>{establecimiento?.nombreSucursal || establecimiento?.nombre}</b>. Cada sucursal paga la suya por aparte desde tu misma cuenta.</p>}
       {estado.activa ? (
         <Felicitacion claseExtra="rounded-[2rem] max-w-4xl"

@@ -35,6 +35,7 @@ import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacione
 import FotoObligatoria from '../../components/FotoObligatoria';
 import { useTransicionModales } from '../../components/transicionModales';
 import { ocultarTelefono } from '../../barberias/clientesBarberia';
+import { useSeccionAsistente } from '../../components/asistente/irA.js';
 
 // Horario completo de las 24 horas del día
 const horasCalendario = [
@@ -107,6 +108,10 @@ export default function PanelProfesionales() {
   const temporada = useTemporada();
   const [asesoriaAbierta, setAsesoriaAbierta] = useState(false);
   const [verPro, setVerPro] = useState(false);
+  useSeccionAsistente('/panelprofesionales', (s) => {
+    if (s === 'pro') { setVerPro(true); return; }
+    if (['facturacion', 'servicios', 'perfil', 'clientes', 'ranking', 'comunidad', 'estadisticas'].includes(s)) { setVerPro(false); setActiveTab(s); window.scrollTo({ top: 0 }); }
+  });
   const [modalPro, setModalPro] = useState('');
   const menuRef = useRef(null);
 
@@ -872,7 +877,7 @@ export default function PanelProfesionales() {
         {errorMsg && <div className="mb-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[10px] flex gap-1.5"><AlertCircle className="w-3.5 h-3.5 text-red-600" />{errorMsg}</div>}
 
 
-        {verPro && authUser?.uid && <VistaPro uid={authUser.uid} barbero={barberData} onCerrar={() => setVerPro(false)} onAviso={(t) => { setSuccessMsg(t); setTimeout(() => setSuccessMsg(''), 3500); }} />}
+        {verPro && authUser?.uid && <VistaPro uid={authUser.uid} barbero={barberData} onIrPerfil={() => { setVerPro(false); setActiveTab('perfil'); window.scrollTo({ top: 0 }); }} onCerrar={() => setVerPro(false)} onAviso={(t) => { setSuccessMsg(t); setTimeout(() => setSuccessMsg(''), 3500); }} />}
         {modalPro && <ModalPro que={modalPro} onIr={() => { setModalPro(''); setVerPro(true); }} onCerrar={() => setModalPro('')} />}
 
         {modalBloqueoAbierto && (

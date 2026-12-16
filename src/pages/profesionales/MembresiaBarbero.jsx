@@ -46,7 +46,7 @@ export function BloqueoPro({ Icono = Lock, titulo, texto, onIr }) {
 }
 
 // Pantalla de la membresía: estado, plan Pro, pago y pagos enviados.
-export function VistaPro({ uid, barbero, onCerrar, onAviso }) {
+export function VistaPro({ uid, barbero, onCerrar, onAviso, onIrPerfil }) {
   const estado = estadoBarbero(barbero || {});
   const pagos = usePagosBarbero(uid);
   const pendiente = pagos.find((p) => p.estado === 'pendiente');
@@ -76,7 +76,7 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso }) {
         )}
 
         <div className="p-4 sm:p-5 space-y-4">
-          <PostulacionPrelanzamiento tipo="profesional" uid={uid} perfil={barbero || {}} compacto />
+          <PostulacionPrelanzamiento tipo="profesional" uid={uid} perfil={barbero || {}} compacto onCompletar={onIrPerfil} />
           {!estado.activa && (<>
           <article className="rounded-[1.75rem] bg-white ring-1 ring-slate-200 p-5">
             <div className="flex items-end gap-1.5">

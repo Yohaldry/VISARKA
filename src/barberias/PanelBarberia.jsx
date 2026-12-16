@@ -9,6 +9,7 @@ import FotoObligatoria from '../components/FotoObligatoria';
 import ElegirCategoria from './ElegirCategoria';
 import { tieneCategoria } from './categorias';
 import { useMarcarActividad } from '../components/actividad';
+import { contarVinculados } from '../components/perfilCompleto';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import { ArrowLeft, Eye, Bike,
   Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
@@ -23,6 +24,7 @@ import { Encabezado } from './ui';
 import { useClientesBarberia } from './clientesBarberia';
 import { vincularDueno } from './duenoBarbero';
 import { useSucursales, leerSucursalActiva, guardarSucursalActiva } from './sucursales';
+import { useSeccionAsistente } from '../components/asistente/irA.js';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
@@ -143,7 +145,8 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
     const url = new URL(window.location.href);
     if (s === 'resumen') url.searchParams.delete('s'); else url.searchParams.set('s', s);
     window.history.replaceState(null, '', url);
-  };
+  };  useSeccionAsistente('/panelestablecimientos', (s) => { if (SECCIONES.some((x) => x.id === s)) setSeccion(s); }, !admin);
+
   const mostrarAviso = (t) => { setAviso(t); setTimeout(() => setAviso(''), 2800); };
   const salir = () => (admin ? admin.onVolver() : pasarACliente());
   const textoSalir = admin ? 'Volver al admin' : 'Pasar a cliente';
@@ -218,7 +221,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
       {seccion === 'referidos' && <div className="space-y-4 max-w-2xl"><Encabezado titulo="Referidos" texto="Invita establecimientos y profesionales: ganas el 10 % de cada membresía que paguen." /><BilleteraReferidos uid={duenoUid} nombre={establecimiento?.nombre || ''} correo={establecimiento?.email || ''} /></div>}
       {seccion === 'sucursales' && <SucursalesBarberia duenoUid={duenoUid} principal={esPrincipal ? establecimiento : principalDatos} sucursales={sucursales} activaId={uid} onCambiar={onCambiarSede} onAviso={mostrarAviso} />}
-      {seccion === 'membresia' && <VistaMembresia duenoUid={duenoUid} uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} />}
+      {seccion === 'membresia' && <VistaMembresia duenoUid={duenoUid} uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} vinculados={contarVinculados(equipo, uid)} onIrAjustes={() => setSeccion('ajustes')} />}
     </Suspense>
   );
 

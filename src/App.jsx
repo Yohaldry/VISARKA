@@ -23,6 +23,8 @@ const LandingMensajeria = lazy(() => import('./mensajeria/LandingMensajeria.jsx'
 const AccesoMensajeria = lazy(() => import('./mensajeria/AccesoMensajeria.jsx'));
 const PanelMx = lazy(() => import('./mensajeria/PanelMx.jsx'));
 const SeguimientoMx = lazy(() => import('./mensajeria/Seguimiento.jsx'));
+// Asistente con IA (Ark), disponible en todas las vistas.
+const AsistenteVisarka = lazy(() => import('./components/asistente/AsistenteVisarka.jsx'));
 
 // Precarga en segundo plano (cuando el navegador está libre) el código de las vistas a
 // las que suele ir el usuario desde el inicio, para que el siguiente clic sea inmediato.
@@ -106,6 +108,7 @@ export default function App() {
         </Suspense>
         </ErrorPantalla>
       </main>
+      <Suspense fallback={null}><AsistenteVisarka /></Suspense>
     </div>
   );
 }

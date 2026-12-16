@@ -69,68 +69,143 @@ const descargar = (canvas, nombre) => {
   return true;
 };
 
-// Tarjeta lista para imprimir: nombre, foto, QR grande y el link.
+// Póster vertical (formato de teléfono, 9:16) listo para imprimir y poner en la vitrina o el espejo.
+// Todo el texto se mide antes de dibujarlo: nada se monta sobre la foto ni sobre el QR.
+const FUENTE = "'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif";
+const fuente = (peso, tam) => `${peso} ${tam}px ${FUENTE}`;
+// Corta el texto en máximo dos líneas que quepan en el ancho; reduce el tamaño si hace falta.
+function ajustarTexto(ctx, texto, peso, tam, min, ancho) {
+  let t = tam;
+  for (; t >= min; t -= 4) {
+    ctx.font = fuente(peso, t);
+    if (ctx.measureText(texto).width <= ancho) return { lineas: [texto], tam: t };
+    const palabras = texto.split(' ');
+    for (let k = palabras.length - 1; k > 0; k -= 1) {
+      const a = palabras.slice(0, k).join(' '); const b = palabras.slice(k).join(' ');
+      if (ctx.measureText(a).width <= ancho && ctx.measureText(b).width <= ancho) return { lineas: [a, b], tam: t };
+    }
+  }
+  ctx.font = fuente(peso, min);
+  return { lineas: [texto], tam: min };
+}
+function espaciado(ctx, texto, x, y, sep) {
+  // Texto centrado con letras separadas (etiquetas en mayúsculas).
+  const anchos = [...texto].map((ch) => ctx.measureText(ch).width);
+  const total = anchos.reduce((a, b) => a + b, 0) + sep * (anchos.length - 1);
+  let cx = x - total / 2;
+  ctx.textAlign = 'left';
+  [...texto].forEach((ch, n) => { ctx.fillText(ch, cx, y); cx += anchos[n] + sep; });
+  ctx.textAlign = 'center';
+}
+
 async function tarjetaParaImprimir(est, url) {
-  const W = 1200; const H = 1700;
+  const W = 1080; const H = 1920;
+  try { await document.fonts?.ready; } catch { /* sin fuentes web */ }
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
-  const fondo = ctx.createLinearGradient(0, 0, W, H);
-  fondo.addColorStop(0, '#1e3a8a'); fondo.addColorStop(0.55, '#2563eb'); fondo.addColorStop(1, '#06b6d4');
-  ctx.fillStyle = fondo; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.beginPath(); ctx.arc(W - 80, 120, 260, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(60, H - 160, 300, 0, Math.PI * 2); ctx.fill();
-
-  const foto = await cargarImagen(est.foto);
-  let y = 110;
-  if (foto) {
-    const t = 200;
-    ctx.save();
-    redondeado(ctx, (W - t) / 2, y, t, t, 48); ctx.clip();
-    try { ctx.drawImage(foto, (W - t) / 2, y, t, t); } catch { /* sin foto */ }
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 8;
-    redondeado(ctx, (W - t) / 2, y, t, t, 48); ctx.stroke();
-    y += t + 70;
-  } else y += 40;
-
+  ctx.textBaseline = 'top';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
-  let tamNombre = 86;
-  ctx.font = `900 ${tamNombre}px system-ui, -apple-system, Segoe UI, sans-serif`;
-  const nombre = est.nombre || 'Mi barbería';
-  while (ctx.measureText(nombre).width > W - 140 && tamNombre > 44) { tamNombre -= 4; ctx.font = `900 ${tamNombre}px system-ui, -apple-system, Segoe UI, sans-serif`; }
-  ctx.fillText(nombre, W / 2, y);
-  y += 66;
-  ctx.font = '700 44px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillStyle = '#e0f2fe';
-  ctx.fillText('Escanea y agenda tu cita', W / 2, y);
 
-  const caja = 760;
-  const cx = (W - caja) / 2; const cy = y + 60;
+  // Fondo: azul noche VISARKA con luces suaves.
+  const fondo = ctx.createLinearGradient(0, 0, W * 0.4, H);
+  fondo.addColorStop(0, '#0a1124'); fondo.addColorStop(0.55, '#10245c'); fondo.addColorStop(1, '#1d4ed8');
+  ctx.fillStyle = fondo; ctx.fillRect(0, 0, W, H);
+  const luz = (x, y, r, color) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
+  luz(W * 0.9, 140, 520, 'rgba(34,211,238,0.28)');
+  luz(80, H * 0.55, 560, 'rgba(99,102,241,0.25)');
+  luz(W * 0.7, H - 120, 600, 'rgba(14,165,233,0.30)');
+  // Marco fino
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 3;
+  redondeado(ctx, 36, 36, W - 72, H - 72, 56); ctx.stroke();
+
+  const categoria = { barberia: 'BARBERÍA', peluqueria: 'PELUQUERÍA', manicura: 'MANICURA', spa: 'CENTRO DE SPA' }[est.categoria] || 'BARBERÍA';
+  let y = 104;
+  ctx.font = fuente(800, 26); ctx.fillStyle = 'rgba(165,243,252,0.95)';
+  espaciado(ctx, 'RESERVAS EN LÍNEA', W / 2, y, 8);
+  y += 70;
+
+  // Logo o foto del establecimiento
+  const foto = await cargarImagen(est.foto);
+  const t = 260;
+  if (foto) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(34,211,238,0.45)'; ctx.shadowBlur = 60;
+    ctx.fillStyle = '#ffffff'; redondeado(ctx, (W - t) / 2 - 10, y - 10, t + 20, t + 20, 72); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    redondeado(ctx, (W - t) / 2, y, t, t, 62); ctx.clip();
+    try {
+      const r = Math.max(t / foto.width, t / foto.height);
+      ctx.drawImage(foto, (W - foto.width * r) / 2, y + (t - foto.height * r) / 2, foto.width * r, foto.height * r);
+    } catch { /* sin foto */ }
+    ctx.restore();
+    y += t + 64;
+  } else y += 20;
+
+  // Nombre (hasta dos líneas, siempre debajo de la foto)
+  const nombre = String(est.nombre || 'Mi establecimiento').trim();
+  const n = ajustarTexto(ctx, nombre, 900, 96, 52, W - 200);
   ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = 'rgba(15,23,42,0.35)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 18;
-  redondeado(ctx, cx, cy, caja, caja, 64); ctx.fill();
-  ctx.shadowColor = 'transparent';
-  const qr = await dibujarQR(url, 640);
+  n.lineas.forEach((l) => { ctx.font = fuente(900, n.tam); ctx.fillText(l, W / 2, y); y += n.tam * 1.08; });
+  y += 18;
+  ctx.font = fuente(800, 26); ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  espaciado(ctx, [categoria, String(est.ciudad || '').toUpperCase()].filter(Boolean).join('  ·  '), W / 2, y, 5);
+  y += 82;
+
+  // Llamado
+  ctx.font = fuente(800, 58); ctx.fillStyle = '#ffffff';
+  ctx.fillText('Escanea y agenda', W / 2, y); y += 68;
+  ctx.font = fuente(800, 58);
+  const g = ctx.createLinearGradient(W / 2 - 220, 0, W / 2 + 220, 0); g.addColorStop(0, '#67e8f9'); g.addColorStop(1, '#a5b4fc');
+  ctx.fillStyle = g; ctx.fillText('tu cita en segundos', W / 2, y); y += 108;
+
+  // Tarjeta del QR
+  const caja = Math.min(620, H - y - 432);
+  const cx = (W - caja) / 2; const cy = y;
+  ctx.save();
+  ctx.shadowColor = 'rgba(2,6,23,0.55)'; ctx.shadowBlur = 70; ctx.shadowOffsetY = 24;
+  ctx.fillStyle = '#ffffff'; redondeado(ctx, cx, cy, caja, caja, 64); ctx.fill();
+  ctx.restore();
+  const qr = await dibujarQR(url, Math.round(caja - 96));
   ctx.drawImage(qr, cx + (caja - qr.width) / 2, cy + (caja - qr.height) / 2);
+  // Esquinas de escáner alrededor del QR
+  ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+  const m = 26; const L = 70;
+  [[cx - m, cy - m, 1, 1], [cx + caja + m, cy - m, -1, 1], [cx - m, cy + caja + m, 1, -1], [cx + caja + m, cy + caja + m, -1, -1]].forEach(([x0, y0, dx, dy]) => {
+    ctx.beginPath(); ctx.moveTo(x0, y0 + dy * L); ctx.lineTo(x0, y0); ctx.lineTo(x0 + dx * L, y0); ctx.stroke();
+  });
+  y = cy + caja + 84;
 
-  y = cy + caja + 90;
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 38px system-ui, -apple-system, Segoe UI, sans-serif';
+  // Pasos
+  const pasos = ['Escanea', 'Elige tu servicio', 'Reserva'];
+  const anchoPaso = (W - 160) / 3;
+  pasos.forEach((p, k) => {
+    const px = 80 + anchoPaso * k + anchoPaso / 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.beginPath(); ctx.arc(px, y + 26, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.font = fuente(900, 26); ctx.fillStyle = '#67e8f9'; ctx.fillText(String(k + 1), px, y + 12);
+    ctx.font = fuente(700, 26); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillText(p, px, y + 66);
+  });
+  y += 136;
+
+  // Link
   const corto = url.replace(/^https?:\/\//, '');
-  let tamLink = 38;
-  while (ctx.measureText(corto).width > W - 120 && tamLink > 22) { tamLink -= 2; ctx.font = `800 ${tamLink}px system-ui, -apple-system, Segoe UI, sans-serif`; }
-  ctx.fillText(corto, W / 2, y);
-  y += 60;
-  ctx.font = '600 32px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillStyle = '#bae6fd';
-  ctx.fillText('Elige tu barbero, el día y la hora en segundos', W / 2, y);
+  const lk = ajustarTexto(ctx, corto, 700, 30, 20, W - 220);
+  ctx.font = fuente(700, lk.tam);
+  const anchoLink = ctx.measureText(lk.lineas[0]).width + 64;
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'; redondeado(ctx, (W - anchoLink) / 2, y, anchoLink, lk.tam + 32, (lk.tam + 32) / 2); ctx.fill();
+  ctx.fillStyle = '#e0f2fe'; ctx.fillText(lk.lineas[0], W / 2, y + 16);
 
-  ctx.font = '900 34px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillText('Agenda con VISARKA', W / 2, H - 70);
+  // Pie con la marca VISARKA
+  const logo = await cargarImagen(LOGO_VISARKA);
+  ctx.font = fuente(800, 28);
+  const pie = 'Agenda con VISARKA';
+  const anchoPie = ctx.measureText(pie).width + (logo ? 58 : 0);
+  let px = (W - anchoPie) / 2;
+  const py = H - 118;
+  if (logo) { try { ctx.drawImage(logo, px, py - 4, 44, 44); } catch { /* sin logo */ } px += 58; }
+  ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText(pie, px, py + 4);
   return c;
 }
 
