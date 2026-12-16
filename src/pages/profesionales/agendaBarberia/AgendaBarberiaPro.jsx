@@ -95,7 +95,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
 
   const dias = useMemo(() => diasVisibles(vista, cursor), [vista, cursor]);
   const eventos = useMemo(() => {
-    const deCitas = (citas || []).map((c) => aEvento(c, { uid, estId })).filter(Boolean)
+    const deCitas = (citas || []).map((c) => aEvento(c, { uid, estId, catalogo: c.establecimientoId === estId ? est?.servicios : propios })).filter(Boolean)
       .map((ev) => (ev.tipo === 'bloqueo' ? ev : { ...ev, segmentos: segmentosDe(ev.cita, ev.ini, ev.dur, ev.tipo === 'cita' ? est?.servicios : propios) }));
     const deRegistros = registros.map((r) => registroAEvento(r, propios)).filter(Boolean);
     // Horas libres para domicilio que nadie ha reservado.
@@ -251,7 +251,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
 
   const datosHorario = (ev, fecha, ini, dur) => (ev.tipo === 'bloqueo'
     ? { fecha, fechaStr: fecha, hora: hora12(ini), horaInicio: hora12(ini), horaFin: hora12(ini + dur), duracion: dur, duracionTotal: dur, todoElDia: false }
-    : { fecha, fechaStr: fecha, hora: hora12(ini), duracion: dur });
+    : { fecha, fechaStr: fecha, hora: hora12(ini), duracion: dur, duracionTotal: dur, duracionManual: true });
 
   async function confirmarArrastre(a) {
     const { ev } = a;

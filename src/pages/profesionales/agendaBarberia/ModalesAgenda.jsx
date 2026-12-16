@@ -6,7 +6,7 @@ import {
   ESTADOS, deISO, hhmm, hora12, hoyISO, minutosDe, pesos, precioDe, sumarDias, turnoBarbero,
 } from '../../../barberias/utilBarberia';
 import {
-  asegurarClienteComoBarbero, correoValido, datosClienteEnCita, normTexto as normalizarTexto, ocultarCorreo, ocultarTelefono, telLocal,
+  asegurarClienteComoBarbero, citaSinDatos, correoValido, datosClienteEnCita, normTexto as normalizarTexto, ocultarCorreo, ocultarTelefono, telLocal,
 } from '../../../barberias/clientesBarberia';
 import { segmentosDe } from './utilAgenda';
 import FichaCita from '../../../barberias/FichaCita';
@@ -109,15 +109,12 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
   const guardar = async () => {
     setError('');
     if (!f.fecha || !f.hora) return setError('Elige la fecha y la hora.');
-    if (personal) {
-      if (!f.nombre.trim()) return setError('Escribe el nombre del cliente.');
-      if (f.telefono.trim() && telLocal(f.telefono).length < 10) return setError('El celular debe tener 10 dígitos (o déjalo vacío).');
-      if (f.email.trim() && !correoValido(f.email)) return setError('El correo no es válido (o déjalo vacío).');
-    } else {
-      if (telLocal(f.telefono).length < 10) return setError('Escribe el celular del cliente (10 dígitos).');
-      if (!f.nombre.trim() || !f.apellido.trim()) return setError('Escribe el nombre y el apellido.');
-      if (!correoValido(f.email)) return setError('Escribe un correo electrónico válido.');
-    }
+    const tel = telLocal(f.telefono);
+    const sinDatos = !tel.length && !f.email.trim();
+    if (tel.length && tel.length < 10) return setError('El celular debe tener 10 dígitos (o déjalo vacío).');
+    if (f.email.trim() && !correoValido(f.email)) return setError('El correo no es válido (o déjalo vacío).');
+    if (!sinDatos && !f.nombre.trim()) return setError('Escribe el nombre del cliente.');
+    if (!personal && !sinDatos && !tel.length) return setError('Para guardar al cliente en la barbería escribe su celular, o deja celular y correo vacíos para una cita sin datos.');
     if (!res.lista.length) return setError('Elige al menos un servicio.');
     setGuardando(true);
     try {
@@ -126,8 +123,8 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
         await addDoc(collection(db, 'citas'), {
           origen: 'profesional', creadaPor: 'barbero', establecimientoId: '',
           barberoId: uid, profesionalId: uid, barberoName: barbero?.nombre || 'Barbero',
-          clienteNombre: `${f.nombre.trim()} ${f.apellido.trim()}`.trim(),
-          clienteTelefono: telLocal(f.telefono), clienteEmail: f.email.trim().toLowerCase(),
+          ...(sinDatos ? citaSinDatos(`${f.nombre.trim()} ${f.apellido.trim()}`.trim()) : { clienteNombre: `${f.nombre.trim()} ${f.apellido.trim()}`.trim() }),
+          clienteTelefono: tel, clienteEmail: f.email.trim().toLowerCase(),
           servicio: res.lista.map((s) => s.nombre).join(', '), servicios: res.lista,
           precio: res.precio, precioTotal: res.precio, duracion,
           fecha: f.fecha, fechaStr: f.fecha, hora: hora12(ini), notas: f.notas.trim(),
@@ -142,12 +139,12 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
         return setError(`${est.nombre || 'Tu barbería'} llegó al límite de ${LIMITES_GRATIS.citasDia} citas de ese día de su plan Gratis. Pídele que active su plan.`);
       }
       const cliente = { nombre: f.nombre, apellido: f.apellido, email: f.email, telefono: f.telefono };
-      const id = await asegurarClienteComoBarbero(est.id, cliente);
+      const id = sinDatos ? '' : await asegurarClienteComoBarbero(est.id, cliente);
       const ini = minutosDe(f.hora);
       await addDoc(collection(db, 'citas'), {
         establecimientoId: est.id, establecimientoNombre: est.nombre || 'Barbería', origen: 'barberia', creadaPor: 'barbero',
         barberoId: uid, profesionalId: uid, barberoName: barbero?.nombre || 'Barbero',
-        ...datosClienteEnCita({ ...cliente, id }), clienteTelefono: '', telefono: '', clienteEmail: '', correo: '',
+        ...(sinDatos ? citaSinDatos(`${f.nombre.trim()} ${f.apellido.trim()}`.trim()) : datosClienteEnCita({ ...cliente, id })), clienteTelefono: '', telefono: '', clienteEmail: '', correo: '',
         servicio: res.lista.map((s) => s.nombre).join(', '), servicios: res.lista,
         precio: res.precio, precioTotal: res.precio, duracion,
         fecha: f.fecha, fechaStr: f.fecha, hora: hora12(ini), notas: f.notas.trim(),
@@ -169,12 +166,13 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
           <Etiqueta texto="Fecha"><input type="date" value={f.fecha} onChange={(e) => set('fecha', e.target.value)} className={claseCampo} /></Etiqueta>
           <Etiqueta texto="Hora"><input type="time" step={300} value={f.hora} onChange={(e) => set('hora', e.target.value)} className={claseCampo} /></Etiqueta>
         </div>
-        <Etiqueta texto={personal ? 'Celular (opcional)' : 'Celular del cliente'}><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} placeholder="300 123 4567" className={claseCampo} /></Etiqueta>
+        <Etiqueta texto="Celular (opcional)"><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} placeholder="300 123 4567" className={claseCampo} /></Etiqueta>
         <div className="grid grid-cols-2 gap-2.5">
-          <Etiqueta texto="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseCampo} /></Etiqueta>
-          <Etiqueta texto={personal ? 'Apellido (opcional)' : 'Apellido'}><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseCampo} /></Etiqueta>
+          <Etiqueta texto={telLocal(f.telefono).length || f.email.trim() ? 'Nombre' : 'Nombre (opcional)'}><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseCampo} /></Etiqueta>
+          <Etiqueta texto="Apellido (opcional)"><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseCampo} /></Etiqueta>
         </div>
-        <Etiqueta texto={personal ? 'Correo (opcional)' : 'Correo electrónico'}><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="cliente@correo.com" className={claseCampo} /></Etiqueta>
+        <Etiqueta texto="Correo (opcional)"><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="cliente@correo.com" className={claseCampo} /></Etiqueta>
+        {!telLocal(f.telefono).length && !f.email.trim() && <p className="text-[11px] font-semibold text-slate-500 bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3 py-2">Sin celular ni correo, la cita queda como «Cita sin datos».</p>}
         <div>
           <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-1">{personal ? 'Tus servicios' : 'Servicios de la barbería'}</p>
           <SelectorServicios servicios={servicios} elegidos={elegidos} onCambiar={cambiarServicios} />
@@ -322,12 +320,12 @@ export function DetalleEvento({ ev, est, servicios: propios = [], onCerrar, onAv
   const guardarHorario = () => {
     const ini = minutosDe(hora);
     if (!fecha || ini == null) return setError('Revisa la fecha y la hora.');
-    guardar({ fecha, fechaStr: fecha, hora: hora12(ini), duracion }, 'Cita actualizada');
+    guardar({ fecha, fechaStr: fecha, hora: hora12(ini), duracion, duracionTotal: duracion, ...(duracion !== ev.dur ? { duracionManual: true } : {}) }, 'Cita actualizada');
   };
   const guardarServicios = () => {
     const r = resumenServicios(servicios, elegidos);
     if (!r.lista.length) return setError('Elige al menos un servicio.');
-    guardar({ servicios: r.lista, servicio: r.lista.map((s) => s.nombre).join(', '), precio: r.precio, precioTotal: r.precio, duracion: r.duracion }, 'Servicios actualizados');
+    guardar({ servicios: r.lista, servicio: r.lista.map((s) => s.nombre).join(', '), precio: r.precio, precioTotal: r.precio, duracion: r.duracion, duracionTotal: r.duracion, duracionManual: false }, 'Servicios actualizados');
   };
 
   const aviso = ev.tipo === 'domicilio'

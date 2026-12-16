@@ -39,13 +39,13 @@ export const horaCorta = (min, sufijo = false) => {
 };
 
 // Convierte una cita (o bloqueo) en un evento de la agenda.
-export function aEvento(c, { uid, estId }) {
+export function aEvento(c, { uid, estId, catalogo }) {
   const est = estadoDe(c);
   if (est === 'cancelada') return null;
   const bloqueo = Boolean(c.esBloqueo) || est === 'bloqueado';
   const ini = minutosDe(c.horaInicio || c.hora);
   if (ini == null || !c.fecha) return null;
-  let dur = duracionDe(c);
+  let dur = duracionDe(c, catalogo);
   if (bloqueo) {
     const fin = minutosDe(c.horaFin);
     dur = Number(c.duracionTotal) || Number(c.duracion) || (fin != null && fin > ini ? fin - ini : 60);

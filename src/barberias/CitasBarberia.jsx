@@ -15,7 +15,7 @@ import {
 import { AvatarBarbero, Boton, Campo, claseInput } from './ui';
 import { hayCupo, avisarLimite, MENSAJE_LIMITE_CITAS } from './membresia';
 import {
-  buscarPorTelefono, correoValido, crearCliente, datosClienteEnCita, nombreCompleto, telLocal,
+  buscarPorTelefono, citaSinDatos, correoValido, crearCliente, datosClienteEnCita, nombreCompleto, telLocal,
 } from './clientesBarberia';
 
 // ---------- Cliente de la cita: primero el celular; si no existe, se crea ----------
@@ -40,8 +40,8 @@ function ClienteDeCita({ clientes, f, set }) {
   }
   return (
     <div className="space-y-2.5">
-      <Campo etiqueta="Celular del cliente" ayuda={tel.length < 10 ? 'Escribe el celular: si ya es tu cliente, lo encontramos.' : ''}>
-        <input inputMode="tel" autoFocus value={f.telefono} onChange={(e) => { set('clienteId', ''); set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16)); }} placeholder="300 123 4567" className={claseInput} />
+      <Campo etiqueta="Celular del cliente (opcional)" ayuda={tel.length && tel.length < 10 ? 'Escribe los 10 dígitos: si ya es tu cliente, lo encontramos.' : ''}>
+        <input inputMode="tel" value={f.telefono} onChange={(e) => { set('clienteId', ''); set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16)); }} placeholder="300 123 4567" className={claseInput} />
       </Campo>
       {sugeridos.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -50,14 +50,20 @@ function ClienteDeCita({ clientes, f, set }) {
           ))}
         </div>
       )}
-      {tel.length >= 10 && (
+      {tel.length >= 10 ? (
         <div className="vk-aparecer rounded-2xl bg-sky-50/70 ring-1 ring-sky-200 p-3 space-y-2.5">
           <p className="text-sm font-black text-sky-900">Cliente nuevo</p>
           <div className="grid grid-cols-2 gap-2.5">
             <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseInput} /></Campo>
-            <Campo etiqueta="Apellido"><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseInput} /></Campo>
+            <Campo etiqueta="Apellido (opcional)"><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseInput} /></Campo>
           </div>
-          <Campo etiqueta="Correo electrónico"><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="cliente@correo.com" className={claseInput} /></Campo>
+          <Campo etiqueta="Correo (opcional)"><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="cliente@correo.com" className={claseInput} /></Campo>
+        </div>
+      ) : !tel.length && (
+        <div className="vk-aparecer rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-3 space-y-2">
+          <p className="text-sm font-black text-slate-800 flex items-center gap-1.5"><UserX size={15} className="text-slate-500" /> Cita sin datos</p>
+          <p className="text-xs text-slate-500">Si el cliente prefiere no dar su celular ni su correo, la cita queda como «Cita sin datos». Puedes anotar cómo se llama.</p>
+          <Campo etiqueta="Nombre o apodo (opcional)"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} placeholder="Ej.: Pepe" className={claseInput} /></Campo>
         </div>
       )}
     </div>
@@ -116,7 +122,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
     if (cita) {
       return {
         barberoId: barberoDe(cita), fecha: fechaDe(cita), hora: hhmm(minutosDe(cita.hora) ?? 540),
-        clienteId: cita.clienteBarberiaId || '', ...separarNombre(clienteDe(cita)), email: cita.clienteEmail || cita.correo || '',
+        clienteId: cita.clienteBarberiaId || '', ...separarNombre(cita.sinDatos ? (cita.clienteApodo || '') : clienteDe(cita)), email: cita.clienteEmail || cita.correo || '',
         telefono: cita.clienteBarberiaId ? '' : (cita.clienteTelefono || cita.telefono || ''),
         precio: String(precioDe(cita) || ''), duracion: String(duracionDe(cita)), notas: cita.notas || '',
       };
@@ -181,10 +187,12 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
     if (!f.barberoId) return setError('Elige el profesional.');
     if (!f.fecha || !f.hora) return setError('Elige fecha y hora.');
     let cliente = (clientes || []).find((c) => c.id === f.clienteId) || buscarPorTelefono(clientes, f.telefono);
-    if (!cliente) {
-      if (telLocal(f.telefono).length < 10) return setError('Escribe el celular del cliente (10 dígitos).');
-      if (!f.nombre.trim() || !f.apellido.trim()) return setError('Escribe el nombre y el apellido del cliente nuevo.');
-      if (!correoValido(f.email)) return setError('Escribe un correo electrónico válido.');
+    const tel = telLocal(f.telefono);
+    const sinDatos = !cliente && !tel.length;
+    if (!cliente && !sinDatos) {
+      if (tel.length < 10) return setError('El celular debe tener 10 dígitos (o déjalo vacío para una cita sin datos).');
+      if (!f.nombre.trim()) return setError('Escribe el nombre del cliente nuevo.');
+      if (f.email.trim() && !correoValido(f.email)) return setError('El correo no es válido (o déjalo vacío).');
     }
     if (!(Number(f.precio) >= 0)) return setError('El precio no es válido.');
     setGuardando(true);
@@ -194,7 +202,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
         avisarLimite(MENSAJE_LIMITE_CITAS);
         return setError(MENSAJE_LIMITE_CITAS);
       }
-      if (!cliente) {
+      if (!cliente && !sinDatos) {
         const nuevo = { nombre: f.nombre, apellido: f.apellido, email: f.email, telefono: f.telefono };
         cliente = { ...nuevo, id: await crearCliente(uid, nuevo) };
       }
@@ -205,10 +213,11 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
         establecimientoId: uid,
         barberoId: f.barberoId, profesionalId: f.barberoId, barberoName: nombreBarbero(barbero),
         // El contacto completo vive solo en la ficha del cliente del establecimiento; la cita guarda una parte.
-        ...datosClienteEnCita(cliente), clienteTelefono: '', telefono: '', clienteEmail: '', correo: '',
+        ...(sinDatos ? citaSinDatos(f.nombre) : { ...datosClienteEnCita(cliente), sinDatos: false }), clienteTelefono: '', telefono: '', clienteEmail: '', correo: '',
         establecimientoNombre: establecimiento.nombre || 'Barbería',
         servicio: carrito.map((x) => (x.cantidad > 1 ? `${x.nombre} x${x.cantidad}` : x.nombre)).join(', ') || 'Servicio general', servicios: lista,
-        precio, precioTotal: precio, duracion: duracion || 30,
+        precio, precioTotal: precio, duracion: duracion || 30, duracionTotal: duracion || 30,
+        duracionManual: Boolean(carrito.length) && duracion !== carrito.reduce((a, y) => a + y.duracion * y.cantidad, 0),
         fecha: f.fecha, fechaStr: f.fecha, hora: hora12(minutosDe(f.hora)), notas: f.notas.trim(),
       };
       if (cita) await updateDoc(doc(db, 'citas', cita.id), { ...datos, origen: cita.origen || 'barberia', actualizadoEn: ahora() });

@@ -77,6 +77,16 @@ export const editarCliente = (id, datos) => updateDoc(doc(db, COL_CLIENTES, id),
 export const eliminarCliente = (id) => deleteDoc(doc(db, COL_CLIENTES, id));
 
 // Lo que se guarda del cliente dentro de la cita (sin teléfono ni correo completos).
+// Cita de alguien que prefirió no dar celular ni correo: no se crea ficha de cliente.
+export const NOMBRE_SIN_DATOS = 'Cita sin datos';
+export const citaSinDatos = (apodo = '') => {
+  const a = String(apodo || '').trim();
+  const nombre = a ? `${NOMBRE_SIN_DATOS} · ${a}` : NOMBRE_SIN_DATOS;
+  return {
+    sinDatos: true, clienteBarberiaId: '', clienteNombre: nombre, cliente: nombre, clienteApodo: a,
+    clienteTelefonoOculto: '', clienteEmailOculto: '',
+  };
+};
 export const datosClienteEnCita = (c) => ({
   clienteBarberiaId: c.id,
   clienteNombre: nombreCompleto(c),

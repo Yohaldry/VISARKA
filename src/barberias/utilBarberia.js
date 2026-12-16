@@ -50,7 +50,35 @@ export function precioDe(c) {
   if (Array.isArray(c.servicios)) return c.servicios.reduce((a, s) => a + (Number(s?.precio) || 0), 0);
   return 0;
 }
-export const duracionDe = (c) => Number(c.duracion) || Number(c.duracionTotal) || 30;
+// Minutos de un valor de duración: 90, "90", "90 min", "1 h 30 min", "1:30". "interno" u otro texto = 0.
+export function minutosDeDuracion(v) {
+  if (typeof v === 'number') return v > 0 ? v : 0;
+  const t = String(v ?? '').toLowerCase().trim();
+  if (!t) return 0;
+  const reloj = t.match(/^(\d{1,2}):(\d{2})$/);
+  if (reloj) return Number(reloj[1]) * 60 + Number(reloj[2]);
+  const h = t.match(/(\d+(?:[.,]\d+)?)\s*h/);
+  const m = t.match(/(\d+)\s*m/);
+  if (h || m) return Math.round((h ? parseFloat(h[1].replace(',', '.')) * 60 : 0) + (m ? Number(m[1]) : 0));
+  const n = parseInt(t, 10);
+  return n > 0 ? n : 0;
+}
+// Lo que suman los servicios de la cita (con su duración guardada o la del catálogo).
+export function duracionServicios(c, catalogo = []) {
+  const lista = Array.isArray(c?.servicios) && c.servicios.length ? c.servicios : (c?.servicio ? String(c.servicio).split(/\s*,\s*|\s*\+\s*/) : []);
+  const cat = Array.isArray(catalogo) ? catalogo : [];
+  return lista.reduce((a, s) => {
+    const x = typeof s === 'string' ? { nombre: s.replace(/\s+x(\d+)$/i, '') , veces: Number((s.match(/\s+x(\d+)$/i) || [])[1]) || 1 } : (s || {});
+    const def = cat.find((k) => String(k?.nombre || '').toLowerCase() === String(x.nombre || '').toLowerCase());
+    return a + (minutosDeDuracion(x.duracion) || minutosDeDuracion(def?.duracion)) * (x.veces || 1);
+  }, 0);
+}
+// Duración real de una cita: si nadie la ajustó a mano, ocupa al menos lo que suman sus servicios.
+export const duracionDe = (c, catalogo) => {
+  const guardada = Math.max(minutosDeDuracion(c.duracion), minutosDeDuracion(c.duracionTotal));
+  if (c.duracionManual && guardada) return guardada;
+  return Math.max(guardada, duracionServicios(c, catalogo)) || 30;
+};
 export const fechaDe = (c) => String(c.fecha || c.fechaStr || '').slice(0, 10);
 export const barberoDe = (c) => c.barberoId || c.profesionalId || c.barberId || '';
 export const clienteDe = (c) => (c.esBloqueo ? `🔒 ${c.motivo || 'Bloqueo'}` : c.clienteNombre || c.cliente || c.nombreCliente || 'Cliente');

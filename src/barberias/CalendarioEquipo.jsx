@@ -53,7 +53,7 @@ export default function CalendarioEquipo({ uid, establecimiento, barberos: equip
   const turnos = useMemo(() => barberos.map((b) => turnoBarbero(establecimiento, b.id, fecha)), [barberos, establecimiento, fecha]);
   const eventos = useMemo(() => citas
     .map((c) => {
-      const ev0 = aEvento(c, { uid: '', estId: uid });
+      const ev0 = aEvento(c, { uid: '', estId: uid, catalogo: establecimiento?.servicios });
       const ev = ev0 && ev0.tipo === 'domicilio' ? { ...ev0, tipo: 'personal' } : ev0;
       if (!ev || ev.fecha !== fecha || !ids.includes(barberoDe(c))) return null;
       const editable = ev.tipo === 'bloqueo' || (ev.tipo === 'cita' && ['pendiente', 'confirmada'].includes(ev.estado));
@@ -62,7 +62,7 @@ export default function CalendarioEquipo({ uid, establecimiento, barberos: equip
       const segmentos = ev.tipo === 'cita' ? segmentosDe(c, ev.ini, ev.dur, establecimiento?.servicios) : null;
       return { ...ev, cita, icono: '', editable, segmentos, barbero: barberoDe(c) };
     })
-    .filter(Boolean), [citas, fecha, ids, uid]);
+    .filter(Boolean), [citas, fecha, ids, uid, establecimiento?.servicios]);
 
   const [rIni, rFin] = useMemo(() => {
     let a = 24 * 60; let b = 0;
@@ -195,7 +195,7 @@ export default function CalendarioEquipo({ uid, establecimiento, barberos: equip
     if (ev.tipo === 'bloqueo') {
       return { ...quien, hora: hora12(ini), horaInicio: hora12(ini), horaFin: hora12(ini + dur), duracion: dur, duracionTotal: dur, todoElDia: false };
     }
-    return { ...quien, hora: hora12(ini), duracion: dur };
+    return { ...quien, hora: hora12(ini), duracion: dur, duracionTotal: dur, duracionManual: true };
   };
 
   async function confirmar(a) {

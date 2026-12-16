@@ -1,9 +1,9 @@
 // Qué horas están ocupadas en la agenda del profesional y qué huecos quedan libres.
-import { minutosDe } from '../../../barberias/utilBarberia';
+import { minutosDe, minutosDeDuracion } from '../../../barberias/utilBarberia';
 import { aEvento, segmentosDe } from './utilAgenda';
 
 export const numero = (v) => Number(String(v ?? '').replace(/[^0-9.-]+/g, '')) || 0;
-export const duracionServicio = (s) => { const n = parseInt(String(s?.duracion ?? ''), 10); return n > 0 ? n : 45; };
+export const duracionServicio = (s) => minutosDeDuracion(s?.duracion) || 45;
 
 // Registro manual de Finanzas → evento de la agenda (un recuadro por servicio).
 export function registroAEvento(r, propios = []) {
@@ -17,7 +17,9 @@ export function registroAEvento(r, propios = []) {
     return { nombre: n, duracion: def ? duracionServicio(def) : 30, color: def?.color };
   });
   // Si al guardarlo se ajustó a un hueco, manda la duración guardada.
-  const dur = Number(r.duracion) > 0 ? Number(r.duracion) : Math.max(15, lista.reduce((a, b) => a + b.duracion, 0));
+  const suma = lista.reduce((a, b) => a + b.duracion, 0);
+  const guardada = minutosDeDuracion(r.duracion);
+  const dur = r.duracionAjustada && guardada ? guardada : Math.max(15, guardada, suma);
   const cita = { ...r, clienteNombre: r.cliente || 'Cliente', servicios: lista };
   return { id: `w_${r.id}`, tipo: 'registro', estado: 'finalizada', fecha, ini, dur, fin: ini + dur, cita, editable: false, segmentos: segmentosDe(cita, ini, dur, propios) };
 }
