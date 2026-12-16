@@ -8,6 +8,7 @@ import { urlBarberia } from './enlaceBarberia';
 import { db } from '../components/firebase';
 import { DIAS, HORARIO_DEFECTO } from './utilBarberia';
 import { Boton, Campo, Encabezado, claseInput } from './ui';
+import { REDES, normalizarRed } from '../components/redesSociales';
 
 export default function AjustesBarberia({ uid, establecimiento, activos = [], onAviso, onSalir }) {
   const [f, setF] = useState(() => ({
@@ -21,6 +22,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
   const [ubicando, setUbicando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [foto, setFoto] = useState(establecimiento.foto || '');
+  const [redes, setRedes] = useState(() => ({ ...(establecimiento.redes || {}) }));
   // Foto o logo: se reduce a 480 px para que cargue rápido.
   const elegirFoto = (ev) => {
     const archivo = ev.target.files?.[0];
@@ -49,6 +51,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
       await updateDoc(doc(db, 'establecimientos', uid), {
         nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), pais: f.pais, categoria: f.categoria, foto,
         horarioBarberia: horario, ...(ubicacion ? { ubicacion } : {}),
+        redes: Object.fromEntries(REDES.map((r) => [r.id, normalizarRed(r.id, redes[r.id])]).filter(([, v]) => v)),
       });
       // Los productos ya publicados toman el nombre y el WhatsApp nuevos.
       const productos = await getDocs(query(collection(db, 'marketplace'), where('establecimientoId', '==', uid)));
@@ -113,6 +116,18 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
           <Boton variante="borde" onClick={tomarUbicacion} disabled={ubicando}>{ubicando ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />} {ubicacion ? 'Actualizar ubicación' : 'Usar mi ubicación'}</Boton>
         </div>
         <p className="text-xs text-slate-500">Correo de acceso: <b>{establecimiento.email || '—'}</b></p>
+      </section>
+
+      <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-sm">
+        <h2 className="font-black text-slate-900">Redes sociales</h2>
+        <p className="text-xs text-slate-500 mt-0.5">Pega el enlace o tu @usuario. Aparecen como botones en tu página de reservas; las que dejes vacías no se muestran.</p>
+        <div className="grid sm:grid-cols-2 gap-3 mt-3">
+          {REDES.map((r) => (
+            <Campo key={r.id} etiqueta={r.nombre}>
+              <input value={redes[r.id] || ''} onChange={(e) => setRedes((x) => ({ ...x, [r.id]: e.target.value }))} placeholder={r.ejemplo} inputMode="url" autoCapitalize="none" className={claseInput} />
+            </Campo>
+          ))}
+        </div>
       </section>
 
       <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-sm">

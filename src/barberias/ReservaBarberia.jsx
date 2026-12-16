@@ -7,7 +7,9 @@ import { LOGO_VISARKA, useClienteSesion, nombreCompleto } from '../clientes/cuen
 import ModalAccesoCliente from '../clientes/ModalAccesoCliente';
 import { iniciales } from '../clientes/profesionalesInfo';
 import { barberoVinculadoA, perfilBarberiaCompleto } from '../components/perfilCompleto';
-import { agendaEnLinea, esGratis } from './membresia';
+import { agendaEnLinea } from './membresia';
+import { categoriaDe } from './categorias';
+import { BotonesRedes, redesConEnlace } from '../components/redesSociales';
 import { horarioDia, hora12, hoyISO } from './utilBarberia';
 import { resolverBarberia } from './enlaceBarberia';
 import FlujoReservaBarberia from './FlujoReservaBarberia';
@@ -73,22 +75,16 @@ export default function ReservaBarberia() {
         <div className="absolute -right-16 -top-20 w-72 h-72 rounded-full bg-white/10 pointer-events-none" />
         <div className="absolute -left-20 bottom-0 w-60 h-60 rounded-full bg-cyan-300/15 pointer-events-none" />
         <div className="relative max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-10">
-          <div className="flex items-center justify-between">
-            <button type="button" onClick={() => navigate('/')} className="vk-presion flex items-center gap-2 bg-white/15 ring-1 ring-white/25 px-3 py-1.5 rounded-full cursor-pointer">
-              <span className="w-6 h-6 rounded-lg bg-white p-0.5"><img src={LOGO_VISARKA} alt="" className="w-full h-full object-contain" /></span>
-              <span className="text-xs font-extrabold tracking-widest">VISARKA</span>
-            </button>
-            {sesion.usuario && perfil ? (
+          {sesion.usuario && perfil && (
+            <div className="flex justify-end">
               <button type="button" onClick={() => navigate('/cliente')} className="vk-presion flex items-center gap-2 bg-white/15 ring-1 ring-white/25 pl-1 pr-3 py-1 rounded-full cursor-pointer">
                 <span className="w-7 h-7 rounded-full bg-white text-blue-700 text-xs font-black flex items-center justify-center">{iniciales(nombreCompleto(perfil))}</span>
                 <span className="text-xs font-bold">Mi cuenta</span>
               </button>
-            ) : (
-              <button type="button" onClick={() => setAcceso('entrar')} className="vk-presion bg-white text-blue-800 text-xs font-extrabold px-3.5 py-2 rounded-full cursor-pointer">Iniciar sesión</button>
-            )}
-          </div>
+            </div>
+          )}
 
-          <div className="flex items-center gap-4 mt-6">
+          <div className={`flex items-center gap-4 ${sesion.usuario && perfil ? 'mt-4' : 'mt-2'}`}>
             <span className="w-24 h-24 sm:w-28 sm:h-28 rounded-[1.75rem] overflow-hidden bg-white/20 ring-4 ring-white/30 shadow-xl shrink-0 flex items-center justify-center text-3xl font-black">
               {!est ? <span className="vk-esqueleto bg-white/25! w-full h-full" /> : est.foto ? <img src={est.foto} alt={est.nombre} className="w-full h-full object-cover" fetchPriority="high" /> : iniciales(est.nombre)}
             </span>
@@ -97,7 +93,7 @@ export default function ReservaBarberia() {
                 <><span className="vk-esqueleto bg-white/25! block h-7 w-44" /><span className="vk-esqueleto bg-white/20! block h-4 w-28 mt-2" /></>
               ) : (
                 <>
-                  <p className="text-xs font-bold text-sky-100 uppercase tracking-wider">Barbería VISARKA</p>
+                  <p className="text-xs font-bold text-sky-100 uppercase tracking-wider">{categoriaDe(est).nombre}</p>
                   <h1 className="text-2xl sm:text-3xl font-black leading-tight break-words">{est.nombre}</h1>
                   <div className="flex flex-wrap items-center gap-2 mt-2">
                     <span className="flex items-center gap-1 bg-white/15 ring-1 ring-white/25 px-2.5 py-1 rounded-full text-xs font-bold"><MapPin size={13} /> {[est.barrio, est.ciudad].filter(Boolean).join(', ') || est.ciudad}</span>
@@ -125,11 +121,12 @@ export default function ReservaBarberia() {
                       </span>
                     ))}
                   </span>
-                  <Users size={13} /> {equipo.length} {equipo.length === 1 ? 'barbero' : 'barberos'}
+                  <Users size={13} /> {equipo.length} {equipo.length === 1 ? 'profesional' : 'profesionales'}
                 </span>
               )}
             </div>
           )}
+          {est && redesConEnlace(est.redes).length > 0 && <div className="mt-3"><BotonesRedes redes={est.redes} /></div>}
         </div>
       </header>
 
@@ -142,8 +139,10 @@ export default function ReservaBarberia() {
         ) : (
           <FlujoReservaBarberia est={est} estId={estId} equipo={equipo} sesion={sesion} />
         )}
-        {disponible && esGratis(est) && (
-          <p className="text-center text-xs font-bold text-slate-400">Agenda con <span className="text-blue-700">VISARKA</span></p>
+        {disponible && (
+          <button type="button" onClick={() => navigate('/')} className="mx-auto flex items-center gap-1.5 text-[11px] font-bold text-slate-400 hover:text-slate-600 pt-2 cursor-pointer">
+            <img src={LOGO_VISARKA} alt="" className="w-4 h-4 object-contain opacity-80" /> Agenda con <span className="text-blue-700 tracking-wider">VISARKA</span>
+          </button>
         )}
       </main>
 

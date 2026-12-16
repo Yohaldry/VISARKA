@@ -26,7 +26,7 @@ const MINI_BANNERS = [
   { titulo: 'Califica', texto: 'Tu opinión cuenta', Icono: Star, color: 'from-amber-400 to-orange-500', pedir: '' },
 ];
 
-const CINTA = ['Degradados', 'Barba HD', 'Clásicos', 'Color', 'Alisado', 'Freestyle', 'Cejas', 'Facial', 'Niños', 'Novios', 'Ejecutivo', 'Diseños'];
+const CINTA = ['Cortes', 'Barba HD', 'Color', 'Alisado', 'Peinados', 'Uñas', 'Cejas', 'Facial', 'Masajes', 'Maquillaje', 'Novias y novios', 'Niños'];
 
 const BENEFICIOS = [
   { Icono: BadgeCheck, titulo: 'Profesionales verificados', color: 'bg-blue-50 text-blue-600' },
@@ -43,12 +43,12 @@ const PASOS = [
 ];
 
 const SISTEMA_BARBERIAS = [
-  { Icono: CalendarCheck, titulo: 'Agenda inteligente', texto: 'Citas de todos tus barberos en un solo tablero, con confirmación, cancelación y finalización.' },
-  { Icono: Users, titulo: 'Equipo y turnos', texto: 'Vincula barberos VISARKA y define qué días trabaja cada uno.' },
-  { Icono: Wallet, titulo: 'Finanzas claras', texto: 'Producido del día, comisiones por barbero, gastos y utilidad del negocio.' },
+  { Icono: CalendarCheck, titulo: 'Agenda inteligente', texto: 'Citas de todo tu equipo en un solo tablero, con confirmación, cancelación y finalización.' },
+  { Icono: Users, titulo: 'Equipo y turnos', texto: 'Vincula profesionales VISARKA y define qué días trabaja cada uno.' },
+  { Icono: Wallet, titulo: 'Finanzas claras', texto: 'Producido del día, comisiones por profesional, gastos y utilidad del negocio.' },
   { Icono: Boxes, titulo: 'Inventario', texto: 'Entradas, salidas y alertas de stock mínimo de tus productos.' },
   { Icono: ShoppingBag, titulo: 'Tus productos a la venta', texto: 'Publica en el marketplace de VISARKA y recibe pedidos por WhatsApp.' },
-  { Icono: BarChart3, titulo: 'Reportes', texto: 'Servicios más vendidos, ranking de barberos y comparativos por periodo.' },
+  { Icono: BarChart3, titulo: 'Reportes', texto: 'Servicios más vendidos, ranking del equipo y comparativos por periodo.' },
 ];
 
 
@@ -111,7 +111,7 @@ export default function HomePrincipal() {
   if (sesion.tipo === 'cliente') return <Navigate to="/cliente" replace />;
 
   const ir = (ruta) => navigate(ruta);
-  const enlaces = [['#domicilio', 'A domicilio'], ['#barberias-cerca', 'Barberías'], ['#vacantes', 'Vacantes'], ['#barberias', 'Para barberías']];
+  const enlaces = [['#domicilio', 'A domicilio'], ['#barberias-cerca', 'Establecimientos'], ['#vacantes', 'Vacantes'], ['#barberias', 'Para negocios']];
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/70 text-slate-800">
@@ -126,7 +126,7 @@ export default function HomePrincipal() {
             {enlaces.map(([h, t]) => <a key={h} href={h} className="px-3.5 py-1.5 rounded-full text-sm font-bold text-slate-600 hover:bg-white hover:text-slate-900">{t}</a>)}
           </nav>
           <div className="flex items-center gap-2">
-            <a href={accesoCliente()} className="hidden sm:inline-flex text-sm font-bold text-slate-600 hover:text-slate-900 px-3 py-2">Iniciar sesión</a>
+            {sesion.tipo === 'ninguna' && <a href={accesoCliente()} className="hidden sm:inline-flex text-sm font-bold text-slate-600 hover:text-slate-900 px-3 py-2">Iniciar sesión</a>}
             <button
               type="button"
               onClick={() => ir(accesoCliente())}
@@ -144,7 +144,7 @@ export default function HomePrincipal() {
         {menu && (
           <div className="md:hidden vk-aparecer border-t border-slate-200/70 bg-white px-4 py-3 grid gap-1">
             {enlaces.map(([h, t]) => <a key={h} href={h} onClick={() => setMenu(false)} className="px-3 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50">{t}</a>)}
-            <a href={accesoCliente()} className="px-3 py-2.5 rounded-xl text-sm font-bold text-blue-700 bg-blue-50">Iniciar sesión</a>
+            {sesion.tipo === 'ninguna' && <a href={accesoCliente()} className="px-3 py-2.5 rounded-xl text-sm font-bold text-blue-700 bg-blue-50">Iniciar sesión</a>}
           </div>
         )}
       </header>
@@ -166,7 +166,7 @@ export default function HomePrincipal() {
 
           {/* Mini banners animados */}
           <section>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900">Pide tu barbero sin salir de casa</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900">Pide tu servicio de belleza sin salir de casa</h2>
             <p className="text-sm text-slate-500">Toca cualquiera para entrar a tu cuenta y pedir.</p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
               {MINI_BANNERS.map(({ titulo, texto, Icono, color, pedir }, n) => (
@@ -218,7 +218,7 @@ export default function HomePrincipal() {
           {/* Profesionales a domicilio y barberías (aleatorio en cada visita) */}
           <section id="domicilio" className="scroll-mt-20">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-orange-700 bg-orange-50 px-2.5 py-1 rounded-full">🛵 A domicilio</span>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Barberos que van a tu casa</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Profesionales que van a tu casa</h2>
             <p className="text-sm text-slate-500">Con perfil verificado y horas libres para atenderte.</p>
             <TarjetasBarberos lista={vitrina.barberos} onElegir={(p) => ir(`/reservar/${p.id}`)} />
           </section>
@@ -230,7 +230,7 @@ export default function HomePrincipal() {
             <TarjetasBarberias lista={vitrina.barberias} onElegir={(e) => ir(rutaBarberia(e))} />
           </section>
 
-          {/* Vacantes: clasificados de las barberías */}
+          {/* Vacantes: clasificados de los establecimientos */}
           <SeccionVacantes vacantes={vacantes} />
 
           {/* Marketplace */}
@@ -238,8 +238,8 @@ export default function HomePrincipal() {
             <div className="flex items-end justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full"><ShoppingBag size={12} /> Marketplace</span>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Productos de nuestras barberías</h2>
-                <p className="text-sm text-slate-500">Ceras, aceites para barba, cuidado de la piel y más, directo de las barberías VISARKA.</p>
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Productos de nuestros establecimientos</h2>
+                <p className="text-sm text-slate-500">Cuidado del cabello, barba, piel, uñas y más, directo de los establecimientos VISARKA.</p>
               </div>
             </div>
             <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-3 overflow-x-auto sm:overflow-visible scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-4 pb-2 snap-x">
@@ -249,8 +249,8 @@ export default function HomePrincipal() {
                   ? (
                     <div className="w-full sm:col-span-3 lg:col-span-5 bg-white ring-1 ring-dashed ring-slate-300 rounded-3xl p-6 text-center">
                       <Package size={30} className="mx-auto text-slate-300" />
-                      <p className="font-extrabold text-slate-900 mt-2">Muy pronto, productos de barberías</p>
-                      <p className="text-sm text-slate-500">¿Tienes una barbería? Publica tus productos aquí desde tu panel.</p>
+                      <p className="font-extrabold text-slate-900 mt-2">Muy pronto, productos de establecimientos</p>
+                      <p className="text-sm text-slate-500">¿Tienes un establecimiento? Publica tus productos aquí desde tu panel.</p>
                     </div>
                   )
                   : productos.map((p) => <TarjetaProducto key={p.id} p={p} />)}
@@ -263,7 +263,7 @@ export default function HomePrincipal() {
             <div className="absolute -left-20 -bottom-24 w-80 h-80 rounded-full bg-cyan-400/15 blur-3xl pointer-events-none" />
             <div className="relative grid lg:grid-cols-[1fr_1.3fr] gap-8 items-start">
               <div>
-                <p className="text-xs font-extrabold tracking-widest text-cyan-300 uppercase">Para barberías</p>
+                <p className="text-xs font-extrabold tracking-widest text-cyan-300 uppercase">Para establecimientos</p>
                 <h2 className="text-2xl sm:text-4xl font-black mt-2 leading-tight">Todo tu negocio en un solo panel</h2>
                 <p className="text-white/70 mt-3">Agenda, equipo, finanzas, inventario y venta de productos. Funciona en el computador de la recepción y en tu celular.</p>
                 <div className="grid grid-cols-3 gap-2 mt-5 max-w-sm">
@@ -273,7 +273,7 @@ export default function HomePrincipal() {
                 </div>
                 <div className="flex flex-wrap gap-2.5 mt-6">
                   <a href={accesoRol('establecimiento', true)} className="vk-presion vk-destello bg-vk text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center gap-1.5 shadow-lg shadow-sky-500/30">
-                    <Store size={17} /> Registrar mi barbería
+                    <Store size={17} /> Registrar mi establecimiento
                   </a>
                   <a href={accesoRol('establecimiento')} className="vk-presion bg-white/10 ring-1 ring-white/20 text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center gap-1.5">
                     Ya tengo cuenta <ChevronRight size={16} />
@@ -295,7 +295,7 @@ export default function HomePrincipal() {
           {/* Para barberos independientes */}
           <section className="bg-white ring-1 ring-slate-200/80 rounded-[2rem] p-5 sm:p-8 shadow-sm grid md:grid-cols-[1fr_auto] gap-5 items-center">
             <div>
-              <p className="text-xs font-extrabold tracking-widest text-blue-700 uppercase">Para barberos</p>
+              <p className="text-xs font-extrabold tracking-widest text-blue-700 uppercase">Para profesionales</p>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">Recibe domicilios y lleva tus finanzas</h2>
               <div className="flex flex-wrap gap-2 mt-3">
                 {[[CalendarDays, 'Agenda'], [Wallet, 'Quincenas'], [Navigation, 'Domicilios'], [ScanFace, 'Visagismo'], [LineChart, 'Ranking'], [Users, 'Clientes']].map(([I, t]) => (
@@ -303,7 +303,7 @@ export default function HomePrincipal() {
                 ))}
               </div>
             </div>
-            <a href={accesoRol('barbero', true)} className="vk-presion bg-slate-900 text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center justify-center gap-1.5">Soy barbero <ChevronRight size={16} /></a>
+            <a href={accesoRol('barbero', true)} className="vk-presion bg-slate-900 text-white font-extrabold text-sm px-5 py-3.5 rounded-full inline-flex items-center justify-center gap-1.5">Soy profesional <ChevronRight size={16} /></a>
           </section>
         </div>
       </main>
@@ -313,11 +313,11 @@ export default function HomePrincipal() {
           <img src={LOGO} alt="" className="h-7 w-auto object-contain" />
           <span className="text-base font-black tracking-widest text-slate-900">VISARKA</span>
         </div>
-        <p className="text-xs text-slate-500 mt-2 max-w-md mx-auto">Barbería profesional a domicilio en Bogotá y software para barberías.</p>
+        <p className="text-xs text-slate-500 mt-2 max-w-md mx-auto">Belleza profesional a domicilio y software para establecimientos de belleza.</p>
         <div className="flex flex-wrap justify-center gap-5 text-xs font-bold text-blue-700 mt-3">
           <a href={accesoCliente()}>Entrar como cliente</a>
-          <a href={accesoRol('barbero')}>Soy barbero</a>
-          <a href={accesoRol('establecimiento', true)}>Registrar barbería</a>
+          <a href={accesoRol('barbero')}>Soy profesional</a>
+          <a href={accesoRol('establecimiento', true)}>Registrar establecimiento</a>
         </div>
         <p className="text-[11px] text-slate-400 font-semibold mt-4">VISARKA © 2026 · Bogotá, Colombia</p>
       </footer>

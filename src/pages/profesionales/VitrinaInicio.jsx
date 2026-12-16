@@ -82,7 +82,7 @@ const Esqueleto = ({ ancho }) => [0, 1, 2, 3].map((n) => <div key={n} className=
 export function TarjetasBarberos({ lista, onElegir }) {
   const hoy = hoyISO();
   if (lista === null) return <div className="flex gap-2.5 overflow-hidden mt-4"><Esqueleto ancho="w-[7.5rem]" /></div>;
-  if (!lista.length) return <Proximamente emoji="🛵" color="from-sky-500 to-blue-600" titulo="Próximamente tendremos profesionales disponibles" texto="Muy pronto verás aquí a los barberos que van hasta tu casa. ¡Vuelve pronto!" />;
+  if (!lista.length) return <Proximamente emoji="🛵" color="from-sky-500 to-blue-600" titulo="Próximamente tendremos profesionales disponibles" texto="Muy pronto verás aquí a los profesionales que van hasta tu casa. ¡Vuelve pronto!" />;
   return (
     <div className="flex gap-2.5 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-4 pb-3 snap-x">
       {lista.map((p, n) => {
@@ -111,7 +111,7 @@ export function TarjetasBarberias({ lista: todas, onElegir }) {
   const [categoria, setCategoria] = useState('todas');
   const lista = todas && todas.filter((e) => deCategoria(e, categoria));
   if (todas === null) return <div className="flex gap-2.5 overflow-hidden mt-4"><Esqueleto ancho="w-[9.5rem]" /></div>;
-  if (!todas.length) return <Proximamente emoji="💈" color="from-violet-500 to-fuchsia-600" titulo="Próximamente podrás ver los establecimientos de belleza cerca de tu zona" texto="Estamos sumando barberías y salones cerca de ti. ¡Vuelve pronto!" />;
+  if (!todas.length) return <Proximamente emoji="💈" color="from-violet-500 to-fuchsia-600" titulo="Próximamente podrás ver los establecimientos de belleza cerca de tu zona" texto="Estamos sumando establecimientos de belleza cerca de ti. ¡Vuelve pronto!" />;
   return (
     <>
     <FiltroCategorias lista={todas} valor={categoria} onCambiar={setCategoria} className="mt-4" />

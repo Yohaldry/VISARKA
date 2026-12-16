@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import {
@@ -440,7 +441,10 @@ export default function PanelCliente() {
     try { navigate(await entrarAlRol('establecimiento')); } catch { mostrarAviso('No pudimos abrir tu panel. Intenta de nuevo.'); setEntrando(''); }
   };
 
+  const [confirmarSalir, setConfirmarSalir] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
   const salir = async () => {
+    setSaliendo(true);
     await cerrarTodo();
     navigate('/', { replace: true });
   };
@@ -485,7 +489,8 @@ export default function PanelCliente() {
           </button>
           <div className="flex items-center gap-2 shrink-0">
           <button type="button" onClick={abrirCuentas} aria-label="Pasar a profesional o a establecimiento" className="vk-presion h-10 pl-3 pr-3.5 rounded-full bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"><ArrowLeftRight size={16} /> Pasar a</button>
-          <button type="button" onClick={salir} aria-label="Cerrar sesión" className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={18} /></button>
+          <button type="button" onClick={() => setConfirmarSalir(true)} aria-label="Cerrar sesión" className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={18} /></button>
+          {confirmarSalir && <ConfirmarSalida saliendo={saliendo} onCancelar={() => setConfirmarSalir(false)} onConfirmar={salir} />}
           </div>
         </div>
       </header>
@@ -777,5 +782,30 @@ export default function PanelCliente() {
         onListo={() => {}}
       />
     </div>
+  );
+}
+
+// Confirmación con estilo VISARKA antes de cerrar la sesión del cliente.
+function ConfirmarSalida({ saliendo, onCancelar, onConfirmar }) {
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape' && !saliendo) onCancelar(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [saliendo, onCancelar]);
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="titulo-salir">
+      <button type="button" aria-label="Cancelar" onClick={saliendo ? undefined : onCancelar} className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm vk-aparecer cursor-default" />
+      <div className="vk-aparecer relative w-full max-w-sm overflow-hidden rounded-[2rem] bg-white shadow-2xl ring-1 ring-slate-200 text-center p-6 pt-7">
+        <span className="absolute -right-14 -top-14 w-44 h-44 rounded-full bg-gradient-to-br from-sky-300/40 to-violet-300/40 blur-2xl" aria-hidden="true" />
+        <span className="relative mx-auto w-16 h-16 rounded-3xl bg-vk text-white flex items-center justify-center shadow-lg shadow-sky-500/30"><LogOut size={26} /></span>
+        <h2 id="titulo-salir" className="relative mt-4 text-xl font-black text-slate-900">¿Cerrar sesión?</h2>
+        <p className="relative mt-1 text-sm text-slate-500">Tendrás que volver a entrar con tu correo y contraseña para ver tus citas y pedir servicios.</p>
+        <div className="relative mt-6 grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={onCancelar} disabled={saliendo} className="vk-presion py-3.5 rounded-2xl bg-slate-100 text-slate-800 font-extrabold text-sm cursor-pointer disabled:opacity-50">Quedarme</button>
+          <button type="button" onClick={onConfirmar} disabled={saliendo} className="vk-presion py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-extrabold text-sm shadow-lg shadow-rose-500/25 cursor-pointer disabled:opacity-70">{saliendo ? 'Cerrando…' : 'Sí, cerrar sesión'}</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

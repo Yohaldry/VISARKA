@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import TarjetaVacante from '../../vacantes/TarjetaVacante';
 
-const PALABRAS = ['barberos a domicilio', 'barberías cerca', 'tu propia barbería'];
+const PALABRAS = ['belleza a domicilio', 'establecimientos cerca', 'tu propio negocio'];
 
 // Primera vista de VISARKA: en una mirada se entienden los tres pilares de la plataforma.
 export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
@@ -16,17 +16,17 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
 
   const pilares = [
     {
-      Icono: Navigation, etiqueta: 'Clientes', titulo: 'Barbero a domicilio',
-      texto: 'Pide un barbero verificado y llega a tu casa, oficina o evento.',
+      Icono: Navigation, etiqueta: 'Clientes', titulo: 'Belleza a domicilio',
+      texto: 'Pide un profesional verificado y llega a tu casa, oficina o evento.',
       color: 'from-sky-500 to-blue-600', accion: () => ir(accesoCliente('inmediato')), cta: 'Pedir',
     },
     {
-      Icono: MapPin, etiqueta: 'Clientes', titulo: 'Barberías en tu zona',
-      texto: 'Encuentra barberías cerca, mira sus servicios y reserva en segundos.',
+      Icono: MapPin, etiqueta: 'Clientes', titulo: 'Establecimientos cerca',
+      texto: 'Barberías, peluquerías, uñas y spa cerca de ti: mira sus servicios y reserva en segundos.',
       color: 'from-violet-500 to-fuchsia-600', accion: () => document.getElementById('barberias-cerca')?.scrollIntoView({ behavior: 'smooth' }), cta: 'Ver',
     },
     {
-      Icono: BarChart3, etiqueta: 'Barberías', titulo: 'Sistema para tu barbería',
+      Icono: BarChart3, etiqueta: 'Negocios', titulo: 'Sistema para tu negocio',
       texto: 'Agenda, finanzas, inventario, equipo y Marketplace en un solo lugar.',
       color: 'from-emerald-500 to-teal-600', accion: () => ir(accesoRol('establecimiento', true)), cta: 'Activar',
     },
@@ -45,7 +45,7 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
       <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-16 pb-20 sm:pb-36 grid lg:grid-cols-[1.1fr_0.9fr] gap-4 sm:gap-10 items-center">
         <div className="vk-aparecer">
           <span className="inline-flex items-center gap-2 text-[9.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-700 bg-white/80 ring-1 ring-blue-100 shadow-sm rounded-full px-2.5 sm:px-3 py-1 sm:py-1.5">
-            <Sparkles size={12} /> Barberos · Barberías · Negocio
+            <Sparkles size={12} /> Belleza · Bienestar · Negocios
           </span>
           <h1 className="mt-2.5 sm:mt-4 text-[1.7rem] leading-[1.08] sm:text-5xl lg:text-[3.3rem] font-black tracking-tight">
             Encuentra, reserva y gestiona
@@ -56,23 +56,23 @@ export default function PortadaVisarka({ ir, accesoCliente, accesoRol }) {
             </span>
           </h1>
           <p className="mt-2 sm:mt-4 text-[13px] sm:text-lg text-slate-600 max-w-xl leading-snug">
-            Pide un barbero a domicilio, encuentra barberías cerca de ti o maneja tu barbería con agenda, finanzas e inventario. Todo con una sola cuenta.
+            Pide un profesional de belleza a domicilio, encuentra establecimientos cerca de ti o maneja tu negocio con agenda, finanzas e inventario. Todo con una sola cuenta.
           </p>
           <div className="mt-3.5 sm:mt-6 flex gap-2 sm:gap-2.5">
             <button type="button" onClick={() => ir(accesoCliente('inmediato'))}
               className="vk-presion vk-destello relative overflow-hidden bg-vk text-white font-extrabold text-[13px] sm:text-base px-4 sm:px-5 py-2.5 sm:py-3.5 rounded-full inline-flex items-center gap-1.5 sm:gap-2 shadow-lg shadow-sky-500/30">
-              <Scissors size={15} /> Pedir barbero ahora
+              <Scissors size={15} /> Pedir a domicilio
             </button>
             <button type="button" onClick={() => ir(accesoRol('establecimiento', true))}
               className="vk-presion bg-white ring-1 ring-slate-200 hover:ring-blue-200 shadow-sm text-slate-900 font-extrabold text-[13px] sm:text-base px-4 sm:px-5 py-2.5 sm:py-3.5 rounded-full inline-flex items-center gap-1.5 sm:gap-2">
-              <Store size={15} /> Soy barbería
+              <Store size={15} /> Tengo un negocio
             </button>
           </div>
           <div className="mt-3 sm:mt-6 flex flex-wrap items-center gap-x-3 sm:gap-x-5 gap-y-1.5 text-[11px] sm:text-xs text-slate-600">
-            <span className="inline-flex items-center gap-1.5"><Star size={14} className="text-amber-400 fill-amber-400" /> Barberos calificados</span>
+            <span className="inline-flex items-center gap-1.5"><Star size={14} className="text-amber-400 fill-amber-400" /> Profesionales calificados</span>
             <span className="inline-flex items-center gap-1.5"><CalendarCheck size={14} className="text-blue-600" /> Reserva en segundos</span>
             <a href="/vacantes" className="inline-flex items-center gap-1.5 font-bold text-emerald-800 bg-emerald-50 ring-1 ring-emerald-100 rounded-full px-2.5 py-1 hover:bg-emerald-100">
-              <Briefcase size={13} /> Vacantes para barberos <ChevronRight size={13} />
+              <Briefcase size={13} /> Vacantes de empleo <ChevronRight size={13} />
             </a>
           </div>
         </div>
@@ -110,7 +110,7 @@ function EscenaPortada() {
       <div className="absolute left-1/2 top-0 w-[30rem] h-[25rem] -translate-x-1/2 origin-top scale-[0.54] sm:scale-[0.8] lg:scale-100">
       <div className="vk-flotar absolute left-0 top-4 w-72 rounded-3xl bg-white text-slate-900 p-4 shadow-2xl shadow-blue-900/15 ring-1 ring-slate-100">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600">Barbero en camino</p>
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600">Profesional en camino</p>
           <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5">8 min</span>
         </div>
         <div className="mt-3 relative h-12 rounded-2xl bg-gradient-to-r from-sky-50 to-blue-50 overflow-hidden">
@@ -127,7 +127,7 @@ function EscenaPortada() {
       <div className="vk-flotar absolute right-0 top-28 w-64 rounded-3xl bg-white text-slate-900 p-4 shadow-2xl shadow-violet-900/15 ring-1 ring-slate-100" style={{ animationDelay: '-2s' }}>
         <div className="flex items-center gap-2.5">
           <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center text-white"><Store size={18} /></span>
-          <div className="min-w-0"><p className="text-sm font-black">Barbería cerca</p><p className="text-xs text-slate-500 flex items-center gap-1"><MapPin size={11} /> a 1,2 km · abierta</p></div>
+          <div className="min-w-0"><p className="text-sm font-black">Establecimiento cerca</p><p className="text-xs text-slate-500 flex items-center gap-1"><MapPin size={11} /> a 1,2 km · abierta</p></div>
         </div>
         <div className="mt-3 grid grid-cols-4 gap-1.5">
           {['9:00', '9:30', '10:00', '11:00'].map((h, i) => (
@@ -161,7 +161,7 @@ export function SeccionVacantes({ vacantes }) {
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full"><Briefcase size={12} /> Vacantes</span>
-          <h2 className="mt-2 text-xl sm:text-2xl font-black text-slate-900">Barberías que están contratando</h2>
+          <h2 className="mt-2 text-xl sm:text-2xl font-black text-slate-900">Establecimientos que están contratando</h2>
           <p className="text-sm text-slate-500">Postúlate con tu hoja de vida de VISARKA en un toque.</p>
         </div>
         <a href="/vacantes" className="vk-presion text-sm font-extrabold text-blue-700 bg-blue-50 rounded-full px-4 py-2 inline-flex items-center gap-1">Ver todas <ChevronRight size={15} /></a>
