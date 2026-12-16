@@ -36,6 +36,8 @@ export default function AsistenteVisarka() {
   const finRef = useRef(null);
   const entradaRef = useRef(null);
 
+  // En el panel del profesional el botón + de la agenda va a la derecha: Ark se corre a la izquierda.
+  const aLaIzquierda = /^\/panelprofesionales/.test(pathname);
   const rol = (ROL_POR_RUTA.find(([re]) => re.test(pathname)) || [null, 'visitante'])[1];
   const seccion = new URLSearchParams(search).get('seccion') || new URLSearchParams(search).get('s') || '';
 
@@ -84,7 +86,7 @@ export default function AsistenteVisarka() {
     <>
       {/* Panel del chat */}
       <div
-        className={`ark-panel fixed z-[60] right-3 left-3 sm:left-auto sm:right-5 sm:w-[380px] bottom-[calc(9rem+env(safe-area-inset-bottom))] md:bottom-24 ${abierto ? 'ark-abierto' : 'pointer-events-none'}`}
+        className={`ark-panel fixed z-[60] right-3 left-3 ${aLaIzquierda ? 'ark-izq sm:right-auto sm:left-5' : 'sm:left-auto sm:right-5'} sm:w-[380px] bottom-[calc(9rem+env(safe-area-inset-bottom))] md:bottom-24 ${abierto ? 'ark-abierto' : 'pointer-events-none'}`}
         role="dialog" aria-label="Asistente VISARKA" aria-hidden={!abierto}
       >
         <div className="ark-marco rounded-[28px] p-[1.5px] shadow-[0_30px_80px_-20px_rgba(2,6,23,0.55)]">
@@ -180,7 +182,7 @@ export default function AsistenteVisarka() {
         type="button"
         onClick={() => setAbierto((a) => !a)}
         aria-label={abierto ? 'Cerrar asistente' : 'Abrir asistente VISARKA'}
-        className={`ark-orbe fixed z-[61] right-4 sm:right-5 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 w-14 h-14 rounded-full ${abierto ? 'ark-orbe-activo' : ''}`}
+        className={`ark-orbe fixed z-[61] ${aLaIzquierda ? 'left-4 sm:left-5' : 'right-4 sm:right-5'} bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 w-14 h-14 rounded-full ${abierto ? 'ark-orbe-activo' : ''}`}
       >
         <span className="ark-orbe-anillo" />
         <span className="ark-orbe-centro">

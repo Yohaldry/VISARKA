@@ -70,3 +70,6 @@
   .ark-panel, .ark-orbe, .ark-orbe-centro { transition: none; }
   .ark-marco, .ark-orbe-anillo, .ark-nucleo span, .ark-nucleo-grande, .ark-latido, .ark-ir, .ark-puntos i, .ark-entrada, .ark-abierto .ark-barrido, .ark-orbe-anillo::after { animation: none !important; }
 }
+
+/* Panel abierto desde la izquierda (panel del profesional). */
+.ark-panel.ark-izq { transform-origin: bottom left; }
