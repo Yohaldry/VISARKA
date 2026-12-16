@@ -27,7 +27,16 @@ service cloud.firestore {
     }
     // Solo el administrador habilita o inhabilita cuentas de barberos y barberías.
     function sinTocarHabilitacion() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['inhabilitado', 'motivoInhabilitado', 'inhabilitadoEn']);
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['inhabilitado', 'motivoInhabilitado', 'inhabilitadoEn', 'inhabilitadoPorInactividad', 'reactivadoEn']);
+    }
+    // Depuración: una cuenta pausada por 60 días sin movimiento se reactiva sola cuando el dueño lo pide.
+    function reactivacionPropia() {
+      return resource.data.get('inhabilitadoPorInactividad', false) == true
+        && request.resource.data.get('inhabilitado', true) == false
+        && request.resource.data.get('inhabilitadoPorInactividad', true) == false
+        && request.resource.data.get('reactivadoEn', null) == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['inhabilitado', 'motivoInhabilitado', 'inhabilitadoEn', 'inhabilitadoPorInactividad', 'reactivadoEn', 'ultimaActividad']);
     }
 
     // Administradores: cada uno solo puede leer su propio documento; nadie lo escribe desde la app.
@@ -69,7 +78,8 @@ service cloud.firestore {
       allow read: if true;
       allow create: if esAdmin() || altaPropia(id, ['establecimientoId', 'estadoVinculacion']);
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia()));
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia()))
+        || (conSesion() && request.auth.uid == id && reactivacionPropia());
       allow delete: if esAdmin();
     }
     match /establecimientos/{id} {
@@ -83,7 +93,8 @@ service cloud.firestore {
             && !request.resource.data.keys().hasAny(camposMembresia().concat(['inhabilitado', 'ref', 'refPremiado', 'membresiaReferidos', 'aprobadoEn']))
             && request.resource.data.get('createdAt', request.time) == request.time);
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosBarberia()));
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosBarberia()))
+        || (duenoDe(id) && reactivacionPropia());
       allow delete: if esAdmin();
     }
     // Nombre corto del link de reservas de cada barbería (visarka.com/barberia/<slug>).

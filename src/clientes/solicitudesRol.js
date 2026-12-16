@@ -26,7 +26,8 @@ export async function estadoCuentas(uid) {
       return;
     }
     if (perfil) {
-      res[rol] = perfil.inhabilitado ? { estado: 'inhabilitado', motivo: perfil.motivoInhabilitado || '' } : { estado: 'aprobado' };
+      // En pausa por inactividad: entra a su panel, donde la reactiva él mismo al instante.
+      res[rol] = perfil.inhabilitado && !perfil.inhabilitadoPorInactividad ? { estado: 'inhabilitado', motivo: perfil.motivoInhabilitado || '' } : { estado: 'aprobado', pausa: !!perfil.inhabilitadoPorInactividad };
       return;
     }
     const sol = await leer(COL_SOLICITUDES, idSolicitud(uid, rol));

@@ -3,6 +3,7 @@ import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/fire
 import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound } from 'lucide-react';
 import { faltantesBarberia } from '../components/perfilCompleto';
 import { PAISES } from '../components/ubicacion/moneda';
+import { CATEGORIAS } from './categorias';
 import { urlBarberia } from './enlaceBarberia';
 import { db } from '../components/firebase';
 import { DIAS, HORARIO_DEFECTO } from './utilBarberia';
@@ -12,6 +13,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
   const [f, setF] = useState(() => ({
     nombre: establecimiento.nombre || '', whatsapp: establecimiento.whatsapp || establecimiento.telefono || '',
     direccion: establecimiento.direccion || '', ciudad: establecimiento.ciudad || 'Bogotá', pais: establecimiento.pais || 'Colombia',
+    categoria: establecimiento.categoria || 'barberia',
   }));
   const [horario, setHorario] = useState(() => ({ ...HORARIO_DEFECTO, ...(establecimiento.horarioBarberia || {}) }));
   const [guardando, setGuardando] = useState(false);
@@ -45,7 +47,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
     setGuardando(true);
     try {
       await updateDoc(doc(db, 'establecimientos', uid), {
-        nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), pais: f.pais, foto,
+        nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), pais: f.pais, categoria: f.categoria, foto,
         horarioBarberia: horario, ...(ubicacion ? { ubicacion } : {}),
       });
       // Los productos ya publicados toman el nombre y el WhatsApp nuevos.
@@ -98,6 +100,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
         </p>
         <div className="grid sm:grid-cols-2 gap-3">
           <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseInput} /></Campo>
+          <Campo etiqueta="Categoría" ayuda="Los clientes filtran por categoría al buscar establecimientos."><select value={f.categoria} onChange={(e) => set('categoria', e.target.value)} className={claseInput}>{CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.nombre}</option>)}</select></Campo>
           <Campo etiqueta="WhatsApp" ayuda="Lo usan los clientes para pedir tus productos."><input inputMode="tel" value={f.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} placeholder="300 123 4567" className={claseInput} /></Campo>
           <Campo etiqueta="Dirección"><input value={f.direccion} onChange={(e) => set('direccion', e.target.value)} className={claseInput} /></Campo>
           <Campo etiqueta="País" ayuda="Define la moneda de tus precios."><select value={f.pais} onChange={(e) => set('pais', e.target.value)} className={claseInput}>{PAISES.map((p) => <option key={p.id} value={p.id}>{p.bandera} {p.id} ({p.moneda})</option>)}</select></Campo>

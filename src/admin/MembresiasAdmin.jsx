@@ -53,25 +53,25 @@ export default function MembresiasAdmin({ datos, onAviso }) {
       const r = await aprobarPago(p);
       // 10 % para quien lo refirió (no detiene la aprobación si falla).
       const com = await registrarComision(p).catch((e) => { console.warn('Comisión de referido', e?.code || e); return null; });
-      onAviso(`Aprobado: ${p.nombre || (p.profesionalId ? 'barbero' : 'barbería')} · plan ${PLANES[p.plan]?.nombre || 'Pro'} hasta el ${fechaLarga(r.vence)}${r.referido ? ` · ${r.referido} gana 1 mes por referido` : ''}${com ? ` · ${com.nombre} gana ${usdTxt(com.usd)}` : ''}`);
+      onAviso(`Aprobado: ${p.nombre || (p.profesionalId ? 'profesional' : 'establecimiento')} · plan ${PLANES[p.plan]?.nombre || 'Pro'} hasta el ${fechaLarga(r.vence)}${r.referido ? ` · ${r.referido} gana 1 mes por referido` : ''}${com ? ` · ${com.nombre} gana ${usdTxt(com.usd)}` : ''}`);
     } catch (e) {
       console.error(e);
-      onAviso(e.message === 'ya-revisado' ? 'Ese pago ya fue revisado' : e.code === 'sin-perfil' ? 'Ese barbero no tiene perfil de barbero aprobado' : `No se pudo aprobar el pago (${e.code || e.message || 'error'})`);
+      onAviso(e.message === 'ya-revisado' ? 'Ese pago ya fue revisado' : e.code === 'sin-perfil' ? 'Ese profesional no tiene perfil de profesional' : `No se pudo aprobar el pago (${e.code || e.message || 'error'})`);
     } finally { setCargando(''); }
   };
 
   return (
     <div className="space-y-4">
-      <Encabezado titulo="Membresías" texto="Pagos de barberías y barberos a la llave de VISARKA. Primer pago: 2 meses (3 con la oferta de bienvenida); los siguientes: 1 mes." />
+      <Encabezado titulo="Membresías" texto="Pagos de establecimientos y profesionales a la llave de VISARKA. Primer pago: 2 meses (3 con la oferta de bienvenida); los siguientes: 1 mes." />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Kpi titulo="Por aprobar" valor={porAprobar.length} detalle="Capturas de pago" Icono={Clock3} color="bg-sky-50 text-sky-600" destacado={porAprobar.length > 0} />
         <Kpi titulo="Activas" valor={activas.length} detalle={`${activas.filter((f) => f.m.plan === 'total').length} Total · ${activas.filter((f) => f.m.plan === 'agenda').length} Agenda`} Icono={Crown} color="bg-amber-50 text-amber-600" />
-        <Kpi titulo="Vencidas (plan Gratis)" valor={vencidas.length} detalle={`${porVencer.length} por vencer · ${filas.filter((f) => f.m.enPrueba).length} en prueba · ${barberos.filter((x) => x.m.activa).length} barberos Pro`} Icono={AlertTriangle} color="bg-rose-50 text-rose-600" />
+        <Kpi titulo="Vencidas (plan Gratis)" valor={vencidas.length} detalle={`${porVencer.length} por vencer · ${filas.filter((f) => f.m.enPrueba).length} en prueba · ${barberos.filter((x) => x.m.activa).length} profesionales Pro`} Icono={AlertTriangle} color="bg-rose-50 text-rose-600" />
         <Kpi titulo="Ingresos del mes" valor={pesos(ingresosMes)} detalle="Pagos aprobados" Icono={Receipt} color="bg-emerald-50 text-emerald-600" />
       </div>
-      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['prelanzamiento', 'Prelanzamiento'], ['barberias', 'Barberías'], ['barberos', 'Barberos Pro'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
+      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['prelanzamiento', 'Prelanzamiento'], ['barberias', 'Establecimientos'], ['barberos', 'Profesionales Pro'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
 
-      {vista === 'aprobar' && (porAprobar.length === 0 ? <Vacio Icono={Check} titulo="No hay pagos por aprobar" texto="Cuando una barbería envíe su captura aparecerá aquí." /> : (
+      {vista === 'aprobar' && (porAprobar.length === 0 ? <Vacio Icono={Check} titulo="No hay pagos por aprobar" texto="Cuando un establecimiento o un profesional envíe su captura aparecerá aquí." /> : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
           {porAprobar.map((p) => {
             const e = (p.profesionalId ? barPorId[p.profesionalId] : estPorId[p.establecimientoId]) || {};
@@ -81,7 +81,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
                 <button type="button" onClick={() => setFoto(p.foto)} className="block bg-slate-100 cursor-zoom-in"><img src={p.foto} alt={`Pago de ${p.nombre}`} className="w-full h-48 object-cover" /></button>
                 <div className="p-4 space-y-2 flex-1 flex flex-col">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0"><p className="font-extrabold text-slate-900 truncate">{e.nombre || p.nombre || 'Barbería'}{p.profesionalId ? ' · barbero' : ''}</p><p className="text-[11px] text-slate-500 truncate">{e.email || '—'}</p></div>
+                    <div className="min-w-0"><p className="font-extrabold text-slate-900 truncate">{e.nombre || p.nombre || 'Establecimiento'}{p.profesionalId ? ' · profesional' : ''}</p><p className="text-[11px] text-slate-500 truncate">{e.email || '—'}</p></div>
                     <span className={`text-[10px] font-black px-2 py-1 rounded-full ${p.plan === 'total' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-700'}`}>Plan {PLANES[p.plan]?.nombre}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -107,18 +107,18 @@ export default function MembresiasAdmin({ datos, onAviso }) {
           <div className="flex flex-col lg:flex-row gap-2">
             <label className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar barbería" className={`${claseInput} pl-9`} aria-label="Buscar barbería" />
+              <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar establecimiento" className={`${claseInput} pl-9`} aria-label="Buscar establecimiento" />
             </label>
             <Filtros etiqueta="Filtrar membresías" opciones={FILTROS} valor={filtro} onCambiar={setFiltro} />
           </div>
-          {lista.length === 0 ? <Vacio Icono={Store} titulo="No hay barberías con ese filtro" /> : (
+          {lista.length === 0 ? <Vacio Icono={Store} titulo="No hay establecimientos con ese filtro" /> : (
             <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden divide-y divide-slate-100">
               {lista.map(({ e, m, pendiente }) => {
                 const tel = e.whatsapp || e.telefono;
                 return (
                   <div key={e.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap"><p className="font-extrabold text-slate-900 truncate">{e.nombre || 'Barbería sin nombre'}</p><ChipMembresia estado={m} pendiente={pendiente} /></div>
+                      <div className="flex items-center gap-2 flex-wrap"><p className="font-extrabold text-slate-900 truncate">{e.nombre || 'Sin nombre'}</p><ChipMembresia estado={m} pendiente={pendiente} /></div>
                       <p className="text-[11px] text-slate-500 truncate">{m.vence ? `${m.activa ? 'Vence' : 'Venció'} el ${fechaLarga(m.vence)}` : 'Nunca ha pagado'} · {e.membresiaPagos || 0} pago{e.membresiaPagos === 1 ? '' : 's'} · {e.email || 'sin correo'}</p>
                     </div>
                     <div className="flex gap-1.5 flex-wrap">
@@ -134,13 +134,13 @@ export default function MembresiasAdmin({ datos, onAviso }) {
               })}
             </div>
           )}
-          <p className="text-[11px] text-slate-500">Las barberías sin pago usan el plan Gratis (10 citas al día, 2 barberos, 15 servicios). Las nuevas tienen 14 días de prueba del plan Total. Al vencer, vuelven solas al plan Gratis.</p>
+          <p className="text-[11px] text-slate-500">Los establecimientos sin pago usan el plan Gratis (10 citas al día, 2 profesionales, 15 servicios). Las nuevas tienen 14 días de prueba del plan Total. Al vencer, vuelven solas al plan Gratis.</p>
         </>
       )}
 
       {vista === 'barberos' && (
         <>
-          <Filtros etiqueta="Filtrar barberos" opciones={FILTROS_PRO} valor={filtroPro} onCambiar={setFiltroPro} />
+          <Filtros etiqueta="Filtrar profesionales" opciones={FILTROS_PRO} valor={filtroPro} onCambiar={setFiltroPro} />
           <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl overflow-hidden divide-y divide-slate-100">
             {barberos
               .filter(({ m }) => filtroPro === 'todos' || (filtroPro === 'activos' && m.activa) || (filtroPro === 'vencidos' && m.vencida) || (filtroPro === 'sin' && !m.activa && !m.vencida))
@@ -150,7 +150,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
                 <div key={b.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-extrabold text-slate-900 truncate">{b.nombre || 'Barbero'}</p>
+                      <p className="font-extrabold text-slate-900 truncate">{b.nombre || 'Profesional'}</p>
                       <span className={`inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full ${m.activa ? 'bg-amber-100 text-amber-800' : m.vencida ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}`}><Crown size={12} /> {m.activa ? `Pro · ${m.dias} días` : m.vencida ? 'Pro vencido' : 'Gratis'}</span>
                     </div>
                     <p className="text-[11px] text-slate-500 truncate">{m.vence ? `${m.activa ? 'Vence' : 'Venció'} el ${fechaLarga(m.vence)}` : 'Nunca ha pagado'} · {b.membresiaPagos || 0} pago{b.membresiaPagos === 1 ? '' : 's'} · {b.email || 'sin correo'}</p>
@@ -161,9 +161,9 @@ export default function MembresiasAdmin({ datos, onAviso }) {
                   </div>
                 </div>
               ))}
-            {!barberos.length && <Vacio Icono={Scissors} titulo="No hay barberos" />}
+            {!barberos.length && <Vacio Icono={Scissors} titulo="No hay profesionales" />}
           </div>
-          <p className="text-[11px] text-slate-500">VISARKA Pro ({usd(PLAN_PRO.usd)}/mes) activa domicilios, link de reservas, servicios externos y asesoría visagista. Sin Pro, el barbero usa Finanzas y sus servicios internos.</p>
+          <p className="text-[11px] text-slate-500">VISARKA Pro ({usd(PLAN_PRO.usd)}/mes) activa domicilios, link de reservas, servicios externos y asesoría visagista. Sin Pro, el profesional usa Finanzas y sus servicios internos.</p>
         </>
       )}
 
@@ -191,11 +191,11 @@ export default function MembresiasAdmin({ datos, onAviso }) {
       {rechazo && (
         <Modal titulo="Rechazar pago" subtitulo={rechazo.nombre} onCerrar={() => setRechazo(null)}
           pie={<Boton variante="oscuro" className="w-full" onClick={async () => { await rechazarPago(rechazo.id, motivo.trim()); onAviso('Pago rechazado'); setRechazo(null); }}>Rechazar pago</Boton>}>
-          <Campo etiqueta="Motivo (lo ve la barbería)"><input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: el valor no coincide o no llegó el depósito" className={claseInput} /></Campo>
+          <Campo etiqueta="Motivo (lo ve el establecimiento)"><input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: el valor no coincide o no llegó el depósito" className={claseInput} /></Campo>
         </Modal>
       )}
       {manual && (
-        <Modal titulo="Activar membresía" subtitulo={`${manual.e.nombre || 'Barbería'} · sin pago (cortesía o corrección)`} onCerrar={() => setManual(null)}
+        <Modal titulo="Activar membresía" subtitulo={`${manual.e.nombre || 'Establecimiento'} · sin pago (cortesía o corrección)`} onCerrar={() => setManual(null)}
           pie={<Boton className="w-full" onClick={async () => { await (manual.barbero ? activarManualBarbero(manual.e.id, manual.meses) : activarManual(manual.e.id, manual.plan, manual.meses)); onAviso(`Membresía ${PLANES[manual.plan].nombre} activada: ${manual.e.nombre}`); setManual(null); }}><Crown size={15} /> Activar {manual.meses} mes{manual.meses > 1 ? 'es' : ''}</Boton>}>
           <div className="space-y-3">
             {!manual.barbero && <Campo etiqueta="Plan" grupo><Filtros etiqueta="Plan" opciones={[['agenda', `Agenda ${usd(10)}`], ['total', `Total ${usd(25)}`]]} valor={manual.plan} onCambiar={(plan) => setManual({ ...manual, plan })} /></Campo>}
@@ -284,7 +284,7 @@ function Prelanzamiento({ datos, onAviso }) {
                   <span className="w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center text-blue-600 shrink-0">{x.tipo === 'barberia' ? <Store size={18} /> : <Scissors size={18} />}</span>
                   <span className="flex-1 min-w-0">
                     <span className="block font-extrabold text-slate-900 text-sm">{x.nombre} <span className="text-[11px] font-bold text-slate-400">· {x.tipo === 'barberia' ? 'Establecimiento' : 'Profesional'}</span></span>
-                    <span className="block text-xs text-slate-500 break-words">{[x.email, x.whatsapp, x.ciudad, x.tamano && (x.tipo === 'barberia' ? `${x.tamano} barberos` : `${x.tamano} años`), x.instagram].filter(Boolean).join(' · ')}</span>
+                    <span className="block text-xs text-slate-500 break-words">{[x.email, x.whatsapp, x.ciudad, x.tamano && (x.tipo === 'barberia' ? `${x.tamano} profesionales` : `${x.tamano} años`), x.instagram].filter(Boolean).join(' · ')}</span>
                   </span>
                 </div>
                 <p className="text-sm text-slate-700 mt-2 bg-white rounded-xl px-3 py-2 ring-1 ring-slate-200/70">“{x.motivo}”</p>
@@ -342,7 +342,7 @@ function Prelanzamiento({ datos, onAviso }) {
       {rechazo && (
         <Modal titulo="Rechazar postulación" subtitulo={rechazo.nombre} onCerrar={() => setRechazo(null)}
           pie={<Boton className="w-full" onClick={rechazarPost}><X size={16} /> Rechazar</Boton>}>
-          <Campo etiqueta="Motivo (lo verá en su panel)"><input className={claseInput} value={motivoRechazo} onChange={(e) => setMotivoRechazo(e.target.value)} placeholder="Ej: completa la foto y la ubicación de tu barbería" /></Campo>
+          <Campo etiqueta="Motivo (lo verá en su panel)"><input className={claseInput} value={motivoRechazo} onChange={(e) => setMotivoRechazo(e.target.value)} placeholder="Ej: completa la foto y la ubicación de tu establecimiento" /></Campo>
         </Modal>
       )}
 

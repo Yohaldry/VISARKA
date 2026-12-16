@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../components/firebase';
-import { calcularFinanzas, isoFecha } from '../barberias/utilBarberia';
+import { barberoDe, calcularFinanzas, fechaDe, isoFecha } from '../barberias/utilBarberia';
+import { aMs, DIAS_DEPURACION, MOTIVO_INACTIVIDAD } from '../components/actividad';
 import { unificarBarberos } from '../components/rankingFacturacion';
 
 const COLECCIONES = ['profesionales', 'establecimientos', 'wallet', 'citas', 'clientes', 'marketplace', 'pagosMembresia'];
@@ -69,10 +70,11 @@ export function diasDeBarbero({ citas = [], wallet = [] }, barberoId, q) {
 }
 
 // ───────── Acciones del administrador ─────────
-export const cambiarHabilitacion = async (coleccion, id, inhabilitar, motivo = '') => {
+export const cambiarHabilitacion = async (coleccion, id, inhabilitar, motivo = '', porInactividad = false) => {
+  // Al habilitar se cuenta como actividad: así la depuración no la vuelve a pausar enseguida.
   await updateDoc(doc(db, coleccion, id), inhabilitar
-    ? { inhabilitado: true, motivoInhabilitado: motivo.trim().slice(0, 200), inhabilitadoEn: serverTimestamp() }
-    : { inhabilitado: false, motivoInhabilitado: '', inhabilitadoEn: null });
+    ? { inhabilitado: true, motivoInhabilitado: motivo.trim().slice(0, 200), inhabilitadoEn: serverTimestamp(), inhabilitadoPorInactividad: porInactividad }
+    : { inhabilitado: false, motivoInhabilitado: '', inhabilitadoEn: null, inhabilitadoPorInactividad: false, ultimaActividad: serverTimestamp() });
   // Un barbero inhabilitado deja de recibir domicilios de inmediato.
   if (inhabilitar && coleccion === 'profesionales') {
     await updateDoc(doc(db, 'profesionales', id), { activodomicilios: false }).catch(() => {});
@@ -92,3 +94,35 @@ export function fechaRegistro(x = {}) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 export const compacto = (n = 0) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1).replace('.0', '')}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}k` : `$${Math.round(n)}`);
+
+// ───────── Actividad y depuración ─────────
+// Último movimiento de cada profesional y establecimiento: citas (creadas o atendidas), registros
+// de la billetera, uso del panel, alta, reactivación o pago de membresía. Devuelve { ms, dias }.
+export function actividadCuentas({ profesionales = [], establecimientos = [], citas = [], wallet = [] }) {
+  const ahora = Date.now();
+  const pro = new Map(); const est = new Map();
+  const subir = (m, id, t) => { if (id && t && t <= ahora + 864e5) m.set(id, Math.max(m.get(id) || 0, Math.min(t, ahora))); };
+  citas.forEach((c) => {
+    const t = Math.max(aMs(c.createdAt || c.creadoEn), aMs(fechaDe(c)));
+    subir(pro, barberoDe(c), t);
+    subir(est, c.establecimientoId, t);
+  });
+  wallet.forEach((w) => subir(pro, w.barberId || w.barberoId || w.profesionalId, Math.max(aMs(w.fecha), aMs(w.createdAt))));
+  const propia = (x) => Math.max(aMs(fechaRegistro(x)), aMs(x.aprobadoEn), aMs(x.reactivadoEn), aMs(x.ultimaActividad), aMs(x.membresiaActualizadaEn));
+  const res = (m, x) => { const ms = Math.max(m.get(x.id) || 0, propia(x)); return { ms, dias: ms ? Math.floor((ahora - ms) / 864e5) : 9999 }; };
+  return {
+    profesionales: new Map(profesionales.map((p) => [p.id, res(pro, p)])),
+    establecimientos: new Map(establecimientos.map((e) => [e.id, res(est, e)])),
+  };
+}
+
+// Cuentas que la depuración debe pausar: habilitadas y con 60 días o más sin movimiento.
+export function cuentasParaDepurar(datos, actividad, excluir = '') {
+  const viejas = (lista, mapa, coleccion) => lista
+    .filter((x) => !x.inhabilitado && x.id !== excluir && (mapa.get(x.id)?.dias ?? 0) >= DIAS_DEPURACION)
+    .map((x) => ({ coleccion, item: x }));
+  return [...viejas(datos.profesionales || [], actividad.profesionales, 'profesionales'), ...viejas(datos.establecimientos || [], actividad.establecimientos, 'establecimientos')];
+}
+export const depurarCuenta = ({ coleccion, item }) => cambiarHabilitacion(coleccion, item.id, true, MOTIVO_INACTIVIDAD, true);
+
+export const haceDias = (d) => (d >= 9999 ? 'Sin movimiento' : d <= 0 ? 'Hoy' : d === 1 ? 'Ayer' : `Hace ${d} días`);

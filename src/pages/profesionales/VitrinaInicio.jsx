@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import FiltroCategorias from '../../clientes/FiltroCategorias';
+import { categoriaDe, deCategoria } from '../../barberias/categorias';
 import { Bike, MapPin, Store } from 'lucide-react';
 import { hoyISO, horarioDia, sumarDias, deISO } from '../../barberias/utilBarberia';
 import { agendaEnLinea, proActivo } from '../../barberias/membresia';
@@ -104,12 +106,17 @@ export function TarjetasBarberos({ lista, onElegir }) {
   );
 }
 
-export function TarjetasBarberias({ lista, onElegir }) {
+export function TarjetasBarberias({ lista: todas, onElegir }) {
   const hoy = hoyISO();
-  if (lista === null) return <div className="flex gap-2.5 overflow-hidden mt-4"><Esqueleto ancho="w-[9.5rem]" /></div>;
-  if (!lista.length) return <Proximamente emoji="💈" color="from-violet-500 to-fuchsia-600" titulo="Próximamente podrás ver los establecimientos de belleza cerca de tu zona" texto="Estamos sumando barberías y salones cerca de ti. ¡Vuelve pronto!" />;
+  const [categoria, setCategoria] = useState('todas');
+  const lista = todas && todas.filter((e) => deCategoria(e, categoria));
+  if (todas === null) return <div className="flex gap-2.5 overflow-hidden mt-4"><Esqueleto ancho="w-[9.5rem]" /></div>;
+  if (!todas.length) return <Proximamente emoji="💈" color="from-violet-500 to-fuchsia-600" titulo="Próximamente podrás ver los establecimientos de belleza cerca de tu zona" texto="Estamos sumando barberías y salones cerca de ti. ¡Vuelve pronto!" />;
   return (
-    <div className="flex gap-2.5 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-4 pb-3 snap-x">
+    <>
+    <FiltroCategorias lista={todas} valor={categoria} onCambiar={setCategoria} className="mt-4" />
+    {!lista.length && <p className="mt-3 text-sm text-slate-500">Aún no hay {categoriaDe({ categoria }).plural.toLowerCase()} cerca de ti. Mira las demás categorías.</p>}
+    <div className="flex gap-2.5 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-3 pb-3 snap-x">
       {lista.map((e, n) => {
         const a = e.apertura;
         const hoyAbre = a.iso === hoy;
@@ -121,7 +128,7 @@ export function TarjetasBarberias({ lista, onElegir }) {
                 ? <img src={e.foto} alt={e.nombre} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 : <span className="w-full h-full flex items-center justify-center text-3xl font-black text-white/90">{iniciales(e.nombre)}</span>}
               <span className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent" />
-              <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2 py-0.5 text-[10px] font-black text-violet-700 shadow-sm"><Store size={11} /> Barbería</span>
+              <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2 py-0.5 text-[10px] font-black text-violet-700 shadow-sm"><Store size={11} /> {categoriaDe(e).nombre}</span>
             </span>
             <span className="block px-3 pt-2.5 pb-3">
               <span className="block text-[15px] leading-tight font-black text-slate-900 truncate">{e.nombre}</span>
@@ -138,6 +145,7 @@ export function TarjetasBarberias({ lista, onElegir }) {
         );
       })}
     </div>
+    </>
   );
 }
 

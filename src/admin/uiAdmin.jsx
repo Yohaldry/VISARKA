@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Loader2, ShieldCheck, ShieldOff } from 'lucide-react';
+import { ChevronRight, Loader2, ShieldCheck, ShieldOff } from 'lucide-react';
 import { Boton, Campo, Modal, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
-import { cambiarHabilitacion } from './datosAdmin';
+import { cambiarHabilitacion, haceDias, quincenaAnterior, quincenaDe } from './datosAdmin';
+import { isoFecha } from '../barberias/utilBarberia';
+import { rangoUltimosDias } from '../components/rankingFacturacion';
 
 export const EstadoCuenta = ({ inhabilitado }) => (
   <span className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-full ${inhabilitado ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-100' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'}`}>
@@ -91,5 +93,52 @@ export function ModalHabilitacion({ coleccion, item, nombre, onCerrar, onAviso }
         </div>
       ) : <p className="text-sm text-slate-600">Recupera el acceso a su panel y vuelve a aparecer para los clientes.</p>}
     </Modal>
+  );
+}
+
+// ───────── Periodos y listas compactas ─────────
+export const PERIODOS_LISTA = [['ultimos30', 'Últimos 30 días'], ['quincena', 'Esta quincena'], ['anterior', 'Quincena pasada'], ['mes', 'Este mes']];
+export function rangoAdmin(periodo) {
+  const hoy = new Date();
+  if (periodo === 'ultimos30') return rangoUltimosDias(30, hoy);
+  if (periodo === 'previos30') { const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 30); return rangoUltimosDias(30, h); }
+  if (periodo === 'quincena') { const q = quincenaDe(); return [q.desde, q.hasta]; }
+  if (periodo === 'anterior') { const q = quincenaAnterior(quincenaDe()); return [q.desde, q.hasta]; }
+  if (periodo === 'mes') return [isoFecha(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), isoFecha(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0))];
+  return [`${hoy.getFullYear()}-01-01`, `${hoy.getFullYear()}-12-31`];
+}
+
+// Grupos de la lista: facturando, con movimiento reciente, sin movimiento en 5 días e inhabilitadas.
+const GRUPOS = ['Facturando en el periodo', 'Con movimiento reciente, sin facturar', 'Sin movimiento en los últimos 5 días', 'Inhabilitadas o en pausa'];
+const grupoDe = (x) => (x.item.inhabilitado ? 3 : x.bruto > 0 ? 0 : x.dias < 5 ? 1 : 2);
+export const ordenarPorMovimiento = (filas, nombre) => [...filas].sort((a, b) => grupoDe(a) - grupoDe(b) || b.bruto - a.bruto || a.dias - b.dias || nombre(a).localeCompare(nombre(b)));
+
+// Fila compacta de un profesional o un establecimiento (pensada para el teléfono).
+export function FilaCuenta({ fila, anterior, avatar, nombre, sub, etiquetas = [], onAbrir }) {
+  const g = grupoDe(fila);
+  const titulo = !anterior || grupoDe(anterior) !== g;
+  const { item } = fila;
+  return (
+    <>
+      {titulo && <li className="px-3 py-1.5 bg-slate-50 text-[10px] font-black uppercase tracking-wider text-slate-500">{GRUPOS[g]}</li>}
+      <li>
+        <button type="button" onClick={onAbrir} className={`w-full flex items-center gap-2.5 px-3 py-2 text-left cursor-pointer hover:bg-slate-50 ${g >= 2 ? 'opacity-70' : ''}`}>
+          {avatar}
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-1 min-w-0">
+              <span className="text-[13.5px] font-extrabold text-slate-900 truncate">{nombre}</span>
+              {etiquetas.filter(Boolean).map(([t, c]) => <span key={t} className={`shrink-0 text-[9px] font-black px-1.5 py-px rounded-full ${c}`}>{t}</span>)}
+              {item.inhabilitado && <span className={`shrink-0 text-[9px] font-black px-1.5 py-px rounded-full ${item.inhabilitadoPorInactividad ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}`}>{item.inhabilitadoPorInactividad ? 'En pausa' : 'Inhabilitado'}</span>}
+            </span>
+            <span className="block text-[11px] text-slate-500 truncate">{[sub, haceDias(fila.dias)].filter(Boolean).join(' · ')}</span>
+          </span>
+          <span className="text-right shrink-0">
+            <span className={`block text-[13px] font-black tabular-nums ${fila.bruto ? 'text-slate-900' : 'text-slate-300'}`}>{fila.bruto ? pesos(fila.bruto) : '$0'}</span>
+            <span className="block text-[10px] text-slate-500 tabular-nums">{fila.servicios} serv.</span>
+          </span>
+          <ChevronRight size={15} className="text-slate-300 shrink-0" />
+        </button>
+      </li>
+    </>
   );
 }

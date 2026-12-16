@@ -12,6 +12,8 @@ import { usePresenciaBusqueda } from './demanda';
 import { dbCliente } from '../components/firebase';
 import { distanciaKm } from '../mensajeria/mx';
 import MapaBarberias from './MapaBarberias';
+import FiltroCategorias from './FiltroCategorias';
+import { categoriaDe, deCategoria } from '../barberias/categorias';
 
 /*
   Barberías cerca del cliente: mapa panorámico con su ubicación, las barberías en verde (cerca)
@@ -56,6 +58,7 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
   useEffect(() => { const t = setTimeout(() => setEscaneando(false), 2600); return () => clearTimeout(t); }, []);
   useEffect(() => { if (!ciudad && ciudadCliente) setCiudad(ciudadCliente); }, [ciudadCliente]); // eslint-disable-line react-hooks/exhaustive-deps
   const [elegida, setElegida] = useState(null);
+  const [categoria, setCategoria] = useState('todas');
 
   useEffect(() => {
     let vivo = true;
@@ -97,7 +100,7 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
   const ciudades = useMemo(() => [...new Set((barberias || []).map((e) => String(e.ciudad || '').trim()).filter(Boolean))].sort(), [barberias]);
 
   // Con GPS: solo las que están dentro del radio. Sin GPS: solo las de la ciudad elegida.
-  const lista = useMemo(() => {
+  const enZona = useMemo(() => {
     if (!barberias) return [];
     const ahora = new Date();
     const base = barberias.map((e) => {
@@ -108,6 +111,7 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
     if (!ciudad) return [];
     return base.filter((e) => norm(e.ciudad) === norm(ciudad)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
   }, [barberias, yo, radio, ciudad]);
+  const lista = useMemo(() => enZona.filter((e) => deCategoria(e, categoria)), [enZona, categoria]);
 
   // Profesionales a domicilio disponibles, agrupados por zona (nunca su punto real).
   const zonasPro = useMemo(() => {
@@ -189,6 +193,7 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
           </select>
         )}
       </div>
+      {(yo || ciudad) && enZona.length > 0 && <FiltroCategorias lista={enZona} valor={categoria} onCambiar={(c) => { setCategoria(c); setElegida(null); }} />}
       {estadoGps === 'negado' && <p className="text-xs text-amber-800 bg-amber-50 rounded-xl px-3 py-2">No pudimos obtener tu ubicación. Activa el permiso o elige tu ciudad.</p>}
 
       <div className="relative">
@@ -250,7 +255,7 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
           {lista.length === 0 ? (
             <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-6 text-center">
               <Store size={26} className="mx-auto text-slate-300" />
-              <p className="font-extrabold text-slate-900 mt-1">{yo ? `No hay establecimientos a ${radio} km` : ciudad ? `Aún no hay establecimientos en ${ciudad}` : 'Dinos dónde estás'}</p>
+              <p className="font-extrabold text-slate-900 mt-1">{categoria !== 'todas' && enZona.length ? `No hay ${categoriaDe({ categoria }).plural.toLowerCase()} en esta zona` : yo ? `No hay establecimientos a ${radio} km` : ciudad ? `Aún no hay establecimientos en ${ciudad}` : 'Dinos dónde estás'}</p>
               <p className="text-sm text-slate-500">{yo ? (radio < 40 ? 'Prueba ampliando la distancia.' : 'Pronto verás aquí los establecimientos VISARKA cercanos.') : 'Activa tu ubicación o elige tu ciudad para ver lo que hay a tu alrededor.'}</p>
               {yo && radio < 40 && <button type="button" onClick={() => cambiarRadio(RADIOS[RADIOS.indexOf(radio) + 1] || 40)} className="mt-3 text-sm font-extrabold text-blue-700 cursor-pointer">Ampliar a {RADIOS[RADIOS.indexOf(radio) + 1] || 40} km</button>}
             </div>
@@ -280,6 +285,7 @@ function Fila({ e, grande, onFoco }) {
         </span>
         <span className="min-w-0 flex-1 pr-8">
           <span className="block font-black text-slate-900 truncate">{e.nombre}</span>
+          <span className="block text-[10.5px] font-black uppercase tracking-wider text-violet-600">{categoriaDe(e).emoji} {categoriaDe(e).nombre}</span>
           <span className="block text-xs text-slate-500 truncate">{[e.direccion, e.ciudad].filter(Boolean).join(', ')}</span>
           <span className="mt-1 flex flex-wrap items-center gap-1.5">
             {e.km != null && <span className={`text-[10.5px] font-black px-2 py-0.5 rounded-full ${e.cerca ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{textoKm(e.km)} · {e.cerca ? 'Cerca' : 'Un poco más lejos'}</span>}

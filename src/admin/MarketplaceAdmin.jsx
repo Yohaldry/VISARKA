@@ -24,11 +24,11 @@ export default function MarketplaceAdmin({ datos, onAviso }) {
 
   return (
     <div className="space-y-4">
-      <Encabezado titulo="Marketplace" texto={`${datos.marketplace.length} productos publicados por las barberías.`} />
+      <Encabezado titulo="Marketplace" texto={`${datos.marketplace.length} productos publicados por los establecimientos.`} />
       <div className="flex flex-col lg:flex-row gap-2">
         <label className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar producto o barbería" className={`${claseInput} pl-9`} aria-label="Buscar producto" />
+          <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar producto o establecimiento" className={`${claseInput} pl-9`} aria-label="Buscar producto" />
         </label>
         <Filtros etiqueta="Filtrar productos" opciones={[['todos', 'Todos'], ['visibles', 'Visibles'], ['ocultos', 'Ocultos']]} valor={filtro} onCambiar={setFiltro} />
       </div>
@@ -39,7 +39,7 @@ export default function MarketplaceAdmin({ datos, onAviso }) {
               <div className="aspect-square bg-slate-100">{p.foto ? <img src={p.foto} alt={p.nombre} loading="lazy" className="w-full h-full object-cover" /> : <span className="w-full h-full flex items-center justify-center text-slate-300"><Package size={32} /></span>}</div>
               <div className="p-3 flex-1 flex flex-col">
                 <p className="text-sm font-extrabold text-slate-900 line-clamp-2">{p.nombre}</p>
-                <p className="text-[11px] text-slate-500 truncate">{p.establecimientoNombre || 'Barbería'} · {p.categoria}</p>
+                <p className="text-[11px] text-slate-500 truncate">{p.establecimientoNombre || 'Establecimiento'} · {p.categoria}</p>
                 <p className="font-black text-blue-700 mt-1">{pesos(p.precio)}</p>
                 <div className="grid grid-cols-2 gap-1.5 mt-auto pt-2">
                   <button type="button" onClick={() => alternar(p)} aria-label={p.activo === false ? 'Mostrar' : 'Ocultar'} className="vk-presion h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">{p.activo === false ? <Eye size={14} /> : <EyeOff size={14} />}</button>
@@ -53,7 +53,7 @@ export default function MarketplaceAdmin({ datos, onAviso }) {
       {borrar && (
         <Modal titulo="Eliminar producto" subtitulo={borrar.nombre} onCerrar={() => setBorrar(null)}
           pie={<Boton variante="peligro" className="w-full py-3" onClick={async () => { try { await eliminarProducto(borrar.id); onAviso('Producto eliminado'); } catch (e) { console.error(e); onAviso('No se pudo eliminar.'); } setBorrar(null); }}><Trash2 size={16} /> Eliminar definitivamente</Boton>}>
-          <p className="text-sm text-slate-600">Se borra del marketplace de VISARKA y del panel de {borrar.establecimientoNombre || 'la barbería'}. Si solo quieres retirarlo un tiempo, mejor ocúltalo.</p>
+          <p className="text-sm text-slate-600">Se borra del marketplace de VISARKA y del panel de {borrar.establecimientoNombre || 'el establecimiento'}. Si solo quieres retirarlo un tiempo, mejor ocúltalo.</p>
         </Modal>
       )}
     </div>

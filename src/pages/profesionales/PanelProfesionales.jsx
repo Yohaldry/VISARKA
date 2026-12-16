@@ -12,6 +12,7 @@ import { esGratis, LIMITES_GRATIS, estadoBarbero } from '../../barberias/membres
 import { VistaPro, ModalPro, BloqueoPro } from './MembresiaBarbero';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
+import { useMarcarActividad } from '../../components/actividad';
 import { fijarMoneda, fmtDinero, monedaDePais } from '../../components/ubicacion/moneda';
 import { errorPrecio, precioBajo } from '../../components/precios';
 import { comprimirFoto } from '../../clientes/solicitudesRol';
@@ -146,6 +147,7 @@ export default function PanelProfesionales() {
   // VISARKA Pro: sin él solo se usan Finanzas y los servicios internos.
   const estadoPro = estadoBarbero(barberData || {});
   const pro = estadoPro.activa;
+  useMarcarActividad(db, 'profesionales', barberData);
   useEffect(() => { if (barberData && !pro) setPestanaActiva((t) => (t === 'externos' ? 'internos' : t)); }, [barberData, pro]);
   
   const [nombre, setNombre] = useState('');
@@ -546,7 +548,7 @@ export default function PanelProfesionales() {
 
   const linkReserva = `${window.location.origin}/reservar/${authUser?.uid}`;
 
-  if (barberData?.inhabilitado) return <CuentaInhabilitada tipo="cuenta" motivo={barberData.motivoInhabilitado} />;
+  if (barberData?.inhabilitado) return <CuentaInhabilitada tipo="cuenta" motivo={barberData.motivoInhabilitado} coleccion="profesionales" id={barberData.id} porInactividad={!!barberData.inhabilitadoPorInactividad} />;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 font-sans flex flex-col justify-between pb-36 relative select-none">

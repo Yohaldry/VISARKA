@@ -1,29 +1,33 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift } from 'lucide-react';
+import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff } from 'lucide-react';
 import { auth } from '../components/firebase';
-import { useDatosAdmin } from './datosAdmin';
+import { actividadCuentas, cuentasParaDepurar, depurarCuenta, useDatosAdmin } from './datosAdmin';
 import ResumenAdmin from './ResumenAdmin';
 import ProfesionalesAdmin, { FichaProfesional } from './ProfesionalesAdmin';
-import BarberiasAdmin from './BarberiasAdmin';
+import EstablecimientosAdmin from './BarberiasAdmin';
 import ClientesAdmin from './ClientesAdmin';
 import MarketplaceAdmin from './MarketplaceAdmin';
 import MembresiasAdmin from './MembresiasAdmin';
 import ReferidosAdmin from './ReferidosAdmin';
+import { ModalHabilitacion } from './uiAdmin';
 import { useRetirosAdmin } from '../referidos/referidos';
 
 const PanelAdminMx = lazy(() => import('../mensajeria/PanelAdminMx.jsx'));
+const PanelSedeAdmin = lazy(() => import('../barberias/PanelBarberia').then((m) => ({ default: m.PanelSedeAdmin })));
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
 const SECCIONES = [
-  { id: 'resumen', txt: 'Resumen', Icono: LayoutDashboard },
-  { id: 'profesionales', txt: 'Barberos', Icono: Scissors },
-  { id: 'barberias', txt: 'Barberías', Icono: Store },
+  { id: 'resumen', txt: 'Inicio', Icono: LayoutDashboard },
+  { id: 'profesionales', txt: 'Profesionales', Icono: Scissors },
+  { id: 'establecimientos', txt: 'Establecimientos', corto: 'Locales', Icono: Store },
+  { id: 'clientes', txt: 'Clientes', Icono: Users },
   { id: 'membresias', txt: 'Membresías', Icono: Crown },
   { id: 'referidos', txt: 'Referidos', Icono: Gift },
-  { id: 'clientes', txt: 'Clientes', Icono: Users },
   { id: 'marketplace', txt: 'Marketplace', Icono: ShoppingBag },
 ];
+// En el teléfono solo cuatro accesos abajo; el resto está en «Más».
+const EN_BARRA = ['resumen', 'profesionales', 'establecimientos', 'clientes'];
 
 const leer = (k, def) => new URLSearchParams(window.location.search).get(k) || def;
 const escribir = (cambios) => {
@@ -31,37 +35,82 @@ const escribir = (cambios) => {
   Object.entries(cambios).forEach(([k, v]) => (v ? url.searchParams.set(k, v) : url.searchParams.delete(k)));
   window.history.replaceState(null, '', url);
 };
+const seccionInicial = () => {
+  const s = leer('s') === 'barberias' ? 'establecimientos' : leer('s');
+  return SECCIONES.some((x) => x.id === s) ? s : 'resumen';
+};
 
 // Panel único de administración de VISARKA en /admin, con dos áreas separadas:
-// 1) Barberos, barberías, clientes y marketplace.  2) Mensajería Express (tiendas y domiciliarios).
+// 1) Profesionales, establecimientos, clientes y marketplace.  2) Mensajería Express (tiendas y domiciliarios).
 export default function AdminVisarka({ usuario }) {
-  const [area, setAreaEstado] = useState(() => leer('area', 'barberos'));
-  const [seccion, setSeccionEstado] = useState(() => (SECCIONES.some((s) => s.id === leer('s')) ? leer('s') : 'resumen'));
+  const [area, setAreaEstado] = useState(() => leer('area', 'belleza'));
+  const [seccion, setSeccionEstado] = useState(seccionInicial);
   const [filtroProf, setFiltroProf] = useState('todos');
   const [ficha, setFicha] = useState(null);
+  const [verEst, setVerEst] = useState(null);
+  const [habilitarEst, setHabilitarEst] = useState(null);
+  const [mas, setMas] = useState(false);
   const [aviso, setAviso] = useState('');
   const datos = useDatosAdmin();
   const retiros = useRetirosAdmin();
+  const actividad = useMemo(() => (datos.cargando ? null : actividadCuentas(datos)), [datos]);
+  const [depuradas, setDepuradas] = useState([]);
 
-  const setArea = (a) => { setAreaEstado(a); escribir({ area: a === 'barberos' ? '' : a }); window.scrollTo({ top: 0 }); };
+  // Depuración automática: al abrir el admin, las cuentas con 60 días sin movimiento quedan en pausa.
+  // Solo corre con todos los datos leídos (si falta alguno no se depura nada).
+  const depuracionHecha = useRef(false);
+  useEffect(() => {
+    if (!actividad || depuracionHecha.current) return;
+    const faltan = ['profesionales', 'establecimientos', 'citas', 'wallet'].some((c) => datos.errores[c]);
+    if (faltan) return;
+    depuracionHecha.current = true;
+    const lista = cuentasParaDepurar(datos, actividad, usuario?.uid);
+    if (!lista.length) return;
+    (async () => {
+      const hechas = [];
+      for (const x of lista) {
+        try { await depurarCuenta(x); hechas.push(x); } catch (e) { console.warn('Depuración', x.item.id, e?.code || e); }
+      }
+      setDepuradas(hechas);
+      if (hechas.length) mostrarAviso(`${hechas.length} cuenta${hechas.length === 1 ? '' : 's'} sin movimiento en 60 días quedaron en pausa`);
+    })();
+  }, [actividad]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setArea = (a) => { setAreaEstado(a); escribir({ area: a === 'belleza' ? '' : a }); window.scrollTo({ top: 0 }); };
   const ir = (s, filtro) => {
     setSeccionEstado(s);
+    setMas(false);
     if (filtro) setFiltroProf(filtro);
     escribir({ s: s === 'resumen' ? '' : s });
     window.scrollTo({ top: 0 });
   };
-  const mostrarAviso = (t) => { setAviso(t); setTimeout(() => setAviso(''), 2800); };
+  function mostrarAviso(t) { setAviso(t); setTimeout(() => setAviso(''), 3200); }
   const salir = () => signOut(auth);
+  const cargando = <div className="min-h-dvh flex items-center justify-center"><Loader2 className="animate-spin text-blue-600" /></div>;
 
   if (area === 'mensajeria') {
     const volver = (
-      <button type="button" onClick={() => setArea('barberos')} className="vk-presion h-10 px-3 rounded-xl bg-slate-900 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
-        <ArrowLeftRight size={14} /> <span className="hidden sm:inline">Barberos y barberías</span><span className="sm:hidden">Barberos</span>
+      <button type="button" onClick={() => setArea('belleza')} className="vk-presion h-10 px-3 rounded-xl bg-slate-900 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+        <ArrowLeftRight size={14} /> <span className="hidden sm:inline">Profesionales y establecimientos</span><span className="sm:hidden">Volver</span>
       </button>
     );
+    return <Suspense fallback={cargando}><PanelAdminMx usuario={usuario} selector={volver} /></Suspense>;
+  }
+
+  // El administrador abre el panel completo de un establecimiento (agenda en tiempo real, equipo, finanzas…).
+  if (verEst) {
+    const actualEst = (datos.establecimientos || []).find((e) => e.id === verEst.id) || verEst;
     return (
-      <Suspense fallback={<div className="min-h-dvh flex items-center justify-center"><Loader2 className="animate-spin text-orange-600" /></div>}>
-        <PanelAdminMx usuario={usuario} selector={volver} />
+      <Suspense fallback={cargando}>
+        <PanelSedeAdmin key={verEst.id} establecimientoId={verEst.id} duenoUid={verEst.duenoId || verEst.id}
+          onVolver={() => { setVerEst(null); window.scrollTo({ top: 0 }); }}
+          acciones={() => (
+            <button type="button" onClick={() => setHabilitarEst(actualEst)} className={`vk-presion h-8 px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer ${actualEst.inhabilitado ? 'bg-emerald-600 text-white' : 'bg-white/90 text-rose-700'}`}>
+              {actualEst.inhabilitado ? <ShieldCheck size={14} /> : <ShieldOff size={14} />} {actualEst.inhabilitado ? 'Habilitar' : 'Inhabilitar'}
+            </button>
+          )} />
+        {habilitarEst && <ModalHabilitacion coleccion="establecimientos" item={habilitarEst} nombre={habilitarEst.nombre || 'Establecimiento'} onCerrar={() => setHabilitarEst(null)} onAviso={mostrarAviso} />}
+        {aviso && <div role="status" className="fixed z-[130] left-1/2 -translate-x-1/2 bottom-24 lg:bottom-8 bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl">{aviso}</div>}
       </Suspense>
     );
   }
@@ -71,6 +120,8 @@ export default function AdminVisarka({ usuario }) {
   const pagosPorAprobar = (datos.pagosMembresia || []).filter((p) => p.estado === 'pendiente').length;
   const retirosPendientes = (retiros || []).filter((r) => r.estado === 'pendiente').length;
   const burbuja = (id) => (id === 'membresias' ? pagosPorAprobar : id === 'referidos' ? retirosPendientes : 0);
+  const burbujaMas = SECCIONES.filter((s) => !EN_BARRA.includes(s.id)).reduce((n, s) => n + burbuja(s.id), 0);
+  const props = { datos, actividad, onAviso: mostrarAviso };
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-800 lg:pl-64">
@@ -80,7 +131,7 @@ export default function AdminVisarka({ usuario }) {
           <span className="w-10 h-10 rounded-2xl bg-white p-1.5"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div><p className="font-black tracking-widest">VISARKA</p><p className="text-[10px] font-black tracking-[0.2em] text-sky-300">ADMINISTRADOR</p></div>
         </div>
-        <p className="mt-8 mb-2 px-3 text-[10px] font-black tracking-widest uppercase text-white/40">Barberos y barberías</p>
+        <p className="mt-8 mb-2 px-3 text-[10px] font-black tracking-widest uppercase text-white/40">Profesionales y establecimientos</p>
         <nav className="space-y-1" aria-label="Secciones">
           {SECCIONES.map(({ id, txt, Icono }) => (
             <button key={id} type="button" onClick={() => ir(id)} aria-current={seccion === id ? 'page' : undefined}
@@ -101,34 +152,29 @@ export default function AdminVisarka({ usuario }) {
         </div>
       </aside>
 
-      {/* Cabecera (teléfono) */}
+      {/* Cabecera (teléfono): solo el logo y el nombre de la sección */}
       <header className="lg:hidden sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/70">
-        <div className="h-14 px-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <img src={LOGO} alt="" className="w-8 h-8 object-contain" />
-            <div className="min-w-0"><p className="text-[10px] font-black tracking-widest text-slate-400 leading-none">VISARKA ADMIN</p><p className="font-black text-slate-900 truncate leading-tight">{actual?.txt}</p></div>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button type="button" onClick={() => setArea('mensajeria')} className="vk-presion h-9 px-3 rounded-xl bg-orange-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"><Truck size={14} /> Mensajería</button>
-            <button type="button" onClick={salir} aria-label="Cerrar sesión" className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={16} /></button>
-          </div>
+        <div className="h-12 px-4 flex items-center gap-2.5">
+          <img src={LOGO} alt="" className="w-7 h-7 object-contain" />
+          <p className="font-black text-slate-900 truncate flex-1">{actual?.txt}</p>
+          <span className="text-[10px] font-black tracking-widest text-slate-400">ADMIN</span>
         </div>
       </header>
 
-      <main className="px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10 max-w-7xl">
+      <main className="px-3 sm:px-6 lg:px-8 py-4 lg:py-5 pb-28 lg:pb-10 max-w-7xl">
         {permisosFaltan && (
           <p role="alert" className="mb-4 flex items-start gap-2 text-sm text-amber-900 bg-amber-50 ring-1 ring-amber-200 rounded-2xl px-3 py-2.5">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" /> Algunos datos no se pudieron leer ({Object.keys(datos.errores).join(', ')}). Publica las reglas de Firestore más recientes.
           </p>
         )}
-        {datos.cargando ? (
-          <div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[0, 1, 2, 3].map((i) => <div key={i} className="vk-esqueleto h-24 rounded-2xl" />)}</div><div className="vk-esqueleto h-72 rounded-3xl" /></div>
+        {datos.cargando || !actividad ? (
+          <div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="grid grid-cols-3 gap-2">{[0, 1, 2].map((i) => <div key={i} className="vk-esqueleto h-20 rounded-2xl" />)}</div><div className="vk-esqueleto h-72 rounded-3xl" /></div>
         ) : (
           <div key={seccion} className="vk-aparecer">
-            {seccion === 'resumen' && <ResumenAdmin datos={datos} ir={ir} onFicha={setFicha} />}
-            {seccion === 'profesionales' && <ProfesionalesAdmin key={filtroProf} datos={datos} filtroInicial={filtroProf} onFicha={setFicha} onAviso={mostrarAviso} />}
-            {seccion === 'barberias' && <BarberiasAdmin datos={datos} onAviso={mostrarAviso} />}
-            {seccion === 'clientes' && <ClientesAdmin datos={datos} />}
+            {seccion === 'resumen' && <ResumenAdmin {...props} ir={ir} onFicha={setFicha} onVerEst={setVerEst} depuradas={depuradas} pagosPorAprobar={pagosPorAprobar} retirosPendientes={retirosPendientes} />}
+            {seccion === 'profesionales' && <ProfesionalesAdmin key={filtroProf} {...props} filtroInicial={filtroProf} onFicha={setFicha} />}
+            {seccion === 'establecimientos' && <EstablecimientosAdmin {...props} onVerEst={setVerEst} />}
+            {seccion === 'clientes' && <ClientesAdmin {...props} />}
             {seccion === 'marketplace' && <MarketplaceAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'membresias' && <MembresiasAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'referidos' && <ReferidosAdmin datos={datos} onAviso={mostrarAviso} />}
@@ -138,18 +184,44 @@ export default function AdminVisarka({ usuario }) {
 
       {/* Barra inferior (teléfono) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom)]" aria-label="Secciones">
-        <div className="grid grid-cols-7">
-          {SECCIONES.map(({ id, txt, Icono }) => (
-            <button key={id} type="button" onClick={() => ir(id)} aria-current={seccion === id ? 'page' : undefined}
-              className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[10px] font-extrabold cursor-pointer ${seccion === id ? 'text-blue-700' : 'text-slate-400'}`}>
-              <span className={`relative w-11 h-7 rounded-full flex items-center justify-center transition ${seccion === id ? 'bg-blue-50' : ''}`}><Icono size={17} />{burbuja(id) > 0 && <span className="absolute -top-1 right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black flex items-center justify-center">{burbuja(id)}</span>}</span><span className="truncate max-w-full px-0.5">{txt}</span>
-            </button>
-          ))}
+        <div className="grid grid-cols-5 max-w-lg mx-auto">
+          {[...SECCIONES.filter((s) => EN_BARRA.includes(s.id)), { id: 'mas', txt: 'Más', Icono: MoreHorizontal }].map(({ id, txt, corto, Icono }) => {
+            const activa = id === 'mas' ? !EN_BARRA.includes(seccion) : seccion === id;
+            const n = id === 'mas' ? burbujaMas : burbuja(id);
+            return (
+              <button key={id} type="button" onClick={() => (id === 'mas' ? setMas(true) : ir(id))} aria-current={activa ? 'page' : undefined}
+                className={`flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10.5px] font-extrabold cursor-pointer ${activa ? 'text-blue-700' : 'text-slate-400'}`}>
+                <span className={`relative w-11 h-7 rounded-full flex items-center justify-center transition ${activa ? 'bg-blue-50' : ''}`}><Icono size={18} />{n > 0 && <span className="absolute -top-1 right-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black flex items-center justify-center">{n}</span>}</span>
+                <span className="truncate max-w-full px-0.5">{corto || txt}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
 
-      {ficha && <FichaProfesional prof={ficha} datos={datos} onCerrar={() => setFicha(null)} onAviso={mostrarAviso} />}
-      {aviso && <div role="status" className="fixed z-[100] left-1/2 -translate-x-1/2 bottom-24 lg:bottom-8 bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl">{aviso}</div>}
+      {mas && (
+        <div className="vk-capa lg:hidden fixed inset-0 z-[80] bg-slate-950/50 backdrop-blur-sm flex items-end" onClick={(e) => e.target === e.currentTarget && setMas(false)}>
+          <div className="w-full bg-white rounded-t-[2rem] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between px-1 mb-3">
+              <p className="font-black text-slate-900">Más</p>
+              <button type="button" onClick={() => setMas(false)} aria-label="Cerrar" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"><X size={17} /></button>
+            </div>
+            <div className="space-y-1.5">
+              {SECCIONES.filter((s) => !EN_BARRA.includes(s.id)).map(({ id, txt, Icono }) => (
+                <button key={id} type="button" onClick={() => ir(id)} className={`vk-presion w-full flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-extrabold cursor-pointer ${seccion === id ? 'bg-blue-50 text-blue-700' : 'bg-slate-50 text-slate-800'}`}>
+                  <Icono size={18} /> {txt}
+                  {burbuja(id) > 0 && <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-black flex items-center justify-center">{burbuja(id)} por revisar</span>}
+                </button>
+              ))}
+              <button type="button" onClick={() => { setMas(false); setArea('mensajeria'); }} className="vk-presion w-full flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-extrabold bg-orange-50 text-orange-700 cursor-pointer"><Truck size={18} /> Mensajería Express</button>
+              <button type="button" onClick={salir} className="vk-presion w-full flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-extrabold text-slate-500 cursor-pointer"><LogOut size={18} /> Cerrar sesión</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {ficha && <FichaProfesional prof={ficha} datos={datos} actividad={actividad} onCerrar={() => setFicha(null)} onAviso={mostrarAviso} onVerEst={(e) => { setFicha(null); setVerEst(e); }} />}
+      {aviso && <div role="status" className="fixed z-[100] left-1/2 -translate-x-1/2 bottom-24 lg:bottom-8 bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center">{aviso}</div>}
     </div>
   );
 }

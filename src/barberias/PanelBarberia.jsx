@@ -6,8 +6,11 @@ import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimi
 import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitasPerdidas, citasDelDia, avisarLimite, LIMITES_GRATIS } from './membresia';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import FotoObligatoria from '../components/FotoObligatoria';
+import ElegirCategoria from './ElegirCategoria';
+import { tieneCategoria } from './categorias';
+import { useMarcarActividad } from '../components/actividad';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
-import { Bike,
+import { ArrowLeft, Eye, Bike,
   Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
 } from 'lucide-react';
 import { accesoCliente, pasarACliente } from '../clientes/pasarRol';
@@ -86,18 +89,29 @@ export default function PanelBarberia() {
   return <PanelSede key={uid || 'sin'} sesion={sesion} uid={uid} duenoUid={duenoUid} sucursales={sucursales || []} onCambiarSede={cambiarSede} />;
 }
 
-function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
+// Vista del administrador de VISARKA: el panel completo del establecimiento, tal como lo ve su dueño.
+export function PanelSedeAdmin({ establecimientoId, duenoUid, onVolver, acciones }) {
+  const sucursales = useSucursales(duenoUid);
+  const [sede, setSede] = useState(establecimientoId);
+  return (
+    <PanelSede key={sede} sesion={{ cargando: false }} uid={sede} duenoUid={duenoUid} sucursales={sucursales || []}
+      onCambiarSede={(id) => { setSede(id); window.scrollTo({ top: 0 }); }} admin={{ onVolver, acciones }} />
+  );
+}
+
+function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = null }) {
   const esPrincipal = uid === duenoUid;
   const datos = useDatosBarberia(uid);
   const citasPropias = useMemo(() => (datos.citas || []).filter((c) => c.establecimientoId === uid), [datos.citas, uid]);
-  useGuardarPopularidad(dbPanel, uid, citasPropias);
+  useGuardarPopularidad(dbPanel, admin ? null : uid, citasPropias);
+  useMarcarActividad(dbPanel, 'establecimientos', admin ? null : datos?.establecimiento);
   const clientes = useClientesBarberia(uid);
-  const [seccion, setSeccionEstado] = useState(leerSeccion);
+  const [seccion, setSeccionEstado] = useState(() => (admin ? 'resumen' : leerSeccion()));
   const [mas, setMas] = useState(false);
   // Dueño que también es barbero: su perfil de profesional se une a su barbería (una sola vista).
   const estCargado = !!datos?.establecimiento;
   useEffect(() => {
-    if (!uid || !estCargado || !esPrincipal) return;
+    if (!uid || !estCargado || !esPrincipal || admin) return;
     vincularDueno(uid, datos.establecimiento).catch((e) => console.warn('Vincular dueño', e?.code || e));
   }, [uid, estCargado]); // eslint-disable-line react-hooks/exhaustive-deps
   const [principalSede, setPrincipalSede] = useState(null);
@@ -124,13 +138,16 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
   const setSeccion = (s) => {
     setSeccionEstado(s);
     setMas(false);
+    window.scrollTo({ top: 0 });
+    if (admin) return;
     const url = new URL(window.location.href);
     if (s === 'resumen') url.searchParams.delete('s'); else url.searchParams.set('s', s);
     window.history.replaceState(null, '', url);
-    window.scrollTo({ top: 0 });
   };
   const mostrarAviso = (t) => { setAviso(t); setTimeout(() => setAviso(''), 2800); };
-  const salir = () => pasarACliente();
+  const salir = () => (admin ? admin.onVolver() : pasarACliente());
+  const textoSalir = admin ? 'Volver al admin' : 'Pasar a cliente';
+  const IconoSalir = admin ? ArrowLeft : UserRound;
 
   if (sesion.cargando || (uid && datos.cargando)) {
     return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
@@ -155,13 +172,13 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
 
   const { establecimiento, equipo, activos, exBarberos, citas, registros, gastos } = datos;
   const principalDatos = esPrincipal ? establecimiento : (principalSede || { id: duenoUid, nombre: establecimiento?.marca });
-  if (establecimiento?.inhabilitado) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} />;
+  if (establecimiento?.inhabilitado && !admin) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} coleccion="establecimientos" id={uid} porInactividad={!!establecimiento.inhabilitadoPorInactividad} />;
   const props = { uid, establecimiento, equipo, activos, exBarberos, citas, registros, gastos, onAviso: mostrarAviso };
   // Membresía: el plan Gratis usa todo con límites; finanzas, inventario y marketplace piden el plan Total.
   const membresia = estadoMembresia(establecimiento);
   const pagoPendiente = pagosMembresia.some((p) => p.estado === 'pendiente');
   const requerido = planDeSeccion(seccion);
-  const bloqueada = Boolean(requerido) && !planPermite(membresia.plan, requerido);
+  const bloqueada = !admin && Boolean(requerido) && !planPermite(membresia.plan, requerido);
   const irMembresia = () => { setBloqueo(null); setLimite(''); setAlertaVista(true); sessionStorage.setItem('vk_alerta_membresia', '1'); setSeccion('membresia'); };
   // Captura los toques dentro de la sección bloqueada antes de que lleguen a los botones.
   const interceptar = (ev) => {
@@ -181,7 +198,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
   const citasHoy = citasDelDia(citas, hoyISO());
   const actual = SECCIONES.find((s) => s.id === seccion);
   // Dueño que también trabaja como barbero en su barbería: acceso directo a su panel de profesional.
-  const soyBarbero = (equipo || []).some((b) => b.id === duenoUid && b.estadoVinculacion === 'aceptado');
+  const soyBarbero = !admin && (equipo || []).some((b) => b.id === duenoUid && b.estadoVinculacion === 'aceptado');
   const todasSedes = [{ ...(principalDatos || {}), id: duenoUid }, ...sucursales];
   // En la agenda el menú lateral se reduce a iconos para dar todo el ancho al calendario.
   const angosta = seccion === 'agenda';
@@ -207,7 +224,8 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
 
   return (
     <div className={`min-h-dvh bg-slate-100/70 text-slate-800 ${angosta ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}`}>
-      {!establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
+      {!admin && !tieneCategoria(establecimiento) && <ElegirCategoria id={uid} nombre={establecimiento.nombre} />}
+      {!admin && !establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
       {/* Barra lateral (computador) */}
       <aside className={`hidden lg:flex fixed inset-y-0 left-0 ${angosta ? 'w-[4.5rem]' : 'w-64'} bg-[#0a1124] text-white flex-col z-40`}>
         <div className={`${angosta ? 'px-3.5 justify-center' : 'px-5'} pt-6 pb-5 flex items-center gap-3`}>
@@ -242,7 +260,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
         </nav>
         <div className="p-3 border-t border-white/10 space-y-0.5">
           {soyBarbero && <a href="/panelprofesionales" title="Mi panel de profesional" aria-label="Mi panel de profesional" className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-cyan-200 hover:text-white hover:bg-white/5`}><Scissors size={18} /> {!angosta && 'Mi panel de profesional'}</a>}
-          <button type="button" onClick={salir} title="Pasar a cliente" aria-label="Pasar a cliente" className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/70 hover:text-white hover:bg-white/5 cursor-pointer`}><UserRound size={18} /> {!angosta && 'Pasar a cliente'}</button>
+          <button type="button" onClick={salir} title={textoSalir} aria-label={textoSalir} className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/70 hover:text-white hover:bg-white/5 cursor-pointer`}><IconoSalir size={18} /> {!angosta && textoSalir}</button>
         </div>
       </aside>
 
@@ -268,7 +286,15 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
       </header>
 
       <main className={angosta ? 'px-2 sm:px-3 lg:px-4 pt-3 lg:pt-4 pb-28 lg:pb-4' : 'px-4 sm:px-6 lg:px-8 pt-4 lg:pt-8 pb-28 lg:pb-10 max-w-[90rem] mx-auto'}>
-        {seccion !== 'membresia' && <BannerMembresia estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} citasHoy={citasHoy} perdidas={perdidas} />}
+        {admin && (
+          <div className="mb-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 px-3 py-2.5 flex flex-wrap items-center gap-2 shadow-md">
+            <Eye size={16} className="shrink-0" />
+            <p className="text-xs sm:text-sm font-extrabold flex-1 min-w-0">Vista de administrador · ves el panel tal como lo ve {establecimiento.nombre || 'el establecimiento'}{establecimiento.inhabilitado ? ' (cuenta inhabilitada)' : ''}</p>
+            {admin.acciones?.(establecimiento)}
+            <button type="button" onClick={admin.onVolver} className="vk-presion h-8 px-3 rounded-xl bg-slate-950 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"><ArrowLeft size={14} /> Volver</button>
+          </div>
+        )}
+        {!admin && seccion !== 'membresia' && <BannerMembresia estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} citasHoy={citasHoy} perdidas={perdidas} />}
         <div onClickCapture={interceptar} onPointerDownCapture={interceptar} onFocusCapture={interceptar} onSubmitCapture={interceptar} onDragStartCapture={interceptar} onKeyDownCapture={(e) => bloqueada && (e.key === 'Enter' || e.key === ' ') && interceptar(e)}>
           {bloqueada ? <SeccionBloqueada requerido={requerido} onIr={irMembresia}>{contenido}</SeccionBloqueada> : contenido}
         </div>
@@ -304,7 +330,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
               ))}
             </div>
             {soyBarbero && <a href="/panelprofesionales" className="w-full mt-3 py-3 rounded-2xl bg-vk text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-md shadow-sky-500/20"><Scissors size={16} /> Mi panel de profesional</a>}
-            <button type="button" onClick={salir} className="w-full mt-3 py-3 rounded-2xl bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"><UserRound size={16} /> Pasar a cliente</button>
+            <button type="button" onClick={salir} className="w-full mt-3 py-3 rounded-2xl bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"><IconoSalir size={16} /> {textoSalir}</button>
           </div>
         </div>
       )}
@@ -336,7 +362,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
 
       {bloqueo && <ModalBloqueo requerido={bloqueo} estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} onCerrar={() => setBloqueo(null)} />}
       {limite && <ModalLimite texto={limite} estado={membresia} onIr={irMembresia} onCerrar={() => setLimite('')} />}
-      {gratis && (membresia.vencida || membresia.oferta) && !pagoPendiente && !alertaVista && seccion !== 'membresia' && (
+      {!admin && gratis && (membresia.vencida || membresia.oferta) && !pagoPendiente && !alertaVista && seccion !== 'membresia' && (
         <AlertaVencida estado={membresia} onIr={irMembresia} onCerrar={() => { setAlertaVista(true); sessionStorage.setItem('vk_alerta_membresia', '1'); }} />
       )}
       {aviso && <div role="status" className="vk-aparecer fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center">{aviso}</div>}

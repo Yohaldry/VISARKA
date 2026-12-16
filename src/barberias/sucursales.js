@@ -47,6 +47,7 @@ export async function crearSucursal(uid, principal, datos) {
     horarioBarberia: datos.copiarHorario ? (principal.horarioBarberia || null) : null,
     createdAt: serverTimestamp(),
   };
+  if (principal.categoria) base.categoria = principal.categoria;
   if (principal.moneda) base.moneda = principal.moneda;
   if (principal.estado) base.estado = principal.estado;
   Object.keys(base).forEach((k) => base[k] === null && delete base[k]);

@@ -54,7 +54,7 @@ export default function CartaPreciosAdmin({ profesionales, onCerrar, onAviso }) 
       }
       setEstado({ hechos: i + 1, total: barberos.length, errores: [...errores], borrados });
     }
-    onAviso?.(errores.length ? `Carta cargada con ${errores.length} error(es)` : `Carta cargada a ${barberos.length} barberos`);
+    onAviso?.(errores.length ? `Carta cargada con ${errores.length} error(es)` : `Carta cargada a ${barberos.length} profesionales`);
   };
 
   return (
@@ -65,13 +65,13 @@ export default function CartaPreciosAdmin({ profesionales, onCerrar, onAviso }) 
         <div className="space-y-2.5">
           <div className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 text-xs text-amber-900 flex gap-2">
             <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-            <p>Se <b>eliminan todos los servicios internos</b> de los <b>{profesionales.length} barberos</b> registrados y se crean los de esta carta. Los servicios externos y los registros de Finanzas no se tocan. No se puede deshacer.</p>
+            <p>Se <b>eliminan todos los servicios internos</b> de los <b>{profesionales.length} profesionales</b> registrados y se crean los de esta carta. Los servicios externos y los registros de Finanzas no se tocan. No se puede deshacer.</p>
           </div>
           <label className="block text-xs font-bold text-slate-600">Escribe <b>{PALABRA}</b> para confirmar
             <input value={confirmacion} onChange={(e) => setConfirmacion(e.target.value.toUpperCase())} disabled={!!corriendo} className={`${claseInput} mt-1`} placeholder={PALABRA} aria-label="Confirmación" />
           </label>
           <Boton variante="exito" className="w-full" disabled={confirmacion !== PALABRA || !!corriendo || !profesionales.length} onClick={cargar}>
-            {corriendo ? <><Loader2 size={16} className="animate-spin" /> Cargando {estado.hechos} de {estado.total}…</> : <><BookOpen size={16} /> Cargar carta a todos los barberos</>}
+            {corriendo ? <><Loader2 size={16} className="animate-spin" /> Cargando {estado.hechos} de {estado.total}…</> : <><BookOpen size={16} /> Cargar carta a todos los profesionales</>}
           </Boton>
         </div>
       )}>
@@ -79,7 +79,7 @@ export default function CartaPreciosAdmin({ profesionales, onCerrar, onAviso }) 
         <div className={`mb-3 rounded-2xl p-3 text-sm ${terminado && !estado.errores.length ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-50 text-slate-700'}`}>
           <div className="flex items-center gap-2 font-bold">
             {terminado ? <CheckCircle2 size={17} /> : <Loader2 size={17} className="animate-spin" />}
-            {estado.hechos} de {estado.total} barberos · {estado.borrados} servicios internos anteriores eliminados
+            {estado.hechos} de {estado.total} profesionales · {estado.borrados} servicios internos anteriores eliminados
           </div>
           <div className="h-1.5 bg-white rounded-full mt-2 overflow-hidden"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${estado.total ? (estado.hechos / estado.total) * 100 : 0}%` }} /></div>
           {estado.errores.length > 0 && <p className="text-xs text-rose-700 mt-2">No se pudo cargar a: {estado.errores.join(', ')}. Puedes volver a intentarlo.</p>}
