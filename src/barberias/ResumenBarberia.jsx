@@ -173,7 +173,7 @@ function TuSilla({ uid, establecimiento, activos, citas, registros, gastos, onNu
         </div>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <button type="button" onClick={() => onNueva({ fecha: hoy, barberoId: uid })} className="vk-presion bg-white text-blue-900 font-extrabold text-sm py-2.5 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"><Plus size={16} /> Agendarme</button>
-          <a href="/panelprofesionales" className="vk-presion bg-white/10 ring-1 ring-white/20 font-extrabold text-sm py-2.5 rounded-xl flex items-center justify-center gap-1.5"><Scissors size={15} /> Domicilios y más</a>
+          <a href="/panelprofesionales" className="vk-presion bg-white/10 ring-1 ring-white/20 font-extrabold text-sm py-2.5 rounded-xl flex items-center justify-center gap-1.5"><Scissors size={15} /> Panel profesional</a>
         </div>
       </section>
     );

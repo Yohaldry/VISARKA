@@ -180,6 +180,8 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
   const gratis = membresia.gratis;
   const citasHoy = citasDelDia(citas, hoyISO());
   const actual = SECCIONES.find((s) => s.id === seccion);
+  // Dueño que también trabaja como barbero en su barbería: acceso directo a su panel de profesional.
+  const soyBarbero = (equipo || []).some((b) => b.id === duenoUid && b.estadoVinculacion === 'aceptado');
   const todasSedes = [{ ...(principalDatos || {}), id: duenoUid }, ...sucursales];
   // En la agenda el menú lateral se reduce a iconos para dar todo el ancho al calendario.
   const angosta = seccion === 'agenda';
@@ -238,7 +240,8 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
             </button>
           ))}
         </nav>
-        <div className="p-3 border-t border-white/10">
+        <div className="p-3 border-t border-white/10 space-y-0.5">
+          {soyBarbero && <a href="/panelprofesionales" title="Mi panel de profesional" aria-label="Mi panel de profesional" className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-cyan-200 hover:text-white hover:bg-white/5`}><Scissors size={18} /> {!angosta && 'Mi panel de profesional'}</a>}
           <button type="button" onClick={salir} title="Pasar a cliente" aria-label="Pasar a cliente" className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/70 hover:text-white hover:bg-white/5 cursor-pointer`}><UserRound size={18} /> {!angosta && 'Pasar a cliente'}</button>
         </div>
       </aside>
@@ -300,6 +303,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede }) {
                 </button>
               ))}
             </div>
+            {soyBarbero && <a href="/panelprofesionales" className="w-full mt-3 py-3 rounded-2xl bg-vk text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-md shadow-sky-500/20"><Scissors size={16} /> Mi panel de profesional</a>}
             <button type="button" onClick={salir} className="w-full mt-3 py-3 rounded-2xl bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"><UserRound size={16} /> Pasar a cliente</button>
           </div>
         </div>
