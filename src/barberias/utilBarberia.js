@@ -255,3 +255,22 @@ export function citasDelDia(citas, fecha) {
     .map((c) => ({ ...c, _ini: minutosDe(c.hora) ?? 0, _dur: duracionDe(c), _est: estadoDe(c) }))
     .sort((a, b) => a._ini - b._ini);
 }
+
+// Ingresos del establecimiento (lo que le queda después de comisiones), para la meta automática.
+export function ingresosEstablecimiento({ citas = [], registros = [], equipo = [] }) {
+  const porId = new Map(equipo.map((b) => [b.id, b]));
+  const pct = (id) => porcentajeBarbero(porId.get(id) || { id });
+  const lista = [];
+  citas.forEach((c) => {
+    if (estadoDe(c) !== 'finalizada') return;
+    const valor = precioDe(c);
+    const com = Math.round(valor * (c.porcentajeBarbero ?? pct(barberoDe(c))) / 100);
+    lista.push({ fecha: fechaDe(c), ganancias: valor - com });
+  });
+  registros.forEach((w) => {
+    const valor = Number(w.total) || 0;
+    const com = Number(w.ganancias) || Math.round(valor * pct(w.barberId) / 100);
+    lista.push({ fecha: String(w.fecha || '').slice(0, 10), ganancias: valor - com });
+  });
+  return lista;
+}

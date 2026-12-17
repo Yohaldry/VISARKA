@@ -1,4 +1,4 @@
-import { fijarPais } from '../components/ubicacion/moneda';
+import { fijarPais, fijarMoneda, monedaDePais } from '../components/ubicacion/moneda';
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { db as dbPanel } from '../components/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -180,6 +180,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
 
   const { establecimiento, equipo, activos, exBarberos, citas, registros, gastos } = datos;
   fijarPais(establecimiento?.pais);
+  fijarMoneda(monedaDePais(establecimiento?.pais));
   const principalDatos = esPrincipal ? establecimiento : (principalSede || { id: duenoUid, nombre: establecimiento?.marca });
   if (establecimiento?.inhabilitado && !admin) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} coleccion="establecimientos" id={uid} porInactividad={!!establecimiento.inhabilitadoPorInactividad} />;
   const props = { uid, establecimiento, equipo, activos, exBarberos, citas, registros, gastos, onAviso: mostrarAviso };

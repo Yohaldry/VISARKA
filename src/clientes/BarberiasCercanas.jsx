@@ -6,6 +6,7 @@ import { agendaEnLinea } from '../barberias/membresia';
 import { horarioDia } from '../barberias/utilBarberia';
 import { Bike, CalendarDays, ChevronRight, Clock3, LocateFixed, MapPin, Navigation, Radar, Sparkles, Store, Sunrise, X } from 'lucide-react';
 import { useProfesionalesPublicos } from './profesionalesDisponibles';
+import { mismaCiudad, useMiUbicacion } from '../components/ubicacion/miCiudad';
 import { centroCiudad, zonaProfesional } from './zonasCoordenadas';
 import { authCliente } from '../components/firebase';
 import { usePresenciaBusqueda } from './demanda';
@@ -53,6 +54,7 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
   const [estadoGps, setEstadoGps] = useState('inicial'); // inicial | buscando | listo | negado
   const [radio, setRadio] = useState(() => Math.max(8, Number(localStorage.getItem('vk_radio_barberias')) || 8));
   const [ciudad, setCiudad] = useState(() => localStorage.getItem('vk_ciudad_cliente') || '');
+  const { ubicacion: gps } = useMiUbicacion();
   const { activos } = useProfesionalesPublicos();
   const [escaneando, setEscaneando] = useState(true);
   useEffect(() => { const t = setTimeout(() => setEscaneando(false), 2600); return () => clearTimeout(t); }, []);
@@ -107,7 +109,8 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
       const km = distanciaKm(yo, e.ubicacion);
       return { ...e, km, cerca: km != null ? km <= Math.min(CERCA_KM, radio) : true, hoy: estadoHoy(e, ahora) };
     });
-    if (yo) return base.filter((e) => e.km != null && e.km <= radio).sort((a, b) => a.km - b.km);
+    // Con GPS: las del radio, y las de la misma ciudad que aún no tienen ubicación en el mapa.
+    if (yo) return base.filter((e) => (e.km != null ? e.km <= radio : mismaCiudad(e.ciudad, gps?.ciudad || ciudadCliente))).sort((a, b) => (a.km ?? 999) - (b.km ?? 999));
     if (!ciudad) return [];
     return base.filter((e) => norm(e.ciudad) === norm(ciudad)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
   }, [barberias, yo, radio, ciudad]);

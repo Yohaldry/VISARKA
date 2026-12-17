@@ -220,6 +220,7 @@ export default function HomePrincipal() {
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-orange-700 bg-orange-50 px-2.5 py-1 rounded-full">🛵 A domicilio</span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Profesionales que van a tu casa</h2>
             <p className="text-sm text-slate-500">Con perfil verificado y horas libres para atenderte.</p>
+            <ChipCiudad vitrina={vitrina} />
             <TarjetasBarberos lista={vitrina.barberos} onElegir={(p) => ir(`/reservar/${p.id}`)} />
           </section>
 
@@ -227,6 +228,7 @@ export default function HomePrincipal() {
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-violet-700 bg-violet-50 px-2.5 py-1 rounded-full">✨ Establecimientos</span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">Establecimientos VISARKA</h2>
             <p className="text-sm text-slate-500">Barberías, peluquerías, manicura y spa. Elige uno y agenda tu cita en el local.</p>
+            <ChipCiudad vitrina={vitrina} />
             <TarjetasBarberias lista={vitrina.barberias} onElegir={(e) => ir(rutaBarberia(e))} />
           </section>
 
@@ -323,4 +325,19 @@ export default function HomePrincipal() {
       </footer>
     </div>
   );
+}
+
+// Ciudad (según el GPS) de la que se muestran profesionales y establecimientos.
+function ChipCiudad({ vitrina }) {
+  if (vitrina.barberos === null) return null;
+  if (vitrina.sinGps) {
+    return (
+      <button type="button" onClick={() => { try { localStorage.removeItem('vk_mi_ciudad_gps'); } catch { /* */ } navigator.geolocation?.getCurrentPosition(() => window.location.reload(), () => alert('Activa la ubicación (GPS) de tu dispositivo y permite el acceso a VISARKA para ver lo de tu ciudad.')); }}
+        className="vk-presion mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 ring-1 ring-amber-300 text-amber-800 text-xs font-extrabold px-3 py-1.5 cursor-pointer">
+        📍 Activa tu ubicación para ver solo lo de tu ciudad
+      </button>
+    );
+  }
+  if (!vitrina.ciudad) return null;
+  return <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sky-50 ring-1 ring-sky-200 text-sky-800 text-xs font-extrabold px-3 py-1.5">📍 En {vitrina.ciudad}</span>;
 }

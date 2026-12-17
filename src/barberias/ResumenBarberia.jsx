@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  CalendarCheck, CheckCircle2, Scissors, Clock, Wallet, XCircle, TrendingUp, ChevronRight, Plus, AlertTriangle, Coffee, Package,
+  Target, CalendarCheck, CheckCircle2, Scissors, Clock, Wallet, XCircle, TrendingUp, ChevronRight, Plus, AlertTriangle, Coffee, Package,
 } from 'lucide-react';
 import {
   ESTADOS, barberoDe, bloqueosDelDia, calcularFinanzas, citasDelDia, clienteDe, hoyISO, hora12, nombreBarbero, pesos, servicioDe, turnoBarbero, fechaLarga,
@@ -9,7 +9,10 @@ import { MapaDia } from './AgendaBarberia';
 import { AvatarBarbero, Boton, Kpi } from './ui';
 import EnlaceReservas from './EnlaceReservas';
 import { activarDuenoBarbero } from './duenoBarbero';
-import { sumarDias } from './utilBarberia';
+import { sumarDias, ingresosEstablecimiento } from './utilBarberia';
+import { analizarMetas } from '../pages/profesionales/metasAutomaticas';
+import ModalMetaAutomatica from '../components/ModalMetaAutomatica';
+import { fmtDinero } from '../components/ubicacion/moneda';
 
 export default function ResumenBarberia({ uid, establecimiento, equipo, activos, citas, registros, gastos, onCita, onNueva, ir }) {
   const hoy = hoyISO();
@@ -56,6 +59,8 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
           )}
         </div>
       )}
+
+      <MetaEstablecimiento citas={citas} registros={registros} equipo={equipo} hoy={hoy} />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
         <div className="col-span-2 lg:col-span-1"><Kpi destacado titulo="Producido del día" valor={pesos(fin.bruto)} detalle={`Utilidad barbería ${pesos(fin.bruto - fin.comisiones)}`} Icono={Wallet} /></div>
@@ -202,5 +207,49 @@ function TuSilla({ uid, establecimiento, activos, citas, registros, gastos, onNu
         <Boton onClick={activar} disabled={activando}>{activando ? 'Activando…' : 'Sí, también atiendo'}</Boton>
       </div>
     </section>
+  );
+}
+
+// Meta automática por quincena del establecimiento: el mismo sistema del profesional,
+// calculado con lo que le queda al establecimiento después de comisiones.
+function MetaEstablecimiento({ citas, registros, equipo, hoy }) {
+  const [abierta, setAbierta] = useState(false);
+  const m = useMemo(() => analizarMetas(ingresosEstablecimiento({ citas, registros, equipo }), 0, new Date(`${hoy}T12:00:00`)), [citas, registros, equipo, hoy]);
+  const pct = m.listo ? Math.max(0, m.progreso) : 0;
+  const mensaje = !m.listo ? 'Meta en camino' : pct >= 100 ? '¡Meta superada! 🚀' : pct >= 75 ? '¡Ya casi! 🔥' : pct >= 40 ? '¡A mitad de camino! 💪' : '¡Vamos empezando! ⚡';
+  return (
+    <>
+      <button type="button" onClick={() => setAbierta(true)} aria-label="Meta de la quincena"
+        className="vk-presion w-full text-left bg-vk-intenso rounded-3xl px-4 sm:px-5 py-4 text-white shadow-lg shadow-blue-800/20 relative overflow-hidden cursor-pointer">
+        <span className="absolute -right-10 -top-12 w-44 h-44 rounded-full bg-white/10 pointer-events-none" />
+        <span className="absolute -left-8 -bottom-16 w-40 h-40 rounded-full bg-cyan-300/15 pointer-events-none" />
+        <span className="relative flex items-start justify-between gap-3">
+          <span className="min-w-0">
+            <span className="block text-[11px] font-semibold text-sky-100/90">Ganancia del establecimiento · quincena {m.actual.nombre}</span>
+            <span className="block text-[1.6rem] leading-tight font-black tracking-tight mt-0.5 tabular-nums">{fmtDinero(m.ganado)}</span>
+          </span>
+          <span className="shrink-0 bg-white/15 ring-1 ring-white/25 text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1"><Target size={12} /> Meta quincena</span>
+        </span>
+        <span className="relative block mt-2.5">
+          <span className="flex justify-between items-center text-[10px] font-semibold text-sky-100 mb-1 gap-2">
+            <span className="truncate">{mensaje}</span>
+            {m.listo && <span className="shrink-0 tabular-nums">{Math.round(pct)}% de {fmtDinero(m.meta)}</span>}
+          </span>
+          <span className="block h-1.5 rounded-full bg-white/20 overflow-hidden">
+            <span className="block h-full rounded-full bg-gradient-to-r from-white to-cyan-200 transition-[width] duration-700" style={{ width: `${pct}%` }} />
+          </span>
+          <span className="block text-[10px] mt-1 text-sky-100/90 font-medium">
+            {!m.listo
+              ? 'La meta automática se activa al cerrar la primera quincena con servicios.'
+              : m.falta <= 0
+                ? `¡Cumplieron la meta! Van ${fmtDinero(m.ganado - m.meta)} por encima`
+                : m.adelantado
+                  ? `Van adelantados ${fmtDinero(m.diferencia)} · necesitan ${fmtDinero(m.porDia)}/día`
+                  : `Van ${fmtDinero(Math.abs(m.diferencia))} atrás · necesitan ${fmtDinero(m.porDia)}/día`}
+          </span>
+        </span>
+      </button>
+      {abierta && <ModalMetaAutomatica m={m} quien="establecimiento" onCerrar={() => setAbierta(false)} />}
+    </>
   );
 }

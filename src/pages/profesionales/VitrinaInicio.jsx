@@ -4,6 +4,7 @@ import { categoriaDe, deCategoria } from '../../barberias/categorias';
 import { Bike, MapPin, Store } from 'lucide-react';
 import { hoyISO, horarioDia, sumarDias, deISO } from '../../barberias/utilBarberia';
 import { agendaEnLinea, proActivo } from '../../barberias/membresia';
+import { filtrarPorCiudad, obtenerMiUbicacion } from '../../components/ubicacion/miCiudad';
 
 /*
   Vitrina de la página principal: barberos a domicilio y barberías.
@@ -31,7 +32,7 @@ function proximaApertura(e, hoy) {
 }
 
 export function useVitrina() {
-  const [datos, setDatos] = useState({ barberos: null, barberias: null });
+  const [datos, setDatos] = useState({ barberos: null, barberias: null, ciudad: '', sinGps: false });
   useEffect(() => {
     let vivo = true;
     const cargar = async () => {
@@ -58,17 +59,13 @@ export function useVitrina() {
         .filter((e) => perfilBarberiaCompleto(e, contarVinculados(todos, e.id)) && agendaEnLinea(e))
         .map((e) => ({ ...e, apertura: proximaApertura(e, hoy) }))
         .filter((e) => e.apertura);
-      setDatos({ barberos: barajar(barberos), barberias: barajar(barberias) });
-      // Si el visitante ya dio permiso de ubicación, solo ve las barberías de su zona (≤ 25 km).
-      const permiso = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
-      if (permiso?.state === 'granted' && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition((pos) => {
-          if (!vivo) return;
-          const yo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          const km = (u) => { if (!u || !Number.isFinite(u.lat)) return Infinity; const r = Math.PI / 180; const h = Math.sin(((u.lat - yo.lat) * r) / 2) ** 2 + Math.cos(yo.lat * r) * Math.cos(u.lat * r) * Math.sin(((u.lng - yo.lng) * r) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
-          setDatos((d) => ({ ...d, barberias: (d.barberias || []).map((e) => ({ ...e, km: km(e.ubicacion) })).filter((e) => e.km <= 25).sort((a, b) => a.km - b.km) }));
-        }, () => {}, { timeout: 10000, maximumAge: 600000 });
-      }
+      // Solo lo de la ciudad donde está el visitante según su GPS.
+      const u = await Promise.race([obtenerMiUbicacion(), new Promise((r) => setTimeout(() => r(null), 15000))]);
+      if (!vivo) return;
+      if (!u) { setDatos({ barberos: barajar(barberos), barberias: barajar(barberias), ciudad: '', sinGps: true }); return; }
+      const ciudad = u.ciudad || filtrarPorCiudad(barberias, u)[0]?.ciudad || '';
+      const conCiudad = { ...u, ciudad };
+      setDatos({ barberos: barajar(filtrarPorCiudad(barberos, conCiudad)), barberias: filtrarPorCiudad(barberias, conCiudad), ciudad, sinGps: false });
     };
     const programar = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
     const id = programar(() => { cargar().catch(() => vivo && setDatos({ barberos: [], barberias: [] })); }, { timeout: 1200 });

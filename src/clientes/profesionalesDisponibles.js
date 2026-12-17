@@ -1,5 +1,6 @@
 // Listas públicas de profesionales para los clientes: activos ahora y calificaciones.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { filtrarPorCiudad, useMiUbicacion } from '../components/ubicacion/miCiudad';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { dbCliente as db } from '../components/firebase';
 import { proActivo } from '../barberias/membresia';
@@ -56,7 +57,12 @@ export function useProfesionalesPublicos() {
     }, () => {});
     return () => { u1(); u2(); };
   }, []);
-  return estado;
+  // El cliente solo ve profesionales de la ciudad donde está según su GPS.
+  const { ubicacion, listo } = useMiUbicacion();
+  return useMemo(() => {
+    if (!listo) return { todos: null, activos: null };
+    return { todos: filtrarPorCiudad(estado.todos, ubicacion), activos: filtrarPorCiudad(estado.activos, ubicacion) };
+  }, [estado, ubicacion, listo]);
 }
 
 // { [barberoId]: { promedio, total } } con todas las calificaciones.
