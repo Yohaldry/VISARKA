@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, Check, Clock, Edit2, Home, Minus, Percent, Phone, Mail, Plus, Scissors, Search, Trash2, User, X } from 'lucide-react';
+import { Calendar, Check, Clock, Edit2, Home, Percent, Phone, Mail, Plus, Scissors, Search, Trash2, User, X } from 'lucide-react';
 import { colorDeServicio } from './agendaBarberia/utilAgenda';
 
 const precioDe = (s) => Number(String(s?.precio ?? s?.total ?? 0).replace(/[^0-9.]/g, '')) || 0;
@@ -148,6 +148,22 @@ export function HojaRegistroPro({
               <span className={etiqueta + ' mb-0'}>Servicios internos</span>
               <button type="button" onClick={onNuevoInterno} className="vk-presion inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 px-2.5 py-1 rounded-full cursor-pointer"><Plus size={12} /> Nuevo</button>
             </div>
+            {grupos.length > 0 && (
+              <div className="mb-2.5 flex flex-wrap gap-1.5">
+                {grupos.map(({ s, n }) => {
+                  const c = s.color && /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : colorDeServicio(s.nombre || s.servicio);
+                  const nombre = s.nombre || s.servicio;
+                  return (
+                    <span key={s.id} className="vk-pop items-center gap-1.5 rounded-full pl-2.5 pr-1 py-1 text-[12px] font-extrabold text-white shadow-md" style={{ background: `linear-gradient(90deg, ${c}, ${c}cc)`, boxShadow: `0 6px 16px -8px ${c}` }}>
+                      <span className="max-w-[10rem] truncate">{nombre}</span>
+                      {n > 1 && <b className="rounded-full bg-white/25 px-1.5">×{n}</b>}
+                      <span className="tabular-nums opacity-90">{dinero(precioDe(s) * n)}</span>
+                      <button type="button" onClick={() => sumar(s, -1)} aria-label={`Quitar ${nombre}`} className="w-6 h-6 rounded-full grid place-items-center bg-white/25 hover:bg-white/40 cursor-pointer"><X size={13} /></button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
             {catalogo.length > 5 && (
               <div className="relative mb-2">
                 <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -161,65 +177,44 @@ export function HojaRegistroPro({
                   const n = cantidadDe(s);
                   const nombre = s.nombre || s.servicio;
                   return (
-                    <div key={s.id} className={`relative rounded-2xl p-2.5 pl-3.5 overflow-hidden transition-all duration-200 ${n ? 'ring-2 scale-[1.02]' : 'ring-1 ring-slate-200'} bg-white`} style={{ background: `linear-gradient(140deg, ${c}26, ${c}08 60%, #fff)`, ...(n ? { '--tw-ring-color': c, boxShadow: `0 10px 30px -12px ${c}` } : {}) }}>
+                    <button type="button" key={s.id} onClick={() => sumar(s, 1)} aria-label={`Añadir ${nombre}`} className={`vk-presion relative text-left rounded-2xl p-2.5 pl-3.5 min-h-[4.6rem] overflow-hidden transition-all duration-200 cursor-pointer ${n ? 'ring-2 scale-[1.02]' : 'ring-1 ring-slate-200'} bg-white`} style={{ background: `linear-gradient(140deg, ${c}26, ${c}08 60%, #fff)`, ...(n ? { '--tw-ring-color': c, boxShadow: `0 10px 30px -12px ${c}` } : {}) }}>
                       <span className="absolute left-0 top-0 bottom-0 w-1.5" style={{ background: c }} />
-                      {n > 0 && <span key={n} className="vk-pop absolute top-2 right-2 min-w-6 h-6 px-1.5 rounded-full text-[11px] font-black text-white items-center justify-center" style={{ background: c }}>×{n}</span>}
+                      {n > 0
+                        ? <span key={n} className="vk-pop absolute top-2 right-2 min-w-6 h-6 px-1.5 rounded-full text-[11px] font-black text-white items-center justify-center" style={{ background: c }}>×{n}</span>
+                        : <span className="absolute top-2 right-2 w-6 h-6 rounded-full grid place-items-center bg-white ring-1 ring-slate-200" style={{ color: c }}><Plus size={13} /></span>}
                       <p className="text-[13px] font-extrabold leading-tight pr-7 line-clamp-2 text-slate-900">{nombre}</p>
                       <p className="mt-1 text-[13px] font-black tabular-nums text-slate-700">{dinero(precioDe(s))}</p>
-                      <div className="mt-2 flex items-center justify-end gap-1.5">
-                        <button type="button" onClick={() => sumar(s, -1)} disabled={!n} aria-label={`Quitar ${nombre}`} className="vk-presion w-7 h-7 rounded-full grid place-items-center bg-white ring-1 ring-slate-200 text-slate-600 disabled:opacity-30 cursor-pointer"><Minus size={13} /></button>
-                        <span className="w-4 text-center text-[13px] font-black tabular-nums text-slate-900">{n}</span>
-                        <button type="button" onClick={() => sumar(s, 1)} aria-label={`Añadir ${nombre}`} className="vk-presion w-7 h-7 rounded-full grid place-items-center text-white cursor-pointer shadow-lg" style={{ background: c }}><Plus size={14} /></button>
-                      </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
             ) : (
               <button type="button" onClick={onNuevoInterno} className="w-full rounded-2xl border border-dashed border-slate-300 py-5 text-center text-[13px] text-slate-500 cursor-pointer hover:bg-slate-50">Aún no tienes servicios internos · toca para crear uno</button>
             )}
-            {grupos.length > 0 && (
-              <div className="mt-3 rounded-2xl bg-slate-50 ring-1 ring-slate-200 divide-y divide-slate-200/70">
-                {grupos.map(({ s, n }) => {
-                  const c = s.color && /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : colorDeServicio(s.nombre || s.servicio);
-                  return (
-                    <div key={s.id} className="vk-aparecer flex items-center gap-2.5 px-3 py-2">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: c, boxShadow: `0 0 10px ${c}` }} />
-                      <span className="flex-1 min-w-0 truncate text-[13px] font-bold text-slate-800">{s.nombre || s.servicio}{n > 1 && <b className="ml-1" style={{ color: c }}>×{n}</b>}</span>
-                      <span className="text-[13px] font-black tabular-nums text-slate-900">{dinero(precioDe(s) * n)}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </section>
 
-          {/* Valores */}
-          <section className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className={etiqueta} htmlFor="rp-total">Total ({moneda})</label>
-              <input id="rp-total" type="number" inputMode="numeric" required value={valor.total} onChange={(e) => cambiar({ total: e.target.value })} placeholder="Ej. 45000" className={`${campo} font-black text-violet-700`} />
-            </div>
-            <div>
-              <span className={etiqueta}>% profesional</span>
-              <button type="button" onClick={onPorcentaje} className={`${campo} text-left font-black flex items-center gap-1.5 cursor-pointer`}><Percent size={14} className="text-violet-500" />{valor.porcentajeBarberForm || 0}%</button>
-            </div>
-          </section>
-          <div className="rounded-2xl p-3.5 bg-gradient-to-r from-emerald-50 via-cyan-50 to-violet-50 ring-1 ring-emerald-200 flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-emerald-700">Tu ganancia</span>
-            <span className="text-xl font-black tabular-nums text-emerald-600">{dinero(ganancia)} <small className="text-[11px] text-emerald-600/70">{moneda}</small></span>
-          </div>
           {children}
         </div>
 
         {/* Pie */}
         <div className="shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-white/95">
-          <div className="flex items-end justify-between mb-2.5">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500">Total del servicio</p>
-              <p className="text-[11px] text-slate-400">{sel.length ? `${sel.length} ${sel.length === 1 ? 'servicio' : 'servicios'}` : 'Valor manual'}</p>
+          <div className="flex items-start justify-between gap-3 mb-2.5">
+            <div className="min-w-0">
+              <label htmlFor="rp-total" className="text-[11px] font-bold text-slate-500">Total del servicio <span className="text-slate-400 font-semibold">· {sel.length ? `${sel.length} ${sel.length === 1 ? 'servicio' : 'servicios'}` : 'valor manual'}</span></label>
+              <button type="button" onClick={onPorcentaje} className="vk-presion mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 ring-1 ring-emerald-200 pl-1 pr-2.5 py-1 cursor-pointer">
+                <span className="rounded-full bg-emerald-500 text-white text-[11px] font-black px-1.5 py-0.5 inline-flex items-center gap-0.5"><Percent size={10} />{valor.porcentajeBarberForm || 0}</span>
+                <span className="text-[12px] font-bold text-emerald-700 whitespace-nowrap">Te corresponde</span>
+                <b key={Math.round(ganancia)} className="vk-pop text-[13px] font-black text-emerald-600 tabular-nums">{dinero(ganancia)}</b>
+              </button>
             </div>
-            <p key={total} className="vk-pop text-[26px] font-black tabular-nums bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 bg-clip-text text-transparent">{dinero(total)}</p>
+            <div className="shrink-0 text-right">
+              <div className="flex items-center justify-end gap-1 rounded-2xl bg-violet-50/70 ring-1 ring-violet-200 focus-within:ring-2 focus-within:ring-violet-400 px-2.5 py-1">
+                <span className="text-xl font-black text-violet-500">$</span>
+                <input id="rp-total" type="number" inputMode="numeric" required min="0" value={valor.total} onChange={(e) => cambiar({ total: e.target.value })} placeholder="0" aria-label={`Total (${moneda})`} className="w-[7.5rem] bg-transparent text-right text-[24px] font-black tabular-nums text-violet-700 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                <Edit2 size={14} className="text-violet-400 shrink-0" />
+              </div>
+              <p className="mt-1 text-[10px] font-semibold text-slate-400">{dinero(total)} {moneda} · toca para editar</p>
+            </div>
           </div>
           <div className="flex gap-2.5">
             <button type="button" onClick={onCerrar} className="vk-presion flex-1 rounded-2xl bg-slate-100 ring-1 ring-slate-200 py-3 font-bold text-slate-700 cursor-pointer">Cancelar</button>
