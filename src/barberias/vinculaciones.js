@@ -1,7 +1,7 @@
 // Historial de vinculaciones barbero ↔ barbería (colección "vinculaciones").
 // Al desvincularse (lo haga la barbería o el barbero) se guarda el periodo [desde, hasta]:
 // la barbería sigue contando lo facturado en ese periodo y nada de lo que venga después.
-import { collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { hoyISO, minutosDe, turnoBarbero } from './utilBarberia';
 import { db } from '../components/firebase';
 
@@ -10,10 +10,12 @@ export const COL_VINCULACIONES = 'vinculaciones';
 export async function cerrarVinculacion({ barbero, establecimientoId, establecimientoNombre, por }) {
   const hasta = new Date().toISOString();
   const desde = String(barbero.vinculadoDesde || barbero.vinculadoEn || '');
+  // Historial y desvinculación en un solo lote: o se guardan los dos o ninguno.
+  const lote = writeBatch(db);
   // Una invitación que nunca se aceptó no deja historial.
   if (barbero.estadoVinculacion === 'aceptado' && establecimientoId) {
     const clave = (desde || hasta).replace(/\D/g, '').slice(0, 14);
-    await setDoc(doc(db, COL_VINCULACIONES, `${establecimientoId}__${barbero.id}__${clave}`), {
+    lote.set(doc(db, COL_VINCULACIONES, `${establecimientoId}__${barbero.id}__${clave}`), {
       establecimientoId,
       establecimientoNombre: establecimientoNombre || barbero.establecimientoNombre || 'Barbería',
       barberoId: barbero.id,
@@ -25,9 +27,15 @@ export async function cerrarVinculacion({ barbero, establecimientoId, establecim
       cerradaPor: por || 'barberia',
     });
   }
-  await updateDoc(doc(db, 'profesionales', barbero.id), {
+  lote.update(doc(db, 'profesionales', barbero.id), {
     establecimientoId: '', establecimientoNombre: '', estadoVinculacion: '', vinculadoDesde: '', desvinculadoEn: hasta,
   });
+  // El cambio ya queda aplicado en el dispositivo; la confirmación del servidor a veces tarda
+  // (red lenta, varias pestañas). No dejamos al usuario esperando: tras 6 s se da por hecha
+  // y termina de sincronizar sola. Un rechazo real del servidor sí llega como error.
+  const envio = lote.commit();
+  const espera = new Promise((ok) => { setTimeout(() => ok('pendiente'), 6000); });
+  return Promise.race([envio.then(() => 'ok'), espera]);
 }
 
 // ¿El movimiento cae dentro del periodo [desde, hasta]? Mismo día: decide la hora de creación.

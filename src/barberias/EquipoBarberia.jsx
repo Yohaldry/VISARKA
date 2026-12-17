@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 import {
-  UserPlus, Search, Loader2, Clock3, CalendarOff, Percent, Unlink, Check, Trash2, Users, Mail, Plus,
+  UserPlus, Search, Loader2, Clock3, CalendarOff, Percent, Unlink, Check, Trash2, Users, Mail, Plus, CheckCircle2,
 } from 'lucide-react';
 import { db } from '../components/firebase';
 import {
@@ -186,14 +186,16 @@ export default function EquipoBarberia({ uid, establecimiento, equipo, onAviso }
   };
   const [turnosDe, setTurnosDe] = useState(null);
   const [quitar, setQuitar] = useState(null);
+  const [estadoQuitar, setEstadoQuitar] = useState('');
+  const cerrarQuitar = () => { if (estadoQuitar === 'cargando') return; setQuitar(null); setEstadoQuitar(''); };
   const hoy = hoyISO();
 
   const desvincular = async () => {
+    setEstadoQuitar('cargando');
     try {
       await cerrarVinculacion({ barbero: quitar, establecimientoId: uid, establecimientoNombre: establecimiento.nombre, por: 'barberia' });
-      onAviso('Barbero desvinculado');
-    } catch (e) { console.error(e); onAviso('No se pudo desvincular.'); }
-    setQuitar(null);
+      setEstadoQuitar('ok');
+    } catch (e) { console.error(e); setEstadoQuitar('error'); }
   };
 
   return (
@@ -248,8 +250,21 @@ export default function EquipoBarberia({ uid, establecimiento, equipo, onAviso }
       {vincular && <ModalVincular uid={uid} establecimiento={establecimiento} onCerrar={() => setVincular(false)} onAviso={onAviso} />}
       {turnosDe && <ModalTurnos uid={uid} establecimiento={establecimiento} barbero={turnosDe} onCerrar={() => setTurnosDe(null)} onAviso={onAviso} />}
       {quitar && (
-        <Modal titulo="¿Desvincular barbero?" onCerrar={() => setQuitar(null)} pie={<div className="flex gap-2"><Boton variante="suave" className="flex-1" onClick={() => setQuitar(null)}>Volver</Boton><Boton variante="oscuro" className="flex-1 !bg-rose-600" onClick={desvincular}><Unlink size={15} /> Desvincular</Boton></div>}>
-          <p className="text-sm text-slate-600"><b>{nombreBarbero(quitar)}</b> deja de aparecer en tu equipo y en tu agenda. Lo facturado hasta hoy queda congelado en tus finanzas; desde este momento sus números ya no se suman aquí y él sigue con sus propias finanzas.</p>
+        <Modal titulo={estadoQuitar === 'ok' ? 'Desvinculación exitosa' : '¿Desvincular barbero?'} onCerrar={cerrarQuitar}
+          pie={estadoQuitar === 'ok'
+            ? <Boton className="w-full" onClick={cerrarQuitar}>Cerrar</Boton>
+            : <div className="flex gap-2"><Boton variante="suave" className="flex-1" onClick={cerrarQuitar} disabled={estadoQuitar === 'cargando'}>Volver</Boton><Boton variante="oscuro" className="flex-1 !bg-rose-600" onClick={desvincular} disabled={estadoQuitar === 'cargando'}>{estadoQuitar === 'cargando' ? <><Loader2 size={15} className="animate-spin" /> Desvinculando…</> : <><Unlink size={15} /> {estadoQuitar === 'error' ? 'Reintentar' : 'Desvincular'}</>}</Boton></div>}>
+          {estadoQuitar === 'ok' ? (
+            <div className="text-center py-2">
+              <div className="vk-pop mx-auto w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 grid place-items-center mb-3"><CheckCircle2 size={30} /></div>
+              <p className="text-sm text-slate-600"><b>{nombreBarbero(quitar)}</b> ya no hace parte de tu equipo. Lo facturado hasta hoy queda guardado en tus finanzas.</p>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600"><b>{nombreBarbero(quitar)}</b> deja de aparecer en tu equipo y en tu agenda. Lo facturado hasta hoy queda congelado en tus finanzas; desde este momento sus números ya no se suman aquí y él sigue con sus propias finanzas.</p>
+              {estadoQuitar === 'error' && <p className="mt-3 text-sm font-bold text-rose-600">No se pudo desvincular. Revisa tu conexión e inténtalo de nuevo.</p>}
+            </>
+          )}
         </Modal>
       )}
     </div>

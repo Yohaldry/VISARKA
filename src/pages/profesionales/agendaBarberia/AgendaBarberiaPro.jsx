@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import {
-  Bike, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Columns3, Lock, Plus, Rows3, Square, Trash2, Unlink, Loader2,
+  Bike, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Columns3, Lock, Plus, Rows3, Square, Trash2, Unlink, Loader2, CheckCircle2,
 } from 'lucide-react';
 import { db } from '../../../components/firebase';
 import { deISO, hoyISO, hora12, minutosDe, pad, pesos, sumarDias, turnoBarbero } from '../../../barberias/utilBarberia';
@@ -52,6 +52,8 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
   const [arrastre, setArrastre] = useState(null);
   const [desvincular, setDesvincular] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
+  const [salioDe, setSalioDe] = useState('');
+  const [errorSalir, setErrorSalir] = useState(false);
   const scrollRef = useRef(null);
   const gridRef = useRef(null);
   const gesto = useRef(null);
@@ -304,15 +306,20 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
   const activoDom = Boolean(barbero?.activodomicilios);
 
   const salir = async () => {
-    setSaliendo(true);
+    const nombreEst = est?.nombre || barbero?.establecimientoNombre || 'la barbería';
+    setSaliendo(true); setErrorSalir(false);
     try {
       await cerrarVinculacion({ barbero: { id: uid, ...barbero }, establecimientoId: estId, establecimientoNombre: barbero.establecimientoNombre, por: 'barbero' });
+      setSalioDe(nombreEst);
     } catch (e) {
       console.error(e);
-      mostrarAviso('No se pudo desvincular.');
+      setErrorSalir(true);
+    } finally {
       setSaliendo(false);
     }
   };
+  const cerrarSalir = () => { if (saliendo) return; setDesvincular(false); setSalioDe(''); setErrorSalir(false); };
+
 
   const compacto = dias.length === 7;
   const horas = [];
@@ -489,14 +496,26 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
       {verRegistro && <DetalleRegistro dato={verRegistro} onCerrar={() => setVerRegistro(null)} />}
 
       {desvincular && (
-        <Ventana titulo={`¿Desvincularte de ${est?.nombre || 'la barbería'}?`} onCerrar={() => setDesvincular(false)}
-          pie={(
+        <Ventana titulo={salioDe ? 'Desvinculación exitosa' : `¿Desvincularte de ${est?.nombre || 'la barbería'}?`} onCerrar={cerrarSalir}
+          pie={salioDe ? (
+            <button type="button" onClick={cerrarSalir} className="w-full py-3 rounded-2xl bg-slate-900 text-white font-extrabold cursor-pointer">Cerrar</button>
+          ) : (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setDesvincular(false)} className="flex-1 py-3 rounded-2xl bg-slate-100 font-bold cursor-pointer">Volver</button>
-              <button type="button" onClick={salir} disabled={saliendo} className="flex-1 py-3 rounded-2xl bg-rose-600 text-white font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">{saliendo ? <Loader2 size={16} className="animate-spin" /> : <Unlink size={16} />} Desvincularme</button>
+              <button type="button" onClick={cerrarSalir} disabled={saliendo} className="flex-1 py-3 rounded-2xl bg-slate-100 font-bold cursor-pointer disabled:opacity-60">Volver</button>
+              <button type="button" onClick={salir} disabled={saliendo} className="flex-1 py-3 rounded-2xl bg-rose-600 text-white font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">{saliendo ? <><Loader2 size={16} className="animate-spin" /> Desvinculando…</> : <><Unlink size={16} /> {errorSalir ? 'Reintentar' : 'Desvincularme'}</>}</button>
             </div>
           )}>
-          <p className="text-sm text-slate-600">Tus números hasta hoy quedan guardados, para ti y para la barbería. Desde ahora sigues con tus finanzas propias y puedes vincularte a otra barbería.</p>
+          {salioDe ? (
+            <div className="text-center py-2">
+              <div className="vk-pop mx-auto w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 grid place-items-center mb-3"><CheckCircle2 size={30} /></div>
+              <p className="text-sm text-slate-600">Ya no estás vinculado a <b>{salioDe}</b>. Tus números hasta hoy quedan guardados y desde ahora sigues con tus finanzas propias.</p>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600">Tus números hasta hoy quedan guardados, para ti y para la barbería. Desde ahora sigues con tus finanzas propias y puedes vincularte a otra barbería.</p>
+              {errorSalir && <p className="mt-3 text-sm font-bold text-rose-600">No se pudo desvincular. Revisa tu conexión e inténtalo de nuevo.</p>}
+            </>
+          )}
         </Ventana>
       )}
 
