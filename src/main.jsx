@@ -24,6 +24,11 @@ if (typeof Node === 'function' && Node.prototype) {
 
 evitarClicFantasma()
 
+// Service worker: permite abrir los paneles sin internet (solo en producción).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}) })
+}
+
 window.__vkMontado = true
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

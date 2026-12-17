@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { authCliente as auth, dbCliente as db } from '../components/firebase';
+import { paisDe } from '../components/ubicacion/moneda';
 
 export const LOGO_VISARKA = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -117,9 +118,10 @@ export const guardarPerfilCliente = async (uid, perfil) => {
   return limpio;
 };
 
-export const registrarCliente = async ({ password, ...perfil }) => {
+export const registrarCliente = async ({ password, pais = '', ...perfil }) => {
   const cred = await createUserWithEmailAndPassword(auth, perfil.email.trim(), password);
-  await setDoc(doc(db, 'clientes', cred.user.uid), { creadoEn: serverTimestamp() }, { merge: true });
+  const datosPais = pais ? { pais: paisDe(pais).id, moneda: paisDe(pais).moneda, paisVerificadoEn: serverTimestamp() } : {};
+  await setDoc(doc(db, 'clientes', cred.user.uid), { creadoEn: serverTimestamp(), ...datosPais }, { merge: true });
   return guardarPerfilCliente(cred.user.uid, perfil);
 };
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Globe2, MapPin, Search, Check, ChevronDown, Loader2 } from 'lucide-react';
-import { PAISES, paisDe, cargarGeo } from './moneda';
+import { MapPin, Search, Check, ChevronDown, Loader2 } from 'lucide-react';
+import { paisDe, cargarGeo } from './moneda';
+import ElegirPais from './ElegirPais';
 
 const quitarTildes = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 focus:bg-white rounded-2xl px-3.5 py-2.5 text-[16px] sm:text-sm text-slate-900 outline-none transition';
@@ -37,17 +38,7 @@ export default function SelectorUbicacion({ valor, onCambiar }) {
   return (
     <div className="space-y-2.5">
       <div>
-        <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Globe2 size={13} className="text-blue-600" /> País</span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          {PAISES.map((p) => (
-            <button key={p.id} type="button" onClick={() => onCambiar({ pais: p.id, estado: '', ciudad: '', moneda: p.moneda })}
-              className={`vk-presion rounded-2xl px-2 py-2.5 text-center ring-1 cursor-pointer ${pais.id === p.id ? 'bg-blue-50 ring-2 ring-blue-500 text-blue-800' : 'bg-white ring-slate-200 text-slate-700'}`}>
-              <span className="block text-xl leading-none">{p.bandera}</span>
-              <span className="block text-[11px] font-extrabold mt-1 leading-tight">{p.id}</span>
-              <span className="block text-[10px] font-bold text-slate-500">{p.moneda}{p.conversion ? ' · Bs' : ''}</span>
-            </button>
-          ))}
-        </div>
+        <ElegirPais valor={valor?.pais || ''} confirmarCambio={!!valor?.pais} onCambiar={(p) => onCambiar({ pais: p.id, estado: '', ciudad: '', moneda: p.moneda })} />
         {pais.conversion && <p className="text-[11px] text-slate-500 mt-1">En Venezuela tus cuentas van en dólares y ves la conversión a bolívares.</p>}
       </div>
 

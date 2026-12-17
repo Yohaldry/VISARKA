@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Contact, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, UserPlus, Check, Lock } from 'lucide-react';
+import { Contact, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, UserPlus, Check, Lock, FileSpreadsheet } from 'lucide-react';
+import { exportarExcel, fechaExcel } from '../components/exportarClientes';
 import { avisarLimite } from './membresia';
 import {
   correoValido, crearCliente, editarCliente, eliminarCliente, nombreCompleto, normTexto, telLocal,
@@ -59,7 +60,7 @@ function ModalCliente({ uid, cliente, clientes, onCerrar, onAviso }) {
   );
 }
 
-export default function ClientesBarberia({ uid, clientes, citas, onAviso, onNueva, limite = null }) {
+export default function ClientesBarberia({ uid, clientes, citas, onAviso, onNueva, limite = null, establecimiento }) {
   const [buscar, setBuscar] = useState('');
   const [editar, setEditar] = useState(null);
   const [borrar, setBorrar] = useState(null);
@@ -93,6 +94,31 @@ export default function ClientesBarberia({ uid, clientes, citas, onAviso, onNuev
     return lista.filter((c) => normTexto(`${nombreCompleto(c)} ${c.email || ''}`).includes(q) || (d && telLocal(c.telefono).includes(d)));
   }, [lista, buscar]);
 
+  const [exportando, setExportando] = useState(false);
+  const exportar = async () => {
+    if (!lista.length) return onAviso('Aún no tienes clientes para exportar.');
+    setExportando(true);
+    try {
+      await exportarExcel({
+        nombre: `clientes-${establecimiento?.nombre || 'establecimiento'}`,
+        filas: [...lista].sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b))),
+        columnas: [
+          { titulo: 'Nombre', valor: (c) => c.nombre, ancho: 20 },
+          { titulo: 'Apellido', valor: (c) => c.apellido, ancho: 20 },
+          { titulo: 'Teléfono', valor: (c) => c.telefono, ancho: 16 },
+          { titulo: 'Correo', valor: (c) => c.email, ancho: 28 },
+          { titulo: 'Visitas', valor: (c) => historial.get(c.id)?.visitas || 0, tipo: 'numero', ancho: 10 },
+          { titulo: 'Total gastado', valor: (c) => historial.get(c.id)?.gastado || 0, tipo: 'numero', ancho: 16 },
+          { titulo: 'Última visita', valor: (c) => fechaExcel(historial.get(c.id)?.ultima), ancho: 14 },
+          { titulo: 'Próxima cita', valor: (c) => fechaExcel(historial.get(c.id)?.proxima), ancho: 14 },
+          { titulo: 'Notas', valor: (c) => c.notas, ancho: 36 },
+          { titulo: 'Cliente desde', valor: (c) => fechaExcel(c.creadoEn), ancho: 14 },
+        ],
+      });
+      onAviso(`Exportados ${lista.length} clientes a Excel`);
+    } catch (e) { console.error(e); onAviso('No se pudo exportar.'); } finally { setExportando(false); }
+  };
+
   const confirmarBorrado = async () => {
     setBorrando(true);
     try { await eliminarCliente(borrar.id); onAviso('Cliente eliminado'); setBorrar(null); } catch (e) {
@@ -103,6 +129,9 @@ export default function ClientesBarberia({ uid, clientes, citas, onAviso, onNuev
   return (
     <div className="space-y-4">
       <Encabezado titulo="Clientes" texto="Los clientes que agenda tu barbería. Solo tú los ves: tus barberos ven la cita, no el contacto completo.">
+        <button type="button" onClick={exportar} disabled={exportando} className="vk-presion h-11 px-4 rounded-2xl bg-emerald-600 text-white text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 shadow-md shadow-emerald-600/20">
+          {exportando ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />}<span className="hidden sm:inline">Exportar a Excel</span><span className="sm:hidden">Excel</span>
+        </button>
         <Boton onClick={() => setEditar({})}><UserPlus size={16} /> Nuevo cliente</Boton>
       </Encabezado>
 

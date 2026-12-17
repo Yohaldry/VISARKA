@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Loader2, Lock, Mail, Phone, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { authCliente as auth } from '../components/firebase';
 import FormularioDatosCliente, { claseInput } from './FormularioDatosCliente';
+import ElegirPais from '../components/ubicacion/ElegirPais';
 import {
   LOGO_VISARKA, PERFIL_VACIO, camposFaltantes, camposFaltantesDe, normalizarTelefono,
   buscarClientePorTelefono, iniciarSesionCliente, registrarCliente, guardarPerfilCliente, mensajeErrorAuth,
@@ -108,6 +109,7 @@ function Contenido({ onCerrar, onListo, onModo, enLinea = false, modoInicial = '
     const faltantes = sinDireccion && modo === 'registro' ? camposFaltantesDe(datos, ['nombre', 'apellido', 'telefono']) : camposFaltantes(datos);
     if (faltantes.length) return setError(`Completa: ${faltantes.map((c) => c.etiqueta).join(', ')}.`);
     if (modo === 'registro') {
+      if (!auth.currentUser && !datos.pais) return setError('Elige tu país: lo confirmamos con el GPS de tu dispositivo.');
       if (!datos.email.trim()) return setError('Escribe tu correo.');
       if (password.length < 6) return setError('La contraseña debe tener al menos 6 caracteres.');
     }
@@ -255,6 +257,9 @@ function Contenido({ onCerrar, onListo, onModo, enLinea = false, modoInicial = '
           {(modo === 'registro' || modo === 'completar') && (
             <form onSubmit={registrar} className="space-y-4">
               <FormularioDatosCliente valores={datos} onCambiar={setDatos} mostrarErrores={mostrarErrores} emailBloqueado={modo === 'completar' && !!datos.email} conDireccion={!(sinDireccion && modo === 'registro')} />
+              {modo === 'registro' && !auth.currentUser && (
+                <ElegirPais valor={datos.pais || ''} confirmarCambio={false} titulo="¿En qué país estás?" onCambiar={(p) => { setError(''); setDatos((d) => ({ ...d, pais: p.id })); }} />
+              )}
               {modo === 'registro' && !auth.currentUser && (
                 <label className="block">
                   <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Lock size={13} className="text-blue-600" /> Crea una contraseña</span>

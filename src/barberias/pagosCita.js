@@ -1,6 +1,7 @@
 // Pagos en línea de las citas: el cliente sube el comprobante y el establecimiento lo aprueba o lo rechaza.
 // El comprobante va en una colección aparte (solo la ve el establecimiento), no en la cita (que es pública).
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { setDoc, updateDoc } from '../components/escrituraLocal';
 import { db as dbPanel } from '../components/firebase';
 
 export const COL_COMPROBANTES = 'comprobantesCita';

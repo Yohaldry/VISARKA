@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Camera, CheckCircle2, Clock3, ImagePlus, Loader2, Lock, MessageCircle, Scissors, Send, Store, X, XCircle } from 'lucide-react';
 import { comprimirFoto, enviarSolicitud } from './solicitudesRol';
 import { nombreCompleto } from './cuentaCliente';
+import ElegirPais from '../components/ubicacion/ElegirPais';
+import { paisDe } from '../components/ubicacion/moneda';
 
 const WHATSAPP_SOPORTE = '573332548430';
-const PAISES = [['Colombia', 'COP'], ['Venezuela', 'USD'], ['Estados Unidos (EE.UU.)', 'USD'], ['México', 'MXN']];
 const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3.5 py-3 text-[16px] sm:text-sm text-slate-900 outline-none focus:ring-2 focus:ring-sky-400 focus:bg-white';
 const Campo = ({ etiqueta, children }) => <label className="block"><span className="block text-xs font-bold text-slate-600 mb-1">{etiqueta}</span>{children}</label>;
 
@@ -16,14 +17,14 @@ export default function SolicitudRol({ rol, estado = 'ninguna', motivo = '', usu
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [f, setF] = useState(() => ({
-    nombre: nombreCompleto(perfil) || '', telefono: perfil?.telefono || '', pais: 'Colombia', ciudad: 'Bogotá D.C.',
+    nombre: nombreCompleto(perfil) || '', telefono: perfil?.telefono || '', pais: perfil?.pais ? paisDe(perfil.pais).id : '', ciudad: 'Bogotá D.C.',
     fotos: ['', '', ''], logo: '', nombreBarberia: '', whatsapp: perfil?.telefono || '', direccion: '', zona: '',
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   // Si sus datos de cliente llegan después de abrir la ventana, se completan los vacíos.
   useEffect(() => {
     if (!perfil) return;
-    setF((x) => ({ ...x, nombre: x.nombre || nombreCompleto(perfil), telefono: x.telefono || perfil.telefono || '', whatsapp: x.whatsapp || perfil.telefono || '' }));
+    setF((x) => ({ ...x, pais: x.pais || (perfil.pais ? paisDe(perfil.pais).id : ''), nombre: x.nombre || nombreCompleto(perfil), telefono: x.telefono || perfil.telefono || '', whatsapp: x.whatsapp || perfil.telefono || '' }));
   }, [perfil]);
   const Icono = rol === 'barbero' ? Scissors : Store;
 
@@ -39,6 +40,7 @@ export default function SolicitudRol({ rol, estado = 'ninguna', motivo = '', usu
     const faltan = [];
     if (!f.nombre.trim()) faltan.push('tu nombre');
     if (f.telefono.replace(/\D/g, '').length < 7) faltan.push('tu celular');
+    if (!f.pais) faltan.push('tu país (verificado con GPS)');
     if (rol === 'barbero' && f.fotos.some((x) => !x)) faltan.push('las 3 fotos de tus cortes');
     if (rol === 'establecimiento') {
       if (!f.logo) faltan.push('el logo');
@@ -48,7 +50,7 @@ export default function SolicitudRol({ rol, estado = 'ninguna', motivo = '', usu
       if (!f.ciudad.trim()) faltan.push('la ciudad');
     }
     if (faltan.length) return setError(`Te falta: ${faltan.join(', ')}.`);
-    const moneda = PAISES.find(([p]) => p === f.pais)?.[1] || 'COP';
+    const moneda = paisDe(f.pais).moneda;
     const comunes = { nombre: f.nombre.trim(), telefono: f.telefono.replace(/\D/g, ''), pais: f.pais, moneda, ciudad: f.ciudad.trim() };
     const datos = rol === 'barbero'
       ? { ...comunes, fotos: f.fotos }
@@ -156,12 +158,8 @@ export default function SolicitudRol({ rol, estado = 'ninguna', motivo = '', usu
               </>
             )}
 
-            <div className={rol === 'barbero' ? 'grid grid-cols-2 gap-2.5' : ''}>
-              <Campo etiqueta="País y moneda">
-                <select value={f.pais} onChange={(e) => set('pais', e.target.value)} className={claseCampo}>
-                  {PAISES.map(([p, m]) => <option key={p} value={p}>{p} ({m})</option>)}
-                </select>
-              </Campo>
+            <div className={rol === 'barbero' ? 'grid grid-cols-2 gap-2.5' : 'space-y-2.5'}>
+              <div className={rol === 'barbero' ? 'col-span-2' : ''}><ElegirPais valor={f.pais} titulo="País y moneda" onCambiar={(p) => set('pais', p.id)} /></div>
               {rol === 'barbero' && <Campo etiqueta="Ciudad"><input value={f.ciudad} onChange={(e) => set('ciudad', e.target.value)} className={claseCampo} /></Campo>}
             </div>
 

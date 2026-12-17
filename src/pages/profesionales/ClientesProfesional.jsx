@@ -1,7 +1,8 @@
 import { numeroWhatsApp } from '../../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
-import { Search, Phone, Mail, MapPin, Building2, Landmark, Car, X, MessageCircle, CalendarDays, Users, Scissors, Pencil, Trash2, Loader2 } from 'lucide-react';
+import { Search, Phone, Mail, MapPin, Building2, Landmark, Car, X, MessageCircle, CalendarDays, Users, Scissors, Pencil, Trash2, Loader2, FileSpreadsheet } from 'lucide-react';
+import { exportarExcel, fechaExcel } from '../../components/exportarClientes';
 import { db } from '../../components/firebase';
 import { iniciales } from '../../clientes/profesionalesInfo';
 
@@ -150,6 +151,30 @@ export default function ClientesProfesional({ uid }) {
   const detalle = abierto && { ...abierto, ...(perfilCuenta && abierto.clienteId ? Object.fromEntries(Object.entries(perfilCuenta).filter(([, v]) => v)) : {}) };
   const parqueaderoDetalle = detalle && (detalle.parqueadero === 'si' || detalle.parqueadero === true ? true : detalle.parqueadero === 'no' || detalle.parqueadero === false ? false : null);
   const recurrentes = (clientes || []).filter((c) => c.visitas.length > 1).length;
+  const [exportando, setExportando] = useState(false);
+  const [avisoExcel, setAvisoExcel] = useState('');
+  const exportar = async () => {
+    if (!clientes?.length) { setAvisoExcel('Aún no tienes clientes para exportar.'); return; }
+    setExportando(true); setAvisoExcel('');
+    try {
+      await exportarExcel({
+        nombre: 'mis-clientes-visarka',
+        filas: [...clientes].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+        columnas: [
+          { titulo: 'Nombre', valor: (c) => c.nombre, ancho: 26 },
+          { titulo: 'Teléfono', valor: (c) => c.telefono, ancho: 16 },
+          { titulo: 'Correo', valor: (c) => c.email, ancho: 28 },
+          { titulo: 'Servicios', valor: (c) => c.visitas.length, tipo: 'numero', ancho: 11 },
+          { titulo: 'Última visita', valor: (c) => fechaExcel(c.ultima), ancho: 14 },
+          { titulo: 'Último servicio', valor: (c) => c.visitas[0]?.servicio || '', ancho: 26 },
+          { titulo: 'Dirección', valor: (c) => [c.direccion, c.torreApto].filter(Boolean).join(' · '), ancho: 30 },
+          { titulo: 'Barrio', valor: (c) => c.zona, ancho: 16 },
+          { titulo: 'Notas', valor: (c) => c.notas, ancho: 36 },
+        ],
+      });
+      setAvisoExcel(`Exportados ${clientes.length} clientes a Excel.`);
+    } catch (e) { console.error(e); setAvisoExcel('No se pudo exportar.'); } finally { setExportando(false); }
+  };
 
   return (
     <div className="space-y-4 pb-4">
@@ -160,8 +185,11 @@ export default function ClientesProfesional({ uid }) {
             <p className="text-sm text-sky-100 font-semibold">Tu cartera</p>
             <h1 className="text-2xl font-black">Clientes</h1>
           </div>
-          <span className="w-12 h-12 rounded-2xl bg-white/15 ring-1 ring-white/25 flex items-center justify-center"><Users size={22} /></span>
+          <button type="button" onClick={exportar} disabled={exportando} aria-label="Exportar clientes a Excel" className="vk-presion h-11 px-3.5 rounded-2xl bg-white text-emerald-700 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-70 shadow-md">
+            {exportando ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />} Excel
+          </button>
         </div>
+        {avisoExcel && <p className="relative text-xs font-bold text-sky-50 mt-2">{avisoExcel}</p>}
         <div className="relative grid grid-cols-2 gap-2 mt-4">
           <div className="bg-white/12 ring-1 ring-white/20 rounded-2xl p-3">
             <p className="text-2xl font-black tabular-nums">{clientes ? clientes.length : '—'}</p>

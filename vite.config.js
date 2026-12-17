@@ -32,7 +32,22 @@ function motorFacial() {
   }
 }
 
+// Service worker con la lista de archivos de cada build (uso sin conexión de los paneles).
+function trabajoSinConexion() {
+  return {
+    name: 'visarka-sin-conexion',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const archivos = Object.keys(bundle).filter((f) => f.startsWith('assets/') && /\.(js|css)$/.test(f)).map((f) => `/${f}`)
+      const version = Date.now().toString(36)
+      const fuente = readFileSync(fileURLToPath(new URL('./src/sw-plantilla.js', import.meta.url)), 'utf8')
+        .replace("'__VERSION__'", JSON.stringify(version)).replace('__ARCHIVOS__', JSON.stringify(archivos))
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: fuente })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), motorFacial()],
+  plugins: [react(), motorFacial(), trabajoSinConexion()],
 })

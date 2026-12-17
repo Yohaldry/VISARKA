@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { deleteDoc, setDoc, updateDoc } from '../../../components/escrituraLocal';
 import {
   Bike, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Columns3, Lock, Plus, Rows3, Square, Trash2, Loader2,
 } from 'lucide-react';

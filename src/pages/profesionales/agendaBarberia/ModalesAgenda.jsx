@@ -1,6 +1,7 @@
 import { numeroWhatsApp } from '../../../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
+import { addDoc, deleteDoc, setDoc, updateDoc } from '../../../components/escrituraLocal';
 import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock, Phone, MessageCircle, MapPin } from 'lucide-react';
 import { db } from '../../../components/firebase';
 import {

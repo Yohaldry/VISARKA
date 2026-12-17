@@ -208,7 +208,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
         </div>
       </section>
 
-      <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-sm">
+      <section id="metodos-pago" className={`scroll-mt-24 bg-white ring-1 rounded-3xl p-4 sm:p-5 shadow-sm ${establecimiento?.metodosPago?.some?.((m) => m?.tipo && String(m.dato || '').trim()) ? 'ring-slate-200/80' : 'ring-2 ring-amber-400'}`}>
         <h2 className="font-black text-slate-900 flex items-center gap-2"><Landmark size={16} className="text-blue-600" /> Métodos de pago</h2>
         <p className="text-xs text-slate-500 mt-0.5">Cuentas donde tus clientes te pagan al reservar en línea (anticipos o pago total). Métodos de {f.pais}.</p>
         <div className="space-y-3 mt-3">

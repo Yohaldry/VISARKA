@@ -26,6 +26,9 @@ import { useClientesBarberia } from './clientesBarberia';
 import { vincularDueno } from './duenoBarbero';
 import { useSucursales, leerSucursalActiva, guardarSucursalActiva } from './sucursales';
 import { useSeccionAsistente } from '../components/asistente/irA.js';
+import { metodosDelNegocio } from './metodosPago';
+import { BloqueoMetodosPago, AvisoMetodosPago } from './BloqueoMetodosPago';
+import EstadoConexion from '../components/EstadoConexion';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
@@ -207,6 +210,9 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   const todasSedes = [{ ...(principalDatos || {}), id: duenoUid }, ...sucursales];
   // En la agenda el menú lateral se reduce a iconos para dar todo el ancho al calendario.
   const angosta = seccion === 'agenda';
+  // Sin al menos un método de pago el panel queda bloqueado (menos Ajustes, donde se configuran).
+  const sinMetodos = !admin && metodosDelNegocio(establecimiento).length === 0;
+  const irMetodos = () => { setSeccion('ajustes'); setTimeout(() => document.getElementById('metodos-pago')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 450); };
 
   const contenido = (
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
@@ -229,8 +235,10 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
 
   return (
     <div className={`min-h-dvh bg-slate-100/70 text-slate-800 ${angosta ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}`}>
+      {!admin && <EstadoConexion db={dbPanel} />}
       {!admin && !tieneCategoria(establecimiento) && <ElegirCategoria id={uid} nombre={establecimiento.nombre} />}
       {!admin && !establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
+      {sinMetodos && seccion !== 'ajustes' && tieneCategoria(establecimiento) && establecimiento.foto && <BloqueoMetodosPago nombre={establecimiento.nombre} onIr={irMetodos} />}
       {/* Barra lateral (computador) */}
       <aside className={`hidden lg:flex fixed inset-y-0 left-0 ${angosta ? 'w-[4.5rem]' : 'w-64'} bg-[#0a1124] text-white flex-col z-40`}>
         <div className={`${angosta ? 'px-3.5 justify-center' : 'px-5'} pt-6 pb-5 flex items-center gap-3`}>
@@ -299,6 +307,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
             <button type="button" onClick={admin.onVolver} className="vk-presion h-8 px-3 rounded-xl bg-slate-950 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"><ArrowLeft size={14} /> Volver</button>
           </div>
         )}
+        {sinMetodos && seccion === 'ajustes' && <AvisoMetodosPago onIr={irMetodos} />}
         {!admin && seccion !== 'membresia' && <BannerMembresia estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} citasHoy={citasHoy} perdidas={perdidas} />}
         <div onClickCapture={interceptar} onPointerDownCapture={interceptar} onFocusCapture={interceptar} onSubmitCapture={interceptar} onDragStartCapture={interceptar} onKeyDownCapture={(e) => bloqueada && (e.key === 'Enter' || e.key === ' ') && interceptar(e)}>
           {bloqueada ? <SeccionBloqueada requerido={requerido} onIr={irMembresia}>{contenido}</SeccionBloqueada> : contenido}

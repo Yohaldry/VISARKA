@@ -2,7 +2,8 @@
 // Las citas que agenda la barbería guardan el id del cliente y su contacto parcial (oculto),
 // así el barbero ve la cita pero no el teléfono ni el correo completos.
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { deleteDoc, setDoc, updateDoc } from '../components/escrituraLocal';
 import { db } from '../components/firebase';
 
 export const COL_CLIENTES = 'clientesBarberia';

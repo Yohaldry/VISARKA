@@ -2,7 +2,7 @@
 // ese momento crea el perfil del rol; los barberos y barberías que ya existían quedan
 // aprobados tal como están (su documento ya existe y no se toca).
 // Tiendas y domiciliarios usan su propio registro de Mensajería (estado pendiente → activo).
-import { monedaDePais } from '../components/ubicacion/moneda';
+import { monedaDePais, paisDe } from '../components/ubicacion/moneda';
 import { doc, getDoc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { db, dbCliente } from '../components/firebase';
 
@@ -75,7 +75,7 @@ export async function abrirPerfilRol(usuario, perfil = {}, rol, base_db = dbClie
   const telefono = String(perfil.telefono || '').replace(/\D/g, '');
   const referido = leerRef();
   const base = {
-    uid: usuario.uid, email: usuario.email || '', pais: 'Colombia', moneda: 'COP',
+    uid: usuario.uid, email: usuario.email || '', pais: perfil.pais ? paisDe(perfil.pais).id : 'Colombia', moneda: monedaDePais(perfil.pais || 'Colombia'),
     ciudad: perfil.ciudad || '', createdAt: new Date().toISOString(), aprobadoEn: serverTimestamp(), altaDirecta: true,
     ...(referido ? { ref: referido } : {}),
   };
