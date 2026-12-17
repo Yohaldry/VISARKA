@@ -6,7 +6,7 @@ import { barberoDe, calcularFinanzas, fechaDe, isoFecha } from '../barberias/uti
 import { aMs, DIAS_DEPURACION, MOTIVO_INACTIVIDAD } from '../components/actividad';
 import { unificarBarberos } from '../components/rankingFacturacion';
 
-const COLECCIONES = ['profesionales', 'establecimientos', 'wallet', 'citas', 'clientes', 'marketplace', 'pagosMembresia'];
+const COLECCIONES = ['profesionales', 'establecimientos', 'wallet', 'citas', 'clientes', 'marketplace', 'pagosMembresia', 'vinculaciones'];
 
 // Escucha en tiempo real todas las colecciones que el administrador controla.
 export function useDatosAdmin() {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db } from '../components/firebase';
-import { COL_VINCULACIONES, dentroDeVinculacion } from './vinculaciones';
+import { COL_VINCULACIONES, citasDeBarberia, periodosDeBarberia, registrosDeBarberia } from './vinculaciones';
 
 // Sesión de la barbería: solo entra quien tiene documento en "establecimientos".
 export function useSesionBarberia() {
@@ -37,8 +37,6 @@ const partir = (lista, n = 30) => {
   return r;
 };
 
-const cuentaEn = (periodos, item, id) => (periodos.get(id) || []).some((p) => dentroDeVinculacion(item, p.desde, p.hasta));
-
 // Todo lo que el panel necesita en tiempo real.
 export function useDatosBarberia(uid) {
   const [establecimiento, setEst] = useState(null);
@@ -69,13 +67,7 @@ export function useDatosBarberia(uid) {
   const activos = useMemo(() => equipo.filter((b) => b.estadoVinculacion !== 'pendiente'), [equipo]);
   // Periodos en que cada barbero contó para esta barbería: el actual y los ya cerrados.
   // Lo facturado antes de vincularse o después de desvincularse no entra; lo de dentro queda congelado.
-  const periodos = useMemo(() => {
-    const m = new Map();
-    const sumar = (id, p) => m.set(id, [...(m.get(id) || []), p]);
-    activos.forEach((b) => sumar(b.id, { desde: String(b.vinculadoDesde || b.vinculadoEn || ''), hasta: '' }));
-    historial.forEach((h) => h.barberoId && sumar(h.barberoId, { desde: String(h.desde || ''), hasta: String(h.hasta || '') }));
-    return m;
-  }, [activos, historial]);
+  const periodos = useMemo(() => periodosDeBarberia(activos, historial), [activos, historial]);
   // Barberos que ya no están, para mostrar sus números congelados con nombre y comisión.
   const exBarberos = useMemo(() => {
     const ids = new Set(activos.map((b) => b.id));
@@ -103,19 +95,8 @@ export function useDatosBarberia(uid) {
     return () => subs.forEach((u) => u());
   }, [claveEquipo]);
 
-  const citas = useMemo(() => {
-    return juntar(Object.values(citasMapas).filter(Boolean)).filter((c) => {
-      // Las citas que agenda la propia barbería siempre son suyas.
-      if (c.origen === 'barberia' && c.establecimientoId === uid) return true;
-      const id = c.barberoId || c.profesionalId || c.barberId;
-      if (!periodos.has(id)) return false;
-      // Citas de otra barbería en la que estuvo antes: nunca.
-      if (c.establecimientoId && c.establecimientoId !== uid && c.establecimientoId !== id) return false;
-      return cuentaEn(periodos, c, id);
-    });
-  }, [citasMapas, periodos, uid]);
-  const registros = useMemo(() => Object.values(registrosMapas).flat()
-    .filter((w) => cuentaEn(periodos, w, w.barberId)), [registrosMapas, periodos]);
+  const citas = useMemo(() => citasDeBarberia(juntar(Object.values(citasMapas).filter(Boolean)), periodos, uid), [citasMapas, periodos, uid]);
+  const registros = useMemo(() => registrosDeBarberia(Object.values(registrosMapas).flat(), periodos), [registrosMapas, periodos]);
 
   return {
     cargando: establecimiento === null || equipoTodo === null,

@@ -67,3 +67,26 @@ export async function limpiarHorasEnBarberia(barberoId, est) {
   await Promise.all(quitar.map((d) => deleteDoc(d.ref)));
   return quitar.length;
 }
+
+// Periodos en que cada barbero contó para una barbería: el actual (equipo vinculado) y los ya cerrados (historial).
+export function periodosDeBarberia(activos = [], historial = []) {
+  const m = new Map();
+  const sumar = (id, p) => m.set(id, [...(m.get(id) || []), p]);
+  activos.forEach((b) => sumar(b.id, { desde: String(b.vinculadoDesde || b.vinculadoEn || ''), hasta: '' }));
+  historial.forEach((h) => h.barberoId && sumar(h.barberoId, { desde: String(h.desde || ''), hasta: String(h.hasta || '') }));
+  return m;
+}
+const cuentaEn = (periodos, item, id) => (periodos.get(id) || []).some((p) => dentroDeVinculacion(item, p.desde, p.hasta));
+
+// Lo que es de la barbería: sus propias citas y lo que su equipo hizo mientras estuvo vinculado.
+// Lo facturado como independiente (antes de vincularse o después de irse) nunca entra.
+export function citasDeBarberia(citas, periodos, uid) {
+  return citas.filter((c) => {
+    if (c.origen === 'barberia' && c.establecimientoId === uid) return true;
+    const id = c.barberoId || c.profesionalId || c.barberId;
+    if (!periodos.has(id)) return false;
+    if (c.establecimientoId && c.establecimientoId !== uid && c.establecimientoId !== id) return false;
+    return cuentaEn(periodos, c, id);
+  });
+}
+export const registrosDeBarberia = (registros, periodos) => registros.filter((w) => cuentaEn(periodos, w, w.barberId || w.barberoId));

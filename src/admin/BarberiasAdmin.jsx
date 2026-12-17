@@ -4,20 +4,24 @@ import { Vacio, claseInput } from '../barberias/ui';
 import { facturacion, normalizar } from './datosAdmin';
 import { Filtros, FilaCuenta, ordenarPorMovimiento, PERIODOS_LISTA, rangoAdmin } from './uiAdmin';
 import { estadoMembresia } from '../barberias/membresia';
+import { citasDeBarberia, periodosDeBarberia, registrosDeBarberia } from '../barberias/vinculaciones';
 import { CATEGORIAS, categoriaDe, tieneCategoria } from '../barberias/categorias';
 
 const FILTROS = [['todos', 'Todos'], ...CATEGORIAS.map((c) => [c.id, `${c.emoji} ${c.plural}`]), ['sinCategoria', 'Sin categoría'], ['inhabilitados', 'Inhabilitados']];
 
-// Facturación de un establecimiento: sus citas y los registros de su equipo.
+// Facturación de un establecimiento, con la misma regla que su panel: sus citas y lo que su equipo
+// hizo mientras estuvo vinculado. Lo que un barbero facturó como independiente no se le suma.
 function facturacionDe(e, datos, rango) {
   const equipo = datos.profesionales.filter((p) => (p.establecimientoId || p.establecimiento) === e.id);
-  const ids = new Set(equipo.map((p) => p.id));
+  const activos = equipo.filter((p) => p.estadoVinculacion !== 'pendiente');
+  const historial = (datos.vinculaciones || []).filter((h) => h.establecimientoId === e.id);
+  const periodos = periodosDeBarberia(activos, historial);
   return {
     equipo,
     fin: facturacion({
       profesionales: equipo,
-      citas: datos.citas.filter((c) => c.establecimientoId === e.id || (!c.establecimientoId && ids.has(c.barberoId || c.profesionalId))),
-      wallet: datos.wallet.filter((w) => ids.has(w.barberId || w.barberoId)),
+      citas: citasDeBarberia(datos.citas, periodos, e.id),
+      wallet: registrosDeBarberia(datos.wallet, periodos),
     }, rango),
   };
 }
