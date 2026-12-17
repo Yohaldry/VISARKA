@@ -10,6 +10,7 @@ import { choca, duracionDeSeleccion, huecosLibres, ocupadosDelDia } from './agen
 import { horaCorta } from './agendaBarberia/utilAgenda';
 import { minutosDe } from '../../barberias/utilBarberia';
 import { moneda, fmtDinero, useTasaBs, paisDe } from '../../components/ubicacion/moneda';
+import { HojaRegistroPro, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
 
 const aHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
@@ -507,7 +508,6 @@ const Wallet = ({ pro = true, onVerPro } = {}) => {
   const [modalTop4VerMasOpen, setModalTop4VerMasOpen] = useState(false);
   const [loadingCitas, setLoadingCitas] = useState(false);
   const [guardando, setGuardando] = useState(false);
-  const [isOpenServicios, setIsOpenServicios] = useState(false);
   const [porcentajeBarbero, setPorcentajeBarbero] = useState(35);
   const [alertaExito, setAlertaExito] = useState(false);
   const [mensajeExito, setMensajeExito] = useState('¡Guardado con éxito!');
@@ -523,7 +523,6 @@ const Wallet = ({ pro = true, onVerPro } = {}) => {
   const [modalDiaOpen, setModalDiaOpen] = useState(false);
   const [diaSeleccionadoDetalle, setDiaSeleccionadoDetalle] = useState(null);
   const [modalServicioInternoOpen, setModalServicioInternoOpen] = useState(false);
-  const [buscarServicioReg, setBuscarServicioReg] = useState('');
   const [nuevoServicioInterno, setNuevoServicioInterno] = useState({ nombre: '', precio: '', color: '#10b981' });
   const [modalCitaDetalleOpen, setModalCitaDetalleOpen] = useState(false);
   const [citaSeleccionadaDetalle, setCitaSeleccionadaDetalle] = useState(null);
@@ -572,7 +571,6 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
     hora: ''
   });
 
-  const [masInfoAbierta, setMasInfoAbierta] = useState(false);
   const [nuevoServicio, setNuevoServicio] = useState({
     cliente: '',
     clienteTelefono: '',
@@ -819,6 +817,32 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
   const valorTotalNum = parseFloat(nuevoServicio.total) || 0;
   const porcentajeNum = parseFloat(nuevoServicio.porcentajeBarberForm) || 0;
   const gananciaCalculadaEnVivo = (valorTotalNum * porcentajeNum) / 100;
+  // Servicios internos de este profesional, en el orden de la carta (tarjetas del registro).
+  const catalogoInterno = useMemo(() => {
+    const uid = auth.currentUser?.uid;
+    return (Array.isArray(serviciosFirebase) ? serviciosFirebase : [])
+      .filter((sv) => String(sv.duracion || '').toLowerCase().trim() === 'interno' && String(sv.barberoId || sv.barberId || sv.barberoid) === String(uid))
+      .sort((x, y) => (ORDEN_GRUPO[x.grupo] ?? 99) - (ORDEN_GRUPO[y.grupo] ?? 99) || (x.orden ?? 999) - (y.orden ?? 999));
+  }, [serviciosFirebase]);
+  // Para el color de cada movimiento: la carta propia del profesional.
+  const catalogoColores = useMemo(() => (Array.isArray(serviciosFirebase) ? serviciosFirebase : []).map((sv) => ({ nombre: sv.nombre || sv.servicio, color: sv.color || sv.colorHex })), [serviciosFirebase]);
+  // Estado, total y ganancia de un movimiento (igual que la lista anterior).
+  const datosMovimiento = (srv) => {
+    const esDom = Boolean(srv.esDomicilio);
+    const est = (srv.estado || srv.estadoPago || 'pagado').toLowerCase().trim();
+    const domEnCurso = esDom && !esEstadoDomicilioFinalizado(est);
+    const pend = !esDom && est === 'pendiente';
+    const conf = !esDom && est === 'confirmado';
+    const enCurso = pend || domEnCurso;
+    const total = enCurso ? 0 : (Number(srv.precioTotal) || Number(srv.total) || 0);
+    const ganancia = enCurso ? 0 : (Number(srv.valorComision) || Number(srv.ganancias) || (total * Number(srv.porcentajeValor || srv.comisionPorcentaje || 35)) / 100);
+    const estado = esDom
+      ? (domEnCurso ? { texto: 'En curso', clase: 'bg-amber-50 text-amber-700' } : { texto: 'Domicilio', clase: 'bg-indigo-50 text-indigo-700' })
+      : pend ? { texto: 'Pendiente', clase: 'bg-amber-50 text-amber-700' }
+        : conf ? { texto: 'Confirmado', clase: 'bg-emerald-50 text-emerald-700' }
+          : { texto: srv.esBarberia ? '💈 Barbería' : 'Pagado', clase: srv.esBarberia ? 'bg-violet-100 text-violet-700' : 'bg-blue-50 text-blue-700' };
+    return { estado, total, ganancia, enCurso };
+  };
 
   const valorEditTotalNum = parseFloat(formEdicion.total) || 0;
   const porcentajeEditNum = parseFloat(formEdicion.porcentajeBarberForm) || 0;
@@ -1262,6 +1286,8 @@ useEffect(() => {
 
   // Choque con la agenda: si la hora está ocupada, se ofrecen los huecos libres de ese día.
   const [choqueAgenda, setChoqueAgenda] = useState(null);
+  const [registroOk, setRegistroOk] = useState(false);
+  const [movDetalle, setMovDetalle] = useState(null);
   const handleGuardarServicio = async (e, ajuste = null) => {
     e?.preventDefault?.();
     if (!nuevoServicio.cliente || !nuevoServicio.total) return;
@@ -1322,9 +1348,9 @@ useEffect(() => {
       const itemConId = { id: docRef.id, ...itemAEnviar };
       
       setServicios([itemConId, ...servicios]);
-      setModalAgregarOpen(false);
+      setRegistroOk(true);
+      setTimeout(() => { setModalAgregarOpen(false); setRegistroOk(false); }, 1100);
 
-      setMasInfoAbierta(false);
       setNuevoServicio({ 
         cliente: '', 
         clienteTelefono: '',
@@ -1336,10 +1362,6 @@ useEffect(() => {
         hora: new Date().toTimeString().slice(0, 5),
         serviciosSeleccionados: []
       });
-
-      setMensajeExito('¡Registro Exitoso!');
-      setAlertaExito(true);
-      setTimeout(() => setAlertaExito(false), 1000);
 
     } catch (error) {
       console.error("Error al guardar:", error);
@@ -2765,118 +2787,38 @@ useEffect(() => {
             </span>
           </div>
 
-          <div className="bg-white ring-1 ring-slate-200/80 rounded-2xl overflow-hidden shadow-sm divide-y divide-slate-100 text-slate-800">
-            {loading ? (
-              [0, 1, 2, 3].map(i => (
-                <div key={i} className="px-3 py-2.5 flex items-center gap-2.5">
-                  <div className="vk-esqueleto w-9 h-9 rounded-xl shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <div className="vk-esqueleto h-3.5 w-1/2" />
-                    <div className="vk-esqueleto h-3 w-2/3" />
-                  </div>
-                  <div className="vk-esqueleto h-4 w-16" />
-                </div>
-              ))
-            ) : serviciosFiltrados && serviciosFiltrados.length > 0 ? (
-              [...serviciosFiltrados]
-                .sort((a, b) => {
-                  const fechaA = new Date(`${a.fecha || '1970-01-01'}T${a.hora || '00:00'}`);
-                  const fechaB = new Date(`${b.fecha || '1970-01-01'}T${b.hora || '00:00'}`);
-                  return fechaB - fechaA;
-                })
+          {loading ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map((i) => <div key={i} className="vk-esqueleto h-[7.5rem] rounded-2xl" />)}
+            </div>
+          ) : serviciosFiltrados && serviciosFiltrados.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {[...serviciosFiltrados]
+                .sort((a, b) => new Date(`${b.fecha || '1970-01-01'}T${b.hora || '00:00'}`) - new Date(`${a.fecha || '1970-01-01'}T${a.hora || '00:00'}`))
                 .map((srv, index) => {
-                  const esDomicilio = Boolean(srv.esDomicilio);
-                  const esBarberia = Boolean(srv.esBarberia);
-                  const estadoActual = (srv.estado || srv.estadoPago || 'pagado').toLowerCase().trim();
-                  const domicilioNoFinalizado = esDomicilio && !esEstadoDomicilioFinalizado(estadoActual);
-                  const esPendiente = !esDomicilio && estadoActual === 'pendiente';
-                  const esPagado = !esDomicilio && estadoActual === 'pagado';
-                  const esConfirmado = !esDomicilio && estadoActual === 'confirmado';
+                  const m = datosMovimiento(srv);
+                  return <TarjetaMovimiento key={srv.id || index} srv={srv} catalogo={catalogoColores} indice={index} {...m} onAbrir={() => setMovDetalle(srv)} />;
+                })}
+            </div>
+          ) : (
+            <div className="bg-white ring-1 ring-slate-200/80 rounded-2xl py-8 text-center text-slate-400 text-xs font-medium">
+              No hay movimientos en este período.
+            </div>
+          )}
 
-                  const totalServicio = (esPendiente || domicilioNoFinalizado) ? 0 : (Number(srv.precioTotal) || Number(srv.total) || 0);
-                  const gananciaServicio = (esPendiente || domicilioNoFinalizado) ? 0 : (Number(srv.valorComision) || Number(srv.ganancias) || (totalServicio * Number(srv.porcentajeValor || srv.comisionPorcentaje || 35)) / 100);
-
-                  return (
-                    <div
-                      key={srv.id || index}
-                      className="vk-aparecer px-3 py-2.5 flex items-center gap-2.5 hover:bg-slate-50/80 transition-colors"
-                      style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
-                    >
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        esDomicilio
-                          ? 'bg-indigo-50 text-indigo-600'
-                          : esPendiente
-                            ? 'bg-amber-50 text-amber-600'
-                            : esConfirmado
-                              ? 'bg-emerald-50 text-emerald-600'
-                              : 'bg-blue-50 text-blue-600'
-                      }`}>
-                        {esDomicilio ? <Home size={15} /> : <Scissors size={15} />}
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <p className="text-[13px] font-extrabold text-slate-900 truncate">
-                            {srv.clienteNombre || srv.cliente || 'General'}
-                          </p>
-                          <span className={`text-[9px] font-bold px-1.5 py-px rounded-full shrink-0 ${
-                            esDomicilio
-                              ? (domicilioNoFinalizado ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700')
-                              : esPendiente
-                                ? 'bg-amber-50 text-amber-700'
-                                : esConfirmado
-                                  ? 'bg-emerald-50 text-emerald-700'
-                                  : 'bg-blue-50 text-blue-700'
-                          }`}>
-                            {esDomicilio ? (domicilioNoFinalizado ? 'Domicilio en curso' : 'Domicilio') : esPendiente ? 'Pendiente' : esConfirmado ? 'Confirmado' : 'Pagado'}
-                          </span>
-                          {esBarberia && (
-                            <span title="Registrado por la barbería: solo ella puede modificarlo" className="text-[9px] font-extrabold px-1.5 py-px rounded-full shrink-0 bg-violet-100 text-violet-700 truncate max-w-[9rem]">
-                              💈 {srv.establecimientoNombre}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-500 truncate">{srv.servicio || 'Servicio sin nombre'}</p>
-                        <p className="text-[10px] text-slate-400 tabular-nums">{srv.fecha || 'Sin fecha'} · {srv.hora || '--:--'}</p>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <p className={`text-[13px] font-black tabular-nums ${(esPendiente || domicilioNoFinalizado) ? 'text-slate-400' : 'text-emerald-600'}`}>
-                          {(esPendiente || domicilioNoFinalizado) ? '$0' : `+$${Math.round(gananciaServicio).toLocaleString('es-CO')}`}
-                        </p>
-                        <p className="text-[10px] text-slate-400 tabular-nums">de ${totalServicio.toLocaleString('es-CO')}</p>
-                        {esBarberia && <p className="text-[9px] font-bold text-violet-600 mt-1">Solo la barbería lo edita</p>}
-                        {!esDomicilio && !esBarberia && (
-                          <div className="flex items-center justify-end gap-1 mt-1">
-                            <button
-                              onClick={() => abrirModalEditar(srv)}
-                              aria-label="Editar servicio"
-                              className="vk-presion w-7 h-7 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 flex items-center justify-center cursor-pointer"
-                            >
-                              <Edit2 size={13} />
-                            </button>
-                            <button
-                              onClick={() => {
-                                setServicioAEliminar(srv);
-                                setModalEliminarOpen(true);
-                              }}
-                              aria-label="Eliminar servicio"
-                              className="vk-presion w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-            ) : (
-              <div className="py-8 text-center text-slate-400 text-xs font-medium">
-                No hay movimientos en este período.
-              </div>
-            )}
-          </div>
+          {movDetalle && (() => {
+            const srv = movDetalle;
+            const m = datosMovimiento(srv);
+            const editable = !srv.esDomicilio && !srv.esBarberia;
+            return (
+              <DetalleMovimiento
+                srv={srv} catalogo={catalogoColores} {...m}
+                onCerrar={() => setMovDetalle(null)}
+                onEditar={editable ? () => { setMovDetalle(null); abrirModalEditar(srv); } : null}
+                onEliminar={editable ? () => { setMovDetalle(null); setServicioAEliminar(srv); setModalEliminarOpen(true); } : null}
+              />
+            );
+          })()}
 
           {modalConfirmarEstadoOpen && servicioAConfirmar && (
             <div className="vk-capa fixed inset-0 z-[99999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
@@ -3173,253 +3115,19 @@ useEffect(() => {
 
       {/* Modal de Registro */}
       {modalAgregarOpen && (
-       <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
-          <div className="bg-white border border-sky-200 rounded-3xl p-5 max-w-sm w-full shadow-2xl">
-            <div className="flex justify-between items-center mb-3 border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-black text-slate-900 uppercase">Registrar Nuevo Servicio</h3>
-              <button onClick={() => setModalAgregarOpen(false)} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
-            </div>
-
-            <form onSubmit={handleGuardarServicio} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Nombre del Cliente</label>
-                <input
-                  type="text"
-                  required
-                  value={nuevoServicio.cliente}
-                  onChange={(e) => setNuevoServicio({ ...nuevoServicio, cliente: e.target.value })}
-                  placeholder="Ej. Carlos Pérez"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMasInfoAbierta(v => !v)}
-                  aria-expanded={masInfoAbierta}
-                  className="vk-presion mt-2 inline-flex items-center gap-1.5 text-[11px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-full cursor-pointer"
-                >
-                  <Plus size={12} className={`transition-transform duration-300 ${masInfoAbierta ? 'rotate-45' : ''}`} /> Más info
-                </button>
-                <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${masInfoAbierta ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-                  <div className="overflow-hidden">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        name="clienteTelefono"
-                        value={nuevoServicio.clienteTelefono}
-                        onChange={(e) => setNuevoServicio({ ...nuevoServicio, clienteTelefono: e.target.value })}
-                        placeholder="Teléfono del cliente"
-                        tabIndex={masInfoAbierta ? 0 : -1}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500"
-                      />
-                      <input
-                        type="email"
-                        name="clienteEmail"
-                        value={nuevoServicio.clienteEmail}
-                        onChange={(e) => setNuevoServicio({ ...nuevoServicio, clienteEmail: e.target.value })}
-                        placeholder="Correo del cliente"
-                        tabIndex={masInfoAbierta ? 0 : -1}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-                    <p className="text-[10px] text-slate-500 mt-1">Con teléfono o correo, este cliente se guarda en tu sección Clientes.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Servicios Internos</label>
-                <div className="relative mb-2">
-                  <div className="flex items-center gap-2">
-                    <div 
-                      onClick={() => setIsOpenServicios(!isOpenServicios)}
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-slate-800 flex items-center justify-between cursor-pointer hover:border-blue-400 shadow-inner transition-all duration-200"
-                    >
-                      <span className="text-xs text-slate-600 font-medium">Selecciona un servicio...</span>
-                      <svg 
-                        className={`w-4 h-4 text-slate-400 transition-transform duration-300 ease-out ${isOpenServicios ? 'rotate-180 text-blue-600' : ''}`} 
-                        fill="none" 
-                        stroke="currentColor" 
-                        viewBox="0 0 24 24"
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsOpenServicios(false);
-                        setModalServicioInternoOpen(true);
-                      }}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-bold shadow-md shadow-emerald-500/20 transition-all cursor-pointer shrink-0 z-20"
-                      title="Registrar nuevo servicio interno"
-                    >
-                      +
-                    </button>
-                  </div>
-
-                  {isOpenServicios && (
-                    <div className="absolute z-50 left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-2xl max-h-72 overflow-y-auto p-2 space-y-1.5">
-                      {/* Buscador para asignar el servicio rápido */}
-                      <div className="sticky -top-2 -mx-2 -mt-2 px-2 pt-2 pb-1.5 bg-white z-10">
-                        <input
-                          autoFocus
-                          value={buscarServicioReg}
-                          onChange={(e) => setBuscarServicioReg(e.target.value)}
-                          onClick={(e) => e.stopPropagation()}
-                          placeholder="Buscar servicio…"
-                          aria-label="Buscar servicio interno"
-                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-3 py-2 text-[16px] sm:text-xs outline-none"
-                        />
-                      </div>
-                      {Array.isArray(serviciosFirebase) && serviciosFirebase.length > 0 ? (
-                        serviciosFirebase
-                          .filter(serv => {
-                            const duracion = serv.duracion ? String(serv.duracion).toLowerCase().trim() : '';
-                            const esInterno = duracion === 'interno';
-                            const idDelBarberoActual = auth.currentUser?.uid;
-                            const esDelBarbero = String(serv.barberoId || serv.barberId || serv.barberoid) === String(idDelBarberoActual);
-                            const coincide = !buscarServicioReg.trim() || normalizarServicio(`${serv.nombre || serv.servicio} ${grupoServicio(serv.grupo)?.nombre || ''}`).includes(normalizarServicio(buscarServicioReg));
-                            return esInterno && esDelBarbero && coincide;
-                          })
-                          .sort((a, b) => (ORDEN_GRUPO[a.grupo] ?? 99) - (ORDEN_GRUPO[b.grupo] ?? 99) || (a.orden ?? 999) - (b.orden ?? 999))
-                          .map(serv => {
-                            const colorServicio = serv.color || serv.colorHex || '#3b82f6';
-                            return (
-                              <div
-                                key={serv.id}
-                                onClick={() => {
-                                  const servicioId = serv.id;
-                                  const yaSeleccionado = (nuevoServicio.serviciosSeleccionados || []).some(s => s.id === servicioId);
-                                  
-                                  if (!yaSeleccionado) {
-                                    const nuevosSeleccionados = [...(nuevoServicio.serviciosSeleccionados || []), serv];
-                                    const nuevoTotal = nuevosSeleccionados.reduce((acc, curr) => {
-                                      const precioLimpiado = parseFloat(String(curr.precio || curr.total || 0).replace(/[^0-9.-]+/g,"")) || 0;
-                                      return acc + precioLimpiado;
-                                    }, 0);
-                                    const nombresConcatenados = nuevosSeleccionados.map(s => s.nombre || s.servicio).join(' + ');
-
-                                    setNuevoServicio({
-                                      ...nuevoServicio,
-                                      serviciosSeleccionados: nuevosSeleccionados,
-                                      servicio: nombresConcatenados,
-                                      total: nuevoTotal
-                                    });
-                                  }
-                                  setIsOpenServicios(false);
-                                  setBuscarServicioReg('');
-                                }}
-                                style={{ backgroundColor: `${colorServicio}15`, borderColor: `${colorServicio}40` }}
-                                className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border cursor-pointer active:scale-[0.98] transition-all group shadow-2xs"
-                              >
-                                <span className="font-bold text-slate-800 text-xs">
-                                  {serv.nombre || serv.servicio}
-                                </span>
-                                <span className="font-extrabold text-xs px-2.5 py-1 rounded-lg text-white shadow-xs shrink-0" style={{ backgroundColor: colorServicio }}>
-                                  ${(Number(String(serv.precio || serv.total || 0).replace(/[^0-9]/g, '')) || 0).toLocaleString('es-CO')}
-                                </span>
-                              </div>
-                            );
-                          })
-                      ) : (
-                        <div className="py-4 text-center text-slate-400 text-xs">
-                          No hay servicios internos registrados.
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {nuevoServicio.serviciosSeleccionados && nuevoServicio.serviciosSeleccionados.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {nuevoServicio.serviciosSeleccionados.map((s, index) => (
-                      <span key={s.id || index} className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-800 px-2.5 py-1 rounded-xl font-bold text-[10px]">
-                        {s.nombre || s.servicio} (${s.precio || s.total})
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nuevosSeleccionados = nuevoServicio.serviciosSeleccionados.filter((_, i) => i !== index);
-                            const nuevoTotal = nuevosSeleccionados.reduce((acc, curr) => {
-                              const precioLimpiado = parseFloat(String(curr.precio || curr.total || 0).replace(/[^0-9.-]+/g,"")) || 0;
-                              return acc + precioLimpiado;
-                            }, 0);
-                            const nombresConcatenados = nuevosSeleccionados.map(item => item.nombre || item.servicio).join(' + ');
-
-                            setNuevoServicio({
-                              ...nuevoServicio,
-                              serviciosSeleccionados: nuevosSeleccionados,
-                              servicio: nombresConcatenados,
-                              total: nuevoTotal
-                            });
-                          }}
-                          className="hover:text-rose-600 font-bold ml-1 cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Total ({moneda()})</label>
-                  <input
-                    type="number"
-                    required
-                    value={nuevoServicio.total}
-                    onChange={(e) => setNuevoServicio({ ...nuevoServicio, total: e.target.value })}
-                    placeholder="Ej. 45000"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-900 focus:outline-none focus:border-blue-500 font-black text-blue-600 shadow-inner"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">% Profesional</label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={`${nuevoServicio.porcentajeBarberForm || 0}%`}
-                    onClick={() => setMostrarAlertaPerfil(true)}
-                    className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-600 font-black cursor-pointer select-none shadow-inner"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Ganancias (Calculado)</label>
-                <input
-                  type="text"
-                  disabled
-                  value={`$${gananciaCalculadaEnVivo.toLocaleString(undefined, { maximumFractionDigits: 0 })} ${moneda()}`}
-                  className="w-full bg-blue-50 border border-blue-200 rounded-2xl px-3 py-2 text-[16px] text-blue-900 font-black shadow-inner cursor-not-allowed"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 [&>div]:min-w-0">
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Fecha</label>
-                  <input
-                    type="date"
-                    value={nuevoServicio.fecha || hoyStr}
-                    onChange={(e) => { setChoqueAgenda(null); setNuevoServicio({ ...nuevoServicio, fecha: e.target.value }); }}
-                    className="block min-w-0 max-w-full appearance-none w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Hora</label>
-                  <input
-                    type="time"
-                    value={nuevoServicio.hora}
-                    onChange={(e) => { setChoqueAgenda(null); setNuevoServicio({ ...nuevoServicio, hora: e.target.value }); }}
-                    className="block min-w-0 max-w-full appearance-none w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
-                  />
-                </div>
-              </div>
-
+        <HojaRegistroPro
+          valor={nuevoServicio}
+          cambiar={(cambio, limpiarChoque) => { if (limpiarChoque) setChoqueAgenda(null); setNuevoServicio((n) => ({ ...n, ...cambio })); }}
+          catalogo={catalogoInterno}
+          moneda={moneda()}
+          ganancia={gananciaCalculadaEnVivo}
+          onPorcentaje={() => setMostrarAlertaPerfil(true)}
+          onNuevoInterno={() => setModalServicioInternoOpen(true)}
+          onGuardar={handleGuardarServicio}
+          onCerrar={() => { if (!registroOk) setModalAgregarOpen(false); }}
+          guardando={guardando}
+          ok={registroOk}
+        >
               {choqueAgenda && (
                 <div role="alert" className="vk-aparecer rounded-2xl bg-amber-50 ring-1 ring-amber-300 p-3 space-y-2">
                   <p className="text-[13px] font-extrabold text-amber-900">⛔ Esa hora ya está ocupada</p>
@@ -3441,25 +3149,7 @@ useEffect(() => {
                 </div>
               )}
 
-              <div className="flex gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalAgregarOpen(false)}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-2xl transition-all border border-slate-200 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={guardando}
-                  className="flex-1 bg-gradient-to-r from-blue-600 to-sky-600 hover:opacity-95 disabled:bg-blue-300 text-white font-black py-2.5 rounded-2xl transition-all shadow-md shadow-sky-500/25 flex items-center justify-center cursor-pointer"
-                >
-                  {guardando ? 'Guardando...' : 'Guardar'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        </HojaRegistroPro>
       )}
 
       {modalEditarOpen && (
@@ -3988,7 +3678,7 @@ useEffect(() => {
 
       {/* Alerta flotante perfil */}
       {mostrarAlertaPerfil && (
-        <div className="absolute bottom-4 left-4 right-4 bg-slate-900/95 backdrop-blur-md border border-slate-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center justify-between gap-3 z-50">
+        <div className="fixed bottom-4 left-4 right-4 max-w-md mx-auto bg-slate-900/95 backdrop-blur-md border border-slate-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center justify-between gap-3 z-[95]">
           <div className="flex items-center gap-2.5">
             <span className="flex h-2 w-2 rounded-full bg-blue-500 animate-pulse"></span>
             <p className="text-xs font-medium">

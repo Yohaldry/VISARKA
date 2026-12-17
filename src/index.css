@@ -613,3 +613,23 @@ input[type="time"]::-webkit-date-and-time-value {
 .vkm-zona-bola { position: relative; height: 30px; min-width: 30px; padding: 0 8px; border-radius: 9999px; display: flex; align-items: center; gap: 4px; justify-content: center; background: #7c3aed; color: #fff; font-size: 11px; font-weight: 900; border: 3px solid #fff; box-shadow: 0 6px 14px rgba(124,58,237,0.4); }
 .vkm-zona-bola .vkm-onda { border-color: #8b5cf6; }
 .vkm-zona-nombre { margin-top: 3px; font-size: 9.5px; font-weight: 800; color: #5b21b6; background: rgba(255,255,255,0.92); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+
+/* Registro del profesional (hoja oscura y animación de guardado) */
+.rp-fundido { animation: rp-fundido 180ms ease-out both; }
+.rp-entra { animation: rp-entra 320ms cubic-bezier(.2,.9,.25,1.1) both; }
+.rp-pop { animation: rp-pop 420ms cubic-bezier(.2,1.6,.4,1) both; }
+.rp-trazo { stroke-dasharray: 26; stroke-dashoffset: 26; animation: rp-trazo 360ms 180ms ease-out forwards; }
+.rp-onda { animation: rp-onda 700ms ease-out both; }
+.rp-sube { animation: rp-sube 380ms 220ms cubic-bezier(.2,.8,.2,1) both; }
+.rp-chispa { left: 50%; top: 50%; margin: -4px; animation: rp-chispa 650ms 120ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rp-fundido { from { opacity: 0; } }
+@keyframes rp-entra { from { opacity: 0; transform: translateY(40px) scale(.97); } }
+@keyframes rp-pop { from { opacity: 0; transform: scale(.2) rotate(-40deg); } }
+@keyframes rp-trazo { to { stroke-dashoffset: 0; } }
+@keyframes rp-onda { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(2.2); } }
+@keyframes rp-sube { from { opacity: 0; transform: translateY(14px); } }
+@keyframes rp-chispa { from { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1); } to { opacity: 0; transform: rotate(var(--a)) translateY(-78px) scale(.4); } }
+@media (prefers-reduced-motion: reduce) {
+  .rp-fundido, .rp-entra, .rp-pop, .rp-onda, .rp-sube, .rp-chispa { animation-duration: 1ms; }
+  .rp-trazo { animation: none; stroke-dashoffset: 0; }
+}
