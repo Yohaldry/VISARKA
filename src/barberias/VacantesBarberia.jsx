@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase, Plus, Users, Pencil, Trash2, Eye, EyeOff, MessageCircle, Award, Loader2, ExternalLink, CheckCircle2, XCircle, Clock,
@@ -57,7 +58,7 @@ function FormVacante({ inicial, onCerrar, onGuardar }) {
   );
 }
 
-function Postulante({ p, onEstado }) {
+function Postulante({ p, onEstado, pais }) {
   const [hoja, setHoja] = useState(null);
   const [abierta, setAbierta] = useState(false);
   const [texto, clase] = ESTADO_BARBERIA[p.estado] || ESTADO_BARBERIA.nueva;
@@ -67,7 +68,7 @@ function Postulante({ p, onEstado }) {
     if (!hoja) setHoja(await leerHoja(db, p.profesionalId).catch(() => ({})));
   };
   const tel = String(p.telefono || '').replace(/\D/g, '');
-  const wa = tel ? `https://wa.me/${tel.length === 10 ? `57${tel}` : tel}?text=${encodeURIComponent(`Hola ${p.nombre?.split(' ')[0] || ''}, te escribimos de ${p.barberiaNombre} por tu postulación a la vacante de ${p.vacanteCargo} en VISARKA.`)}` : '';
+  const wa = tel ? `https://wa.me/${numeroWhatsApp(tel, pais)}?text=${encodeURIComponent(`Hola ${p.nombre?.split(' ')[0] || ''}, te escribimos de ${p.barberiaNombre} por tu postulación a la vacante de ${p.vacanteCargo} en VISARKA.`)}` : '';
   return (
     <li className="rounded-2xl ring-1 ring-slate-200 bg-white overflow-hidden">
       <button type="button" onClick={() => (abierta ? setAbierta(false) : abrir())} className="w-full flex items-center gap-3 p-3 text-left cursor-pointer">
@@ -213,7 +214,7 @@ export default function VacantesBarberia({ uid, establecimiento, onAviso }) {
         <Modal titulo={`Postulados · ${vacanteVista.cargo}`} subtitulo="Toca a cada persona para ver su hoja de vida y sus certificados." onCerrar={() => setVerDe(null)} ancho="sm:max-w-xl">
           {(porVacante[vacanteVista.id] || []).length === 0
             ? <p className="text-sm text-slate-500 text-center py-6">Todavía nadie se ha postulado a esta vacante.</p>
-            : <ul className="space-y-2">{porVacante[vacanteVista.id].map((p) => <Postulante key={p.id} p={p} onEstado={estado} />)}</ul>}
+            : <ul className="space-y-2">{porVacante[vacanteVista.id].map((p) => <Postulante pais={establecimiento?.pais} key={p.id} p={p} onEstado={estado} />)}</ul>}
         </Modal>
       )}
     </div>

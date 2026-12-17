@@ -34,6 +34,25 @@ export const METODOS_POR_PAIS = {
     { id: 'apple_cash', nombre: 'Apple Cash', dato: CEL },
     { id: 'ach', nombre: 'Transferencia bancaria (ACH)', dato: CUENTA, banco: true, routing: true },
   ],
+  México: [
+    { id: 'spei', nombre: 'Transferencia SPEI (CLABE)', dato: { etiqueta: 'CLABE interbancaria (18 dígitos)', teclado: 'numeric' }, banco: true, documento: 'RFC (opcional)' },
+    { id: 'tarjeta_mx', nombre: 'Depósito a tarjeta de débito', dato: { etiqueta: 'Número de tarjeta (16 dígitos)', teclado: 'numeric' }, banco: true },
+    { id: 'oxxo', nombre: 'Depósito en OXXO', dato: { etiqueta: 'Número de tarjeta para depósito', teclado: 'numeric' }, banco: true },
+    { id: 'spin_oxxo', nombre: 'Spin by OXXO', dato: CEL },
+    { id: 'mercadopago_mx', nombre: 'Mercado Pago', dato: { etiqueta: 'CVU, correo o celular', teclado: 'text' } },
+    { id: 'codi', nombre: 'CoDi', dato: CEL, banco: true },
+    { id: 'dimo', nombre: 'DiMo (pago con celular)', dato: CEL, banco: true },
+    { id: 'nu_mx', nombre: 'Nu México', dato: { etiqueta: 'CLABE o número de tarjeta', teclado: 'numeric' } },
+    { id: 'bbva_mx', nombre: 'BBVA México', dato: { etiqueta: 'CLABE, cuenta o tarjeta', teclado: 'numeric' } },
+    { id: 'banorte', nombre: 'Banorte', dato: { etiqueta: 'CLABE, cuenta o tarjeta', teclado: 'numeric' } },
+    { id: 'santander_mx', nombre: 'Santander', dato: { etiqueta: 'CLABE, cuenta o tarjeta', teclado: 'numeric' } },
+    { id: 'banamex', nombre: 'Banamex', dato: { etiqueta: 'CLABE, cuenta o tarjeta', teclado: 'numeric' } },
+    { id: 'azteca', nombre: 'Banco Azteca', dato: { etiqueta: 'CLABE, cuenta o tarjeta', teclado: 'numeric' } },
+    { id: 'bancoppel', nombre: 'BanCoppel', dato: { etiqueta: 'CLABE, cuenta o tarjeta', teclado: 'numeric' } },
+    { id: 'hsbc_mx', nombre: 'HSBC', dato: { etiqueta: 'CLABE, cuenta o tarjeta', teclado: 'numeric' } },
+    { id: 'paypal_mx', nombre: 'PayPal', dato: CORREO },
+    { id: 'otro_banco_mx', nombre: 'Otro banco', dato: { etiqueta: 'CLABE, cuenta o tarjeta', teclado: 'numeric' }, banco: true },
+  ],
 };
 
 export const TIPOS_CUENTA = ['Ahorros', 'Corriente'];

@@ -3,18 +3,26 @@ import { useEffect, useState } from 'react';
 // Países donde opera VISARKA y la moneda en que se llevan las cuentas.
 // Venezuela trabaja en dólares y muestra la conversión a bolívares.
 export const PAISES = [
-  { id: 'Colombia', iso: 'CO', moneda: 'COP', bandera: '🇨🇴', etiquetaEstado: 'Departamento' },
-  { id: 'Venezuela', iso: 'VE', moneda: 'USD', bandera: '🇻🇪', etiquetaEstado: 'Estado', conversion: 'VES' },
-  { id: 'Estados Unidos', iso: 'US', moneda: 'USD', bandera: '🇺🇸', etiquetaEstado: 'Estado' },
+  { id: 'Colombia', iso: 'CO', indicativo: '57', moneda: 'COP', bandera: '🇨🇴', etiquetaEstado: 'Departamento' },
+  { id: 'Venezuela', iso: 'VE', indicativo: '58', moneda: 'USD', bandera: '🇻🇪', etiquetaEstado: 'Estado', conversion: 'VES' },
+  { id: 'Estados Unidos', iso: 'US', indicativo: '1', moneda: 'USD', bandera: '🇺🇸', etiquetaEstado: 'Estado' },
+  { id: 'México', iso: 'MX', indicativo: '52', moneda: 'MXN', bandera: '🇲🇽', etiquetaEstado: 'Estado' },
 ];
 
-const ALIAS = { 'estados unidos (ee.uu.)': 'Estados Unidos', 'ee.uu.': 'Estados Unidos', usa: 'Estados Unidos', 'united states': 'Estados Unidos' };
+const ALIAS = { 'estados unidos (ee.uu.)': 'Estados Unidos', 'ee.uu.': 'Estados Unidos', usa: 'Estados Unidos', 'united states': 'Estados Unidos', mexico: 'México', 'méxico': 'México', mx: 'México' };
 export function paisDe(nombre) {
   const n = String(nombre || '').trim();
   const real = ALIAS[n.toLowerCase()] || n;
   return PAISES.find((p) => p.id.toLowerCase() === real.toLowerCase()) || PAISES[0];
 }
 export const monedaDePais = (pais) => paisDe(pais).moneda;
+// Número para WhatsApp: a un celular local (10 dígitos, o 11 con 0 en Venezuela) le pone el indicativo del país.
+export function numeroWhatsApp(tel, pais) {
+  let d = String(tel || '').replace(/\D/g, '');
+  const { indicativo } = paisDe(pais);
+  if (indicativo === '58' && d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d.length === 10 ? `${indicativo}${d}` : d;
+}
 
 // Moneda activa del panel que se está viendo (la fija el panel al cargar el perfil).
 let actual = 'COP';
@@ -24,6 +32,7 @@ export const moneda = () => actual;
 export function fmtDinero(n, m = actual) {
   const v = Number(n) || 0;
   if (m === 'USD') return `$${v.toLocaleString('en-US', { maximumFractionDigits: 2 })} USD`;
+  if (m === 'MXN') return `$${v.toLocaleString('es-MX', { maximumFractionDigits: 2 })} MXN`;
   if (m === 'VES') return `Bs ${v.toLocaleString('es-VE', { maximumFractionDigits: 2 })}`;
   return `$${Math.round(v).toLocaleString('es-CO')} COP`;
 }

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
+import SelectorUbicacion from '../components/ubicacion/SelectorUbicacion';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound, ShieldCheck, Landmark, Plus, Trash2 } from 'lucide-react';
 import { TIPOS_CUENTA, metodoDe, metodosDePais } from './metodosPago';
 import { OPCIONES_ANTICIPACION, OPCIONES_CANCELAR, OPCIONES_DIAS, OPCIONES_INTERVALO, reglasDe } from './agendaPro';
 import { faltantesBarberia } from '../components/perfilCompleto';
-import { PAISES } from '../components/ubicacion/moneda';
 import { CATEGORIAS } from './categorias';
 import { urlBarberia } from './enlaceBarberia';
 import { db } from '../components/firebase';
@@ -15,7 +15,7 @@ import { REDES, normalizarRed } from '../components/redesSociales';
 export default function AjustesBarberia({ uid, establecimiento, activos = [], onAviso, onSalir }) {
   const [f, setF] = useState(() => ({
     nombre: establecimiento.nombre || '', whatsapp: establecimiento.whatsapp || establecimiento.telefono || '',
-    direccion: establecimiento.direccion || '', ciudad: establecimiento.ciudad || 'Bogotá', pais: establecimiento.pais || 'Colombia',
+    direccion: establecimiento.direccion || '', ciudad: establecimiento.ciudad || 'Bogotá', pais: establecimiento.pais || 'Colombia', estado: establecimiento.estado || '',
     categoria: establecimiento.categoria || 'barberia',
   }));
   const [horario, setHorario] = useState(() => ({ ...HORARIO_DEFECTO, ...(establecimiento.horarioBarberia || {}) }));
@@ -56,7 +56,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
     setGuardando(true);
     try {
       await updateDoc(doc(db, 'establecimientos', uid), {
-        nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), pais: f.pais, categoria: f.categoria, foto,
+        nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), estado: f.estado || '', pais: f.pais, categoria: f.categoria, foto,
         horarioBarberia: horario, ...(ubicacion ? { ubicacion } : {}),
         reglasReserva: { anticipacionMin: Number(reglas.anticipacionMin) || 0, diasMax: Number(reglas.diasMax) || 60, intervalo: Number(reglas.intervalo) || 30, cancelarHoras: Number(reglas.cancelarHoras) || 0, anticipo: { activo: Boolean(reglas.anticipo.activo), porcentaje: Number(reglas.anticipo.porcentaje) || 30, desde: Number(reglas.anticipo.desde) || 0 } },
         metodosPago: metodos.filter((m) => m.tipo && String(m.dato || '').trim()).map((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, String(v || '').trim().slice(0, 120)]).filter(([, v]) => v))),
@@ -115,8 +115,10 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
           <Campo etiqueta="Categoría" ayuda="Los clientes filtran por categoría al buscar establecimientos."><select value={f.categoria} onChange={(e) => set('categoria', e.target.value)} className={claseInput}>{CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.nombre}</option>)}</select></Campo>
           <Campo etiqueta="WhatsApp" ayuda="Lo usan los clientes para pedir tus productos."><input inputMode="tel" value={f.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} placeholder="300 123 4567" className={claseInput} /></Campo>
           <Campo etiqueta="Dirección"><input value={f.direccion} onChange={(e) => set('direccion', e.target.value)} className={claseInput} /></Campo>
-          <Campo etiqueta="País" ayuda="Define la moneda de tus precios."><select value={f.pais} onChange={(e) => set('pais', e.target.value)} className={claseInput}>{PAISES.map((p) => <option key={p.id} value={p.id}>{p.bandera} {p.id} ({p.moneda})</option>)}</select></Campo>
-          <Campo etiqueta="Ciudad"><input value={f.ciudad} onChange={(e) => set('ciudad', e.target.value)} className={claseInput} /></Campo>
+          <div className="sm:col-span-2">
+            <SelectorUbicacion valor={{ pais: f.pais, estado: f.estado, ciudad: f.ciudad }} onCambiar={(u) => setF((x) => ({ ...x, pais: u.pais, estado: u.estado, ciudad: u.ciudad }))} />
+            <p className="text-[11px] text-slate-500 mt-1">El país define la moneda de tus precios y tus métodos de pago.</p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 bg-slate-50 rounded-2xl px-3 py-2.5">
           <span className="text-xs text-slate-600 flex-1 min-w-[12rem]">

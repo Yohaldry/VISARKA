@@ -34,7 +34,7 @@ export function ModalRecordatorios({ citas, clientes, establecimiento, onCerrar,
       ) : (
         <ul className="space-y-2">
           {lista.map((c) => {
-            const wa = enlaceWhatsApp(telefonoDeCita(c, clientes), textoRecordatorio(c, negocio));
+            const wa = enlaceWhatsApp(telefonoDeCita(c, clientes), textoRecordatorio(c, negocio), establecimiento?.pais);
             return (
               <li key={c.id} className="rounded-2xl ring-1 ring-slate-200 p-3 flex items-center gap-3">
                 <div className="min-w-0 flex-1">
@@ -104,7 +104,7 @@ export function ModalListaEspera({ uid, lista, citas, activos, establecimiento, 
           {lista.map((x) => {
             const hueco = huecoPara(x, citas);
             const b = activos.find((y) => y.id === x.barberoId);
-            const wa = enlaceWhatsApp(x.telefono, textoHuecoLibre(x, negocio));
+            const wa = enlaceWhatsApp(x.telefono, textoHuecoLibre(x, negocio), establecimiento?.pais);
             return (
               <li key={x.id} className={`rounded-2xl ring-1 p-3 ${hueco ? 'ring-emerald-300 bg-emerald-50/60' : 'ring-slate-200'}`}>
                 <div className="flex items-start gap-3">

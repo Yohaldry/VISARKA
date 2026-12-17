@@ -38,7 +38,7 @@ export default function SelectorUbicacion({ valor, onCambiar }) {
     <div className="space-y-2.5">
       <div>
         <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Globe2 size={13} className="text-blue-600" /> País</span>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {PAISES.map((p) => (
             <button key={p.id} type="button" onClick={() => onCambiar({ pais: p.id, estado: '', ciudad: '', moneda: p.moneda })}
               className={`vk-presion rounded-2xl px-2 py-2.5 text-center ring-1 cursor-pointer ${pais.id === p.id ? 'bg-blue-50 ring-2 ring-blue-500 text-blue-800' : 'bg-white ring-slate-200 text-slate-700'}`}>

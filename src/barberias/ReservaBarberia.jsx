@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
@@ -111,7 +112,7 @@ export default function ReservaBarberia() {
           {est && (
             <div className="flex flex-wrap gap-2 mt-4">
               <a href={mapa} target="_blank" rel="noreferrer" className="vk-presion flex items-center gap-1.5 bg-white text-blue-800 text-xs font-extrabold px-3.5 py-2 rounded-full"><Navigation size={14} /> Cómo llegar</a>
-              {whatsapp && <a href={`https://wa.me/${whatsapp.length === 10 ? `57${whatsapp}` : whatsapp}`} target="_blank" rel="noreferrer" className="vk-presion flex items-center gap-1.5 bg-white/15 ring-1 ring-white/30 text-white text-xs font-extrabold px-3.5 py-2 rounded-full"><MessageCircle size={14} /> WhatsApp</a>}
+              {whatsapp && <a href={`https://wa.me/${numeroWhatsApp(whatsapp, est?.pais)}`} target="_blank" rel="noreferrer" className="vk-presion flex items-center gap-1.5 bg-white/15 ring-1 ring-white/30 text-white text-xs font-extrabold px-3.5 py-2 rounded-full"><MessageCircle size={14} /> WhatsApp</a>}
               {equipo?.length > 0 && (
                 <span className="flex items-center gap-1.5 bg-white/15 ring-1 ring-white/25 text-white text-xs font-bold pl-1.5 pr-3 py-1 rounded-full">
                   <span className="flex -space-x-2">

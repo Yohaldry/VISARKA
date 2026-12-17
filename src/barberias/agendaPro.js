@@ -1,5 +1,6 @@
 // Funciones de agenda profesional: tiempos de limpieza y de reposo, reglas de reserva en línea,
 // recordatorios por WhatsApp, citas que se repiten y sugerencia de la próxima visita.
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import { deISO, duracionDe, estadoDe, fechaDe, fechaLarga, hora12, isoFecha, minutosDe, sumarDias } from './utilBarberia';
 
 // ───────── Tiempos extra de cada servicio ─────────
@@ -77,7 +78,9 @@ export function montoAnticipo(reglas, total, { obligatorio = false, moneda = 'CO
   const pct = Number(reglas.anticipo?.porcentaje) || 30;
   const crudo = obligatorio ? (total * pct) / 100 : anticipoDe(reglas, total);
   if (!(crudo > 0)) return 0;
-  return moneda === 'USD' ? Math.round(crudo * 100) / 100 : Math.max(100, Math.round(crudo / 100) * 100);
+  if (moneda === 'USD') return Math.round(crudo * 100) / 100;
+  if (moneda === 'MXN') return Math.max(1, Math.round(crudo));
+  return Math.max(100, Math.round(crudo / 100) * 100);
 }
 export function textoPolitica(reglas) {
   const partes = [];
@@ -95,10 +98,10 @@ export function puedeCancelarCliente(cita, reglas, ahora = new Date()) {
 
 // ───────── WhatsApp ─────────
 export const telLimpio = (t = '') => String(t).replace(/\D/g, '');
-export function enlaceWhatsApp(tel, texto) {
+export function enlaceWhatsApp(tel, texto, pais) {
   const n = telLimpio(tel);
   if (n.length < 7) return '';
-  return `https://wa.me/${n.length === 10 ? `57${n}` : n}?text=${encodeURIComponent(texto)}`;
+  return `https://wa.me/${numeroWhatsApp(n, pais)}?text=${encodeURIComponent(texto)}`;
 }
 // Teléfono de la cita: de la ficha del cliente de la barbería o el que quedó en la cita.
 export const telefonoDeCita = (c, clientes = []) => (clientes.find((x) => x.id === c.clienteBarberiaId)?.telefono) || c.clienteTelefono || c.telefono || '';

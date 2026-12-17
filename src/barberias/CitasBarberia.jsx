@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import {
@@ -311,7 +312,7 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
     historial.length >= 5 ? { texto: 'Fiel', clase: 'bg-violet-600 text-white' } : historial.length >= 2 ? { texto: 'Recurrente', clase: 'bg-blue-600 text-white' } : { texto: 'Nuevo', clase: 'bg-emerald-600 text-white' },
     ...(cita.origen === 'barberia' ? [] : [{ texto: cita.origen === 'serviciosenlinea' ? 'Domicilio' : 'Reserva en línea', clase: 'bg-slate-200 text-slate-700' }]),
   ];
-  const wa = tel ? `https://wa.me/${tel.length === 10 ? `57${tel}` : tel}?text=${encodeURIComponent(`Hola ${clienteDe(cita)}, te escribimos de ${establecimiento?.nombre || 'la barbería'} por tu cita del ${fechaLarga(fechaDe(cita))} a las ${cita.hora}.`)}` : '';
+  const wa = tel ? `https://wa.me/${numeroWhatsApp(tel, establecimiento?.pais)}?text=${encodeURIComponent(`Hola ${clienteDe(cita)}, te escribimos de ${establecimiento?.nombre || 'la barbería'} por tu cita del ${fechaLarga(fechaDe(cita))} a las ${cita.hora}.`)}` : '';
   const cliente = {
     nombre: ficha ? nombreCompleto(ficha) : clienteDe(cita),
     contacto: [correo, tel ? tel.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : ''],

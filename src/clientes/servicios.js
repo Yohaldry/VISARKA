@@ -1,7 +1,7 @@
 import { moneda } from '../components/ubicacion/moneda';
 // Utilidades para mostrar y guardar los servicios que elige un cliente.
 
-export const fmtCOP = (n) => (moneda() === 'COP' ? `$${Math.round(n || 0).toLocaleString('es-CO')}` : `$${Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
+export const fmtCOP = (n) => (moneda() === 'COP' ? `$${Math.round(n || 0).toLocaleString('es-CO')}` : moneda() === 'MXN' ? `$${Number(n || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 })}` : `$${Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
 
 // Convierte los documentos de "servicios" de un profesional en una lista limpia.
 export const leerServicios = (docs) => docs.map((d) => {

@@ -4,7 +4,7 @@ import { comprimirFoto, enviarSolicitud } from './solicitudesRol';
 import { nombreCompleto } from './cuentaCliente';
 
 const WHATSAPP_SOPORTE = '573332548430';
-const PAISES = [['Colombia', 'COP'], ['Venezuela', 'USD'], ['Estados Unidos (EE.UU.)', 'USD']];
+const PAISES = [['Colombia', 'COP'], ['Venezuela', 'USD'], ['Estados Unidos (EE.UU.)', 'USD'], ['México', 'MXN']];
 const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3.5 py-3 text-[16px] sm:text-sm text-slate-900 outline-none focus:ring-2 focus:ring-sky-400 focus:bg-white';
 const Campo = ({ etiqueta, children }) => <label className="block"><span className="block text-xs font-bold text-slate-600 mb-1">{etiqueta}</span>{children}</label>;
 

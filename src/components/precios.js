@@ -2,7 +2,7 @@
 // cuesta menos de $2.000 (quien escribe "40" casi siempre quiso decir "40.000").
 import { monedaDePais } from './ubicacion/moneda';
 
-export const PRECIO_MINIMO = { COP: 2000, USD: 1 };
+export const PRECIO_MINIMO = { COP: 2000, USD: 1, MXN: 20 };
 export const minimoDe = (moneda = 'COP') => PRECIO_MINIMO[moneda] || 1;
 
 export function numeroPrecio(p, moneda = 'COP') {
@@ -22,6 +22,7 @@ export function errorPrecio(p, moneda = 'COP') {
   const min = minimoDe(moneda);
   if (n >= min) return '';
   if (moneda === 'COP') return `En pesos colombianos (COP) un servicio no puede valer menos de $2.000. ¿Quisiste escribir $${(n * 1000).toLocaleString('es-CO')}?`;
+  if (moneda === 'MXN') return `En pesos mexicanos (MXN) un servicio no puede valer menos de $${min}.`;
   return `El precio debe ser de al menos US$${min}.`;
 }
 

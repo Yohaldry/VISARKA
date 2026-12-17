@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -421,7 +422,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               <div className="mt-2 rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 text-left">
                 <p className="text-sm font-black text-amber-900 flex items-center gap-1.5"><Hourglass size={15} /> Pago en revisión · {fmtCOP(citaCreada.pago.monto)}</p>
                 <p className="text-xs text-amber-800 mt-0.5">{citaCreada.comprobanteFallo ? `No pudimos subir tu comprobante. Envíaselo a ${est.nombre} por WhatsApp.` : `Tu cita queda apartada y se confirma cuando ${est.nombre} apruebe tu comprobante.`}</p>
-                {citaCreada.comprobanteFallo && (est.whatsapp || est.telefono) && <a href={`https://wa.me/${String(est.whatsapp || est.telefono).replace(/\D/g, '').replace(/^(\d{10})$/, '57$1')}?text=${encodeURIComponent(`Hola, reservé para el ${fechaLarga(citaCreada.fecha)} a las ${citaCreada.hora}. Te envío el comprobante de ${fmtCOP(citaCreada.pago.monto)}.`)}`} target="_blank" rel="noreferrer" className="vk-presion mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white text-sm font-extrabold py-2.5">Enviar comprobante por WhatsApp</a>}
+                {citaCreada.comprobanteFallo && (est.whatsapp || est.telefono) && <a href={`https://wa.me/${numeroWhatsApp(est.whatsapp || est.telefono, est.pais)}?text=${encodeURIComponent(`Hola, reservé para el ${fechaLarga(citaCreada.fecha)} a las ${citaCreada.hora}. Te envío el comprobante de ${fmtCOP(citaCreada.pago.monto)}.`)}`} target="_blank" rel="noreferrer" className="vk-presion mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white text-sm font-extrabold py-2.5">Enviar comprobante por WhatsApp</a>}
               </div>
             )}
             {politica && <p className="mt-2 text-[11px] text-slate-500">{politica}</p>}
