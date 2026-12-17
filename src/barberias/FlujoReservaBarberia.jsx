@@ -20,7 +20,7 @@ import { lineasMetodo, metodoDe, metodosDelNegocio } from './metodosPago';
 import { guardarComprobante } from './pagosCita';
 import { comprimirFoto } from '../clientes/solicitudesRol';
 import { FRANJAS, agregarAEspera } from './listaEspera';
-import { fijarMoneda } from '../components/ubicacion/moneda';
+import { fijarMoneda, fijarPais } from '../components/ubicacion/moneda';
 import { monedaBarberia } from '../components/precios';
 
 /*
@@ -72,6 +72,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const hoy = hoyLocal();
   const raiz = useRef(null);
   fijarMoneda(monedaBarberia(est));
+  fijarPais(est?.pais);
   const conteo = usePopularidad(db, estId);
   const reglas = useMemo(() => reglasDe(est), [est]);
   const DIAS_AGENDA = reglas.diasMax;

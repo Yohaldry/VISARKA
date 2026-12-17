@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db as dbAdminMemb } from '../components/firebase';
@@ -14,7 +15,7 @@ import { Filtros } from './uiAdmin';
 
 const pesos = (n) => `$${Math.round(n || 0).toLocaleString('es-CO')}`;
 const soloDigitos = (t = '') => String(t).replace(/\D/g, '');
-const telefonoWa = (t) => { const d = soloDigitos(t); return d.length === 10 ? `57${d}` : d; };
+const telefonoWa = (t, pais) => numeroWhatsApp(soloDigitos(t), pais || 'Colombia');
 const FILTROS = [['todas', 'Todas'], ['activas', 'Activas'], ['porVencer', 'Por vencer'], ['prueba', 'En prueba'], ['vencidas', 'Vencidas'], ['sin', 'Plan Gratis']];
 const FILTROS_PRO = [['todos', 'Todos'], ['activos', 'Pro activo'], ['vencidos', 'Vencido'], ['sin', 'Gratis']];
 
@@ -123,7 +124,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
                     </div>
                     <div className="flex gap-1.5 flex-wrap">
                       {(m.vencida || m.porVencer || !m.activa) && tel && (
-                        <a href={`https://wa.me/${telefonoWa(tel)}?text=${encodeURIComponent(m.vencida || !m.activa ? mensajeVencida(e) : `Hola ${e.nombre || ''}, tu membresía VISARKA vence el ${fechaLarga(m.vence)}. Renuévala desde tu panel → Membresía para no pausar tu agenda.`)}`}
+                        <a href={`https://wa.me/${telefonoWa(tel, e.pais)}?text=${encodeURIComponent(m.vencida || !m.activa ? mensajeVencida(e) : `Hola ${e.nombre || ''}, tu membresía VISARKA vence el ${fechaLarga(m.vence)}. Renuévala desde tu panel → Membresía para no pausar tu agenda.`)}`}
                           target="_blank" rel="noreferrer" className="vk-presion inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-2 rounded-xl bg-emerald-500 text-white"><MessageCircle size={14} /> Recordar pago</a>
                       )}
                       <Boton variante="borde" className="!text-xs !px-3 !py-2" onClick={() => setManual({ e, plan: m.planGuardado || 'agenda', meses: 1 })}><Crown size={14} /> Activar</Boton>
@@ -289,7 +290,7 @@ function Prelanzamiento({ datos, onAviso }) {
                 </div>
                 <p className="text-sm text-slate-700 mt-2 bg-white rounded-xl px-3 py-2 ring-1 ring-slate-200/70">“{x.motivo}”</p>
                 <div className="flex gap-2 mt-2.5">
-                  {x.whatsapp && <a href={`https://wa.me/${x.whatsapp.replace(/\D/g, '').length === 10 ? '57' + x.whatsapp.replace(/\D/g, '') : x.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center" aria-label="WhatsApp"><MessageCircle size={17} /></a>}
+                  {x.whatsapp && <a href={`https://wa.me/${telefonoWa(x.whatsapp, x.pais)}`} target="_blank" rel="noreferrer" className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center" aria-label="WhatsApp"><MessageCircle size={17} /></a>}
                   <Boton variante="secundario" className="!text-xs flex-1" onClick={() => setRechazo(x)}><X size={14} /> Rechazar</Boton>
                   <Boton className="!text-xs flex-[2]" disabled={cargando === x.id} onClick={() => aprobarPost(x)}><Check size={14} /> Aprobar · 1 año gratis</Boton>
                 </div>

@@ -13,7 +13,7 @@ import { VistaPro, ModalPro, BloqueoPro } from './MembresiaBarbero';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import { useMarcarActividad } from '../../components/actividad';
-import { fijarMoneda, fmtDinero, monedaDePais } from '../../components/ubicacion/moneda';
+import { fijarMoneda, fijarPais, fmtDinero, monedaDePais } from '../../components/ubicacion/moneda';
 import { errorPrecio, precioBajo } from '../../components/precios';
 import { comprimirFoto } from '../../clientes/solicitudesRol';
 import { useGuardarPopularidad } from '../../clientes/popularidad';
@@ -149,6 +149,7 @@ export default function PanelProfesionales() {
 
   const [barberData, setBarberData] = useState(null);
   fijarMoneda(monedaDePais(barberData?.pais));
+  fijarPais(barberData?.pais);
   // VISARKA Pro: sin él solo se usan Finanzas y los servicios internos.
   const estadoPro = estadoBarbero(barberData || {});
   const pro = estadoPro.activa;

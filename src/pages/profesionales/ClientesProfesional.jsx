@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { Search, Phone, Mail, MapPin, Building2, Landmark, Car, X, MessageCircle, CalendarDays, Users, Scissors, Pencil, Trash2, Loader2 } from 'lucide-react';
@@ -216,7 +217,7 @@ export default function ClientesProfesional({ uid }) {
               <p className="text-sm text-sky-100">{detalle.visitas.length} {detalle.visitas.length === 1 ? 'servicio' : 'servicios'} contigo · último {fechaBonita(detalle.ultima)}</p>
               <div className="grid grid-cols-3 gap-2 mt-4">
                 {detalle.telefono && <a href={`tel:${detalle.telefono}`} className="vk-presion bg-white/15 ring-1 ring-white/25 rounded-2xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold"><Phone size={16} /> Llamar</a>}
-                {detalle.telefono && <a href={`https://wa.me/57${detalle.telefono}`} target="_blank" rel="noreferrer" className="vk-presion bg-white/15 ring-1 ring-white/25 rounded-2xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold"><MessageCircle size={16} /> WhatsApp</a>}
+                {detalle.telefono && <a href={`https://wa.me/${numeroWhatsApp(detalle.telefono)}`} target="_blank" rel="noreferrer" className="vk-presion bg-white/15 ring-1 ring-white/25 rounded-2xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold"><MessageCircle size={16} /> WhatsApp</a>}
                 {detalle.email && <a href={`mailto:${detalle.email}`} className="vk-presion bg-white/15 ring-1 ring-white/25 rounded-2xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold"><Mail size={16} /> Correo</a>}
               </div>
             </div>

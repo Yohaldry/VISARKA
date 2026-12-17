@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../../../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
 import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock, Phone, MessageCircle, MapPin } from 'lucide-react';
@@ -355,7 +356,7 @@ export function DetalleEvento({ ev, est, servicios: propios = [], onCerrar, onAv
     acciones: !deBarberia && telCompleto ? (
       <div className="grid grid-cols-2 gap-2">
         <a href={`tel:${telCompleto}`} className="vk-presion rounded-full ring-1 ring-slate-200 bg-white py-2 text-sm font-extrabold text-slate-700 flex items-center justify-center gap-1.5"><Phone size={14} /> Llamar</a>
-        <a href={`https://wa.me/57${telCompleto}`} target="_blank" rel="noreferrer" className="vk-presion rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 py-2 text-sm font-extrabold flex items-center justify-center gap-1.5"><MessageCircle size={14} /> WhatsApp</a>
+        <a href={`https://wa.me/${numeroWhatsApp(telCompleto)}`} target="_blank" rel="noreferrer" className="vk-presion rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 py-2 text-sm font-extrabold flex items-center justify-center gap-1.5"><MessageCircle size={14} /> WhatsApp</a>
       </div>
     ) : null,
     datos: [

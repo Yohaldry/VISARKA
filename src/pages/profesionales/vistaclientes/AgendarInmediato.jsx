@@ -14,7 +14,7 @@ import BarraCliente from '../../../clientes/BarraCliente';
 import OfertaDomicilio from './OfertaDomicilio';
 import SelectorServicios from '../../../clientes/SelectorServicios';
 import { fmtCOP, leerServicios, serviciosParaGuardar } from '../../../clientes/servicios';
-import { fijarMoneda, moneda, monedaDePais } from '../../../components/ubicacion/moneda';
+import { fijarMoneda, fijarPais, moneda, monedaDePais } from '../../../components/ubicacion/moneda';
 import { iniciales, nombreProfesional, fotoProfesional } from '../../../clientes/profesionalesInfo';
 import { useProfesionalesPublicos, useCalificacionesProfesionales, atiendeEnZona, zonasDe } from '../../../clientes/profesionalesDisponibles';
 
@@ -134,6 +134,7 @@ export default function AgendarInmediato() {
     if (elegido?.id !== p.id) { setServicios(null); setCantidades({}); }
     setElegido(p);
     fijarMoneda(monedaDePais(p?.pais));
+    fijarPais(p?.pais);
     setVista('servicios');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

@@ -17,9 +17,12 @@ export function paisDe(nombre) {
 }
 export const monedaDePais = (pais) => paisDe(pais).moneda;
 // Número para WhatsApp: a un celular local (10 dígitos, o 11 con 0 en Venezuela) le pone el indicativo del país.
-export function numeroWhatsApp(tel, pais) {
+// País del panel que se está viendo (lo fija el panel al cargar el perfil); se usa cuando no se indica otro.
+let paisActual = '';
+export const fijarPais = (p) => { paisActual = p || ''; };
+export function numeroWhatsApp(tel, pais = paisActual) {
   let d = String(tel || '').replace(/\D/g, '');
-  const { indicativo } = paisDe(pais);
+  const { indicativo } = paisDe(pais || paisActual);
   if (indicativo === '58' && d.length === 11 && d.startsWith('0')) d = d.slice(1);
   return d.length === 10 ? `${indicativo}${d}` : d;
 }

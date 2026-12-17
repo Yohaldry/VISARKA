@@ -1,4 +1,5 @@
 // Marketplace VISARKA: productos que publican las barberías (colección "marketplace").
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import {
   addDoc, collection, deleteDoc, doc, limit, onSnapshot, query, serverTimestamp, updateDoc, where,
 } from 'firebase/firestore';
@@ -50,9 +51,8 @@ export function comprimirFoto(archivo, lado = 720, calidad = 0.72) {
   });
 }
 
-export const enlaceWhatsapp = (telefono, texto) => {
-  let d = String(telefono || '').replace(/\D/g, '');
+export const enlaceWhatsapp = (telefono, texto, pais) => {
+  const d = numeroWhatsApp(telefono, pais);
   if (!d) return '';
-  if (d.length === 10) d = `57${d}`;
   return `https://wa.me/${d}?text=${encodeURIComponent(texto)}`;
 };

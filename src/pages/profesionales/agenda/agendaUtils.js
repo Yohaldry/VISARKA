@@ -1,4 +1,4 @@
-import { fmtDinero } from '../../../components/ubicacion/moneda';
+import { fmtDinero, numeroWhatsApp } from '../../../components/ubicacion/moneda';
 // Utilidades de la agenda del profesional (domicilios, citas y disponibilidad).
 
 export const HORAS = ['06:00 AM', '07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM', '10:00 PM', '11:00 PM'];
@@ -93,12 +93,8 @@ export const tiempoTranscurrido = (valor, ahora = Date.now()) => {
   return `Hace ${Math.floor(h / 24)} d`;
 };
 
-// Teléfono colombiano listo para wa.me (agrega 57 a celulares de 10 dígitos).
-const telefonoInternacional = (tel = '') => {
-  const digitos = String(tel).replace(/\D/g, '');
-  if (digitos.length === 10 && digitos.startsWith('3')) return `57${digitos}`;
-  return digitos;
-};
+// Teléfono listo para wa.me: a un celular local le pone el indicativo del país del panel.
+const telefonoInternacional = (tel = '') => numeroWhatsApp(tel);
 
 export const enlaceLlamada = (tel) => (tel ? `tel:${String(tel).replace(/[^\d+]/g, '')}` : null);
 

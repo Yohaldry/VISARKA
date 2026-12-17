@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
 import { Search, Users, MessageCircle } from 'lucide-react';
 import { Vacio, claseInput } from '../barberias/ui';
@@ -67,7 +68,7 @@ export default function ClientesAdmin({ datos }) {
                   <p className={`text-[12.5px] font-black tabular-nums ${r.gastado ? 'text-slate-900' : 'text-slate-300'}`}>{pesos(r.gastado)}</p>
                   <p className="text-[10px] text-slate-500 tabular-nums">{r.servicios} serv.</p>
                 </div>
-                {c.telefono ? <a href={`https://wa.me/57${String(c.telefono).replace(/\D/g, '').slice(-10)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${nombreDe(c)}`} className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"><MessageCircle size={14} /></a> : <span className="w-8 shrink-0" />}
+                {c.telefono ? <a href={`https://wa.me/${numeroWhatsApp(String(c.telefono).replace(/\D/g, '').slice(-10), c.pais || 'Colombia')}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${nombreDe(c)}`} className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"><MessageCircle size={14} /></a> : <span className="w-8 shrink-0" />}
               </li>
             ))}
           </ul>

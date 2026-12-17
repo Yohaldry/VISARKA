@@ -1,3 +1,4 @@
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -197,7 +198,7 @@ export default function AsesoriaVisagista({ onCerrar }) {
   const linkWhatsApp = () => {
     const tel = normalizarCelular(cliente.telefono);
     const texto = `Hola ${cliente.nombre.trim()}, ya está lista tu ficha técnica visagista de VISARKA con tu corte ideal. Inicia sesión con tu correo ${normalizarCorreo(cliente.email)} para verla: ${window.location.origin}/cliente?seccion=asesorias`;
-    return `https://wa.me/57${tel}?text=${encodeURIComponent(texto)}`;
+    return `https://wa.me/${numeroWhatsApp(tel)}?text=${encodeURIComponent(texto)}`;
   };
 
   const editorEspecificaciones = (valores, cambiar) => (

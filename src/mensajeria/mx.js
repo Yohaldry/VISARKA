@@ -1,6 +1,7 @@
 // Utilidades de VISARKA Mensajería Express: estados, tarifas, distancias, zonas,
 // imágenes y reconocimiento del administrador.
 
+import { numeroWhatsApp } from '../components/ubicacion/moneda';
 export const MARCA = 'VISARKA Mensajería Express';
 
 // El administrador del panel se reconoce por la huella SHA-256 de su correo (así el correo
@@ -238,9 +239,8 @@ export const esHoy = (v) => {
   const b = new Date();
   return a.toDateString() === b.toDateString();
 };
-export const linkWhatsApp = (tel, texto) => {
-  let n = soloDigitos(tel);
-  if (n.length === 10) n = `57${n}`;
+export const linkWhatsApp = (tel, texto, pais) => {
+  const n = numeroWhatsApp(soloDigitos(tel), pais);
   return `https://wa.me/${n}?text=${encodeURIComponent(texto || '')}`;
 };
 // Soporte técnico de VISARKA Mensajería Express (WhatsApp).
