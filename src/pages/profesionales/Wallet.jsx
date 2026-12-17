@@ -11,7 +11,7 @@ import { choca, duracionDeSeleccion, huecosLibres, ocupadosDelDia } from './agen
 import { horaCorta } from './agendaBarberia/utilAgenda';
 import { minutosDe } from '../../barberias/utilBarberia';
 import { moneda, fmtDinero, useTasaBs, paisDe } from '../../components/ubicacion/moneda';
-import { HojaRegistroPro, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
+import { HojaRegistroPro, HojaProducido, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
 import ModalDesvincular from '../../barberias/ModalDesvincular';
 
 const aHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -1308,7 +1308,9 @@ useEffect(() => {
       total: item.total ? String(item.total) : '',
       porcentajeBarberForm: item.porcentajeValor ? String(item.porcentajeValor) : '35',
       fecha: item.fecha || hoyStr,
-      hora: item.hora || ''
+      hora: item.hora || '',
+      clienteTelefono: item.clienteTelefono || '',
+      clienteEmail: item.clienteEmail || ''
     });
     setModalVerMasOpen(false);
     setModalEditarOpen(true);
@@ -1330,7 +1332,9 @@ useEffect(() => {
       ganancias: gananciaVal,
       porcentajeValor: porcentajeVal,
       fecha: formEdicion.fecha,
-      hora: formEdicion.hora
+      hora: formEdicion.hora,
+      ...(formEdicion.clienteTelefono?.trim() ? { clienteTelefono: formEdicion.clienteTelefono.trim() } : {}),
+      ...(formEdicion.clienteEmail?.trim() ? { clienteEmail: formEdicion.clienteEmail.trim() } : {})
     };
 
     try {
@@ -2937,101 +2941,16 @@ useEffect(() => {
       )}
 
       {/* Registrar el producido total del día */}
-      {modalProducidoOpen && (() => {
-        const totalP = Number(String(producido.total).replace(/[^0-9]/g, '')) || 0;
-        const pctP = Number(producido.porcentaje) || 0;
-        const gananciaP = Math.round((totalP * pctP) / 100);
-        const cantidadP = parseInt(producido.cantidad, 10) || 0;
-        return (
-          <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
-            <div className="bg-white border border-emerald-200 rounded-3xl p-5 max-w-sm w-full shadow-2xl">
-              <div className="flex justify-between items-center mb-3 border-b border-slate-100 pb-2">
-                <h3 className="text-sm font-black text-slate-900 uppercase">Producido total del día</h3>
-                <button type="button" aria-label="Cerrar" onClick={() => setModalProducidoOpen(false)} className="text-slate-400 hover:text-slate-600 font-bold cursor-pointer">✕</button>
-              </div>
-              <form onSubmit={handleGuardarProducido} className="space-y-3 text-xs">
-                <div>
-                  <label htmlFor="producido-total" className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Precio total del día</label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-black text-slate-400">$</span>
-                    <input
-                      id="producido-total"
-                      inputMode="numeric"
-                      required
-                      autoFocus
-                      value={totalP ? totalP.toLocaleString('es-CO') : ''}
-                      onChange={(e) => setProducido(p => ({ ...p, total: e.target.value.replace(/[^0-9]/g, '') }))}
-                      placeholder="0"
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl pl-7 pr-3 py-2.5 text-[16px] font-black tabular-nums outline-none"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label htmlFor="producido-cantidad" className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Cantidad de servicios</label>
-                    <input
-                      id="producido-cantidad"
-                      type="number"
-                      inputMode="numeric"
-                      min="1"
-                      step="1"
-                      required
-                      value={producido.cantidad}
-                      onChange={(e) => setProducido(p => ({ ...p, cantidad: e.target.value }))}
-                      placeholder="Ej: 12"
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] font-bold tabular-nums outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="producido-pct" className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Tu porcentaje</label>
-                    <div className="relative">
-                      <input
-                        id="producido-pct"
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        max="100"
-                        step="0.5"
-                        required
-                        value={producido.porcentaje}
-                        onChange={(e) => setProducido(p => ({ ...p, porcentaje: e.target.value }))}
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl pl-3 pr-7 py-2.5 text-[16px] font-bold tabular-nums outline-none"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 font-black text-slate-400">%</span>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="producido-fecha" className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Día</label>
-                  <input
-                    id="producido-fecha"
-                    type="date"
-                    required
-                    value={producido.fecha}
-                    onChange={(e) => setProducido(p => ({ ...p, fecha: e.target.value }))}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] outline-none"
-                  />
-                </div>
-
-                <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-3 space-y-1">
-                  <div className="flex justify-between text-slate-600"><span>Total del día</span><span className="font-bold tabular-nums">${totalP.toLocaleString('es-CO')}</span></div>
-                  <div className="flex justify-between text-slate-600"><span>Tu parte ({pctP}%)</span><span className="text-base font-black text-emerald-700 tabular-nums">${gananciaP.toLocaleString('es-CO')}</span></div>
-                  <div className="flex justify-between text-slate-600"><span>Servicios del día</span><span className="font-bold tabular-nums">{cantidadP}</span></div>
-                  <p className="text-[10px] text-slate-500 pt-1">Tu parte se suma a la quincena y los servicios al conteo de ese día.</p>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={guardando || totalP <= 0 || cantidadP <= 0}
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black uppercase text-xs shadow-md cursor-pointer"
-                >
-                  {guardando ? 'Guardando…' : 'Registrar producido'}
-                </button>
-              </form>
-            </div>
-          </div>
-        );
-      })()}
+      {modalProducidoOpen && (
+        <HojaProducido
+          valor={producido}
+          cambiar={(cambio) => setProducido((p) => ({ ...p, ...cambio }))}
+          moneda={moneda()}
+          onGuardar={handleGuardarProducido}
+          onCerrar={() => setModalProducidoOpen(false)}
+          guardando={guardando}
+        />
+      )}
 
       {/* Modal de Registro */}
       {modalAgregarOpen && (
@@ -3073,106 +2992,22 @@ useEffect(() => {
       )}
 
       {modalEditarOpen && (
-        <div className="vk-capa fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex justify-center items-center p-3 z-50">
-          <div className="bg-white border border-sky-200 rounded-3xl p-5 max-w-sm w-full shadow-2xl">
-            <h3 className="text-sm font-black text-slate-900 mb-3 uppercase">Editar Servicio</h3>
-            <form onSubmit={handleActualizarServicio} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Nombre del Cliente</label>
-                <input
-                  type="text"
-                  required
-                  value={formEdicion.cliente}
-                  onChange={(e) => setFormEdicion({ ...formEdicion, cliente: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Descripción del Servicio</label>
-                <input
-                  type="text"
-                  value={formEdicion.servicio}
-                  onChange={(e) => setFormEdicion({ ...formEdicion, servicio: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Total ({moneda()})</label>
-                  <input
-                    type="number"
-                    required
-                    value={formEdicion.total}
-                    onChange={(e) => setFormEdicion({ ...formEdicion, total: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">% Barbero</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    required
-                    value={formEdicion.porcentajeBarberForm}
-                    onChange={(e) => setFormEdicion({ ...formEdicion, porcentajeBarberForm: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-900 font-bold focus:outline-none focus:border-blue-500 shadow-inner"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Ganancias (Calculado)</label>
-                <input
-                  type="text"
-                  disabled
-                  value={`$${gananciaEditCalculadaEnVivo.toLocaleString(undefined, { maximumFractionDigits: 0 })} ${moneda()}`}
-                  className="w-full bg-blue-50 border border-blue-200 rounded-2xl px-3 py-2 text-[16px] text-blue-900 font-black shadow-inner cursor-not-allowed"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Fecha</label>
-                  <input
-                    type="date"
-                    value={formEdicion.fecha}
-                    onChange={(e) => setFormEdicion({ ...formEdicion, fecha: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1 uppercase text-[10px]">Hora</label>
-                  <input
-                    type="time"
-                    value={formEdicion.hora}
-                    onChange={(e) => setFormEdicion({ ...formEdicion, hora: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-[16px] text-slate-800 focus:outline-none focus:border-blue-500 shadow-inner"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalEditarOpen(false)}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-2xl transition-all border border-slate-200 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={guardando}
-                  className="flex-1 bg-gradient-to-r from-blue-600 to-sky-600 hover:opacity-95 disabled:bg-blue-300 text-white font-black py-2.5 rounded-2xl transition-all shadow-md shadow-sky-500/25 flex items-center justify-center cursor-pointer"
-                >
-                  {guardando ? 'Actualizando...' : 'Actualizar'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <HojaRegistroPro
+          valor={formEdicion}
+          cambiar={(cambio) => setFormEdicion((f) => ({ ...f, ...cambio }))}
+          catalogo={catalogoInterno}
+          moneda={moneda()}
+          ganancia={gananciaEditCalculadaEnVivo}
+          onNuevoInterno={() => setModalServicioInternoOpen(true)}
+          onGuardar={handleActualizarServicio}
+          onCerrar={() => setModalEditarOpen(false)}
+          guardando={guardando}
+          sobretitulo="FINANZAS · AJUSTAR REGISTRO"
+          titulo="Editar servicio"
+          textoBoton="Guardar cambios"
+          editarDescripcion
+          porcentajeEditable
+        />
       )}
 
       {modalServicioInternoOpen && (

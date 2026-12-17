@@ -38,7 +38,7 @@ function useEscape(fn) {
   }, [fn]);
 }
 
-const campo = 'w-full rounded-2xl bg-slate-50 ring-1 ring-slate-200 focus:bg-white focus:ring-2 focus:ring-violet-400/70 px-3.5 py-2.5 text-[16px] sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none transition';
+const campo = 'w-full rounded-2xl bg-slate-50 ring-1 ring-slate-200 focus:bg-white focus:ring-2 focus:ring-sky-500/60 px-3.5 py-2.5 text-[16px] sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none transition';
 const etiqueta = 'block text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500 mb-1.5';
 
 // Animación de guardado: anillo que se expande, palomita que se dibuja y chispas.
@@ -60,10 +60,106 @@ function Guardado({ texto = '¡Registrado!' }) {
   );
 }
 
-// Hoja oscura para registrar un servicio del profesional (Finanzas).
+
+// Estilo sobrio y masculino compartido por los modales de registro.
+const CAJA = 'relative w-full sm:max-w-lg max-h-[94dvh] flex flex-col overflow-hidden rounded-t-[2rem] sm:rounded-[2rem] bg-white text-slate-900 shadow-[0_40px_90px_-20px_rgba(2,6,23,.6)] ring-1 ring-slate-300/60 rp-entra';
+const CHIP_OSCURO = 'flex items-center gap-2 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3 py-2';
+const INPUT_OSCURO = 'min-w-0 w-full bg-transparent text-[15px] font-bold outline-none text-white [color-scheme:dark]';
+
+function Cabecera({ sobretitulo, titulo, onCerrar, children }) {
+  return (
+    <div className="relative px-5 pt-5 pb-4 overflow-hidden shrink-0 text-white bg-[linear-gradient(135deg,#020617_0%,#0f172a_55%,#1e293b_100%)]">
+      <span aria-hidden className="absolute -right-16 -top-20 w-56 h-56 rounded-full bg-sky-500/20 blur-3xl" />
+      <span aria-hidden className="absolute -left-10 bottom-0 w-40 h-24 rounded-full bg-amber-500/10 blur-2xl" />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
+      <div className="relative flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-black tracking-[0.28em] text-amber-400">{sobretitulo}</p>
+          <h3 className="mt-1 text-[22px] leading-tight font-black tracking-tight">{titulo}</h3>
+        </div>
+        <button type="button" onClick={onCerrar} aria-label="Cerrar" className="vk-presion w-10 h-10 shrink-0 rounded-2xl bg-white/10 hover:bg-white/15 ring-1 ring-white/15 text-white grid place-items-center cursor-pointer"><X size={18} /></button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function BotonGuardar({ disabled, guardando, texto }) {
+  return (
+    <button type="submit" disabled={disabled} className="vk-presion flex-[1.6] rounded-2xl py-3 font-black text-white bg-gradient-to-r from-slate-950 via-slate-800 to-sky-800 ring-1 ring-slate-700 shadow-[0_12px_30px_-10px_rgba(2,6,23,.75)] disabled:opacity-60 cursor-pointer inline-flex items-center justify-center gap-2">
+      {guardando ? <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" /> : <Check size={18} className="text-amber-400" />} {guardando ? 'Guardando…' : texto}
+    </button>
+  );
+}
+
+// Registrar el producido total del día (cuántos servicios y cuánto).
+export function HojaProducido({ valor, cambiar, moneda = 'COP', onGuardar, onCerrar, guardando }) {
+  useEscape(onCerrar);
+  const total = Number(String(valor.total).replace(/[^0-9]/g, '')) || 0;
+  const pct = Number(valor.porcentaje) || 0;
+  const ganancia = Math.round((total * pct) / 100);
+  const cantidad = parseInt(valor.cantidad, 10) || 0;
+  const promedio = cantidad ? Math.round(total / cantidad) : 0;
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/60 backdrop-blur-sm rp-fundido" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar?.(); }}>
+      <form onSubmit={onGuardar} role="dialog" aria-modal="true" aria-label="Producido total del día" className={CAJA.replace('sm:max-w-lg', 'sm:max-w-md')}>
+        <Cabecera sobretitulo="FINANZAS · PRODUCIDO DEL DÍA" titulo="Producido total del día" onCerrar={onCerrar}>
+          <div className="relative mt-3">
+            <label className={CHIP_OSCURO}>
+              <Calendar size={15} className="text-amber-400 shrink-0" />
+              <input type="date" required aria-label="Día" value={valor.fecha || ''} onChange={(e) => cambiar({ fecha: e.target.value })} className={INPUT_OSCURO} />
+            </label>
+          </div>
+        </Cabecera>
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <section>
+            <label className={etiqueta} htmlFor="producido-total">Total producido en el día</label>
+            <div className="flex items-center gap-1 rounded-2xl bg-slate-900 ring-1 ring-slate-800 focus-within:ring-2 focus-within:ring-amber-400 px-3.5 py-2 shadow-lg shadow-slate-900/20">
+              <span className="text-2xl font-black text-amber-400">$</span>
+              <input id="producido-total" inputMode="numeric" required autoFocus value={total ? total.toLocaleString('es-CO') : ''} onChange={(e) => cambiar({ total: e.target.value.replace(/[^0-9]/g, '') })} placeholder="0" className="min-w-0 flex-1 bg-transparent text-[28px] font-black tabular-nums text-white placeholder:text-slate-500 outline-none" />
+              <span className="text-[11px] font-black text-slate-400">{moneda}</span>
+            </div>
+          </section>
+          <div className="grid grid-cols-2 gap-2.5">
+            <section>
+              <label className={etiqueta} htmlFor="producido-cantidad">Servicios hechos</label>
+              <div className="flex items-center rounded-2xl bg-slate-50 ring-1 ring-slate-200 overflow-hidden">
+                <button type="button" aria-label="Uno menos" onClick={() => cambiar({ cantidad: String(Math.max(1, cantidad - 1)) })} className="vk-presion w-10 h-11 grid place-items-center text-lg font-black text-slate-600 hover:bg-slate-100 cursor-pointer">−</button>
+                <input id="producido-cantidad" type="number" inputMode="numeric" min="1" step="1" required value={valor.cantidad} onChange={(e) => cambiar({ cantidad: e.target.value })} placeholder="0" className="min-w-0 flex-1 bg-transparent text-center text-[18px] font-black tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                <button type="button" aria-label="Uno más" onClick={() => cambiar({ cantidad: String(cantidad + 1) })} className="vk-presion w-10 h-11 grid place-items-center text-lg font-black text-slate-600 hover:bg-slate-100 cursor-pointer">+</button>
+              </div>
+            </section>
+            <section>
+              <label className={etiqueta} htmlFor="producido-pct">Tu porcentaje</label>
+              <div className="relative">
+                <input id="producido-pct" type="number" inputMode="decimal" min="0" max="100" step="0.5" required value={valor.porcentaje} onChange={(e) => cambiar({ porcentaje: e.target.value })} className={`${campo} pr-9 text-[18px] font-black tabular-nums`} />
+                <Percent size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              </div>
+            </section>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 py-2.5"><p className="text-[10px] font-bold text-slate-500">Servicios</p><p className="text-[15px] font-black text-slate-900 tabular-nums">{cantidad}</p></div>
+            <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 py-2.5"><p className="text-[10px] font-bold text-slate-500">Promedio</p><p className="text-[15px] font-black text-slate-900 tabular-nums">{dinero(promedio)}</p></div>
+            <div className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 py-2.5"><p className="text-[10px] font-bold text-emerald-600">Tu parte</p><p key={ganancia} className="vk-pop text-[15px] font-black text-emerald-700 tabular-nums">{dinero(ganancia)}</p></div>
+          </div>
+          <p className="text-[11px] text-slate-500">Tu parte se suma a la quincena y los servicios al conteo de ese día.</p>
+        </div>
+        <div className="shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-white/95 flex gap-2.5">
+          <button type="button" onClick={onCerrar} className="vk-presion flex-1 rounded-2xl bg-slate-100 ring-1 ring-slate-200 py-3 font-bold text-slate-700 cursor-pointer">Cancelar</button>
+          <BotonGuardar disabled={guardando || total <= 0 || cantidad <= 0} guardando={guardando} texto="Registrar producido" />
+        </div>
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
+// Hoja para registrar o editar un servicio del profesional (Finanzas).
 export function HojaRegistroPro({
   valor, cambiar, catalogo = [], moneda = 'COP', ganancia = 0,
   onPorcentaje, onNuevoInterno, onGuardar, onCerrar, guardando, ok, children,
+  sobretitulo = 'FINANZAS · NUEVO REGISTRO', titulo = 'Registrar servicio', textoBoton = 'Guardar registro',
+  editarDescripcion = false, porcentajeEditable = false,
 }) {
   const [buscar, setBuscar] = useState('');
   const [masInfo, setMasInfo] = useState(Boolean(valor.clienteTelefono || valor.clienteEmail));
@@ -95,30 +191,21 @@ export function HojaRegistroPro({
         onSubmit={onGuardar}
         role="dialog"
         aria-modal="true"
-        aria-label="Registrar servicio"
-        className="relative w-full sm:max-w-lg max-h-[94dvh] flex flex-col overflow-hidden rounded-t-[2rem] sm:rounded-[2rem] bg-white text-slate-900 shadow-[0_40px_90px_-20px_rgba(124,58,237,.35)] ring-1 ring-violet-100 rp-entra"
+        aria-label={titulo}
+        className={CAJA}
       >
-        {/* Cabecera */}
-        <div className="relative px-5 pt-5 pb-4 overflow-hidden shrink-0">
-          <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_0%_0%,rgba(196,181,253,.75),transparent_55%),radial-gradient(90%_120%_at_100%_0%,rgba(165,243,252,.8),transparent_60%),radial-gradient(80%_90%_at_60%_120%,rgba(251,207,232,.7),transparent_60%)]" />
-          <div className="relative flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-black tracking-[0.25em] text-violet-600">FINANZAS · NUEVO REGISTRO</p>
-              <h3 className="mt-1 text-[22px] leading-tight font-black text-slate-900">Registrar servicio</h3>
-            </div>
-            <button type="button" onClick={onCerrar} aria-label="Cerrar" className="vk-presion w-10 h-10 shrink-0 rounded-2xl bg-white/80 hover:bg-white ring-1 ring-white text-slate-600 shadow-sm grid place-items-center cursor-pointer"><X size={18} /></button>
-          </div>
+        <Cabecera sobretitulo={sobretitulo} titulo={titulo} onCerrar={onCerrar}>
           <div className="relative mt-3 grid grid-cols-2 gap-2">
-            <label className="flex items-center gap-2 rounded-2xl bg-white/80 ring-1 ring-white shadow-sm px-3 py-2">
-              <Calendar size={15} className="text-violet-600 shrink-0" />
-              <input type="date" aria-label="Fecha" value={valor.fecha || ''} onChange={(e) => cambiar({ fecha: e.target.value }, true)} className="min-w-0 w-full bg-transparent text-[15px] font-bold outline-none text-slate-900" />
+            <label className={CHIP_OSCURO}>
+              <Calendar size={15} className="text-amber-400 shrink-0" />
+              <input type="date" aria-label="Fecha" value={valor.fecha || ''} onChange={(e) => cambiar({ fecha: e.target.value }, true)} className={INPUT_OSCURO} />
             </label>
-            <label className="flex items-center gap-2 rounded-2xl bg-white/80 ring-1 ring-white shadow-sm px-3 py-2">
-              <Clock size={15} className="text-violet-600 shrink-0" />
-              <input type="time" aria-label="Hora" value={valor.hora || ''} onChange={(e) => cambiar({ hora: e.target.value }, true)} className="min-w-0 w-full bg-transparent text-[15px] font-bold outline-none text-slate-900" />
+            <label className={CHIP_OSCURO}>
+              <Clock size={15} className="text-amber-400 shrink-0" />
+              <input type="time" aria-label="Hora" value={valor.hora || ''} onChange={(e) => cambiar({ hora: e.target.value }, true)} className={INPUT_OSCURO} />
             </label>
           </div>
-        </div>
+        </Cabecera>
 
         <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-5">
           {/* Cliente */}
@@ -128,7 +215,7 @@ export function HojaRegistroPro({
               <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input id="rp-cliente" required value={valor.cliente} onChange={(e) => cambiar({ cliente: e.target.value })} placeholder="Ej. Carlos Pérez" className={`${campo} pl-10`} />
             </div>
-            <button type="button" onClick={() => setMasInfo((v) => !v)} aria-expanded={masInfo} className="vk-presion mt-2 inline-flex items-center gap-1.5 text-[11px] font-extrabold text-violet-700 bg-violet-50 ring-1 ring-violet-200 px-3 py-1.5 rounded-full cursor-pointer">
+            <button type="button" onClick={() => setMasInfo((v) => !v)} aria-expanded={masInfo} className="vk-presion mt-2 inline-flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700 bg-slate-100 ring-1 ring-slate-300 px-3 py-1.5 rounded-full cursor-pointer">
               <Plus size={12} className={`transition-transform duration-300 ${masInfo ? 'rotate-45' : ''}`} /> Más info
             </button>
             <div className={`grid transition-[grid-template-rows,opacity] duration-300 ${masInfo ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
@@ -141,6 +228,17 @@ export function HojaRegistroPro({
               </div>
             </div>
           </section>
+
+          {editarDescripcion && (
+            <section>
+              <label className={etiqueta} htmlFor="rp-desc">Descripción del servicio</label>
+              <div className="relative">
+                <Scissors size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input id="rp-desc" value={valor.servicio || ''} onChange={(e) => cambiar({ servicio: e.target.value })} placeholder="Ej. Corte + Barba" className={`${campo} pl-10`} />
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1.5">Toca servicios abajo para reemplazar la descripción y el total.</p>
+            </section>
+          )}
 
           {/* Servicios */}
           <section>
@@ -200,27 +298,35 @@ export function HojaRegistroPro({
         <div className="shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-white/95">
           <div className="flex items-start justify-between gap-3 mb-2.5">
             <div className="min-w-0">
-              <label htmlFor="rp-total" className="text-[11px] font-bold text-slate-500">Total del servicio <span className="text-slate-400 font-semibold">· {sel.length ? `${sel.length} ${sel.length === 1 ? 'servicio' : 'servicios'}` : 'valor manual'}</span></label>
+              <label htmlFor="rp-total" className="block whitespace-nowrap text-[11px] font-bold text-slate-500">Total <span className="text-slate-400 font-semibold">· {sel.length ? `${sel.length} ${sel.length === 1 ? 'servicio' : 'servicios'}` : 'valor manual'}</span></label>
+              {porcentajeEditable ? (
+                <span className="mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 ring-1 ring-emerald-200 pl-1 pr-2.5 py-1">
+                  <span className="rounded-full bg-emerald-600 text-white text-[11px] font-black pl-1.5 pr-1 py-0.5 inline-flex items-center gap-0.5 focus-within:ring-2 focus-within:ring-emerald-300">
+                    <input type="number" inputMode="decimal" min="0" max="100" required aria-label="Tu porcentaje" value={valor.porcentajeBarberForm ?? ''} onChange={(e) => cambiar({ porcentajeBarberForm: e.target.value })} className="w-8 bg-transparent text-right text-[13px] font-black text-white outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" /><Percent size={10} />
+                  </span>
+                  <span className="text-[12px] font-bold text-emerald-700 whitespace-nowrap">Te corresponde</span>
+                  <b key={Math.round(ganancia)} className="vk-pop text-[13px] font-black text-emerald-600 tabular-nums">{dinero(ganancia)}</b>
+                </span>
+              ) : (
               <button type="button" onClick={onPorcentaje} className="vk-presion mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 ring-1 ring-emerald-200 pl-1 pr-2.5 py-1 cursor-pointer">
-                <span className="rounded-full bg-emerald-500 text-white text-[11px] font-black px-1.5 py-0.5 inline-flex items-center gap-0.5"><Percent size={10} />{valor.porcentajeBarberForm || 0}</span>
+                <span className="rounded-full bg-emerald-600 text-white text-[11px] font-black px-1.5 py-0.5 inline-flex items-center gap-0.5"><Percent size={10} />{valor.porcentajeBarberForm || 0}</span>
                 <span className="text-[12px] font-bold text-emerald-700 whitespace-nowrap">Te corresponde</span>
                 <b key={Math.round(ganancia)} className="vk-pop text-[13px] font-black text-emerald-600 tabular-nums">{dinero(ganancia)}</b>
               </button>
+              )}
             </div>
             <div className="shrink-0 text-right">
-              <div className="flex items-center justify-end gap-1 rounded-2xl bg-violet-50/70 ring-1 ring-violet-200 focus-within:ring-2 focus-within:ring-violet-400 px-2.5 py-1">
-                <span className="text-xl font-black text-violet-500">$</span>
-                <input id="rp-total" type="number" inputMode="numeric" required min="0" value={valor.total} onChange={(e) => cambiar({ total: e.target.value })} placeholder="0" aria-label={`Total (${moneda})`} className="w-[7.5rem] bg-transparent text-right text-[24px] font-black tabular-nums text-violet-700 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
-                <Edit2 size={14} className="text-violet-400 shrink-0" />
+              <div className="flex items-center justify-end gap-1 rounded-2xl bg-slate-900 ring-1 ring-slate-800 focus-within:ring-2 focus-within:ring-amber-400 px-2.5 py-1 shadow-lg shadow-slate-900/20">
+                <span className="text-xl font-black text-amber-400">$</span>
+                <input id="rp-total" type="number" inputMode="numeric" required min="0" value={valor.total} onChange={(e) => cambiar({ total: e.target.value })} placeholder="0" aria-label={`Total (${moneda})`} className="w-[7.5rem] bg-transparent text-right text-[24px] font-black tabular-nums text-white placeholder:text-slate-500 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                <Edit2 size={14} className="text-amber-400/80 shrink-0" />
               </div>
               <p className="mt-1 text-[10px] font-semibold text-slate-400">{dinero(total)} {moneda} · toca para editar</p>
             </div>
           </div>
           <div className="flex gap-2.5">
             <button type="button" onClick={onCerrar} className="vk-presion flex-1 rounded-2xl bg-slate-100 ring-1 ring-slate-200 py-3 font-bold text-slate-700 cursor-pointer">Cancelar</button>
-            <button type="submit" disabled={guardando || ok} className="vk-presion flex-[1.6] rounded-2xl py-3 font-black text-white bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 shadow-[0_12px_30px_-10px_rgba(168,85,247,.7)] disabled:opacity-60 cursor-pointer inline-flex items-center justify-center gap-2">
-              {guardando ? <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" /> : <Check size={18} />} {guardando ? 'Guardando…' : 'Guardar registro'}
-            </button>
+            <BotonGuardar disabled={guardando || ok} guardando={guardando} texto={textoBoton} />
           </div>
         </div>
 

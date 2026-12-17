@@ -113,30 +113,31 @@ export function TarjetasBarberias({ lista: todas, onElegir }) {
     <>
     <FiltroCategorias lista={todas} valor={categoria} onCambiar={setCategoria} className="mt-4" />
     {!lista.length && <p className="mt-3 text-sm text-slate-500">Aún no hay {categoriaDe({ categoria }).plural.toLowerCase()} cerca de ti. Mira las demás categorías.</p>}
-    <div className="flex gap-2.5 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mt-3 pb-3 snap-x">
+    <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 mt-3 pt-1 pb-4 snap-x snap-mandatory">
       {lista.map((e, n) => {
         const a = e.apertura;
         const hoyAbre = a.iso === hoy;
+        const lugar = [e.km != null && Number.isFinite(e.km) ? (e.km < 1 ? `${Math.round(e.km * 1000)} m` : `${e.km.toFixed(1)} km`) : '', e.barrio, e.ciudad].filter(Boolean).join(' · ');
         return (
           <button key={e.id} type="button" onClick={() => onElegir(e)} style={{ animationDelay: `${n * 45}ms` }}
-            className="vk-aparecer vk-presion group snap-start shrink-0 w-[13.5rem] rounded-[1.6rem] bg-white ring-1 ring-slate-200/80 shadow-sm hover:shadow-xl hover:shadow-violet-500/10 hover:-translate-y-0.5 transition-all overflow-hidden text-left cursor-pointer">
-            <span className="relative block h-28 bg-gradient-to-br from-slate-900 to-violet-950 overflow-hidden">
+            className="vk-aparecer vk-presion group snap-start shrink-0 w-[min(15rem,78vw)] rounded-2xl bg-white ring-1 ring-slate-200 shadow-[0_8px_24px_-14px_rgba(15,23,42,.35)] hover:shadow-[0_16px_36px_-16px_rgba(15,23,42,.45)] hover:-translate-y-0.5 transition-all overflow-hidden text-left cursor-pointer">
+            <span className="relative block aspect-[16/9] bg-gradient-to-br from-slate-900 to-slate-700 overflow-hidden">
               {e.foto
                 ? <img src={e.foto} alt={e.nombre} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 : <span className="w-full h-full flex items-center justify-center text-3xl font-black text-white/90">{iniciales(e.nombre)}</span>}
-              <span className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent" />
-              <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2 py-0.5 text-[10px] font-black text-violet-700 shadow-sm"><Store size={11} /> {categoriaDe(e).nombre}</span>
-            </span>
-            <span className="block px-3 pt-2.5 pb-3">
-              <span className="block text-[15px] leading-tight font-black text-slate-900 truncate">{e.nombre}</span>
-              <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-slate-500 min-w-0"><MapPin size={12} className="shrink-0 text-violet-500" /> <span className="truncate">{[e.km != null && Number.isFinite(e.km) ? `${e.km < 1 ? `${Math.round(e.km * 1000)} m` : `${e.km.toFixed(1)} km`}` : '', e.barrio, e.ciudad].filter(Boolean).join(' · ')}</span></span>
-              <span className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                <span className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap ${hoyAbre ? 'text-emerald-600' : 'text-amber-600'}`}>
-                  <span className={`w-2 h-2 rounded-full ${hoyAbre ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
-                  {hoyAbre ? `Abierto · hasta ${hora(a.fin)}` : `Abre ${cuando(a.iso, hoy).toLowerCase()} ${hora(a.inicio)}`}
-                </span>
-                <span className="shrink-0 text-[11px] font-black text-violet-700">Agendar ›</span>
+              <span className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent" />
+              <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-slate-950/70 backdrop-blur px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-white"><Store size={10} /> {categoriaDe(e).nombre}</span>
+              <span className={`absolute left-2 bottom-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold backdrop-blur ${hoyAbre ? 'bg-emerald-500/90 text-white' : 'bg-amber-400/95 text-slate-900'}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${hoyAbre ? 'bg-white animate-pulse' : 'bg-slate-900/70'}`} />
+                {hoyAbre ? `Abierto · hasta ${hora(a.fin)}` : `Abre ${cuando(a.iso, hoy).toLowerCase()} ${hora(a.inicio)}`}
               </span>
+            </span>
+            <span className="flex items-center gap-2 px-3 py-2.5">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] leading-tight font-black text-slate-900 truncate">{e.nombre}</span>
+                <span className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 min-w-0"><MapPin size={11} className="shrink-0 text-slate-400" /> <span className="truncate">{lugar || 'Ver ubicación'}</span></span>
+              </span>
+              <span className="shrink-0 inline-flex items-center rounded-xl bg-slate-900 group-hover:bg-violet-700 transition-colors px-2.5 py-1.5 text-[11px] font-black text-white">Agendar</span>
             </span>
           </button>
         );
