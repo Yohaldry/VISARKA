@@ -52,7 +52,9 @@ export function aEvento(c, { uid, estId, catalogo }) {
   }
   const deEsta = c.establecimientoId === estId;
   const domicilio = c.origen === 'serviciosenlinea' || Boolean(c.solicitudId) || c.tipo === 'domicilio' || Boolean(c.esDomicilio);
-  const tipo = bloqueo ? 'bloqueo' : (c.origen === 'barberia' && deEsta ? 'cita' : (c.origen === 'barberia' ? 'personal' : (domicilio ? 'domicilio' : 'personal')));
+  // Las reservas del enlace público del establecimiento también son citas suyas (no «Ocupado»).
+  const delLocal = c.origen === 'barberia' || c.tipoReserva === 'link_barberia';
+  const tipo = bloqueo ? 'bloqueo' : (delLocal && deEsta ? 'cita' : (delLocal ? 'personal' : (domicilio ? 'domicilio' : 'personal')));
   const abierta = ['pendiente', 'confirmada'].includes(est);
   const editable = tipo === 'bloqueo'
     ? (c.barberoId === uid || c.profesionalId === uid)
@@ -90,8 +92,8 @@ export const COLOR_EVENTO = {
   pendiente: 'bg-amber-100 text-amber-950 border-amber-400',
   confirmada: 'bg-indigo-100 text-indigo-950 border-indigo-500',
   en_servicio: 'bg-teal-100 text-teal-950 border-teal-500',
-  finalizada: 'bg-emerald-50 text-emerald-900 border-emerald-500',
-  inasistente: 'bg-slate-100 text-slate-500 border-slate-400',
+  finalizada: 'bg-slate-100 text-slate-600 border-slate-400',
+  inasistente: 'bg-red-50 text-red-800 border-red-500',
   bloqueo: 'bg-slate-200 text-slate-700 border-slate-400',
   personal: 'bg-white text-slate-700 border-slate-300',
 };

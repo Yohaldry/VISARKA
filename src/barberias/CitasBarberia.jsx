@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import {
-  CalendarDays, CheckCircle2, Loader2, Phone, Play, Scissors, Trash2, UserX, XCircle, MessageCircle, Pencil, Check, Star, UserPlus, AlertTriangle, Wallet, CalendarPlus, Repeat,
+  CalendarDays, CheckCircle2, Loader2, Phone, Play, Scissors, Trash2, UserX, XCircle, MessageCircle, Pencil, Check, Star, UserPlus, AlertTriangle, Wallet, CalendarPlus, Repeat, DoorOpen,
 } from 'lucide-react';
 import FichaCita from './FichaCita';
+import { RevisionPago } from './RevisionPago';
 import HojaCita from './HojaCita';
 import { carritoDeCita, useCarrito } from './carritoCita';
 import { segmentosDe } from '../pages/profesionales/agendaBarberia/utilAgenda';
@@ -337,7 +338,7 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
       ini={ini}
       fin={ini + dur}
       origen={origenTexto}
-      estado={{ texto: ESTADOS[est].texto }}
+      estado={{ texto: cita.pago?.estado === 'pendiente' && est === 'pendiente' ? 'Pago por aprobar' : est === 'confirmada' && cita.llegoEn ? 'Cliente en el local' : ESTADOS[est].texto }}
       servicios={segmentos}
       total={precioDe(cita)}
       onAnadir={abierta ? () => onEditar(cita) : null}
@@ -363,6 +364,8 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
           {cita.serieId && <span className="text-xs font-extrabold bg-indigo-100 text-indigo-800 rounded-full px-3 py-1 flex items-center gap-1"><Repeat size={13} /> Cita {cita.serieNumero} de {cita.serieTotal}</span>}
         </div>
       )}
+      {cita.pago?.modo && cita.pago.modo !== 'establecimiento' && <RevisionPago cita={cita} onAviso={onAviso} onListo={onCerrar} />}
+      {cita.pago?.modo === 'establecimiento' && <p className="text-xs font-bold text-slate-600 bg-slate-50 ring-1 ring-slate-200 rounded-2xl px-3 py-2">💵 El cliente paga en el establecimiento</p>}
       {anticipo && (
         <div className={`rounded-2xl px-3 py-2.5 ring-1 flex items-center gap-2 ${anticipo.estado === 'recibido' ? 'bg-emerald-50 ring-emerald-200 text-emerald-800' : 'bg-amber-50 ring-amber-200 text-amber-900'}`}>
           <Wallet size={16} className="shrink-0" />
@@ -425,7 +428,8 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
         <div className="rounded-3xl bg-white ring-1 ring-slate-200/70 p-3">
           <p className="text-xs font-black text-slate-500 uppercase tracking-wide px-1 mb-2">Acciones</p>
           <div className="flex flex-wrap gap-2">
-            {abierta && est === 'pendiente' && <Boton onClick={() => actualizar({ estado: 'confirmada' }, 'Cita confirmada')} disabled={ocupado}><Check size={16} /> Confirmar</Boton>}
+            {abierta && est !== 'en_servicio' && !cita.llegoEn && <Boton variante="borde" onClick={() => actualizar({ llegoEn: ahora(), etapa: 'llego' }, 'Marcado: el cliente llegó')} disabled={ocupado}><DoorOpen size={15} className="text-sky-600" /> Llegó el cliente</Boton>}
+            {abierta && est === 'pendiente' && cita.pago?.estado !== 'pendiente' && <Boton onClick={() => actualizar({ estado: 'confirmada' }, 'Cita confirmada')} disabled={ocupado}><Check size={16} /> Confirmar</Boton>}
             {abierta && !cita.confirmoCliente && <Boton variante="borde" onClick={() => actualizar({ confirmoCliente: true, confirmoClienteEn: ahora() }, 'Marcada: el cliente confirmó')} disabled={ocupado}><CheckCircle2 size={15} className="text-emerald-600" /> Cliente confirmó</Boton>}
             {!abierta && ficha && onNueva && est === 'finalizada' && <Boton variante="borde" onClick={() => setPaso('proxima')}><CalendarPlus size={15} /> Próxima cita</Boton>}
             {abierta && est !== 'en_servicio' && <Boton variante="oscuro" onClick={() => actualizar({ estado: 'en_servicio', etapa: 'en_servicio', iniciadaEn: ahora() }, 'Servicio en curso')} disabled={ocupado}><Play size={15} /> Iniciar servicio</Boton>}

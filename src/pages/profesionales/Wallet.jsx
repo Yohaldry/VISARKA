@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRankingFacturacion, useEsAdmin, pesosRanking, DIAS_RANKING } from '../../components/rankingFacturacion';
 import { analizarMetas } from './metasAutomaticas';
-import { Crown, Target, TrendingUp, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff } from 'lucide-react';
+import { Crown, Target, TrendingUp, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff, Unlink } from 'lucide-react';
 import { db, auth } from '../../components/firebase';
 import NumeroAnimado from '../../components/NumeroAnimado';
 import { collection, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, setDoc } from 'firebase/firestore';
@@ -11,6 +11,7 @@ import { horaCorta } from './agendaBarberia/utilAgenda';
 import { minutosDe } from '../../barberias/utilBarberia';
 import { moneda, fmtDinero, useTasaBs, paisDe } from '../../components/ubicacion/moneda';
 import { HojaRegistroPro, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
+import ModalDesvincular from '../../barberias/ModalDesvincular';
 
 const aHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
@@ -530,6 +531,7 @@ const Wallet = ({ pro = true, onVerPro } = {}) => {
   const [modalEliminarOpen, setModalEliminarOpen] = useState(false);
   const [servicioAEliminar, setServicioAEliminar] = useState(null);
   const [barberData, setBarberData] = useState(null);
+  const [desvincular, setDesvincular] = useState(false);
   const tasaBs = useTasaBs(Boolean(barberData) && Boolean(paisDe(barberData?.pais).conversion));
   const [rankingBarberos, setRankingBarberos] = useState([]);
   const [rankingCargado, setRankingCargado] = useState(false);
@@ -1522,6 +1524,9 @@ useEffect(() => {
 
   return (
     <div className="px-1 pb-3 sm:px-2 text-slate-800 min-h-screen w-full max-w-4xl mx-auto relative font-sans overflow-x-clip select-none">
+      {desvincular && barberData && (
+        <ModalDesvincular uid={auth.currentUser?.uid} barbero={barberData} onCerrar={() => setDesvincular(false)} />
+      )}
 
       {modalConfirmarDomicilioOpen && (
         <div className="vk-capa fixed inset-0 z-[99999] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3">
@@ -1584,9 +1589,13 @@ useEffect(() => {
         )}
         {vistaTab === 'manual' && (
           barberData?.establecimientoId ? (
-            <div className="inline-flex items-center gap-1.5 bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 px-3 py-2 rounded-full text-xs font-bold shrink-0 max-w-[60%]">
+            <div className="inline-flex items-center gap-1 bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 pl-3 pr-1 py-1 rounded-full text-xs font-bold shrink-0 max-w-[60%]">
               <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
               <span className="truncate">{barberData.establecimientoNombre || 'Establecimiento socio'}</span>
+              <button type="button" onClick={() => setDesvincular(true)} aria-label={`Desvincularme de ${barberData.establecimientoNombre || 'la barbería'}`} title="Desvincularme"
+                className="vk-presion ml-0.5 shrink-0 inline-flex items-center gap-1 rounded-full bg-white ring-1 ring-rose-200 text-rose-700 p-1.5 sm:px-2 sm:py-1 text-[11px] font-extrabold cursor-pointer">
+                <Unlink size={12} /> <span className="hidden sm:inline">Desvincular</span>
+              </button>
             </div>
           ) : (
       <button

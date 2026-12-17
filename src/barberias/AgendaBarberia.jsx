@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, LayoutGrid, List, Plus, CalendarDays, Coffee, Users, BellRing, Hourglass, SlidersHorizontal } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, List, Plus, CalendarDays, Coffee, Users, BellRing, Hourglass, SlidersHorizontal, ReceiptText } from 'lucide-react';
 import {
   ESTADOS, barberoDe, citasDelDia, clienteDe, fechaLarga, hhmm, hora12, horarioDia, hoyISO,
   nombreBarbero, pesos, precioDe, servicioDe, sumarDias, turnoBarbero,
@@ -7,6 +7,8 @@ import {
 import { AvatarBarbero, Boton, Encabezado, Vacio } from './ui';
 import CalendarioEquipo from './CalendarioEquipo';
 import { ModalListaEspera, ModalRecordatorios } from './HerramientasAgenda';
+import { ModalPagos } from './RevisionPago';
+import { pagoPendiente } from './pagosCita';
 import { canalDe, porConfirmar } from './agendaPro';
 import { huecoPara, useListaEspera } from './listaEspera';
 import { estadoDe } from './utilBarberia';
@@ -175,6 +177,7 @@ export default function AgendaBarberia({ uid, establecimiento, activos, citas: t
   const [verFiltros, setVerFiltros] = useState(false);
   const [modal, setModal] = useState('');
   const espera = useListaEspera(uid);
+  const porAprobar = todas.filter(pagoPendiente).length;
   const conHueco = espera.filter((x) => huecoPara(x, todas)).length;
   const sinConfirmar = porConfirmar(todas, hoyISO()).length + porConfirmar(todas, sumarDias(hoyISO(), 1)).length;
   const citas = useMemo(() => todas.filter((c) => (!fEstado || estadoDe(c) === fEstado) && (!fCanal || (!c.esBloqueo && canalDe(c) === fCanal))), [todas, fEstado, fCanal]);
@@ -197,6 +200,11 @@ export default function AgendaBarberia({ uid, establecimiento, activos, citas: t
       </Encabezado>
 
       <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-0.5">
+        {porAprobar > 0 && (
+          <button type="button" onClick={() => setModal('pagos')} className="vk-presion shrink-0 flex items-center gap-1.5 bg-amber-50 ring-1 ring-amber-300 shadow-sm rounded-full pl-3 pr-3.5 h-9 text-xs font-extrabold text-amber-900 cursor-pointer animate-pulse">
+            <ReceiptText size={14} className="text-amber-600" /> Pagos por aprobar <span className="bg-amber-500 text-white rounded-full px-1.5 min-w-5 text-center">{porAprobar}</span>
+          </button>
+        )}
         <button type="button" onClick={() => setModal('recordatorios')} className="vk-presion shrink-0 flex items-center gap-1.5 bg-white ring-1 ring-slate-200/80 shadow-sm rounded-full pl-3 pr-3.5 h-9 text-xs font-extrabold text-slate-700 cursor-pointer">
           <BellRing size={14} className="text-emerald-600" /> Recordatorios {sinConfirmar > 0 && <span className="bg-emerald-600 text-white rounded-full px-1.5 min-w-5 text-center">{sinConfirmar}</span>}
         </button>
@@ -219,6 +227,7 @@ export default function AgendaBarberia({ uid, establecimiento, activos, citas: t
           {(fEstado || fCanal) && <button type="button" onClick={() => { setFEstado(''); setFCanal(''); }} className="text-xs font-extrabold text-blue-700 px-2 cursor-pointer">Quitar filtros</button>}
         </div>
       )}
+      {modal === 'pagos' && <ModalPagos citas={todas} onCerrar={() => setModal('')} onAviso={onAviso} />}
       {modal === 'recordatorios' && <ModalRecordatorios citas={todas} clientes={clientes} establecimiento={establecimiento} onCerrar={() => setModal('')} onAviso={onAviso} />}
       {modal === 'espera' && <ModalListaEspera uid={uid} lista={espera} citas={todas} activos={activos} establecimiento={establecimiento} onCerrar={() => setModal('')} onNueva={onNueva} onAviso={onAviso} />}
 

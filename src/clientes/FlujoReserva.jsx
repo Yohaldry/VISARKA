@@ -95,6 +95,9 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
 
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
+  // Cada minuto se recalcula: nunca se ofrecen horas que ya pasaron.
+  const [tic, setTic] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTic((n) => n + 1), 60000); return () => clearInterval(t); }, []);
   const [citaCreada, setCitaCreada] = useState(null);
   const [acceso, setAcceso] = useState(false);
   const raiz = useRef(null);
@@ -136,7 +139,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
     if (!slots) return new Set();
     const ahora = minutosAhora();
     return new Set(slots.filter((x) => x.fecha > hoy || horaAMinutos(x.hora) > ahora).map((x) => x.fecha));
-  }, [slots, hoy]);
+  }, [slots, hoy, tic]); // eslint-disable-line react-hooks/exhaustive-deps
   const primerDia = useMemo(() => [...diasDisponibles].sort()[0] || '', [diasDisponibles]);
   const ultimoDia = useMemo(() => [...diasDisponibles].sort().pop() || '', [diasDisponibles]);
 
@@ -164,7 +167,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
       .map((x) => ({ hora: x.hora, min: horaAMinutos(x.hora) }))
       .filter((x) => !ocupadas.has(x.min) && (fecha > hoy || x.min > ahora) && !vistas.has(x.min) && vistas.add(x.min))
       .sort((a, b) => a.min - b.min);
-  }, [slots, fecha, citasDia, hoy]);
+  }, [slots, fecha, citasDia, hoy, tic]); // eslint-disable-line react-hooks/exhaustive-deps
   const cargandoHoras = !!fecha && citasDia.fecha !== fecha;
   const franjas = [
     ['Mañana', Sun, horas.filter((h) => h.min < 12 * 60)],
@@ -269,6 +272,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
   const confirmar = async () => {
     if (cargando) return;
     if (!horaSigueLibre) { setHora(''); ir('hora'); return; }
+    if (fecha === hoyLocal() && horaAMinutos(hora) <= minutosAhora()) { setHora(''); ir('hora'); setError('Esa hora ya pasó. Elige una hora desde ahora en adelante.'); return; }
     setCargando(true);
     setError('');
     try {

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
 import {
   ChevronLeft, ChevronRight, Check, Loader2, Scissors, Phone, MapPin, UserRound, Mail, Clock, CalendarDays,
-  Sun, Sunset, Moon, ShieldCheck, PartyPopper, LogIn, LogOut, Users, Sparkles,
+  Sun, Sunset, Moon, ShieldCheck, PartyPopper, LogIn, LogOut, Users, Sparkles, Copy, ImagePlus, Wallet, Store, Hourglass,
 } from 'lucide-react';
 import { dbCliente as db } from '../components/firebase';
 import ModalAccesoCliente from '../clientes/ModalAccesoCliente';
@@ -14,7 +14,10 @@ import { buscarClientePorTelefono, correoValido, normalizarTelefono, nombreCompl
 import { iniciales } from '../clientes/profesionalesInfo';
 import { estadoDe, hora12, turnoBarbero } from './utilBarberia';
 import { hayCupo } from './membresia';
-import { anticipoDe, cruzan, rangosDeCita, rangosNuevos, reglasDe, textoPolitica, tiemposDeServicios } from './agendaPro';
+import { cruzan, montoAnticipo, rangosDeCita, rangosNuevos, reglasDe, textoPolitica, tiemposDeServicios } from './agendaPro';
+import { lineasMetodo, metodoDe, metodosDelNegocio } from './metodosPago';
+import { guardarComprobante } from './pagosCita';
+import { comprimirFoto } from '../clientes/solicitudesRol';
 import { FRANJAS, agregarAEspera } from './listaEspera';
 import { fijarMoneda } from '../components/ubicacion/moneda';
 import { monedaBarberia } from '../components/precios';
@@ -87,6 +90,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
       color: s.color || '',
       foto: s.foto || '',
       recomendado: Boolean(s.recomendado),
+      anticipo: Boolean(s.anticipoObligatorio),
       paquete: false,
     })), [est]);
 
@@ -106,6 +110,13 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const [error, setError] = useState('');
   const [citaCreada, setCitaCreada] = useState(null);
   const [acceso, setAcceso] = useState(false);
+  const [modoPago, setModoPago] = useState('');
+  const [metodoSel, setMetodoSel] = useState(-1);
+  const [comprobante, setComprobante] = useState('');
+  const [copiado, setCopiado] = useState('');
+  // Vuelve a calcular cada minuto para que nunca se ofrezcan horas que ya pasaron.
+  const [, setTic] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTic((n) => n + 1), 60000); return () => clearInterval(t); }, []);
 
   const idsEquipo = useMemo(() => equipo.map((b) => b.id).slice(0, 30), [equipo]);
   const candidatos = barberoId === CUALQUIERA ? equipo : equipo.filter((b) => b.id === barberoId);
@@ -192,24 +203,56 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const total = elegidos.reduce((a, s) => a + s.precio * s.cantidad, 0);
   const duracion = Math.max(PASO_MIN, elegidos.reduce((a, s) => a + s.duracionMin * s.cantidad, 0));
   const tiempos = tiemposDeServicios(elegidos.map((s) => ({ nombre: s.nombre, duracion: s.duracionMin, cantidad: s.cantidad })), est?.servicios || []);
-  const anticipo = anticipoDe(reglas, total);
+  const obligatorio = elegidos.some((s) => s.anticipo);
+  const anticipo = montoAnticipo(reglas, total, { obligatorio, moneda: monedaBarberia(est) });
+  const metodos = metodosDelNegocio(est);
+  const modo = modoPago || (anticipo > 0 ? 'anticipo' : 'establecimiento');
+  const montoPagar = modo === 'total' ? total : modo === 'anticipo' ? anticipo : 0;
+  const pagoListo = montoPagar === 0 || (metodoSel >= 0 && Boolean(comprobante));
+  const sinMetodosParaAnticipo = anticipo > 0 && !metodos.length;
   const politica = textoPolitica(reglas);
   const cambiarCantidad = (id, d) => setCantidades((c) => ({ ...c, [id]: Math.max(0, Math.min(10, (c[id] || 0) + d)) }));
 
   // Barbero que atiende: el elegido o, con "cualquiera", el primero que tenga todo el tiempo libre.
-  const asignado = (() => {
+  const asignar = (dur, tiem) => {
     if (!hora) return null;
     const lista = barberoId === CUALQUIERA ? equipo : equipo.filter((b) => b.id === barberoId);
-    const nuevos = rangosNuevos(hora.min, duracion, tiempos);
+    const nuevos = rangosNuevos(hora.min, dur, tiem);
     const conTiempo = lista
       .filter((b) => {
         const t = turnoBarbero(est, b.id, fecha);
-        return t.trabaja && hora.min + duracion <= t.fin && !cruzan(ocupadosDe(citasDia.lista, b.id, est?.servicios), nuevos);
+        return t.trabaja && hora.min + dur <= t.fin && !cruzan(ocupadosDe(citasDia.lista, b.id, est?.servicios), nuevos);
       })
       // Con «cualquiera»: el que tenga menos citas ese día, para repartir el trabajo.
       .sort((a, b) => ocupadosDe(citasDia.lista, a.id, est?.servicios).length - ocupadosDe(citasDia.lista, b.id, est?.servicios).length);
     return (barberoId === CUALQUIERA ? conTiempo[0] : conTiempo.find((b) => b.id === barberoId)) || null;
+  };
+  const asignado = asignar(duracion, tiempos);
+
+  // Hasta cuándo hay tiempo libre desde la hora elegida (el mejor barbero) y qué lo corta.
+  const ventana = (() => {
+    if (!hora || !fecha) return null;
+    const lista = barberoId === CUALQUIERA ? equipo : equipo.filter((b) => b.id === barberoId);
+    let mejor = null;
+    lista.forEach((b) => {
+      const t = turnoBarbero(est, b.id, fecha);
+      if (!t.trabaja) return;
+      const siguiente = ocupadosDe(citasDia.lista, b.id, est?.servicios).map(([a]) => a).filter((a) => a >= hora.min).sort((x, y) => x - y)[0];
+      const fin = siguiente != null && siguiente < t.fin ? { min: siguiente, cita: true } : { min: t.fin, cita: false };
+      if (!mejor || fin.min > mejor.min) mejor = fin;
+    });
+    return mejor;
   })();
+  // Servicios que no caben a esa hora salen en gris con el motivo.
+  const serviciosVista = !hora ? servicios : servicios.map((s) => {
+    const lista = [...elegidos, { ...s, cantidad: 1 }].map((x) => ({ nombre: x.nombre, duracion: x.duracionMin, cantidad: x.cantidad }));
+    const dur = Math.max(PASO_MIN, lista.reduce((a, x) => a + x.duracion * x.cantidad, 0));
+    if (asignar(dur, tiemposDeServicios(lista, est?.servicios || []))) return s;
+    const motivo = ventana?.cita
+      ? `No encaja en el rango de hora por la siguiente cita (${hora12(ventana.min)})`
+      : `No encaja en el rango de hora: el horario termina a las ${ventana ? hora12(ventana.min) : 'esta hora'}`;
+    return { ...s, bloqueado: motivo };
+  });
 
   const perfilSesion = sesion?.usuario && sesion?.perfil ? sesion.perfil : null;
   const telefonoMostrado = telefono || (perfilSesion?.telefono || '');
@@ -217,7 +260,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
 
   const elegirBarbero = (id) => { setBarberoId(id); setFecha(''); setHora(null); setMesElegido(null); ir('dia'); };
   const elegirDia = (f) => { setFecha(f); setHora(null); ir('hora'); };
-  const elegirHora = (h) => { setHora(h); ir('servicios'); };
+  const yaPaso = (h) => fecha === hoyLocal() && h.min < minutosAhora();
+  const elegirHora = (h) => { if (yaPaso(h)) return; setHora(h); ir('servicios'); };
 
   const verificarTelefono = async (e) => {
     e?.preventDefault();
@@ -273,7 +317,10 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const confirmar = async () => {
     if (cargando) return;
     if (!horaSigueLibre) { setHora(null); ir('hora'); return; }
+    if (yaPaso(hora)) { setHora(null); ir('hora'); setError('Esa hora ya pasó. Elige una hora desde ahora en adelante.'); return; }
     if (!asignado) { setError(`No alcanza el tiempo para ${duracion} min a las ${hora.texto}. Elige otra hora o menos servicios.`); return; }
+    if (sinMetodosParaAnticipo) { setError('Este servicio pide anticipo y el establecimiento aún no tiene métodos de pago. Escríbele por WhatsApp para reservar.'); return; }
+    if (!pagoListo) { setError(metodoSel < 0 ? 'Elige el método con el que pagaste.' : 'Sube la foto del comprobante de pago.'); return; }
     setCargando(true);
     setError('');
     try {
@@ -304,16 +351,22 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         fecha,
         fechaStr: fecha,
         hora: hora.texto,
-        // Con anticipo, la cita espera el comprobante antes de quedar confirmada.
-        estado: anticipo ? 'pendiente' : 'confirmada',
-        ...(anticipo ? { anticipo: { monto: anticipo, estado: 'pendiente' } } : {}),
+        // Con pago en línea, la cita queda «pendiente por aprobar» hasta que el establecimiento revise el comprobante.
+        estado: montoPagar > 0 ? 'pendiente' : 'confirmada',
+        pago: montoPagar > 0
+          ? { modo, monto: montoPagar, metodo: metodos[metodoSel]?.tipo || '', metodoNombre: metodoDe(est.pais, metodos[metodoSel]?.tipo)?.nombre || '', estado: 'pendiente', enviadoEn: new Date().toISOString() }
+          : { modo: 'establecimiento', monto: 0, estado: 'en_local' },
         tipo: 'establecimiento',
         tipoReserva: 'link_barberia',
         createdAt: new Date().toISOString(),
         creadoEn: serverTimestamp(),
       };
       const ref = await addDoc(collection(db, 'citas'), cita);
-      setCitaCreada({ id: ref.id, ...cita, fotoBarbero: asignado.foto || asignado.fotoUrl || '' });
+      let comprobanteFallo = false;
+      if (montoPagar > 0) {
+        try { await guardarComprobante(db, ref.id, { establecimientoId: estId, foto: comprobante, monto: montoPagar, metodo: cita.pago.metodoNombre }); } catch (e2) { console.error(e2); comprobanteFallo = true; }
+      }
+      setCitaCreada({ id: ref.id, ...cita, comprobanteFallo, fotoBarbero: asignado.foto || asignado.fotoUrl || '' });
       setPaso('exito');
     } catch (err) {
       console.error(err);
@@ -325,6 +378,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
 
   const reiniciar = () => {
     setCitaCreada(null); setBarberoId(''); setFecha(''); setHora(null); setCantidades({}); setCliente(null); setTelefono('');
+    setModoPago(''); setMetodoSel(-1); setComprobante('');
     setDatos({ nombre: '', apellido: '', email: '' }); ir('barbero');
   };
 
@@ -363,11 +417,11 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               <p className="flex items-start gap-2"><MapPin size={14} className="text-blue-600 mt-0.5 shrink-0" /> {[est.direccion, est.barrio, est.ciudad].filter(Boolean).join(' · ')}</p>
               <p className="flex items-center justify-between font-black text-slate-900 pt-1 border-t border-slate-200"><span>Total</span><span className="tabular-nums">{fmtCOP(citaCreada.precioTotal)}</span></p>
             </div>
-            {citaCreada.anticipo && (
+            {citaCreada.pago?.estado === 'pendiente' && (
               <div className="mt-2 rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 text-left">
-                <p className="text-sm font-black text-amber-900">Falta tu anticipo de {fmtCOP(citaCreada.anticipo.monto)}</p>
-                <p className="text-xs text-amber-800 mt-0.5">Tu cita queda apartada y se confirma cuando {est.nombre} reciba el comprobante.</p>
-                {(est.whatsapp || est.telefono) && <a href={`https://wa.me/${String(est.whatsapp || est.telefono).replace(/\D/g, '').replace(/^(\d{10})$/, '57$1')}?text=${encodeURIComponent(`Hola, reservé para el ${fechaLarga(citaCreada.fecha)} a las ${citaCreada.hora}. Te envío el comprobante del anticipo de ${fmtCOP(citaCreada.anticipo.monto)}.`)}`} target="_blank" rel="noreferrer" className="vk-presion mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white text-sm font-extrabold py-2.5">Enviar comprobante por WhatsApp</a>}
+                <p className="text-sm font-black text-amber-900 flex items-center gap-1.5"><Hourglass size={15} /> Pago en revisión · {fmtCOP(citaCreada.pago.monto)}</p>
+                <p className="text-xs text-amber-800 mt-0.5">{citaCreada.comprobanteFallo ? `No pudimos subir tu comprobante. Envíaselo a ${est.nombre} por WhatsApp.` : `Tu cita queda apartada y se confirma cuando ${est.nombre} apruebe tu comprobante.`}</p>
+                {citaCreada.comprobanteFallo && (est.whatsapp || est.telefono) && <a href={`https://wa.me/${String(est.whatsapp || est.telefono).replace(/\D/g, '').replace(/^(\d{10})$/, '57$1')}?text=${encodeURIComponent(`Hola, reservé para el ${fechaLarga(citaCreada.fecha)} a las ${citaCreada.hora}. Te envío el comprobante de ${fmtCOP(citaCreada.pago.monto)}.`)}`} target="_blank" rel="noreferrer" className="vk-presion mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white text-sm font-extrabold py-2.5">Enviar comprobante por WhatsApp</a>}
               </div>
             )}
             {politica && <p className="mt-2 text-[11px] text-slate-500">{politica}</p>}
@@ -551,7 +605,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
                       {lista.map((h) => {
                         const sel = hora?.min === h.min;
                         return (
-                          <button key={h.min} type="button" onClick={() => elegirHora(h)}
+                          <button key={h.min} type="button" onClick={() => elegirHora(h)} disabled={yaPaso(h)}
                             className={`vk-presion py-3 rounded-2xl text-sm font-extrabold tabular-nums cursor-pointer transition-colors whitespace-nowrap ${sel ? 'bg-vk text-white shadow-md shadow-sky-500/30' : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 hover:ring-emerald-400'}`}>
                             {h.texto}
                           </button>
@@ -573,7 +627,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             {!horaSigueLibre && (
               <p className="mb-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Alguien acaba de tomar las {hora?.texto}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
             )}
-            <SelectorServicios servicios={servicios} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
+            <SelectorServicios servicios={serviciosVista} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
             {unidades > 0 && horaSigueLibre && !asignado && (
               <p className="mt-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Estos servicios toman {duracion} min y no alcanzan a las {hora?.texto}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
             )}
@@ -653,13 +707,16 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               </p>
               <p className="flex items-center justify-between font-black text-slate-900 pt-1.5 border-t border-slate-200"><span>Total</span><span className="tabular-nums">{fmtCOP(total)}</span></p>
             </div>
-            {anticipo > 0 ? (
-              <p className="text-xs font-semibold text-amber-900 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Esta reserva pide un anticipo de <b>{fmtCOP(anticipo)}</b> ({reglas.anticipo.porcentaje} %). El resto lo pagas en la barbería.</p>
-            ) : <p className="text-[11px] text-slate-500 text-center">Pagas en la barbería al terminar tu servicio.</p>}
+            <SeccionPago
+              est={est} total={total} anticipo={anticipo} obligatorio={obligatorio} porcentaje={reglas.anticipo.porcentaje}
+              metodos={metodos} modo={modo} onModo={(m) => { setModoPago(m); setError(''); }}
+              metodoSel={metodoSel} onMetodo={setMetodoSel} comprobante={comprobante} onComprobante={setComprobante}
+              copiado={copiado} onCopiar={(t, k) => { navigator.clipboard?.writeText(t).catch(() => {}); setCopiado(k); setTimeout(() => setCopiado(''), 1500); }}
+            />
             {politica && <p className="text-[11px] text-slate-500 text-center">{politica}</p>}
             {!horaSigueLibre && <p className="text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Alguien acaba de tomar las {hora?.texto}. Al confirmar te pediremos otra hora.</p>}
             {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
-            <BotonPrincipal onClick={confirmar} cargando={cargando}>{!cargando && <Check size={17} strokeWidth={3} />} Confirmar cita</BotonPrincipal>
+            <BotonPrincipal onClick={confirmar} cargando={cargando} disabled={sinMetodosParaAnticipo || !pagoListo}>{!cargando && <Check size={17} strokeWidth={3} />} {montoPagar > 0 ? 'Enviar comprobante y reservar' : 'Confirmar cita'}</BotonPrincipal>
           </div>
         )}
       </div>
@@ -710,6 +767,73 @@ function FormListaEspera({ est, estId, fecha, barberoId, valor, onCambiar }) {
         <button type="button" onClick={() => onCambiar(null)} className="vk-presion flex-1 rounded-xl bg-white ring-1 ring-slate-200 py-2.5 text-sm font-bold text-slate-600 cursor-pointer">Cancelar</button>
         <button type="button" onClick={enviar} disabled={enviando} className="vk-presion flex-[2] rounded-xl bg-vk text-white py-2.5 text-sm font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">{enviando && <Loader2 size={15} className="animate-spin" />} Anotarme</button>
       </div>
+    </div>
+  );
+}
+
+// Pago de la reserva: en el establecimiento, o en línea (anticipo o total) con comprobante.
+function SeccionPago({ est, total, anticipo, obligatorio, porcentaje, metodos, modo, onModo, metodoSel, onMetodo, comprobante, onComprobante, copiado, onCopiar }) {
+  const [cargandoFoto, setCargandoFoto] = useState(false);
+  const opciones = anticipo > 0
+    ? [['anticipo', `Pagar anticipo · ${fmtCOP(anticipo)}`, `${porcentaje} % ahora, el resto en el establecimiento`], ...(anticipo < total ? [['total', `Pagar todo · ${fmtCOP(total)}`, 'Y no pagas nada al llegar']] : [])]
+    : [['establecimiento', 'Pagar en el establecimiento', 'Pagas al terminar tu servicio'], ...(metodos.length ? [['total', `Pagar ahora · ${fmtCOP(total)}`, 'Transfiere y sube el comprobante']] : [])];
+  const monto = modo === 'total' ? total : modo === 'anticipo' ? anticipo : 0;
+  const elegirFoto = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setCargandoFoto(true);
+    try { onComprobante(await comprimirFoto(f, 1000, 0.6)); } catch (err) { console.error(err); } finally { setCargandoFoto(false); }
+  };
+  if (anticipo > 0 && !metodos.length) {
+    return (
+      <div className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 text-sm text-amber-900">
+        <p className="font-black">Este servicio pide anticipo obligatorio</p>
+        <p className="text-xs mt-0.5">{est.nombre} aún no tiene métodos de pago en línea. Escríbele por WhatsApp para reservarlo.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-2xl ring-1 ring-slate-200 p-3 space-y-3">
+      <p className="text-sm font-black text-slate-900 flex items-center gap-1.5"><Wallet size={15} className="text-blue-600" /> ¿Cómo quieres pagar?</p>
+      {obligatorio && <p className="text-[11px] font-bold text-orange-800 bg-orange-50 ring-1 ring-orange-200 rounded-xl px-2.5 py-1.5">Tienes servicios con anticipo obligatorio: se reservan pagando en línea.</p>}
+      <div className="grid gap-2">
+        {opciones.map(([id, t, sub]) => (
+          <button key={id} type="button" onClick={() => onModo(id)} className={`vk-presion text-left rounded-2xl px-3 py-2.5 ring-1 flex items-center gap-2.5 cursor-pointer ${modo === id ? 'bg-vk-suave ring-blue-500 ring-2' : 'bg-white ring-slate-200'}`}>
+            <span className={`w-4 h-4 rounded-full ring-2 shrink-0 ${modo === id ? 'bg-blue-600 ring-blue-200' : 'ring-slate-300'}`} />
+            <span className="min-w-0"><span className="block text-sm font-extrabold text-slate-900">{id === 'establecimiento' ? <span className="inline-flex items-center gap-1"><Store size={14} /> {t}</span> : t}</span><span className="block text-[11px] text-slate-500">{sub}</span></span>
+          </button>
+        ))}
+      </div>
+      {monto > 0 && (
+        <div className="space-y-2.5">
+          <p className="text-xs font-bold text-slate-600">1. Paga {fmtCOP(monto)} a una de estas cuentas</p>
+          <div className="grid gap-2">
+            {metodos.map((m, n) => {
+              const def = metodoDe(est.pais, m.tipo);
+              const sel = metodoSel === n;
+              return (
+                <div key={n} className={`rounded-2xl ring-1 p-2.5 ${sel ? 'ring-2 ring-emerald-500 bg-emerald-50/60' : 'ring-slate-200 bg-slate-50'}`}>
+                  <button type="button" onClick={() => onMetodo(n)} className="w-full flex items-center justify-between gap-2 text-left cursor-pointer">
+                    <span className="text-sm font-black text-slate-900">{def?.nombre || m.tipo}</span>
+                    <span className={`text-[11px] font-extrabold rounded-full px-2 py-0.5 ${sel ? 'bg-emerald-600 text-white' : 'bg-white ring-1 ring-slate-200 text-slate-600'}`}>{sel ? '✓ Pagué aquí' : 'Pagué aquí'}</span>
+                  </button>
+                  <div className="mt-1.5 space-y-0.5">
+                    {lineasMetodo(m, est.pais).map((l) => <p key={l} className="text-xs text-slate-700 break-words">{l}</p>)}
+                  </div>
+                  <button type="button" onClick={() => onCopiar(m.dato, `m${n}`)} className="mt-1.5 text-[11px] font-extrabold text-blue-700 inline-flex items-center gap-1 cursor-pointer"><Copy size={12} /> {copiado === `m${n}` ? '¡Copiado!' : `Copiar ${def?.dato?.etiqueta?.toLowerCase() || 'dato'}`}</button>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs font-bold text-slate-600">2. Sube la foto del comprobante</p>
+          <label className={`relative flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-3 cursor-pointer ${comprobante ? 'border-emerald-300 bg-emerald-50/50' : 'border-blue-200 bg-blue-50/40'}`}>
+            {comprobante ? <img src={comprobante} alt="Comprobante" className="h-28 rounded-xl object-contain" /> : <span className="text-sm font-extrabold text-blue-700 flex items-center gap-1.5">{cargandoFoto ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={17} />} Subir comprobante</span>}
+            <input type="file" accept="image/*" onChange={elegirFoto} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Subir comprobante de pago" />
+          </label>
+          {comprobante && <button type="button" onClick={() => onComprobante('')} className="text-[11px] font-bold text-slate-500 underline cursor-pointer">Cambiar foto</button>}
+          <p className="text-[11px] text-slate-500">Tu cita queda «pendiente por aprobar» hasta que {est.nombre} revise el pago.</p>
+        </div>
+      )}
     </div>
   );
 }

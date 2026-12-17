@@ -72,6 +72,13 @@ export function anticipoDe(reglas, total) {
   if (!a.activo || !(total > 0) || total < (Number(a.desde) || 0)) return 0;
   return Math.round((total * (Number(a.porcentaje) || 0)) / 100 / 100) * 100;
 }
+// Anticipo de una reserva: obligatorio si algún servicio lo pide, o por la regla general.
+export function montoAnticipo(reglas, total, { obligatorio = false, moneda = 'COP' } = {}) {
+  const pct = Number(reglas.anticipo?.porcentaje) || 30;
+  const crudo = obligatorio ? (total * pct) / 100 : anticipoDe(reglas, total);
+  if (!(crudo > 0)) return 0;
+  return moneda === 'USD' ? Math.round(crudo * 100) / 100 : Math.max(100, Math.round(crudo / 100) * 100);
+}
 export function textoPolitica(reglas) {
   const partes = [];
   if (reglas.cancelarHoras > 0) partes.push(`Puedes cancelar o cambiar tu cita hasta ${reglas.cancelarHoras} h antes.`);

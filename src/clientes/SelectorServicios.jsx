@@ -12,6 +12,7 @@ const durTxt = (s) => {
 };
 
 function Cantidad({ s, c, onCambiar, claro }) {
+  if (!c && s.bloqueado) return null;
   if (!c) {
     return (
       <button type="button" onClick={() => onCambiar(s.id, 1)} aria-label={`Agregar ${s.nombre}`}
@@ -24,7 +25,7 @@ function Cantidad({ s, c, onCambiar, claro }) {
     <div className="flex items-center bg-white rounded-full ring-1 ring-blue-200 shadow-sm">
       <button type="button" onClick={() => onCambiar(s.id, -1)} aria-label={`Quitar uno de ${s.nombre}`} className="vk-presion w-9 h-9 rounded-full flex items-center justify-center text-blue-700 cursor-pointer"><Minus size={15} strokeWidth={3} /></button>
       <span className="w-5 text-center font-black text-slate-900 tabular-nums" aria-live="polite">{c}</span>
-      <button type="button" onClick={() => onCambiar(s.id, 1)} aria-label={`Agregar otro ${s.nombre}`} className="vk-presion w-9 h-9 rounded-full flex items-center justify-center bg-vk text-white cursor-pointer"><Plus size={15} strokeWidth={3} /></button>
+      <button type="button" disabled={Boolean(s.bloqueado)} onClick={() => onCambiar(s.id, 1)} aria-label={`Agregar otro ${s.nombre}`} className="vk-presion w-9 h-9 rounded-full flex items-center justify-center bg-vk text-white cursor-pointer disabled:bg-none disabled:bg-slate-200 disabled:text-slate-400"><Plus size={15} strokeWidth={3} /></button>
     </div>
   );
 }
@@ -33,11 +34,18 @@ const Insignia = ({ s }) => (s.masPedido
   ? <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 text-white px-2 py-0.5 text-[10px] font-black shadow"><Flame size={11} /> Más pedido</span>
   : s.recomendado ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 text-amber-950 px-2 py-0.5 text-[10px] font-black shadow"><Star size={11} className="fill-amber-950" /> Recomendado</span> : null);
 
+// Etiqueta de los servicios que solo se reservan pagando el anticipo.
+const EtiquetaAnticipo = ({ s }) => (s.anticipo
+  ? <span className="inline-flex items-center rounded-full bg-orange-100 text-orange-800 ring-1 ring-orange-200 px-1.5 py-0.5 text-[9.5px] font-black whitespace-nowrap">Anticipo obligatorio</span> : null);
+// Aviso de por qué un servicio no se puede elegir a esa hora.
+const AvisoBloqueo = ({ s, oscuro }) => (s.bloqueado
+  ? <span className={`block text-[10.5px] font-bold leading-snug mt-1 ${oscuro ? 'text-amber-200' : 'text-slate-500'}`}>{s.bloqueado}</span> : null);
+
 // Tarjeta grande con foto (catálogo).
 function TarjetaFoto({ s, c, onCambiar, n }) {
   return (
     <div style={{ animationDelay: `${Math.min(n, 8) * 40}ms` }}
-      className={`vk-aparecer group relative rounded-3xl overflow-hidden bg-slate-900 shadow-md transition ${c ? 'ring-[3px] ring-blue-500 shadow-blue-500/25' : 'ring-1 ring-slate-200'}`}>
+      className={`vk-aparecer group relative rounded-3xl overflow-hidden bg-slate-900 shadow-md transition ${c ? 'ring-[3px] ring-blue-500 shadow-blue-500/25' : 'ring-1 ring-slate-200'} ${s.bloqueado && !c ? 'grayscale opacity-60' : ''}`}>
       <div className="relative aspect-[4/5]">
         <img src={s.foto} alt={s.nombre} loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
@@ -46,6 +54,8 @@ function TarjetaFoto({ s, c, onCambiar, n }) {
         <div className="absolute inset-x-0 bottom-0 p-2.5 text-white">
           <p className="font-black leading-tight text-[15px] line-clamp-2 drop-shadow">{s.nombre}</p>
           <p className="text-[11px] text-white/75 flex items-center gap-1 mt-0.5">{durTxt(s) && <><Clock size={11} /> {durTxt(s)}</>}</p>
+          {s.anticipo && <span className="block mt-1"><EtiquetaAnticipo s={s} /></span>}
+          <AvisoBloqueo s={s} oscuro />
           <div className="mt-2 flex items-center justify-between gap-1.5">
             <span className="text-base font-black tabular-nums">{fmtCOP(s.precio)}</span>
             <Cantidad s={s} c={c} onCambiar={onCambiar} claro />
@@ -60,15 +70,16 @@ function TarjetaFoto({ s, c, onCambiar, n }) {
 function FilaServicio({ s, c, onCambiar, n }) {
   return (
     <div style={{ animationDelay: `${Math.min(n, 8) * 35}ms` }}
-      className={`vk-aparecer rounded-2xl p-3 flex items-center gap-3 transition-colors ${c ? 'bg-vk-suave ring-2 ring-blue-500' : 'bg-white ring-1 ring-slate-200/80 shadow-sm'}`}>
+      className={`vk-aparecer rounded-2xl p-3 flex items-center gap-3 transition-colors ${c ? 'bg-vk-suave ring-2 ring-blue-500' : s.bloqueado ? 'bg-slate-100 ring-1 ring-slate-200 opacity-70' : 'bg-white ring-1 ring-slate-200/80 shadow-sm'}`}>
       <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${s.destacado ? 'bg-gradient-to-br from-amber-300 to-orange-400 text-white' : c ? 'bg-vk text-white' : 'bg-gradient-to-br from-slate-100 to-slate-200 text-blue-600'}`}>
         {s.masPedido ? <Flame size={18} /> : s.recomendado ? <Star size={18} /> : s.paquete ? <Package size={18} /> : <Scissors size={18} />}
       </span>
       <span className="flex-1 min-w-0">
-        <span className="flex items-center gap-1.5 min-w-0"><span className="font-extrabold text-slate-900 leading-tight truncate">{s.nombre}</span></span>
+        <span className="flex items-center gap-1.5 min-w-0"><span className={`font-extrabold leading-tight truncate ${s.bloqueado && !c ? 'text-slate-500' : 'text-slate-900'}`}>{s.nombre}</span><EtiquetaAnticipo s={s} /></span>
         {s.destacado && <span className="block mt-0.5"><Insignia s={s} /></span>}
         <span className="block text-xs text-slate-500 truncate">{[durTxt(s), s.descripcion && s.descripcion !== durTxt(s) ? s.descripcion : ''].filter(Boolean).join(' · ') || 'Servicio profesional'}</span>
         <span className="block text-sm font-black text-slate-900 tabular-nums mt-0.5">{fmtCOP(s.precio)}{c > 1 && <span className="text-xs font-bold text-blue-700"> · {fmtCOP(s.precio * c)}</span>}</span>
+        <AvisoBloqueo s={s} />
       </span>
       <span className="shrink-0"><Cantidad s={s} c={c} onCambiar={onCambiar} /></span>
     </div>

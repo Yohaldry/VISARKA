@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
-import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound, ShieldCheck } from 'lucide-react';
+import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound, ShieldCheck, Landmark, Plus, Trash2 } from 'lucide-react';
+import { TIPOS_CUENTA, metodoDe, metodosDePais } from './metodosPago';
 import { OPCIONES_ANTICIPACION, OPCIONES_CANCELAR, OPCIONES_DIAS, OPCIONES_INTERVALO, reglasDe } from './agendaPro';
 import { faltantesBarberia } from '../components/perfilCompleto';
 import { PAISES } from '../components/ubicacion/moneda';
@@ -27,6 +28,8 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
   const [reglas, setReglas] = useState(() => reglasDe(establecimiento));
   const setRegla = (k, v) => setReglas((r) => ({ ...r, [k]: v }));
   const setAnticipo = (k, v) => setReglas((r) => ({ ...r, anticipo: { ...r.anticipo, [k]: v } }));
+  const [metodos, setMetodos] = useState(() => (Array.isArray(establecimiento.metodosPago) ? establecimiento.metodosPago : []));
+  const setMetodo = (i, k, v) => setMetodos((l) => l.map((m, j) => (j === i ? { ...m, [k]: v } : m)));
   // Foto o logo: se reduce a 480 px para que cargue rápido.
   const elegirFoto = (ev) => {
     const archivo = ev.target.files?.[0];
@@ -56,6 +59,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
         nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), pais: f.pais, categoria: f.categoria, foto,
         horarioBarberia: horario, ...(ubicacion ? { ubicacion } : {}),
         reglasReserva: { anticipacionMin: Number(reglas.anticipacionMin) || 0, diasMax: Number(reglas.diasMax) || 60, intervalo: Number(reglas.intervalo) || 30, cancelarHoras: Number(reglas.cancelarHoras) || 0, anticipo: { activo: Boolean(reglas.anticipo.activo), porcentaje: Number(reglas.anticipo.porcentaje) || 30, desde: Number(reglas.anticipo.desde) || 0 } },
+        metodosPago: metodos.filter((m) => m.tipo && String(m.dato || '').trim()).map((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, String(v || '').trim().slice(0, 120)]).filter(([, v]) => v))),
         redes: Object.fromEntries(REDES.map((r) => [r.id, normalizarRed(r.id, redes[r.id])]).filter(([, v]) => v)),
       });
       // Los productos ya publicados toman el nombre y el WhatsApp nuevos.
@@ -177,26 +181,65 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
             <select value={reglas.cancelarHoras} onChange={(e) => setRegla('cancelarHoras', Number(e.target.value))} className={claseInput}>{OPCIONES_CANCELAR.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
           </Campo>
         </div>
-        <div className={`mt-3 rounded-2xl p-3 ring-1 ${reglas.anticipo.activo ? 'bg-emerald-50/70 ring-emerald-200' : 'bg-slate-50 ring-slate-200'}`}>
+        <div className="mt-3 rounded-2xl p-3 ring-1 bg-amber-50/60 ring-amber-200 space-y-3">
+          <div>
+            <p className="text-sm font-extrabold text-slate-900">Anticipo</p>
+            <p className="text-xs text-slate-500">Se cobra en los servicios marcados con «Anticipo obligatorio» (en Servicios). El cliente paga a tus métodos de pago y sube el comprobante; tú lo apruebas en la Agenda.</p>
+          </div>
+          <Campo etiqueta="Porcentaje del anticipo">
+            <select value={reglas.anticipo.porcentaje} onChange={(e) => setAnticipo('porcentaje', Number(e.target.value))} className={claseInput}>{[10, 20, 30, 40, 50, 100].map((v) => <option key={v} value={v}>{v} %{v === 100 ? ' (pago total)' : ''}</option>)}</select>
+          </Campo>
           <div className="flex items-center gap-3">
-            <button type="button" role="switch" aria-checked={reglas.anticipo.activo} aria-label="Pedir anticipo" onClick={() => setAnticipo('activo', !reglas.anticipo.activo)} className={`w-10 h-6 rounded-full p-1 flex items-center shrink-0 cursor-pointer transition-colors ${reglas.anticipo.activo ? 'bg-emerald-600' : 'bg-slate-300'}`}>
+            <button type="button" role="switch" aria-checked={reglas.anticipo.activo} aria-label="Pedir anticipo en todas las reservas" onClick={() => setAnticipo('activo', !reglas.anticipo.activo)} className={`w-10 h-6 rounded-full p-1 flex items-center shrink-0 cursor-pointer transition-colors ${reglas.anticipo.activo ? 'bg-emerald-600' : 'bg-slate-300'}`}>
               <span className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${reglas.anticipo.activo ? 'translate-x-4' : ''}`} />
             </button>
             <div className="min-w-0">
-              <p className="text-sm font-extrabold text-slate-900">Pedir anticipo al reservar</p>
-              <p className="text-xs text-slate-500">La cita queda «por confirmar» hasta que el cliente te envíe el comprobante por WhatsApp.</p>
+              <p className="text-sm font-extrabold text-slate-900">Pedirlo también en todas las reservas</p>
+              <p className="text-xs text-slate-500">Aunque el servicio no lo tenga marcado, a partir del valor que elijas.</p>
             </div>
           </div>
           {reglas.anticipo.activo && (
-            <div className="grid grid-cols-2 gap-3 mt-3">
-              <Campo etiqueta="Porcentaje">
-                <select value={reglas.anticipo.porcentaje} onChange={(e) => setAnticipo('porcentaje', Number(e.target.value))} className={claseInput}>{[10, 20, 30, 50, 100].map((v) => <option key={v} value={v}>{v} %</option>)}</select>
-              </Campo>
-              <Campo etiqueta="Para reservas desde">
-                <input inputMode="numeric" value={reglas.anticipo.desde || ''} onChange={(e) => setAnticipo('desde', Number(e.target.value.replace(/\D/g, '')) || 0)} placeholder="Todas" className={claseInput} />
-              </Campo>
-            </div>
+            <Campo etiqueta="Para reservas desde">
+              <input inputMode="numeric" value={reglas.anticipo.desde || ''} onChange={(e) => setAnticipo('desde', Number(e.target.value.replace(/\D/g, '')) || 0)} placeholder="Todas" className={claseInput} />
+            </Campo>
           )}
+        </div>
+      </section>
+
+      <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-sm">
+        <h2 className="font-black text-slate-900 flex items-center gap-2"><Landmark size={16} className="text-blue-600" /> Métodos de pago</h2>
+        <p className="text-xs text-slate-500 mt-0.5">Cuentas donde tus clientes te pagan al reservar en línea (anticipos o pago total). Métodos de {f.pais}.</p>
+        <div className="space-y-3 mt-3">
+          {metodos.map((m, i) => {
+            const def = metodoDe(f.pais, m.tipo);
+            return (
+              <div key={i} className="rounded-2xl ring-1 ring-slate-200 p-3 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <select value={m.tipo} onChange={(e) => setMetodo(i, 'tipo', e.target.value)} aria-label="Método de pago" className={`${claseInput} flex-1`}>
+                    <option value="">Elige el método…</option>
+                    {metodosDePais(f.pais).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                  </select>
+                  <button type="button" onClick={() => setMetodos((l) => l.filter((_, j) => j !== i))} aria-label="Quitar método" className="vk-presion w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"><Trash2 size={16} /></button>
+                </div>
+                {def && (
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    {def.banco && <Campo etiqueta="Banco"><input value={m.banco || ''} onChange={(e) => setMetodo(i, 'banco', e.target.value)} className={claseInput} /></Campo>}
+                    {def.tipoCuenta && (
+                      <Campo etiqueta="Tipo de cuenta">
+                        <select value={m.tipoCuenta || ''} onChange={(e) => setMetodo(i, 'tipoCuenta', e.target.value)} className={claseInput}><option value="">—</option>{TIPOS_CUENTA.map((t) => <option key={t} value={t}>{t}</option>)}</select>
+                      </Campo>
+                    )}
+                    <Campo etiqueta={def.dato.etiqueta}><input inputMode={def.dato.teclado} value={m.dato || ''} onChange={(e) => setMetodo(i, 'dato', e.target.value)} className={claseInput} /></Campo>
+                    {def.routing && <Campo etiqueta="Routing number"><input inputMode="numeric" value={m.routing || ''} onChange={(e) => setMetodo(i, 'routing', e.target.value)} className={claseInput} /></Campo>}
+                    <Campo etiqueta="Titular"><input value={m.titular || ''} onChange={(e) => setMetodo(i, 'titular', e.target.value)} className={claseInput} /></Campo>
+                    {def.documento && <Campo etiqueta={def.documento}><input value={m.documento || ''} onChange={(e) => setMetodo(i, 'documento', e.target.value)} className={claseInput} /></Campo>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <Boton variante="borde" onClick={() => setMetodos((l) => [...l, { tipo: '', dato: '' }])} className="w-full"><Plus size={16} /> Agregar método de pago</Boton>
+          {!metodos.length && <p className="text-xs font-semibold text-amber-800 bg-amber-50 rounded-xl px-3 py-2">Sin métodos de pago tus clientes solo podrán pagar en el establecimiento, y los servicios con anticipo obligatorio no se podrán reservar en línea.</p>}
         </div>
       </section>
 

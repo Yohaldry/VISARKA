@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import {
-  Bike, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Columns3, Lock, Plus, Rows3, Square, Trash2, Unlink, Loader2, CheckCircle2,
+  Bike, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Columns3, Lock, Plus, Rows3, Square, Trash2, Loader2,
 } from 'lucide-react';
 import { db } from '../../../components/firebase';
 import { deISO, hoyISO, hora12, minutosDe, pad, pesos, sumarDias, turnoBarbero } from '../../../barberias/utilBarberia';
-import { cerrarVinculacion, horaEnTurnoBarberia } from '../../../barberias/vinculaciones';
+import { horaEnTurnoBarberia } from '../../../barberias/vinculaciones';
 import { duracionServicio, numero, registroAEvento } from './ocupacion';
 import {
   COLOR_EVENTO, PPM, PX_HORA, VISTAS, aEvento, segmentosDe, ajustar, diaCorto, diasVisibles, enCarriles, horaCorta, tituloRango,
@@ -50,10 +50,6 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
   const [nueva, setNueva] = useState(null);
   const [aviso, setAviso] = useState(null);
   const [arrastre, setArrastre] = useState(null);
-  const [desvincular, setDesvincular] = useState(false);
-  const [saliendo, setSaliendo] = useState(false);
-  const [salioDe, setSalioDe] = useState('');
-  const [errorSalir, setErrorSalir] = useState(false);
   const scrollRef = useRef(null);
   const gridRef = useRef(null);
   const gesto = useRef(null);
@@ -305,20 +301,6 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
   const libresSemana = slots.filter((x) => !x.ocupado && x.fecha >= hoy && x.fecha <= sumarDias(hoy, 6)).length;
   const activoDom = Boolean(barbero?.activodomicilios);
 
-  const salir = async () => {
-    const nombreEst = est?.nombre || barbero?.establecimientoNombre || 'la barbería';
-    setSaliendo(true); setErrorSalir(false);
-    try {
-      await cerrarVinculacion({ barbero: { id: uid, ...barbero }, establecimientoId: estId, establecimientoNombre: barbero.establecimientoNombre, por: 'barbero' });
-      setSalioDe(nombreEst);
-    } catch (e) {
-      console.error(e);
-      setErrorSalir(true);
-    } finally {
-      setSaliendo(false);
-    }
-  };
-  const cerrarSalir = () => { if (saliendo) return; setDesvincular(false); setSalioDe(''); setErrorSalir(false); };
 
 
   const compacto = dias.length === 7;
@@ -454,7 +436,6 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
             <button type="button" onClick={() => { setMenuVista(false); abrirNueva({ fecha: hoy, ini: ajustar(Math.max(ahoraMin, 480), 15) }); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-slate-800 cursor-pointer"><CalendarDays size={17} /> Nueva cita</button>
             <button type="button" onClick={() => { setMenuVista(false); setBloqueo({ nuevo: true, fecha: cursor, ini: 780 }); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-slate-800 cursor-pointer"><Lock size={17} /> Bloquear horario o día</button>
             <button type="button" onClick={() => { setMenuVista(false); if (!pro) { onPro?.('Los servicios a domicilio'); return; } setHorasDom({ fecha: cursor }); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-emerald-800 cursor-pointer"><Bike size={17} /> Horas para domicilio</button>
-            {estId && <button type="button" onClick={() => { setMenuVista(false); setDesvincular(true); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-rose-700 cursor-pointer"><Unlink size={17} /> Desvincularme de {est?.nombre || 'la barbería'}</button>}
           </div>
         </Ventana>
       )}
@@ -494,30 +475,6 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
         </Ventana>
       )}
       {verRegistro && <DetalleRegistro dato={verRegistro} onCerrar={() => setVerRegistro(null)} />}
-
-      {desvincular && (
-        <Ventana titulo={salioDe ? 'Desvinculación exitosa' : `¿Desvincularte de ${est?.nombre || 'la barbería'}?`} onCerrar={cerrarSalir}
-          pie={salioDe ? (
-            <button type="button" onClick={cerrarSalir} className="w-full py-3 rounded-2xl bg-slate-900 text-white font-extrabold cursor-pointer">Cerrar</button>
-          ) : (
-            <div className="flex gap-2">
-              <button type="button" onClick={cerrarSalir} disabled={saliendo} className="flex-1 py-3 rounded-2xl bg-slate-100 font-bold cursor-pointer disabled:opacity-60">Volver</button>
-              <button type="button" onClick={salir} disabled={saliendo} className="flex-1 py-3 rounded-2xl bg-rose-600 text-white font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">{saliendo ? <><Loader2 size={16} className="animate-spin" /> Desvinculando…</> : <><Unlink size={16} /> {errorSalir ? 'Reintentar' : 'Desvincularme'}</>}</button>
-            </div>
-          )}>
-          {salioDe ? (
-            <div className="text-center py-2">
-              <div className="vk-pop mx-auto w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 grid place-items-center mb-3"><CheckCircle2 size={30} /></div>
-              <p className="text-sm text-slate-600">Ya no estás vinculado a <b>{salioDe}</b>. Tus números hasta hoy quedan guardados y desde ahora sigues con tus finanzas propias.</p>
-            </div>
-          ) : (
-            <>
-              <p className="text-sm text-slate-600">Tus números hasta hoy quedan guardados, para ti y para la barbería. Desde ahora sigues con tus finanzas propias y puedes vincularte a otra barbería.</p>
-              {errorSalir && <p className="mt-3 text-sm font-bold text-rose-600">No se pudo desvincular. Revisa tu conexión e inténtalo de nuevo.</p>}
-            </>
-          )}
-        </Ventana>
-      )}
 
       {aviso && (
         <div role="status" className="vk-aparecer fixed left-1/2 -translate-x-1/2 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[10000] bg-slate-900 text-white text-sm font-bold pl-4 pr-2 py-2 rounded-full shadow-xl flex items-center gap-3 max-w-[92vw]">
@@ -563,7 +520,16 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
 
   const marco = MARCO[ev.tipo];
   if (marco && ev.segmentos?.length) {
-    const marca = { pendiente: ['bg-amber-400', 'Pendiente'], en_servicio: ['bg-teal-500', 'En servicio'], finalizada: ['bg-emerald-500', 'Finalizada'], inasistente: ['bg-slate-400', 'No asistió'] }[ev.estado];
+    const marca = { pendiente: ['bg-amber-400', 'Pendiente'], en_servicio: ['bg-teal-500', 'En servicio'], finalizada: ['bg-slate-400', 'Finalizada'], inasistente: ['bg-red-500', 'No asistió'] }[ev.estado];
+    // Finalizada en gris e inasistente en rojo (los registros de Finanzas conservan su color).
+    const tono = ev.tipo === 'registro' ? null : ev.estado === 'finalizada' ? '#94a3b8' : ev.estado === 'inasistente' ? '#ef4444' : null;
+    const etiquetaEstado = ev.tipo === 'registro' ? null
+      : c.pago?.estado === 'pendiente' && ev.estado === 'pendiente' ? ['bg-amber-500 text-white', compacto ? '$ Por aprobar' : '💳 Pago por aprobar']
+      : ev.estado === 'en_servicio' ? ['bg-teal-600 text-white', compacto ? 'En servicio' : '✂️ En servicio']
+      : ev.estado === 'inasistente' ? ['bg-red-600 text-white', 'No asistió']
+      : ev.estado === 'finalizada' ? ['bg-slate-500 text-white', 'Finalizada']
+      : c.llegoEn && ['pendiente', 'confirmada'].includes(ev.estado) ? ['bg-sky-600 text-white', compacto ? 'Llegó' : '🚶 Llegó el cliente']
+      : null;
     const texto = compacto ? 'text-[10px]' : unDia ? 'text-[13px]' : 'text-[11px]';
     const domicilio = ev.tipo === 'domicilio';
     const limpieza = !flotante && Number(c.limpieza) > 0 ? Number(c.limpieza) : 0;
@@ -576,9 +542,10 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
         </div>
       )}
       <div {...comunes}
-        className={`absolute rounded-lg overflow-hidden ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : `z-10 shadow-sm ${marco.clase}`} ${tenue ? 'opacity-30' : ''} ${ev.estado === 'inasistente' ? 'saturate-50' : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation`}
-        style={{ ...posicion, background: marco.fondo }}>
-        {ev.segmentos.map((sg, i) => {
+        className={`absolute rounded-lg overflow-hidden ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : `z-10 shadow-sm ${marco.clase}`} ${tenue ? 'opacity-30' : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation`}
+        style={{ ...posicion, background: tono ? `${tono}1f` : marco.fondo }}>
+        {ev.segmentos.map((sg0, i) => {
+          const sg = tono ? { ...sg0, color: tono } : sg0;
           const h = sg.dur * PPM;
           return (
             <div key={i} className={`absolute inset-x-0 overflow-hidden border-l-[3px] ${texto} leading-tight text-slate-900`}
@@ -602,6 +569,9 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
             {marca && ev.tipo !== 'registro' && <span title={marca[1]} className={`w-2 h-2 rounded-full ${marca[0]}`} />}
             {c.confirmoCliente && ['pendiente', 'confirmada'].includes(ev.estado) && <span title="El cliente confirmó" className="w-3 h-3 rounded-full bg-emerald-500 text-white text-[8px] flex items-center justify-center">✓</span>}
           </span>
+        )}
+        {!flotante && etiquetaEstado && alto >= 30 && (
+          <span className={`absolute bottom-0.5 right-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-black leading-none shadow-sm pointer-events-none ${etiquetaEstado[0]}`}>{etiquetaEstado[1]}</span>
         )}
         {!flotante && c.espera?.min > 0 && Number(c.espera.desde) >= 0 && Number(c.espera.desde) < ev.dur && (
           <div className="absolute inset-x-0 pointer-events-none flex items-center justify-center bg-white/55 border-y border-dashed border-slate-400/60"

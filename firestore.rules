@@ -234,6 +234,18 @@ service cloud.firestore {
       allow read, update, delete: if esAdmin() || duenoDe(resource.data.get('establecimientoId', ''));
     }
 
+    // Comprobantes de pago de una reserva (aparte de la cita, que es pública). Solo se crea para una cita
+    // con pago pendiente de ese mismo establecimiento; solo el dueño (o el admin) lo ve y lo gestiona.
+    match /comprobantesCita/{citaId} {
+      allow create: if exists(/databases/$(database)/documents/citas/$(citaId))
+        && get(/databases/$(database)/documents/citas/$(citaId)).data.get('establecimientoId', '') == request.resource.data.get('establecimientoId', 'x')
+        && get(/databases/$(database)/documents/citas/$(citaId)).data.get('pago', {}).get('estado', '') == 'pendiente'
+        && request.resource.data.citaId == citaId
+        && request.resource.data.foto is string && request.resource.data.foto.size() < 950000
+        && request.resource.data.keys().hasOnly(['establecimientoId', 'citaId', 'foto', 'monto', 'metodo', 'creadoEn']);
+      allow read, update, delete: if esAdmin() || duenoDe(resource.data.get('establecimientoId', ''));
+    }
+
     // Citas: las que agenda una barbería (origen 'barberia') las gestiona esa barbería; el barbero
     // vinculado a ella las ve, puede agendar nuevas a su nombre y moverlas o cambiar sus servicios.
     match /citas/{id} {
