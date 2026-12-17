@@ -13,6 +13,7 @@ import SolicitudRol from '../../clientes/SolicitudRol';
 import ConfirmarPanel from '../../clientes/ConfirmarPanel';
 import { vincularDueno } from '../../barberias/duenoBarbero';
 import { dbCliente as db } from '../../components/firebase';
+import UbicacionObligatoria, { faltaUbicacion } from '../../components/ubicacion/UbicacionObligatoria';
 import {
   LOGO_VISARKA, PERFIL_VACIO, useClienteSesion, perfilCompleto, camposFaltantes, porcentajePerfil,
   guardarPerfilCliente, nombreCompleto, buscarClientePorTelefono, normalizarTelefono,
@@ -478,6 +479,7 @@ export default function PanelCliente() {
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 pb-28">
+      {usuario && perfil && faltaUbicacion(perfil) && <UbicacionObligatoria db={db} coleccion="clientes" id={usuario.uid} />}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/70">
         <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
           <button type="button" onClick={() => setTab('inicio')} className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left">

@@ -29,6 +29,7 @@ import { useSeccionAsistente } from '../components/asistente/irA.js';
 import { metodosDelNegocio } from './metodosPago';
 import { BloqueoMetodosPago, AvisoMetodosPago } from './BloqueoMetodosPago';
 import EstadoConexion from '../components/EstadoConexion';
+import UbicacionObligatoria, { faltaUbicacion } from '../components/ubicacion/UbicacionObligatoria';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
@@ -238,7 +239,8 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
       {!admin && <EstadoConexion db={dbPanel} />}
       {!admin && !tieneCategoria(establecimiento) && <ElegirCategoria id={uid} nombre={establecimiento.nombre} />}
       {!admin && !establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
-      {sinMetodos && seccion !== 'ajustes' && tieneCategoria(establecimiento) && establecimiento.foto && <BloqueoMetodosPago nombre={establecimiento.nombre} onIr={irMetodos} />}
+      {!admin && tieneCategoria(establecimiento) && establecimiento.foto && faltaUbicacion(establecimiento) && <UbicacionObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="establecimiento" />}
+      {sinMetodos && seccion !== 'ajustes' && tieneCategoria(establecimiento) && establecimiento.foto && !faltaUbicacion(establecimiento) && <BloqueoMetodosPago nombre={establecimiento.nombre} onIr={irMetodos} />}
       {/* Barra lateral (computador) */}
       <aside className={`hidden lg:flex fixed inset-y-0 left-0 ${angosta ? 'w-[4.5rem]' : 'w-64'} bg-[#0a1124] text-white flex-col z-40`}>
         <div className={`${angosta ? 'px-3.5 justify-center' : 'px-5'} pt-6 pb-5 flex items-center gap-3`}>
