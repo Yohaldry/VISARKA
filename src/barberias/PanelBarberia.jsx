@@ -209,7 +209,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   const contenido = (
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
       {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} />}
-      {seccion === 'agenda' && <AgendaBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} />}
+      {seccion === 'agenda' && <AgendaBarberia {...props} clientes={clientes} onCita={abrirCita} onNueva={abrirNueva} />}
       {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} limite={gratis ? LIMITES_GRATIS.clientes : null} />}
       {seccion === 'domicilios' && <DomiciliosBarberia {...props} />}
       {seccion === 'equipo' && <EquipoBarberia {...props} />}
@@ -347,6 +347,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
           establecimiento={establecimiento}
           onCerrar={() => setCitaAbierta(null)}
           onEditar={(c) => { setCitaAbierta(null); setEditar(c); }}
+          onNueva={(x) => { setCitaAbierta(null); abrirNueva(x); }}
           onAviso={mostrarAviso}
         />
       )}
@@ -356,6 +357,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
           establecimiento={establecimiento}
           equipo={activos}
           clientes={clientes}
+          citas={citas}
           inicial={nueva}
           cita={editar}
           onCerrar={() => { setNueva(null); setEditar(null); }}

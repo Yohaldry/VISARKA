@@ -28,6 +28,10 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
   const [editandoIndex, setEditandoIndex] = useState(null);
   const [fotoServicio, setFotoServicio] = useState('');
   const [recomendado, setRecomendado] = useState(false);
+  const [limpieza, setLimpieza] = useState('0');
+  const [conReposo, setConReposo] = useState(false);
+  const [reposoDesde, setReposoDesde] = useState('15');
+  const [reposoMin, setReposoMin] = useState('20');
   const [errorForm, setErrorForm] = useState('');
   const [moneda, setMoneda] = useState('COP');
 
@@ -82,6 +86,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
     setDuracionServicio('30');
     setColorServicio('#3b82f6');
     setFotoServicio(''); setRecomendado(false); setErrorForm('');
+    setLimpieza('0'); setConReposo(false); setReposoDesde('15'); setReposoMin('20');
     setEditandoIndex(null);
     setModalAbierto(true);
   };
@@ -94,6 +99,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
     setDuracionServicio(String(serv.duracion || 30));
     setColorServicio(serv.color || '#3b82f6');
     setFotoServicio(serv.foto || ''); setRecomendado(Boolean(serv.recomendado)); setErrorForm(errorPrecio(serv.precio, moneda));
+    setLimpieza(String(serv.limpieza || 0)); setConReposo(Boolean(serv.espera?.min)); setReposoDesde(String(serv.espera?.desde ?? 15)); setReposoMin(String(serv.espera?.min ?? 20));
     setEditandoIndex(index);
     setModalAbierto(true);
   };
@@ -103,6 +109,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
     if (!nombreServicio || !precioServicio) return;
     const errP = errorPrecio(precioServicio, moneda);
     if (errP) { setErrorForm(errP); return; }
+    if (conReposo && Number(reposoDesde) + Number(reposoMin) >= (Number(duracionServicio) || 30)) { setErrorForm('El reposo debe terminar antes de que acabe el servicio. Aumenta la duración o acorta el reposo.'); return; }
 
     setLoading(true);
     setErrorMsg('');
@@ -116,7 +123,9 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
         duracion: Number(duracionServicio) || 30,
         color: colorServicio || '#3b82f6',
         foto: fotoServicio || '',
-        recomendado: Boolean(recomendado)
+        recomendado: Boolean(recomendado),
+        limpieza: Number(limpieza) || 0,
+        espera: conReposo ? { desde: Number(reposoDesde) || 0, min: Number(reposoMin) || 0 } : null,
       };
 
       if (editandoIndex !== null) {
@@ -378,6 +387,28 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
                     <option value="120">120 Min</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="rounded-xl bg-slate-50 ring-1 ring-slate-200 p-2.5 space-y-2">
+                <p className="text-[9px] font-bold text-slate-600 uppercase">Tiempos de la agenda</p>
+                <div className="grid grid-cols-2 gap-2 items-end">
+                  <label className="space-y-1 block">
+                    <span className="block text-[9px] font-bold text-slate-500">Limpieza después</span>
+                    <select value={limpieza} onChange={(e) => setLimpieza(e.target.value)} aria-label="Tiempo de limpieza" className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-600 cursor-pointer">
+                      {[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={String(m)}>{m ? `${m} min` : 'Sin limpieza'}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => setConReposo((v) => !v)} className={`h-[30px] rounded-lg text-[10px] font-black cursor-pointer ${conReposo ? 'bg-violet-600 text-white' : 'bg-white ring-1 ring-slate-200 text-slate-600'}`}>{conReposo ? '✓ Tiene reposo' : 'Tiene reposo (tinte…)'}</button>
+                </div>
+                {conReposo && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1 block"><span className="block text-[9px] font-bold text-slate-500">Reposo empieza a los</span>
+                      <select value={reposoDesde} onChange={(e) => setReposoDesde(e.target.value)} aria-label="Inicio del reposo" className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none cursor-pointer">{[5, 10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={String(m)}>{m} min</option>)}</select></label>
+                    <label className="space-y-1 block"><span className="block text-[9px] font-bold text-slate-500">Reposo dura</span>
+                      <select value={reposoMin} onChange={(e) => setReposoMin(e.target.value)} aria-label="Duración del reposo" className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs outline-none cursor-pointer">{[10, 15, 20, 25, 30, 40, 45, 60].map((m) => <option key={m} value={String(m)}>{m} min</option>)}</select></label>
+                  </div>
+                )}
+                <p className="text-[9px] text-slate-500 leading-snug">La limpieza bloquea al profesional después del servicio sin cobrarse. En el reposo queda libre para atender otra cita corta.</p>
               </div>
 
               {errorForm && <p className="text-[11px] font-bold text-red-700 bg-red-50 ring-1 ring-red-200 rounded-lg px-2.5 py-2">{errorForm}</p>}

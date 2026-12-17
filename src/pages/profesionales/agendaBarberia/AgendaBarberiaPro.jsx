@@ -566,7 +566,15 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
     const marca = { pendiente: ['bg-amber-400', 'Pendiente'], en_servicio: ['bg-teal-500', 'En servicio'], finalizada: ['bg-emerald-500', 'Finalizada'], inasistente: ['bg-slate-400', 'No asistió'] }[ev.estado];
     const texto = compacto ? 'text-[10px]' : unDia ? 'text-[13px]' : 'text-[11px]';
     const domicilio = ev.tipo === 'domicilio';
+    const limpieza = !flotante && Number(c.limpieza) > 0 ? Number(c.limpieza) : 0;
     return (
+      <>
+      {limpieza > 0 && (
+        <div aria-hidden className="absolute rounded-b-lg pointer-events-none z-[9] flex items-center justify-center overflow-hidden"
+          style={{ top: (ev.fin - rIni) * PPM, height: limpieza * PPM - 1, left: posicion.left, width: posicion.width, background: 'repeating-linear-gradient(135deg, #e2e8f0 0 4px, #f8fafc 4px 8px)' }}>
+          {limpieza * PPM >= 12 && <span className="text-[8px] font-black text-slate-500">Limpieza</span>}
+        </div>
+      )}
       <div {...comunes}
         className={`absolute rounded-lg overflow-hidden ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : `z-10 shadow-sm ${marco.clase}`} ${tenue ? 'opacity-30' : ''} ${ev.estado === 'inasistente' ? 'saturate-50' : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation`}
         style={{ ...posicion, background: marco.fondo }}>
@@ -592,11 +600,19 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
           <span className={`absolute top-0.5 right-0.5 flex items-center gap-0.5 rounded-full text-[9px] font-black leading-none ${domicilio ? 'bg-orange-500 text-white px-1 py-0.5' : ev.tipo === 'registro' ? 'bg-emerald-600 text-white px-1 py-0.5' : 'bg-white/90 px-0.5 py-0.5'}`}>
             {marco.pill}{!compacto && domicilio && unDia && ' Domicilio'}
             {marca && ev.tipo !== 'registro' && <span title={marca[1]} className={`w-2 h-2 rounded-full ${marca[0]}`} />}
+            {c.confirmoCliente && ['pendiente', 'confirmada'].includes(ev.estado) && <span title="El cliente confirmó" className="w-3 h-3 rounded-full bg-emerald-500 text-white text-[8px] flex items-center justify-center">✓</span>}
           </span>
+        )}
+        {!flotante && c.espera?.min > 0 && Number(c.espera.desde) >= 0 && Number(c.espera.desde) < ev.dur && (
+          <div className="absolute inset-x-0 pointer-events-none flex items-center justify-center bg-white/55 border-y border-dashed border-slate-400/60"
+            style={{ top: Number(c.espera.desde) * PPM, height: Math.min(Number(c.espera.min), ev.dur - Number(c.espera.desde)) * PPM }}>
+            {Number(c.espera.min) * PPM >= 14 && <span className="text-[9px] font-black text-slate-600 bg-white/90 rounded px-1">Reposo · libre</span>}
+          </div>
         )}
         {flotante && <span className="absolute right-1 bottom-0.5 text-[10px] font-black bg-white/90 text-indigo-700 rounded px-1 tabular-nums">{horaCorta(ev.ini)}–{horaCorta(ev.fin)}</span>}
         {ev.editable && !flotante && alto >= 28 && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-6 h-1 rounded-full bg-slate-900 opacity-25 pointer-events-none" />}
       </div>
+      </>
     );
   }
   return (

@@ -1,11 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, LayoutGrid, List, Plus, CalendarDays, Coffee, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, List, Plus, CalendarDays, Coffee, Users, BellRing, Hourglass, SlidersHorizontal } from 'lucide-react';
 import {
   ESTADOS, barberoDe, citasDelDia, clienteDe, fechaLarga, hhmm, hora12, horarioDia, hoyISO,
   nombreBarbero, pesos, precioDe, servicioDe, sumarDias, turnoBarbero,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Encabezado, Vacio } from './ui';
 import CalendarioEquipo from './CalendarioEquipo';
+import { ModalListaEspera, ModalRecordatorios } from './HerramientasAgenda';
+import { canalDe, porConfirmar } from './agendaPro';
+import { huecoPara, useListaEspera } from './listaEspera';
+import { estadoDe } from './utilBarberia';
+
+const FILTRO_ESTADOS = [['', 'Todos los estados'], ['pendiente', 'Pendientes'], ['confirmada', 'Confirmadas'], ['en_servicio', 'En servicio'], ['finalizada', 'Finalizadas'], ['cancelada', 'Canceladas'], ['inasistente', 'No asistió']];
+const FILTRO_CANALES = [['', 'Todos los canales'], ['link', 'Enlace de reservas'], ['manual', 'Agendada en el panel'], ['domicilio', 'Domicilio']];
 
 const PX = 1.15; // píxeles por minuto en el mapa del día
 
@@ -162,7 +169,15 @@ export function ListaCitas({ citas, equipo, onCita }) {
   );
 }
 
-export default function AgendaBarberia({ uid, establecimiento, activos, citas, onCita, onNueva, onAviso }) {
+export default function AgendaBarberia({ uid, establecimiento, activos, citas: todas, clientes = [], onCita, onNueva, onAviso }) {
+  const [fEstado, setFEstado] = useState('');
+  const [fCanal, setFCanal] = useState('');
+  const [verFiltros, setVerFiltros] = useState(false);
+  const [modal, setModal] = useState('');
+  const espera = useListaEspera(uid);
+  const conHueco = espera.filter((x) => huecoPara(x, todas)).length;
+  const sinConfirmar = porConfirmar(todas, hoyISO()).length + porConfirmar(todas, sumarDias(hoyISO(), 1)).length;
+  const citas = useMemo(() => todas.filter((c) => (!fEstado || estadoDe(c) === fEstado) && (!fCanal || (!c.esBloqueo && canalDe(c) === fCanal))), [todas, fEstado, fCanal]);
   const [fecha, setFecha] = useState(hoyISO());
   const [vista, setVista] = useState(() => (localStorage.getItem('vk-agenda-equipo-vista') === 'lista' ? 'lista' : 'mapa'));
   const [filtro, setFiltro] = useState('');
@@ -180,6 +195,32 @@ export default function AgendaBarberia({ uid, establecimiento, activos, citas, o
       <Encabezado titulo="Agenda" texto={`${resumen.total} citas · ${resumen.finalizadas} finalizadas · ${resumen.canceladas} canceladas`}>
         <Boton onClick={() => onNueva({ fecha, barberoId: filtro || undefined })} className="max-lg:hidden"><Plus size={16} /> Nueva cita</Boton>
       </Encabezado>
+
+      <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-0.5">
+        <button type="button" onClick={() => setModal('recordatorios')} className="vk-presion shrink-0 flex items-center gap-1.5 bg-white ring-1 ring-slate-200/80 shadow-sm rounded-full pl-3 pr-3.5 h-9 text-xs font-extrabold text-slate-700 cursor-pointer">
+          <BellRing size={14} className="text-emerald-600" /> Recordatorios {sinConfirmar > 0 && <span className="bg-emerald-600 text-white rounded-full px-1.5 min-w-5 text-center">{sinConfirmar}</span>}
+        </button>
+        <button type="button" onClick={() => setModal('espera')} className={`vk-presion shrink-0 flex items-center gap-1.5 ring-1 shadow-sm rounded-full pl-3 pr-3.5 h-9 text-xs font-extrabold cursor-pointer ${conHueco ? 'bg-emerald-50 ring-emerald-300 text-emerald-800' : 'bg-white ring-slate-200/80 text-slate-700'}`}>
+          <Hourglass size={14} className="text-amber-600" /> Lista de espera {espera.length > 0 && <span className="bg-amber-500 text-white rounded-full px-1.5 min-w-5 text-center">{espera.length}</span>}
+          {conHueco > 0 && <span className="text-emerald-700">· {conHueco} con espacio</span>}
+        </button>
+        <button type="button" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} className={`vk-presion shrink-0 flex items-center gap-1.5 ring-1 shadow-sm rounded-full pl-3 pr-3.5 h-9 text-xs font-extrabold cursor-pointer ${fEstado || fCanal ? 'bg-blue-50 ring-blue-300 text-blue-800' : 'bg-white ring-slate-200/80 text-slate-700'}`}>
+          <SlidersHorizontal size={14} /> Filtros {(fEstado || fCanal) && <span className="bg-blue-600 text-white rounded-full px-1.5">{[fEstado, fCanal].filter(Boolean).length}</span>}
+        </button>
+      </div>
+      {verFiltros && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select value={fEstado} onChange={(e) => setFEstado(e.target.value)} aria-label="Estado" className="flex-1 sm:flex-none min-w-0 bg-white ring-1 ring-slate-200/80 rounded-full px-3 h-10 text-sm font-bold text-slate-700 outline-none shadow-sm">
+            {FILTRO_ESTADOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+          <select value={fCanal} onChange={(e) => setFCanal(e.target.value)} aria-label="Canal" className="flex-1 sm:flex-none min-w-0 bg-white ring-1 ring-slate-200/80 rounded-full px-3 h-10 text-sm font-bold text-slate-700 outline-none shadow-sm">
+            {FILTRO_CANALES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+          {(fEstado || fCanal) && <button type="button" onClick={() => { setFEstado(''); setFCanal(''); }} className="text-xs font-extrabold text-blue-700 px-2 cursor-pointer">Quitar filtros</button>}
+        </div>
+      )}
+      {modal === 'recordatorios' && <ModalRecordatorios citas={todas} clientes={clientes} establecimiento={establecimiento} onCerrar={() => setModal('')} onAviso={onAviso} />}
+      {modal === 'espera' && <ModalListaEspera uid={uid} lista={espera} citas={todas} activos={activos} establecimiento={establecimiento} onCerrar={() => setModal('')} onNueva={onNueva} onAviso={onAviso} />}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2 w-full sm:w-auto">

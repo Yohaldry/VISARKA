@@ -224,6 +224,16 @@ service cloud.firestore {
         && resource.data.get('estado', '') in ['pendiente', 'confirmada'];
     }
 
+    // Lista de espera: cualquiera se anota desde el enlace de reservas; solo el dueño la gestiona.
+    match /listaEspera/{id} {
+      allow create: if request.resource.data.get('estado', '') == 'esperando'
+        && request.resource.data.establecimientoId is string && request.resource.data.establecimientoId != ''
+        && request.resource.data.clienteNombre is string && request.resource.data.clienteNombre.size() <= 80
+        && request.resource.data.telefono is string && request.resource.data.telefono.size() <= 20
+        && request.resource.data.keys().hasOnly(['establecimientoId', 'clienteNombre', 'telefono', 'servicio', 'barberoId', 'fecha', 'franja', 'notas', 'origen', 'estado', 'creadoEn']);
+      allow read, update, delete: if esAdmin() || duenoDe(resource.data.get('establecimientoId', ''));
+    }
+
     // Citas: las que agenda una barbería (origen 'barberia') las gestiona esa barbería; el barbero
     // vinculado a ella las ve, puede agendar nuevas a su nombre y moverlas o cambiar sus servicios.
     match /citas/{id} {

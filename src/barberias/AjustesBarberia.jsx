@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
-import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound } from 'lucide-react';
+import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound, ShieldCheck } from 'lucide-react';
+import { OPCIONES_ANTICIPACION, OPCIONES_CANCELAR, OPCIONES_DIAS, OPCIONES_INTERVALO, reglasDe } from './agendaPro';
 import { faltantesBarberia } from '../components/perfilCompleto';
 import { PAISES } from '../components/ubicacion/moneda';
 import { CATEGORIAS } from './categorias';
@@ -23,6 +24,9 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
   const [copiado, setCopiado] = useState(false);
   const [foto, setFoto] = useState(establecimiento.foto || '');
   const [redes, setRedes] = useState(() => ({ ...(establecimiento.redes || {}) }));
+  const [reglas, setReglas] = useState(() => reglasDe(establecimiento));
+  const setRegla = (k, v) => setReglas((r) => ({ ...r, [k]: v }));
+  const setAnticipo = (k, v) => setReglas((r) => ({ ...r, anticipo: { ...r.anticipo, [k]: v } }));
   // Foto o logo: se reduce a 480 px para que cargue rápido.
   const elegirFoto = (ev) => {
     const archivo = ev.target.files?.[0];
@@ -51,6 +55,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
       await updateDoc(doc(db, 'establecimientos', uid), {
         nombre: f.nombre.trim(), whatsapp: f.whatsapp.replace(/\D/g, ''), direccion: f.direccion.trim(), ciudad: f.ciudad.trim(), pais: f.pais, categoria: f.categoria, foto,
         horarioBarberia: horario, ...(ubicacion ? { ubicacion } : {}),
+        reglasReserva: { anticipacionMin: Number(reglas.anticipacionMin) || 0, diasMax: Number(reglas.diasMax) || 60, intervalo: Number(reglas.intervalo) || 30, cancelarHoras: Number(reglas.cancelarHoras) || 0, anticipo: { activo: Boolean(reglas.anticipo.activo), porcentaje: Number(reglas.anticipo.porcentaje) || 30, desde: Number(reglas.anticipo.desde) || 0 } },
         redes: Object.fromEntries(REDES.map((r) => [r.id, normalizarRed(r.id, redes[r.id])]).filter(([, v]) => v)),
       });
       // Los productos ya publicados toman el nombre y el WhatsApp nuevos.
@@ -152,6 +157,46 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
               </div>
             );
           })}
+        </div>
+      </section>
+
+      <section className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-sm">
+        <h2 className="font-black text-slate-900 flex items-center gap-2"><ShieldCheck size={16} className="text-blue-600" /> Reservas en línea y cancelaciones</h2>
+        <p className="text-xs text-slate-500 mt-0.5">Reglas de tu enlace de reservas. Protegen tu tiempo de las reservas de última hora y de las inasistencias.</p>
+        <div className="grid sm:grid-cols-2 gap-3 mt-3">
+          <Campo etiqueta="Reservar con al menos">
+            <select value={reglas.anticipacionMin} onChange={(e) => setRegla('anticipacionMin', Number(e.target.value))} className={claseInput}>{OPCIONES_ANTICIPACION.map(([v, t]) => <option key={v} value={v}>{t} de anticipación</option>)}</select>
+          </Campo>
+          <Campo etiqueta="Reservar hasta">
+            <select value={reglas.diasMax} onChange={(e) => setRegla('diasMax', Number(e.target.value))} className={claseInput}>{OPCIONES_DIAS.map(([v, t]) => <option key={v} value={v}>{t} adelante</option>)}</select>
+          </Campo>
+          <Campo etiqueta="Horas que se ofrecen">
+            <select value={reglas.intervalo} onChange={(e) => setRegla('intervalo', Number(e.target.value))} className={claseInput}>{OPCIONES_INTERVALO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+          </Campo>
+          <Campo etiqueta="El cliente cancela o cambia">
+            <select value={reglas.cancelarHoras} onChange={(e) => setRegla('cancelarHoras', Number(e.target.value))} className={claseInput}>{OPCIONES_CANCELAR.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+          </Campo>
+        </div>
+        <div className={`mt-3 rounded-2xl p-3 ring-1 ${reglas.anticipo.activo ? 'bg-emerald-50/70 ring-emerald-200' : 'bg-slate-50 ring-slate-200'}`}>
+          <div className="flex items-center gap-3">
+            <button type="button" role="switch" aria-checked={reglas.anticipo.activo} aria-label="Pedir anticipo" onClick={() => setAnticipo('activo', !reglas.anticipo.activo)} className={`w-10 h-6 rounded-full p-1 flex items-center shrink-0 cursor-pointer transition-colors ${reglas.anticipo.activo ? 'bg-emerald-600' : 'bg-slate-300'}`}>
+              <span className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${reglas.anticipo.activo ? 'translate-x-4' : ''}`} />
+            </button>
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold text-slate-900">Pedir anticipo al reservar</p>
+              <p className="text-xs text-slate-500">La cita queda «por confirmar» hasta que el cliente te envíe el comprobante por WhatsApp.</p>
+            </div>
+          </div>
+          {reglas.anticipo.activo && (
+            <div className="grid grid-cols-2 gap-3 mt-3">
+              <Campo etiqueta="Porcentaje">
+                <select value={reglas.anticipo.porcentaje} onChange={(e) => setAnticipo('porcentaje', Number(e.target.value))} className={claseInput}>{[10, 20, 30, 50, 100].map((v) => <option key={v} value={v}>{v} %</option>)}</select>
+              </Campo>
+              <Campo etiqueta="Para reservas desde">
+                <input inputMode="numeric" value={reglas.anticipo.desde || ''} onChange={(e) => setAnticipo('desde', Number(e.target.value.replace(/\D/g, '')) || 0)} placeholder="Todas" className={claseInput} />
+              </Campo>
+            </div>
+          )}
         </div>
       </section>
 

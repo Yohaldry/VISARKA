@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import {
-  CalendarDays, CheckCircle2, Loader2, Phone, Play, Scissors, Trash2, UserX, XCircle, MessageCircle, Pencil, Check, Star, UserPlus,
+  CalendarDays, CheckCircle2, Loader2, Phone, Play, Scissors, Trash2, UserX, XCircle, MessageCircle, Pencil, Check, Star, UserPlus, AlertTriangle, Wallet, CalendarPlus, Repeat,
 } from 'lucide-react';
 import FichaCita from './FichaCita';
 import HojaCita from './HojaCita';
@@ -10,10 +10,11 @@ import { segmentosDe } from '../pages/profesionales/agendaBarberia/utilAgenda';
 import { db } from '../components/firebase';
 import {
   ESTADOS, METODOS_PAGO, barberoDe, clienteDe, duracionDe, estadoDe, fechaDe, fechaLarga, hhmm, hora12, minutosDe,
-  nombreBarbero, pesos, porcentajeBarbero, precioDe, turnoBarbero,
+  nombreBarbero, pesos, porcentajeBarbero, precioDe, turnoBarbero, sumarDias, hoyISO,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Campo, claseInput } from './ui';
 import { hayCupo, avisarLimite, MENSAJE_LIMITE_CITAS } from './membresia';
+import { REPETICIONES, cruzan, diasEntreVisitas, fechasRepetidas, horaDeCita, rangosDeCita, rangosNuevos, tiemposDeServicios } from './agendaPro';
 import {
   buscarPorTelefono, citaSinDatos, correoValido, crearCliente, datosClienteEnCita, nombreCompleto, telLocal,
 } from './clientesBarberia';
@@ -77,7 +78,7 @@ const separarNombre = (n = '') => {
 };
 
 // ---------- Nueva cita / editar cita (estilo carrito) ----------
-export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cita, onCerrar, onListo }) {
+export function ModalCita({ uid, establecimiento, equipo, clientes, citas = [], inicial, cita, onCerrar, onListo }) {
   const servicios = useMemo(() => (Array.isArray(establecimiento.servicios) ? establecimiento.servicios : []), [establecimiento.servicios]);
   const [f, setF] = useState(() => {
     if (cita) {
@@ -90,10 +91,18 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
     }
     return {
       barberoId: inicial?.barberoId || equipo[0]?.id || '', fecha: inicial?.fecha, hora: inicial?.hora || '09:00',
-      clienteId: inicial?.clienteId || '', telefono: '', nombre: '', apellido: '', email: '', precio: '', duracion: '30', notas: '',
+      clienteId: inicial?.clienteId || '', telefono: '', nombre: '', apellido: '', email: '', notas: '',
+      // Al volver a agendar llegan los mismos servicios: el total y la duración salen de ellos.
+      ...(() => {
+        const items = inicial?.servicios ? carritoDeCita({ servicios: inicial.servicios }, servicios) : [];
+        if (!items.length) return { precio: '', duracion: '30' };
+        return { precio: String(items.reduce((t, x) => t + x.precio * x.cantidad, 0)), duracion: String(items.reduce((t, x) => t + x.duracion * x.cantidad, 0)) };
+      })(),
     };
   });
-  const carro = useCarrito(servicios, () => carritoDeCita(cita, servicios));
+  const carro = useCarrito(servicios, () => carritoDeCita(cita || (inicial?.servicios ? { servicios: inicial.servicios } : null), servicios));
+  const [repetir, setRepetir] = useState('');
+  const [veces, setVeces] = useState(4);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -143,9 +152,30 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
         duracionManual: Boolean(carro.carrito.length) && duracion !== carro.totales().duracion,
         fecha: f.fecha, fechaStr: f.fecha, hora: hora12(minutosDe(f.hora)), notas: f.notas.trim(),
       };
-      if (cita) await updateDoc(doc(db, 'citas', cita.id), { ...datos, origen: cita.origen || 'barberia', actualizadoEn: ahora() });
-      else await addDoc(collection(db, 'citas'), { ...datos, estado: 'confirmada', origen: 'barberia', createdAt: ahora() });
-      onListo?.(cita ? 'Cita actualizada' : 'Cita agendada');
+      const tiempos = tiemposDeServicios(carro.renglones(), servicios);
+      datos.limpieza = tiempos.limpieza || 0;
+      datos.espera = tiempos.espera || null;
+      if (cita) {
+        await updateDoc(doc(db, 'citas', cita.id), { ...datos, origen: cita.origen || 'barberia', actualizadoEn: ahora() });
+        onListo?.('Cita actualizada');
+        return;
+      }
+      const fechas = fechasRepetidas(f.fecha, repetir, veces);
+      const serieId = fechas.length > 1 ? `serie_${Date.now().toString(36)}` : '';
+      const nuevos = rangosNuevos(minutosDe(f.hora), duracion || 30, tiempos);
+      const saltadas = [];
+      let creadas = 0;
+      for (const [n, fecha] of fechas.entries()) {
+        if (n > 0) {
+          const ocupado = citas.some((c) => fechaDe(c) === fecha && barberoDe(c) === f.barberoId && !['cancelada', 'inasistente'].includes(estadoDe(c)) && cruzan(rangosDeCita(c, servicios), nuevos));
+          if (ocupado || !(await hayCupo(establecimiento, uid, fecha, 'barberia'))) { saltadas.push(fecha); continue; }
+        }
+        await addDoc(collection(db, 'citas'), { ...datos, fecha, fechaStr: fecha, ...(serieId ? { serieId, serieNumero: n + 1, serieTotal: fechas.length } : {}), estado: 'confirmada', origen: 'barberia', createdAt: ahora() });
+        creadas += 1;
+      }
+      onListo?.(creadas > 1
+        ? `${creadas} citas agendadas${saltadas.length ? ` · ${saltadas.length} fecha${saltadas.length > 1 ? 's' : ''} sin espacio: ${saltadas.map((x) => fechaLarga(x)).join(', ')}` : ''}`
+        : 'Cita agendada');
     } catch (e) {
       console.error(e);
       setError('No se pudo guardar la cita. Revisa tu conexión.');
@@ -181,12 +211,31 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, inicial, cit
       avisoServicios="Crea tus servicios en la sección Servicios para elegirlos aquí. Igual puedes agendar con un precio manual."
       error={error} guardando={guardando} textoGuardar={cita ? 'Guardar cambios' : 'Agendar cita'}
       onGuardar={guardar} onCerrar={onCerrar}
+      extra={cita ? null : (
+        <div className="space-y-2">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Repetir cita</p>
+          <div className="flex flex-wrap gap-1.5">
+            {REPETICIONES.map(([v, t]) => (
+              <button key={v} type="button" onClick={() => setRepetir(v)} className={`vk-presion text-xs font-extrabold rounded-full px-3 py-1.5 ring-1 cursor-pointer ${repetir === v ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-600 ring-slate-200'}`}>{t}</button>
+            ))}
+          </div>
+          {repetir && (
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              Total de citas
+              <select value={veces} onChange={(e) => setVeces(Number(e.target.value))} className="bg-slate-50 ring-1 ring-slate-200 rounded-xl px-2 py-1.5 text-[16px] sm:text-sm outline-none">
+                {[2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              <span className="text-xs font-semibold text-slate-500">Si una fecha ya está ocupada, se salta.</span>
+            </label>
+          )}
+        </div>
+      )}
     />
   );
 }
 
 // ---------- Detalle de una cita con todas sus acciones ----------
-export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, onCerrar, onEditar, onAviso }) {
+export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, onCerrar, onEditar, onNueva, onAviso }) {
   const [paso, setPaso] = useState('');
   const [metodo, setMetodo] = useState(cita.metodoPago || 'efectivo');
   const [precioFinal, setPrecioFinal] = useState(String(precioDe(cita) || ''));
@@ -214,11 +263,24 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
     }
   };
 
-  const finalizar = () => actualizar({
-    estado: 'finalizada', etapa: 'finalizada', metodoPago: metodo,
-    precio: Number(precioFinal) || 0, precioTotal: Number(precioFinal) || 0, propina: Number(propina) || 0,
-    porcentajeBarbero: porcentajeBarbero(barbero), finalizadaEn: ahora(),
-  }, 'Servicio finalizado y cobrado');
+  const finalizar = async () => {
+    setOcupado(true);
+    try {
+      await updateDoc(doc(db, 'citas', cita.id), {
+        estado: 'finalizada', etapa: 'finalizada', metodoPago: metodo,
+        precio: Number(precioFinal) || 0, precioTotal: Number(precioFinal) || 0, propina: Number(propina) || 0,
+        porcentajeBarbero: porcentajeBarbero(barbero), finalizadaEn: ahora(), actualizadoEn: ahora(),
+      });
+      onAviso?.('Servicio finalizado y cobrado');
+      // Si hay un cliente identificado, ofrece dejar agendada la próxima visita.
+      if (ficha && onNueva) setPaso('proxima'); else onCerrar();
+    } catch (e) {
+      console.error(e);
+      onAviso?.('No se pudo actualizar la cita.');
+    } finally {
+      setOcupado(false);
+    }
+  };
 
   const eliminar = async () => {
     setOcupado(true);
@@ -237,6 +299,12 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
     .map((sg) => ({ ...sg, barbero: nombreB, precio: sg.precio || (listaServ.length <= 1 ? precioDe(cita) : 0) }));
   const historial = ficha ? (citas || []).filter((c) => c.clienteBarberiaId === ficha.id && estadoDe(c) === 'finalizada') : [];
   const ultima = historial.map((c) => fechaDe(c)).sort().pop();
+  const delCliente = ficha ? (citas || []).filter((c) => c.clienteBarberiaId === ficha.id && c.id !== cita.id) : [];
+  const faltas = delCliente.filter((c) => estadoDe(c) === 'inasistente').length;
+  const cancelo = delCliente.filter((c) => estadoDe(c) === 'cancelada' && /cliente/i.test(c.motivoCancelacion || '')).length;
+  const cadaDias = diasEntreVisitas([...historial.map((c) => fechaDe(c)), fechaDe(cita)]);
+  const proxima = sumarDias(fechaDe(cita) < hoyISO() ? hoyISO() : fechaDe(cita), cadaDias);
+  const anticipo = cita.anticipo?.monto ? cita.anticipo : null;
   const gastado = historial.reduce((a, c) => a + precioDe(c), 0);
   const etiquetas = [
     historial.length >= 5 ? { texto: 'Fiel', clase: 'bg-violet-600 text-white' } : historial.length >= 2 ? { texto: 'Recurrente', clase: 'bg-blue-600 text-white' } : { texto: 'Nuevo', clase: 'bg-emerald-600 text-white' },
@@ -281,9 +349,39 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
         <p className="text-center text-sm font-bold text-emerald-700">Pagado · {METODOS_PAGO.find((m) => m.id === cita.metodoPago)?.texto || cita.metodoPago}</p>
       ) : null}
     >
+      {(faltas > 0 || cancelo > 0 || ficha?.notas) && (
+        <div className="rounded-2xl bg-rose-50 ring-1 ring-rose-200 px-3 py-2.5 space-y-1">
+          <p className="text-xs font-black text-rose-800 flex items-center gap-1.5"><AlertTriangle size={14} /> Alertas del cliente</p>
+          {faltas > 0 && <p className="text-sm font-bold text-rose-700">No asistió {faltas} {faltas === 1 ? 'vez' : 'veces'}</p>}
+          {cancelo > 0 && <p className="text-sm font-bold text-rose-700">Canceló {cancelo} {cancelo === 1 ? 'vez' : 'veces'}</p>}
+          {ficha?.notas && <p className="text-sm text-rose-900">📝 {ficha.notas}</p>}
+        </div>
+      )}
+      {(cita.confirmoCliente || cita.serieId) && (
+        <div className="flex flex-wrap gap-1.5">
+          {cita.confirmoCliente && <span className="text-xs font-extrabold bg-emerald-100 text-emerald-800 rounded-full px-3 py-1 flex items-center gap-1"><CheckCircle2 size={13} /> El cliente confirmó</span>}
+          {cita.serieId && <span className="text-xs font-extrabold bg-indigo-100 text-indigo-800 rounded-full px-3 py-1 flex items-center gap-1"><Repeat size={13} /> Cita {cita.serieNumero} de {cita.serieTotal}</span>}
+        </div>
+      )}
+      {anticipo && (
+        <div className={`rounded-2xl px-3 py-2.5 ring-1 flex items-center gap-2 ${anticipo.estado === 'recibido' ? 'bg-emerald-50 ring-emerald-200 text-emerald-800' : 'bg-amber-50 ring-amber-200 text-amber-900'}`}>
+          <Wallet size={16} className="shrink-0" />
+          <p className="text-sm font-bold flex-1">Anticipo {pesos(anticipo.monto)} · {anticipo.estado === 'recibido' ? 'recibido' : 'pendiente de comprobante'}</p>
+          {anticipo.estado !== 'recibido' && abierta && <button type="button" disabled={ocupado} onClick={() => actualizar({ anticipo: { ...anticipo, estado: 'recibido', recibidoEn: ahora() }, ...(est === 'pendiente' ? { estado: 'confirmada' } : {}) }, 'Anticipo recibido')} className="vk-presion text-xs font-extrabold bg-emerald-600 text-white rounded-full px-3 py-1.5 cursor-pointer">Recibido</button>}
+        </div>
+      )}
       {cita.notas && <p className="text-sm text-slate-700 bg-amber-50 ring-1 ring-amber-100 rounded-2xl px-3 py-2">📝 {cita.notas}</p>}
       {cita.motivoCancelacion && <p className="text-sm text-rose-700 bg-rose-50 rounded-2xl px-3 py-2">Motivo: {cita.motivoCancelacion}</p>}
-        {paso === 'finalizar' ? (
+        {paso === 'proxima' ? (
+          <div className="vk-aparecer bg-indigo-50/70 ring-1 ring-indigo-200 rounded-2xl p-4 space-y-3">
+            <p className="font-black text-indigo-900 flex items-center gap-2"><CalendarPlus size={17} /> ¿Le dejamos la próxima cita?</p>
+            <p className="text-sm text-indigo-900/80">{historial.length ? `Suele volver cada ${cadaDias} días.` : 'Lo normal es volver en unas 3 semanas.'} Sugerencia: <b>{fechaLarga(proxima)}</b> a las {cita.hora} con {nombreB || 'el mismo profesional'}.</p>
+            <div className="flex gap-2">
+              <Boton variante="suave" onClick={onCerrar} className="flex-1">Ahora no</Boton>
+              <Boton onClick={() => onNueva({ fecha: proxima, hora: horaDeCita(cita), barberoId: barberoDe(cita), clienteId: ficha.id, servicios: cita.servicios })} className="flex-[2]"><CalendarPlus size={15} /> Agendar próxima</Boton>
+            </div>
+          </div>
+        ) : paso === 'finalizar' ? (
           <div className="vk-aparecer bg-emerald-50/70 ring-1 ring-emerald-200 rounded-2xl p-4 space-y-3">
             <p className="font-black text-emerald-900">Cobrar y finalizar</p>
             <div className="grid grid-cols-2 gap-2">
@@ -328,6 +426,8 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
           <p className="text-xs font-black text-slate-500 uppercase tracking-wide px-1 mb-2">Acciones</p>
           <div className="flex flex-wrap gap-2">
             {abierta && est === 'pendiente' && <Boton onClick={() => actualizar({ estado: 'confirmada' }, 'Cita confirmada')} disabled={ocupado}><Check size={16} /> Confirmar</Boton>}
+            {abierta && !cita.confirmoCliente && <Boton variante="borde" onClick={() => actualizar({ confirmoCliente: true, confirmoClienteEn: ahora() }, 'Marcada: el cliente confirmó')} disabled={ocupado}><CheckCircle2 size={15} className="text-emerald-600" /> Cliente confirmó</Boton>}
+            {!abierta && ficha && onNueva && est === 'finalizada' && <Boton variante="borde" onClick={() => setPaso('proxima')}><CalendarPlus size={15} /> Próxima cita</Boton>}
             {abierta && est !== 'en_servicio' && <Boton variante="oscuro" onClick={() => actualizar({ estado: 'en_servicio', etapa: 'en_servicio', iniciadaEn: ahora() }, 'Servicio en curso')} disabled={ocupado}><Play size={15} /> Iniciar servicio</Boton>}
             {abierta && <Boton variante="borde" onClick={() => onEditar(cita)}><Pencil size={15} /> Editar / mover</Boton>}
             {abierta && <Boton variante="borde" onClick={() => actualizar({ estado: 'inasistente' }, 'Marcada como no asistió')} disabled={ocupado}><UserX size={15} /> No asistió</Boton>}

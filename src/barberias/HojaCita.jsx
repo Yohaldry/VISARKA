@@ -29,7 +29,7 @@ function Cantidad({ q, onMenos, onMas, color, nombre }) {
 export default function HojaCita({
   titulo, subtitulo, fecha, hora, onFecha, onHora, profesional, cliente, servicios = [], carro, nombreProfesional,
   notas, onNotas, notasAbiertas = false, precio, duracion, onPrecio, onDuracion, error, guardando, textoGuardar = 'Agendar cita',
-  onGuardar, onCerrar, avisoServicios, capa = 'z-[90]',
+  onGuardar, onCerrar, avisoServicios, capa = 'z-[90]', extra = null,
 }) {
   const ancho = useAncho();
   const [buscar, setBuscar] = useState('');
@@ -212,6 +212,7 @@ export default function HojaCita({
                 {clienteTarjeta}
                 {bloqueCarrito}
                 {bloqueNotas}
+                {extra}
               </div>
               {pie}
             </aside>
@@ -228,6 +229,7 @@ export default function HojaCita({
               </div>
               {bloqueCarrito}
               {bloqueNotas}
+              {extra}
             </div>
             {pie}
           </>

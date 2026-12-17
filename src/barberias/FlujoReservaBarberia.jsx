@@ -12,8 +12,10 @@ import SelectorServicios, { BarraFija } from '../clientes/SelectorServicios';
 import { fmtCOP } from '../clientes/servicios';
 import { buscarClientePorTelefono, correoValido, normalizarTelefono, nombreCompleto } from '../clientes/cuentaCliente';
 import { iniciales } from '../clientes/profesionalesInfo';
-import { duracionDe, estadoDe, hora12, minutosDe, turnoBarbero } from './utilBarberia';
+import { estadoDe, hora12, turnoBarbero } from './utilBarberia';
 import { hayCupo } from './membresia';
+import { anticipoDe, cruzan, rangosDeCita, rangosNuevos, reglasDe, textoPolitica, tiemposDeServicios } from './agendaPro';
+import { FRANJAS, agregarAEspera } from './listaEspera';
 import { fijarMoneda } from '../components/ubicacion/moneda';
 import { monedaBarberia } from '../components/precios';
 
@@ -30,8 +32,6 @@ const fechaLarga = (f) => desdeFecha(f).toLocaleDateString('es-CO', { weekday: '
 const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const fechaCorta = (f) => desdeFecha(f).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').replace(/ de /g, ' ');
 const DIAS_SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const DIAS_AGENDA = 90; // hasta cuándo se puede reservar
-const PASO_MIN = 30;
 const CUALQUIERA = '*';
 
 const nombreDe = (b) => [b?.nombre, b?.apellido].filter(Boolean).join(' ').trim() || 'Barbero';
@@ -57,11 +57,10 @@ const BotonPrincipal = ({ children, cargando, disabled, onClick, type = 'button'
   </button>
 );
 
-// Rangos ocupados [inicio, fin) del barbero ese día (citas y bloqueos).
-const ocupadosDe = (citas, barberoId) => citas
+// Tramos ocupados [inicio, fin) del barbero ese día (citas y bloqueos), con su limpieza y sin el reposo.
+const ocupadosDe = (citas, barberoId, catalogo) => citas
   .filter((c) => (c.barberoId || c.profesionalId) === barberoId && !['cancelada', 'inasistente'].includes(estadoDe(c)))
-  .map((c) => { const i = minutosDe(c.hora); return i == null ? null : [i, i + duracionDe(c)]; })
-  .filter(Boolean);
+  .flatMap((c) => rangosDeCita(c, catalogo));
 const libreEntre = (ocupados, ini, fin) => ocupados.every(([a, b]) => fin <= a || ini >= b);
 
 export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
@@ -70,6 +69,12 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const raiz = useRef(null);
   fijarMoneda(monedaBarberia(est));
   const conteo = usePopularidad(db, estId);
+  const reglas = useMemo(() => reglasDe(est), [est]);
+  const DIAS_AGENDA = reglas.diasMax;
+  const PASO_MIN = reglas.intervalo;
+  // Primera hora reservable: ahora + anticipación mínima (en minutos absolutos desde hoy 0:00).
+  const limiteHoy = minutosAhora() + Math.max(10, Number(reglas.anticipacionMin) || 0);
+  const [espera, setEspera] = useState(null); // formulario «Avísame si se libera»
 
   const servicios = useMemo(() => (Array.isArray(est?.servicios) ? est.servicios : [])
     .filter((s) => s && (s.nombre || s.servicio) && s.activo !== false)
@@ -133,12 +138,13 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
       const f = aFecha(new Date(base.getFullYear(), base.getMonth(), base.getDate() + n));
       const ok = candidatos.some((b) => {
         const t = turnoBarbero(est, b.id, f);
-        return t.trabaja && (f > hoy || t.fin - PASO_MIN > ahora);
+        const dias = n * 1440;
+        return t.trabaja && dias + t.fin - PASO_MIN > Math.max(ahora, limiteHoy);
       });
       if (ok) set.add(f);
     }
     return set;
-  }, [candidatos, est, hoy]);
+  }, [candidatos, est, hoy, DIAS_AGENDA, PASO_MIN, limiteHoy]);
   const primerDia = useMemo(() => [...diasDisponibles].sort()[0] || '', [diasDisponibles]);
   const ultimoDia = useMemo(() => [...diasDisponibles].sort().pop() || '', [diasDisponibles]);
 
@@ -159,21 +165,21 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const cargandoHoras = !!fecha && citasDia.fecha !== fecha;
   const horas = useMemo(() => {
     if (!fecha || cargandoHoras) return [];
-    const ahora = minutosAhora();
+    const desfase = Math.round((desdeFecha(fecha) - desdeFecha(hoy)) / 864e5) * 1440;
     const mapa = new Map();
     candidatos.forEach((b) => {
       const t = turnoBarbero(est, b.id, fecha);
       if (!t.trabaja) return;
-      const ocupados = ocupadosDe(citasDia.lista, b.id);
+      const ocupados = ocupadosDe(citasDia.lista, b.id, est?.servicios);
       for (let m = Math.ceil(t.inicio / PASO_MIN) * PASO_MIN; m + PASO_MIN <= t.fin; m += PASO_MIN) {
-        if (fecha === hoy && m <= ahora + 10) continue;
+        if (desfase + m < limiteHoy) continue;
         if (!libreEntre(ocupados, m, m + PASO_MIN)) continue;
         if (!mapa.has(m)) mapa.set(m, []);
         mapa.get(m).push(b.id);
       }
     });
     return [...mapa.entries()].sort((a, b) => a[0] - b[0]).map(([min, ids]) => ({ min, texto: hora12(min), ids }));
-  }, [fecha, cargandoHoras, candidatos, est, citasDia, hoy]);
+  }, [fecha, cargandoHoras, candidatos, est, citasDia, hoy, PASO_MIN, limiteHoy]);
   const franjas = [
     ['Mañana', Sun, horas.filter((h) => h.min < 12 * 60)],
     ['Tarde', Sunset, horas.filter((h) => h.min >= 12 * 60 && h.min < 18 * 60)],
@@ -185,18 +191,25 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const unidades = elegidos.reduce((a, s) => a + s.cantidad, 0);
   const total = elegidos.reduce((a, s) => a + s.precio * s.cantidad, 0);
   const duracion = Math.max(PASO_MIN, elegidos.reduce((a, s) => a + s.duracionMin * s.cantidad, 0));
+  const tiempos = tiemposDeServicios(elegidos.map((s) => ({ nombre: s.nombre, duracion: s.duracionMin, cantidad: s.cantidad })), est?.servicios || []);
+  const anticipo = anticipoDe(reglas, total);
+  const politica = textoPolitica(reglas);
   const cambiarCantidad = (id, d) => setCantidades((c) => ({ ...c, [id]: Math.max(0, Math.min(10, (c[id] || 0) + d)) }));
 
   // Barbero que atiende: el elegido o, con "cualquiera", el primero que tenga todo el tiempo libre.
-  const asignado = useMemo(() => {
+  const asignado = (() => {
     if (!hora) return null;
     const lista = barberoId === CUALQUIERA ? equipo : equipo.filter((b) => b.id === barberoId);
-    const conTiempo = lista.find((b) => {
-      const t = turnoBarbero(est, b.id, fecha);
-      return t.trabaja && hora.min + duracion <= t.fin && libreEntre(ocupadosDe(citasDia.lista, b.id), hora.min, hora.min + duracion);
-    });
-    return conTiempo || null;
-  }, [hora, barberoId, equipo, est, fecha, citasDia, duracion]);
+    const nuevos = rangosNuevos(hora.min, duracion, tiempos);
+    const conTiempo = lista
+      .filter((b) => {
+        const t = turnoBarbero(est, b.id, fecha);
+        return t.trabaja && hora.min + duracion <= t.fin && !cruzan(ocupadosDe(citasDia.lista, b.id, est?.servicios), nuevos);
+      })
+      // Con «cualquiera»: el que tenga menos citas ese día, para repartir el trabajo.
+      .sort((a, b) => ocupadosDe(citasDia.lista, a.id, est?.servicios).length - ocupadosDe(citasDia.lista, b.id, est?.servicios).length);
+    return (barberoId === CUALQUIERA ? conTiempo[0] : conTiempo.find((b) => b.id === barberoId)) || null;
+  })();
 
   const perfilSesion = sesion?.usuario && sesion?.perfil ? sesion.perfil : null;
   const telefonoMostrado = telefono || (perfilSesion?.telefono || '');
@@ -286,10 +299,14 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         precioTotal: total,
         duracion,
         duracionTotal: duracion,
+        ...(tiempos.limpieza ? { limpieza: tiempos.limpieza } : {}),
+        ...(tiempos.espera ? { espera: tiempos.espera } : {}),
         fecha,
         fechaStr: fecha,
         hora: hora.texto,
-        estado: 'confirmada',
+        // Con anticipo, la cita espera el comprobante antes de quedar confirmada.
+        estado: anticipo ? 'pendiente' : 'confirmada',
+        ...(anticipo ? { anticipo: { monto: anticipo, estado: 'pendiente' } } : {}),
         tipo: 'establecimiento',
         tipoReserva: 'link_barberia',
         createdAt: new Date().toISOString(),
@@ -346,6 +363,14 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               <p className="flex items-start gap-2"><MapPin size={14} className="text-blue-600 mt-0.5 shrink-0" /> {[est.direccion, est.barrio, est.ciudad].filter(Boolean).join(' · ')}</p>
               <p className="flex items-center justify-between font-black text-slate-900 pt-1 border-t border-slate-200"><span>Total</span><span className="tabular-nums">{fmtCOP(citaCreada.precioTotal)}</span></p>
             </div>
+            {citaCreada.anticipo && (
+              <div className="mt-2 rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 text-left">
+                <p className="text-sm font-black text-amber-900">Falta tu anticipo de {fmtCOP(citaCreada.anticipo.monto)}</p>
+                <p className="text-xs text-amber-800 mt-0.5">Tu cita queda apartada y se confirma cuando {est.nombre} reciba el comprobante.</p>
+                {(est.whatsapp || est.telefono) && <a href={`https://wa.me/${String(est.whatsapp || est.telefono).replace(/\D/g, '').replace(/^(\d{10})$/, '57$1')}?text=${encodeURIComponent(`Hola, reservé para el ${fechaLarga(citaCreada.fecha)} a las ${citaCreada.hora}. Te envío el comprobante del anticipo de ${fmtCOP(citaCreada.anticipo.monto)}.`)}`} target="_blank" rel="noreferrer" className="vk-presion mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white text-sm font-extrabold py-2.5">Enviar comprobante por WhatsApp</a>}
+              </div>
+            )}
+            {politica && <p className="mt-2 text-[11px] text-slate-500">{politica}</p>}
           </div>
           <div className="mt-4 space-y-2">
             {conSesion ? (
@@ -512,7 +537,10 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             ) : horas.length === 0 ? (
               <div className="text-center py-8">
                 <p className="font-black text-slate-900">Ya no quedan horas libres este día</p>
-                <button type="button" onClick={() => ir('dia')} className="vk-presion mt-3 text-sm font-extrabold text-blue-700 bg-blue-50 rounded-full px-4 py-2 cursor-pointer">Elegir otro día</button>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <button type="button" onClick={() => ir('dia')} className="vk-presion text-sm font-extrabold text-blue-700 bg-blue-50 rounded-full px-4 py-2 cursor-pointer">Elegir otro día</button>
+                  <button type="button" onClick={() => setEspera({ nombre: '', telefono: '', franja: 'cualquiera', listo: false })} className="vk-presion text-sm font-extrabold text-white bg-vk rounded-full px-4 py-2 cursor-pointer">Avísame si se libera</button>
+                </div>
               </div>
             ) : (
               <div className="space-y-4">
@@ -532,8 +560,10 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
                     </div>
                   </div>
                 ))}
+                <button type="button" onClick={() => setEspera({ nombre: '', telefono: '', franja: 'cualquiera', listo: false })} className="vk-presion w-full text-xs font-extrabold text-blue-700 bg-blue-50 rounded-2xl px-4 py-2.5 cursor-pointer">¿Ninguna hora te sirve? Avísame si se libera otra</button>
               </div>
             )}
+            {espera && <FormListaEspera est={est} estId={estId} fecha={fecha} barberoId={barberoId === CUALQUIERA ? '' : barberoId} valor={espera} onCambiar={setEspera} />}
           </div>
         )}
 
@@ -623,12 +653,62 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               </p>
               <p className="flex items-center justify-between font-black text-slate-900 pt-1.5 border-t border-slate-200"><span>Total</span><span className="tabular-nums">{fmtCOP(total)}</span></p>
             </div>
-            <p className="text-[11px] text-slate-500 text-center">Pagas en la barbería al terminar tu servicio.</p>
+            {anticipo > 0 ? (
+              <p className="text-xs font-semibold text-amber-900 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Esta reserva pide un anticipo de <b>{fmtCOP(anticipo)}</b> ({reglas.anticipo.porcentaje} %). El resto lo pagas en la barbería.</p>
+            ) : <p className="text-[11px] text-slate-500 text-center">Pagas en la barbería al terminar tu servicio.</p>}
+            {politica && <p className="text-[11px] text-slate-500 text-center">{politica}</p>}
             {!horaSigueLibre && <p className="text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Alguien acaba de tomar las {hora?.texto}. Al confirmar te pediremos otra hora.</p>}
             {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
             <BotonPrincipal onClick={confirmar} cargando={cargando}>{!cargando && <Check size={17} strokeWidth={3} />} Confirmar cita</BotonPrincipal>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// «Avísame si se libera»: el cliente queda en la lista de espera de la barbería para ese día.
+function FormListaEspera({ est, estId, fecha, barberoId, valor, onCambiar }) {
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k, v) => onCambiar({ ...valor, [k]: v });
+  const enviar = async () => {
+    const tel = normalizarTelefono(valor.telefono);
+    if (!valor.nombre.trim()) return setError('Escribe tu nombre.');
+    if (tel.replace(/\D/g, '').length < 10) return setError('Escribe tu celular de 10 dígitos para avisarte por WhatsApp.');
+    setEnviando(true); setError('');
+    try {
+      await agregarAEspera({ establecimientoId: estId, clienteNombre: valor.nombre, telefono: tel, fecha, barberoId, franja: valor.franja, origen: 'enlace' }, db);
+      onCambiar({ ...valor, listo: true });
+    } catch (e) {
+      console.error(e);
+      setError('No se pudo guardar. Intenta de nuevo.');
+    } finally { setEnviando(false); }
+  };
+  if (valor.listo) {
+    return (
+      <div className="vk-aparecer mt-4 rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-4 text-center">
+        <p className="font-black text-emerald-900">¡Listo! Estás en la lista de espera</p>
+        <p className="text-xs text-emerald-800 mt-1">Si se libera un espacio el {fechaLarga(fecha)}, {est.nombre} te escribe por WhatsApp.</p>
+      </div>
+    );
+  }
+  const campo = 'w-full bg-white ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-xl px-3 py-2.5 text-[16px] font-bold text-slate-900 outline-none';
+  return (
+    <div className="vk-aparecer mt-4 rounded-2xl bg-vk-suave ring-1 ring-sky-200 p-4 space-y-2.5">
+      <p className="font-black text-slate-900">Lista de espera · {mayus(fechaCorta(fecha))}</p>
+      <p className="text-xs text-slate-600">Si alguien cancela, te avisamos por WhatsApp para que tomes el espacio.</p>
+      <input value={valor.nombre} onChange={(e) => set('nombre', e.target.value)} placeholder="Tu nombre" aria-label="Tu nombre" className={campo} />
+      <input value={valor.telefono} onChange={(e) => set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16))} inputMode="tel" placeholder="Celular (WhatsApp)" aria-label="Celular" className={campo} />
+      <div className="flex flex-wrap gap-1.5">
+        {FRANJAS.map(([id, t]) => (
+          <button key={id} type="button" onClick={() => set('franja', id)} className={`vk-presion px-3 py-1.5 rounded-full text-xs font-extrabold ring-1 cursor-pointer ${valor.franja === id ? 'bg-vk text-white ring-transparent' : 'bg-white text-slate-700 ring-slate-200'}`}>{t}</button>
+        ))}
+      </div>
+      {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => onCambiar(null)} className="vk-presion flex-1 rounded-xl bg-white ring-1 ring-slate-200 py-2.5 text-sm font-bold text-slate-600 cursor-pointer">Cancelar</button>
+        <button type="button" onClick={enviar} disabled={enviando} className="vk-presion flex-[2] rounded-xl bg-vk text-white py-2.5 text-sm font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">{enviando && <Loader2 size={15} className="animate-spin" />} Anotarme</button>
       </div>
     </div>
   );
