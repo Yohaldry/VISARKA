@@ -210,7 +210,9 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const metodos = metodosDelNegocio(est);
   const modo = modoPago || (anticipo > 0 ? 'anticipo' : 'establecimiento');
   const montoPagar = modo === 'total' ? total : modo === 'anticipo' ? anticipo : 0;
-  const pagoListo = montoPagar === 0 || (metodoSel >= 0 && Boolean(comprobante));
+  // Con una sola cuenta no hace falta tocar «Pagué aquí»: se entiende que pagó ahí.
+  const metodoUsado = metodoSel >= 0 ? metodoSel : (metodos.length === 1 ? 0 : -1);
+  const pagoListo = montoPagar === 0 || (metodoUsado >= 0 && Boolean(comprobante));
   const sinMetodosParaAnticipo = anticipo > 0 && !metodos.length;
   const politica = textoPolitica(reglas);
   const cambiarCantidad = (id, d) => setCantidades((c) => ({ ...c, [id]: Math.max(0, Math.min(10, (c[id] || 0) + d)) }));
@@ -322,7 +324,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
     if (yaPaso(hora)) { setHora(null); ir('hora'); setError('Esa hora ya pasó. Elige una hora desde ahora en adelante.'); return; }
     if (!asignado) { setError(`No alcanza el tiempo para ${duracion} min a las ${hora.texto}. Elige otra hora o menos servicios.`); return; }
     if (sinMetodosParaAnticipo) { setError('Este servicio pide anticipo y el establecimiento aún no tiene métodos de pago. Escríbele por WhatsApp para reservar.'); return; }
-    if (!pagoListo) { setError(metodoSel < 0 ? 'Elige el método con el que pagaste.' : 'Sube la foto del comprobante de pago.'); return; }
+    if (!pagoListo) { setError(metodoUsado < 0 ? 'Toca «Pagué aquí» en la cuenta a la que le pagaste.' : 'Sube la foto del comprobante de pago.'); return; }
     setCargando(true);
     setError('');
     try {
@@ -356,7 +358,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         // Con pago en línea, la cita queda «pendiente por aprobar» hasta que el establecimiento revise el comprobante.
         estado: montoPagar > 0 ? 'pendiente' : 'confirmada',
         pago: montoPagar > 0
-          ? { modo, monto: montoPagar, metodo: metodos[metodoSel]?.tipo || '', metodoNombre: metodoDe(est.pais, metodos[metodoSel]?.tipo)?.nombre || '', estado: 'pendiente', enviadoEn: new Date().toISOString() }
+          ? { modo, monto: montoPagar, metodo: metodos[metodoUsado]?.tipo || '', metodoNombre: metodoDe(est.pais, metodos[metodoUsado]?.tipo)?.nombre || '', estado: 'pendiente', enviadoEn: new Date().toISOString() }
           : { modo: 'establecimiento', monto: 0, estado: 'en_local' },
         tipo: 'establecimiento',
         tipoReserva: 'link_barberia',
@@ -395,7 +397,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
           <div className="absolute -right-12 bottom-0 w-44 h-44 rounded-full bg-cyan-300/15" />
           <span className="relative mx-auto w-14 h-14 rounded-full bg-white/20 ring-1 ring-white/30 flex items-center justify-center"><PartyPopper size={26} /></span>
           <h2 className="relative text-2xl sm:text-3xl font-black mt-3 leading-tight">¡Felicitaciones{primerNombre ? `, ${primerNombre}` : ''}!</h2>
-          <p className="relative text-sm text-sky-100 mt-1 max-w-sm mx-auto">Tu cita en <b className="text-white">{est.nombre}</b> quedó agendada.</p>
+          <p className="relative text-sm text-sky-100 mt-1 max-w-sm mx-auto">Tu reserva en <b className="text-white">{est.nombre}</b> quedó hecha con éxito. Puedes verla en tu perfil de VISARKA.</p>
+          {citaCreada.pago?.estado === 'pendiente' && !citaCreada.comprobanteFallo && <span className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/25 ring-1 ring-emerald-200/50 px-3 py-1 text-xs font-extrabold"><Check size={14} strokeWidth={3} /> Comprobante enviado</span>}
         </div>
         <div className="px-5 pb-6 -mt-12 relative">
           <div className="bg-white rounded-3xl ring-1 ring-slate-200 shadow-lg p-4 text-center">
@@ -421,7 +424,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             </div>
             {citaCreada.pago?.estado === 'pendiente' && (
               <div className="mt-2 rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 text-left">
-                <p className="text-sm font-black text-amber-900 flex items-center gap-1.5"><Hourglass size={15} /> Pago en revisión · {fmtCOP(citaCreada.pago.monto)}</p>
+                <p className="text-sm font-black text-amber-900 flex items-center gap-1.5"><Hourglass size={15} /> Comprobante enviado · {fmtCOP(citaCreada.pago.monto)} en revisión</p>
                 <p className="text-xs text-amber-800 mt-0.5">{citaCreada.comprobanteFallo ? `No pudimos subir tu comprobante. Envíaselo a ${est.nombre} por WhatsApp.` : `Tu cita queda apartada y se confirma cuando ${est.nombre} apruebe tu comprobante.`}</p>
                 {citaCreada.comprobanteFallo && (est.whatsapp || est.telefono) && <a href={`https://wa.me/${numeroWhatsApp(est.whatsapp || est.telefono, est.pais)}?text=${encodeURIComponent(`Hola, reservé para el ${fechaLarga(citaCreada.fecha)} a las ${citaCreada.hora}. Te envío el comprobante de ${fmtCOP(citaCreada.pago.monto)}.`)}`} target="_blank" rel="noreferrer" className="vk-presion mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-white text-sm font-extrabold py-2.5">Enviar comprobante por WhatsApp</a>}
               </div>
@@ -712,13 +715,13 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             <SeccionPago
               est={est} total={total} anticipo={anticipo} obligatorio={obligatorio} porcentaje={reglas.anticipo.porcentaje}
               metodos={metodos} modo={modo} onModo={(m) => { setModoPago(m); setError(''); }}
-              metodoSel={metodoSel} onMetodo={setMetodoSel} comprobante={comprobante} onComprobante={setComprobante}
+              metodoSel={metodoUsado} onMetodo={(n) => { setMetodoSel(n); setError(''); }} comprobante={comprobante} onComprobante={setComprobante}
               copiado={copiado} onCopiar={(t, k) => { navigator.clipboard?.writeText(t).catch(() => {}); setCopiado(k); setTimeout(() => setCopiado(''), 1500); }}
             />
             {politica && <p className="text-[11px] text-slate-500 text-center">{politica}</p>}
             {!horaSigueLibre && <p className="text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Alguien acaba de tomar las {hora?.texto}. Al confirmar te pediremos otra hora.</p>}
             {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
-            <BotonPrincipal onClick={confirmar} cargando={cargando} disabled={sinMetodosParaAnticipo || !pagoListo}>{!cargando && <Check size={17} strokeWidth={3} />} {montoPagar > 0 ? 'Enviar comprobante y reservar' : 'Confirmar cita'}</BotonPrincipal>
+            <BotonPrincipal onClick={confirmar} cargando={cargando} disabled={sinMetodosParaAnticipo || (montoPagar > 0 && !comprobante)}>{!cargando && <Check size={17} strokeWidth={3} />} {montoPagar > 0 ? 'Enviar comprobante y reservar' : 'Confirmar cita'}</BotonPrincipal>
           </div>
         )}
       </div>
