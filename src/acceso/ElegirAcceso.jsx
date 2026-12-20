@@ -53,8 +53,8 @@ export default function ElegirAcceso() {
             {ORDEN_ACCESO.map((id, n) => <TarjetaPanel key={id} t={TEMAS_ACCESO[id]} indice={n} onElegir={(e) => elegir(id, e)} />)}
           </div>
 
-          <a href="/mensajeria/acceso" className="ac-entra [animation-delay:.6s] mx-auto mt-7 inline-flex items-center gap-2 rounded-full bg-white/70 backdrop-blur ring-1 ring-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900">
-            <Bike size={14} className="text-orange-500" /> ¿Tienda o domiciliario? Entra a Mensajería Express
+          <a href="/mensajeria/acceso" className="ac-entra [animation-delay:.6s] mx-auto mt-6 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-slate-400 hover:text-slate-600">
+            <Bike size={11} /> ¿Tienda o domiciliario? Entra a Mensajería Express
           </a>
         </div>
       </div>
