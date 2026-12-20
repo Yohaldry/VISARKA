@@ -21,7 +21,7 @@ export function registroAEvento(r, propios = []) {
   const guardada = minutosDeDuracion(r.duracion);
   const dur = r.duracionAjustada && guardada ? guardada : Math.max(15, guardada, suma);
   const cita = { ...r, clienteNombre: r.cliente || 'Cliente', servicios: lista };
-  return { id: `w_${r.id}`, tipo: 'registro', estado: 'finalizada', fecha, ini, dur, fin: ini + dur, cita, editable: false, segmentos: segmentosDe(cita, ini, dur, propios) };
+  return { id: `w_${r.id}`, tipo: 'registro', estado: 'finalizada', fecha, ini, dur, fin: ini + dur, cita, editable: true, segmentos: segmentosDe(cita, ini, dur, propios) };
 }
 
 // Duración de un servicio nuevo según lo elegido (30 min si no se sabe).

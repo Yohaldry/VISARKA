@@ -150,10 +150,10 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
     const { col, min } = posicion(x, y);
     if (g.modo === 'mover') {
       const ini = Math.min(rFin - g.ev.dur, Math.max(rIni, ajustar(min - g.agarre)));
-      return { ev: g.ev, modo: 'mover', fecha: dias[col], ini, dur: g.ev.dur };
+      return { ev: g.ev, modo: 'mover', fecha: dias[col], ini, dur: g.ev.dur, col0: g.col0 };
     }
     const dur = Math.max(10, Math.min(rFin - g.ev.ini, ajustar(min - g.ev.ini)));
-    return { ev: g.ev, modo: 'duracion', fecha: g.ev.fecha, ini: g.ev.ini, dur };
+    return { ev: g.ev, modo: 'duracion', fecha: g.ev.fecha, ini: g.ev.ini, dur, col0: g.col0 };
   };
 
   const iniciarArrastre = (g) => {
@@ -171,7 +171,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
     const { min } = posicion(e.clientX, e.clientY);
     const g = {
       ev, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, raton: e.pointerType === 'mouse', arrastrando: false, id: e.pointerId,
-      modo: e.clientY > rect.bottom - Math.min(16, rect.height / 3) ? 'duracion' : 'mover', agarre: min - ev.ini, el: e.currentTarget,
+      modo: e.clientY > rect.bottom - Math.min(16, rect.height / 3) ? 'duracion' : 'mover', agarre: min - ev.ini, el: e.currentTarget, col0: Math.max(0, dias.indexOf(ev.fecha)),
     };
     gesto.current = g;
     if (ev.editable && !g.raton) g.timer = setTimeout(() => { if (gesto.current === g) iniciarArrastre(g); }, PRESION_MS);
@@ -231,6 +231,15 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
           arrastreRef.current = a;
           setArrastre(a);
         }
+        // Al sostener la cita contra el borde izquierdo o derecho, la agenda pasa al día anterior o siguiente.
+        const lado = g.modo === 'mover' ? (g.x < r.left + RAIL + 14 ? -1 : g.x > r.right - 18 ? 1 : 0) : 0;
+        if (!lado) g.borde = null;
+        else if (!g.borde || g.borde.lado !== lado) g.borde = { lado, desde: performance.now() };
+        else if (performance.now() - g.borde.desde > 650) {
+          g.borde = { lado, desde: performance.now() };
+          navigator.vibrate?.(8);
+          setCursor((c) => sumarDias(c, lado));
+        }
       }
       raf = requestAnimationFrame(bucle);
     };
@@ -248,6 +257,14 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
     };
   });
 
+  // Registro de Finanzas: conserva el formato de su fecha (solo cambia el día) y fija la duración.
+  const datosRegistro = (ev, fecha, ini, dur) => {
+    const f = String(ev.cita.fecha || '');
+    return { fecha: f.length > 10 ? fecha + f.slice(10) : fecha, hora: hora12(ini), duracion: dur, duracionAjustada: true };
+  };
+  const guardarHorario = (ev, fecha, ini, dur) => (ev.tipo === 'registro'
+    ? updateDoc(doc(db, 'wallet', ev.cita.id), datosRegistro(ev, fecha, ini, dur))
+    : updateDoc(doc(db, 'citas', ev.id), { ...datosHorario(ev, fecha, ini, dur), actualizadoEn: new Date().toISOString() }));
   const datosHorario = (ev, fecha, ini, dur) => (ev.tipo === 'bloqueo'
     ? { fecha, fechaStr: fecha, hora: hora12(ini), horaInicio: hora12(ini), horaFin: hora12(ini + dur), duracion: dur, duracionTotal: dur, todoElDia: false }
     : { fecha, fechaStr: fecha, hora: hora12(ini), duracion: dur, duracionTotal: dur, duracionManual: true });
@@ -256,13 +273,13 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
     const { ev } = a;
     if (a.fecha === ev.fecha && a.ini === ev.ini && a.dur === ev.dur) return;
     try {
-      await updateDoc(doc(db, 'citas', ev.id), { ...datosHorario(ev, a.fecha, a.ini, a.dur), actualizadoEn: new Date().toISOString() });
+      await guardarHorario(ev, a.fecha, a.ini, a.dur);
       const texto = a.modo === 'duracion'
         ? `Duración: ${a.dur} min`
         : `Movida a ${diaCorto(a.fecha)} ${deISO(a.fecha).getDate()}, ${horaCorta(a.ini, true)}`;
       mostrarAviso(texto, async () => {
         setAviso(null);
-        await updateDoc(doc(db, 'citas', ev.id), { ...datosHorario(ev, ev.fecha, ev.ini, ev.dur), actualizadoEn: new Date().toISOString() });
+        await guardarHorario(ev, ev.fecha, ev.ini, ev.dur);
       });
     } catch (err) {
       console.error(err);
@@ -376,7 +393,9 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
             {dias.map((iso, i) => {
               const t = turnos[i];
               return (
-                <div key={iso} onClick={(e) => tocarHueco(e, iso)} className={`relative ${i ? 'border-l border-slate-100' : ''}`}
+                // Columnas por posición: así la cita que se arrastra sigue montada (el dedo no se suelta) al cambiar de día.
+                // eslint-disable-next-line react/no-array-index-key
+                <div key={i} onClick={(e) => tocarHueco(e, iso)} className={`relative ${i ? 'border-l border-slate-100' : ''}`}
                   style={{ backgroundImage: `repeating-linear-gradient(to bottom, #e2e8f0 0, #e2e8f0 1px, transparent 1px, transparent ${PX_HORA}px)`, backgroundPositionY: `${((60 - (rIni % 60)) % 60) * PPM}px` }}>
                   {/* Fuera de horario */}
                   {!t.libre && (t.trabaja ? [[rIni, t.inicio], [t.fin, rFin]] : [[rIni, rFin]]).filter(([a, b]) => b > a).map(([a, b]) => (
@@ -394,7 +413,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
                       </button>
                     </div>
                   )}
-                  {porDia[i].map((ev) => {
+                  {(arrastre && i === arrastre.col0 && !dias.includes(arrastre.ev.fecha) ? [...porDia[i], { ...arrastre.ev, carril: 0, carriles: 1, fuera: true }] : porDia[i]).map((ev) => {
                     const fantasma = arrastre?.ev.id === ev.id;
                     return (
                       <Evento key={ev.id} ev={ev} rIni={rIni} compacto={compacto} unDia={dias.length === 1} tenue={fantasma}
@@ -416,6 +435,15 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
         </div>
         {citas === null && <div className="absolute inset-0 flex items-center justify-center bg-white/60"><Loader2 className="animate-spin text-indigo-600" /></div>}
       </div>
+
+      {/* Mientras se arrastra: a dónde queda la cita */}
+      {arrastre && (
+        <div className="fixed left-1/2 -translate-x-1/2 top-[calc(0.75rem+env(safe-area-inset-top))] z-50 pointer-events-none whitespace-nowrap rounded-2xl bg-slate-900/95 text-white px-4 py-2 shadow-2xl text-center">
+          <p className="text-[13px] font-black">{diaCorto(arrastre.fecha)} {deISO(arrastre.fecha).getDate()} · {horaCorta(arrastre.ini, true)} – {horaCorta(arrastre.ini + arrastre.dur, true)}</p>
+          <p className="text-[10px] font-semibold text-slate-300">{arrastre.modo === 'duracion' ? `${arrastre.dur} min` : 'Lleva la cita al borde para cambiar de día'}</p>
+        </div>
+      )}
+      <p className="text-[11px] font-semibold text-slate-500 px-1">Mantén presionada una cita para moverla · arrastra su borde inferior para cambiar la duración · llévala al borde para pasarla a otro día</p>
 
       {/* Botón flotante */}
       <button type="button" onClick={() => setMenuMas(true)} aria-label="Agregar" className="vk-presion fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 w-14 h-14 rounded-full bg-indigo-600 text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center cursor-pointer"><Plus size={26} /></button>
@@ -510,7 +538,7 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
 
   if (ev.tipo === 'libre') {
     return (
-      <div {...comunes} className={`absolute rounded-lg border-2 border-dashed border-emerald-400 bg-emerald-50/70 text-emerald-800 overflow-hidden ${tenue ? 'opacity-30' : ''} z-[5] cursor-pointer touch-manipulation`} style={posicion}>
+      <div {...comunes} className={`absolute rounded-lg border-2 border-dashed border-emerald-400 bg-emerald-50/70 text-emerald-800 overflow-hidden ${tenue ? (ev.fuera ? 'opacity-0' : 'opacity-30') : ''} z-[5] cursor-pointer touch-manipulation`} style={posicion}>
         <div className={`px-1 pt-0.5 leading-tight ${compacto ? 'text-[9px]' : 'text-[11px]'}`}>
           <p className="font-black whitespace-nowrap overflow-hidden">🛵 {compacto ? 'Libre' : 'Libre para domicilio'}</p>
           {!compacto && alto > 34 && <p className="font-semibold opacity-80">{horaCorta(ev.ini)} – {horaCorta(ev.fin)}</p>}
@@ -543,7 +571,7 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
         </div>
       )}
       <div {...comunes}
-        className={`absolute rounded-lg overflow-hidden ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : `z-10 shadow-sm ${marco.clase}`} ${tenue ? 'opacity-30' : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation`}
+        className={`absolute rounded-lg overflow-hidden ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : `z-10 shadow-sm ${marco.clase}`} ${tenue ? (ev.fuera ? 'opacity-0' : 'opacity-30') : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation`}
         style={{ ...posicion, background: tono ? `${tono}1f` : marco.fondo }}>
         {ev.segmentos.map((sg0, i) => {
           const sg = tono ? { ...sg0, color: tono } : sg0;
@@ -589,7 +617,7 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
   return (
     <div
       {...comunes}
-      className={`absolute rounded-lg border-l-[3px] overflow-hidden ${color} ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : 'z-10 shadow-sm'} ${tenue ? 'opacity-30' : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation`}
+      className={`absolute rounded-lg border-l-[3px] overflow-hidden ${color} ${flotante ? 'z-30 shadow-2xl ring-2 ring-indigo-500 scale-[1.02]' : 'z-10 shadow-sm'} ${tenue ? (ev.fuera ? 'opacity-0' : 'opacity-30') : ''} ${ev.editable && !flotante ? 'cursor-grab' : 'cursor-pointer'} transition-[opacity] touch-manipulation`}
       style={posicion}
     >
       <div className={`px-1 pt-0.5 leading-tight ${compacto ? 'text-[10px]' : unDia ? 'text-[13px] px-2' : 'text-[11px]'}`}>

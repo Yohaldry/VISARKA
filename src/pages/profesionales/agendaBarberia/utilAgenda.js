@@ -58,7 +58,7 @@ export function aEvento(c, { uid, estId, catalogo }) {
   const abierta = ['pendiente', 'confirmada'].includes(est);
   const editable = tipo === 'bloqueo'
     ? (c.barberoId === uid || c.profesionalId === uid)
-    : tipo === 'cita' ? abierta : (tipo === 'personal' && c.origen === 'profesional' && abierta);
+    : tipo === 'cita' ? abierta : (tipo === 'personal' && !delLocal && abierta);
   return { id: c.id, tipo, estado: est, fecha: String(c.fecha).slice(0, 10), ini, dur: Math.max(5, dur), fin: ini + Math.max(5, dur), cita: c, editable };
 }
 
