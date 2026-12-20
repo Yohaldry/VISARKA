@@ -14,6 +14,7 @@ import { contarVinculados } from '../components/perfilCompleto';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import { ArrowLeft, Eye, Bike,
   Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
+  ShieldCheck,
 } from 'lucide-react';
 import { accesoCliente } from '../clientes/pasarRol';
 import ConfirmarSalida from '../clientes/ConfirmarSalida';
@@ -32,6 +33,8 @@ import { BloqueoMetodosPago, AvisoMetodosPago } from './BloqueoMetodosPago';
 import EstadoConexion from '../components/EstadoConexion';
 import UbicacionObligatoria, { faltaUbicacion } from '../components/ubicacion/UbicacionObligatoria';
 import { sincronizarFichas } from '../clientes/fichasReserva';
+import { useRolEquipo } from '../equipo/equipoVisarka';
+import EtiquetaJefe from '../equipo/EtiquetaJefe';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
@@ -44,6 +47,7 @@ const DomiciliosBarberia = lazy(() => import('./DomiciliosBarberia'));
 const SucursalesBarberia = lazy(() => import('./SucursalesBarberia'));
 const Servicios = lazy(() => import('../pages/profesionales/establecimientos/Servicios'));
 const Existencia = lazy(() => import('./existencia/Existencia'));
+const OficinaSocios = lazy(() => import('../equipo/OficinaSocios'));
 
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -63,11 +67,13 @@ const SECCIONES = [
   { id: 'membresia', texto: 'Membresía', Icono: Crown },
   { id: 'referidos', texto: 'Referidos', Icono: Gift },
 ];
+// Solo para el jefe de operaciones de VISARKA.
+const SECCION_SOCIOS = { id: 'socios', texto: 'Oficina Socios', Icono: ShieldCheck };
 const EN_BARRA = ['resumen', 'agenda', 'equipo', 'finanzas'];
 
 const leerSeccion = () => {
   const s = new URLSearchParams(window.location.search).get('s');
-  return SECCIONES.some((x) => x.id === s) ? s : 'resumen';
+  return SECCIONES.some((x) => x.id === s) || s === 'socios' ? s : 'resumen';
 };
 
 function Pantalla({ children }) {
@@ -111,6 +117,8 @@ export function PanelSedeAdmin({ establecimientoId, duenoUid, onVolver, acciones
 function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = null }) {
   const esPrincipal = uid === duenoUid;
   const datos = useDatosBarberia(uid);
+  const { jefe } = useRolEquipo(admin ? null : duenoUid);
+  const secciones = jefe ? [...SECCIONES, SECCION_SOCIOS] : SECCIONES;
   const citasPropias = useMemo(() => (datos.citas || []).filter((c) => c.establecimientoId === uid), [datos.citas, uid]);
   useGuardarPopularidad(dbPanel, admin ? null : uid, citasPropias);
   useMarcarActividad(dbPanel, 'establecimientos', admin ? null : datos?.establecimiento);
@@ -211,7 +219,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   const abrirCita = setCitaAbierta;
   const gratis = membresia.gratis;
   const citasHoy = citasDelDia(citas, hoyISO());
-  const actual = SECCIONES.find((s) => s.id === seccion);
+  const actual = secciones.find((s) => s.id === seccion);
   // Dueño que también trabaja como barbero en su barbería: acceso directo a su panel de profesional.
   const soyBarbero = !admin && (equipo || []).some((b) => b.id === duenoUid && b.estadoVinculacion === 'aceptado');
   const todasSedes = [{ ...(principalDatos || {}), id: duenoUid }, ...sucursales];
@@ -235,6 +243,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
       {seccion === 'marketplace' && <MarketplaceBarberia {...props} />}
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
       {seccion === 'referidos' && <div className="space-y-4 max-w-2xl"><Encabezado titulo="Referidos" texto="Invita establecimientos y profesionales: ganas el 10 % de cada membresía que paguen." /><BilleteraReferidos uid={duenoUid} nombre={establecimiento?.nombre || ''} correo={establecimiento?.email || ''} /></div>}
+      {seccion === 'socios' && jefe && <OficinaSocios />}
       {seccion === 'sucursales' && <SucursalesBarberia duenoUid={duenoUid} principal={esPrincipal ? establecimiento : principalDatos} sucursales={sucursales} activaId={uid} onCambiar={onCambiarSede} onAviso={mostrarAviso} />}
       {seccion === 'membresia' && <VistaMembresia duenoUid={duenoUid} uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} vinculados={contarVinculados(equipo, uid)} onIrAjustes={() => setSeccion('ajustes')} />}
     </Suspense>
@@ -254,6 +263,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
           <span className="w-11 h-11 rounded-2xl bg-white p-1.5 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className={`min-w-0 ${angosta ? 'hidden' : ''}`}>
             <p className="font-black truncate">{establecimiento.nombre || 'Mi barbería'}</p>
+            {jefe && <EtiquetaJefe className="mt-1" />}
             {todasSedes.length > 1 ? (
               <label className="relative mt-1 flex items-center gap-1 text-[11px] font-extrabold text-cyan-300">
                 <Building2 size={12} className="shrink-0" />
@@ -271,7 +281,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
         </div>
         <button type="button" onClick={() => abrirNueva({})} title="Nueva cita" aria-label="Nueva cita" className={`vk-presion ${angosta ? 'mx-3' : 'mx-4'} mb-3 bg-vk text-white font-extrabold text-sm py-3 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20 cursor-pointer`}><Plus size={17} /> {!angosta && 'Nueva cita'}</button>
         <nav className="flex-1 overflow-y-auto px-3 space-y-0.5" aria-label="Secciones">
-          {SECCIONES.map(({ id, texto, Icono }) => (
+          {secciones.map(({ id, texto, Icono }) => (
             <button key={id} type="button" onClick={() => setSeccion(id)} aria-current={seccion === id ? 'page' : undefined} title={texto} aria-label={texto}
               className={`relative w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition-colors ${seccion === id ? 'bg-white/10 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'}`}>
               <Icono size={18} className={id === 'membresia' ? 'text-amber-300' : seccion === id ? 'text-cyan-300' : ''} /> {!angosta && texto}
@@ -291,7 +301,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
         <div className="px-4 h-14 flex items-center gap-3">
           <span className="w-9 h-9 rounded-xl bg-vk-suave ring-1 ring-sky-200 p-1 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-black text-slate-900 truncate">{establecimiento.nombre || 'Mi barbería'}</p>
+            <p className="text-sm font-black text-slate-900 truncate flex items-center gap-1.5"><span className="truncate">{establecimiento.nombre || 'Mi barbería'}</span>{jefe && <EtiquetaJefe className="shrink-0 !text-[8.5px] !px-1.5" />}</p>
             {todasSedes.length > 1 ? (
               <label className="relative flex items-center gap-1 text-[11px] font-extrabold text-blue-700">
                 <Building2 size={12} className="shrink-0" />
@@ -326,7 +336,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
       {/* Barra inferior (celular) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" aria-label="Secciones">
         <div className="grid grid-cols-5 max-w-lg mx-auto">
-          {[...SECCIONES.filter((s) => EN_BARRA.includes(s.id)), { id: 'mas', texto: 'Más', Icono: MoreHorizontal }].map(({ id, texto, Icono }) => {
+          {[...secciones.filter((s) => EN_BARRA.includes(s.id)), { id: 'mas', texto: 'Más', Icono: MoreHorizontal }].map(({ id, texto, Icono }) => {
             const activa = id === 'mas' ? !EN_BARRA.includes(seccion) : seccion === id;
             return (
               <button key={id} type="button" onClick={() => (id === 'mas' ? setMas(true) : setSeccion(id))} className={`vk-presion flex flex-col items-center gap-1 py-1.5 cursor-pointer ${activa ? 'text-blue-700' : 'text-slate-400'}`}>
@@ -346,7 +356,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
               <button type="button" onClick={() => setMas(false)} aria-label="Cerrar" className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"><X size={17} /></button>
             </div>
             <div className="grid grid-cols-4 gap-2">
-              {SECCIONES.filter((s) => !EN_BARRA.includes(s.id)).map(({ id, texto, Icono }) => (
+              {secciones.filter((s) => !EN_BARRA.includes(s.id)).map(({ id, texto, Icono }) => (
                 <button key={id} type="button" onClick={() => setSeccion(id)} className={`vk-presion rounded-2xl py-3 flex flex-col items-center gap-1.5 cursor-pointer ${seccion === id ? 'bg-vk-suave text-blue-700' : 'bg-slate-50 text-slate-700'}`}>
                   <Icono size={20} /> <span className="text-[11px] font-bold">{texto}</span>
                 </button>
