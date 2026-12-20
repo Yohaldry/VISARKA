@@ -27,7 +27,7 @@ export const PLANES = {
   total: {
     id: 'total', nombre: 'Total', usd: 25,
     lema: 'Todo VISARKA para tu negocio',
-    incluye: ['Todo lo del plan Agenda', 'Finanzas y facturación del equipo', 'Inventario y stock de productos', 'Vender en el Marketplace VISARKA', 'Todas las herramientas nuevas'],
+    incluye: ['Todo lo del plan Agenda', 'Finanzas y facturación del equipo', 'Existencia: stock, inventario y ventas de productos', 'Vender en el Marketplace VISARKA', 'Todas las herramientas nuevas'],
   },
 };
 // Membresía del barbero independiente (sus campos membresia* en profesionales).

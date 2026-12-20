@@ -302,6 +302,52 @@ service cloud.firestore {
       allow read, write: if conSesion();
     }
     // Marketplace: productos que publican las barberías (se ven en la página principal).
+    // Existencia del establecimiento: productos, movimientos de stock y conteos de inventario.
+    // Solo los ve y los cambia el dueño; los movimientos y conteos no se editan (son el historial).
+    match /existencias/{id} {
+      allow read: if esAdmin() || duenoDe(resource.data.establecimientoId);
+      allow create: if (esAdmin() || duenoDe(request.resource.data.establecimientoId))
+        && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId));
+      allow update: if (esAdmin() || duenoDe(resource.data.establecimientoId))
+        && request.resource.data.establecimientoId == resource.data.establecimientoId;
+      allow delete: if esAdmin() || duenoDe(resource.data.establecimientoId);
+    }
+    match /movimientosExistencia/{id} {
+      allow read: if esAdmin() || duenoDe(resource.data.establecimientoId);
+      allow create: if esAdmin() || duenoDe(request.resource.data.establecimientoId);
+      allow update, delete: if esAdmin();
+    }
+    match /conteosInventario/{id} {
+      allow read: if esAdmin() || duenoDe(resource.data.establecimientoId);
+      allow create: if esAdmin() || duenoDe(request.resource.data.establecimientoId);
+      allow update, delete: if esAdmin();
+    }
+    // Pedidos de productos desde el link de reservas: cualquiera los crea (pendientes, sin tocar stock);
+    // quien tiene el id ve en qué va; el establecimiento los aprueba, entrega o cancela.
+    match /pedidosProducto/{id} {
+      allow get: if true;
+      allow list: if esAdmin() || duenoDe(resource.data.establecimientoId);
+      allow create: if request.resource.data.establecimientoId is string
+        && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId))
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.stockDescontado == false
+        && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 20
+        && request.resource.data.total is number && request.resource.data.total >= 0
+        && request.resource.data.cliente is map
+        && request.resource.data.keys().hasOnly(['establecimientoId', 'establecimientoNombre', 'cliente', 'items', 'total', 'metodo', 'estado', 'stockDescontado', 'creadoEn']);
+      allow update: if (esAdmin() || duenoDe(resource.data.establecimientoId))
+        && request.resource.data.establecimientoId == resource.data.establecimientoId;
+      allow delete: if esAdmin();
+    }
+    match /comprobantesPedido/{pedidoId} {
+      allow create: if exists(/databases/$(database)/documents/pedidosProducto/$(pedidoId))
+        && get(/databases/$(database)/documents/pedidosProducto/$(pedidoId)).data.establecimientoId == request.resource.data.get('establecimientoId', 'x')
+        && get(/databases/$(database)/documents/pedidosProducto/$(pedidoId)).data.estado == 'pendiente'
+        && request.resource.data.pedidoId == pedidoId
+        && request.resource.data.foto is string && request.resource.data.foto.size() < 950000
+        && request.resource.data.keys().hasOnly(['establecimientoId', 'pedidoId', 'foto', 'monto', 'metodo', 'creadoEn']);
+      allow read, update, delete: if esAdmin() || duenoDe(resource.data.get('establecimientoId', ''));
+    }
     match /marketplace/{id} {
       allow read: if true;
       allow create: if conSesion()

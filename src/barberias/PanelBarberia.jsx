@@ -43,7 +43,7 @@ const AjustesBarberia = lazy(() => import('./AjustesBarberia'));
 const DomiciliosBarberia = lazy(() => import('./DomiciliosBarberia'));
 const SucursalesBarberia = lazy(() => import('./SucursalesBarberia'));
 const Servicios = lazy(() => import('../pages/profesionales/establecimientos/Servicios'));
-const Inventario = lazy(() => import('../pages/profesionales/establecimientos/InventarioEstablecimiento'));
+const Existencia = lazy(() => import('./existencia/Existencia'));
 
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -56,7 +56,7 @@ const SECCIONES = [
   { id: 'vacantes', texto: 'Vacantes', Icono: Briefcase },
   { id: 'finanzas', texto: 'Finanzas', Icono: Wallet },
   { id: 'servicios', texto: 'Servicios', Icono: Scissors },
-  { id: 'inventario', texto: 'Inventario', Icono: Package },
+  { id: 'inventario', texto: 'Existencia', Icono: Package },
   { id: 'marketplace', texto: 'Marketplace', Icono: ShoppingBag },
   { id: 'sucursales', texto: 'Sucursales', Icono: Building2 },
   { id: 'ajustes', texto: 'Ajustes', Icono: Settings },
@@ -189,7 +189,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   const principalDatos = esPrincipal ? establecimiento : (principalSede || { id: duenoUid, nombre: establecimiento?.marca });
   if (establecimiento?.inhabilitado && !admin) return <CuentaInhabilitada tipo="barbería" motivo={establecimiento.motivoInhabilitado} coleccion="establecimientos" id={uid} porInactividad={!!establecimiento.inhabilitadoPorInactividad} />;
   const props = { uid, establecimiento, equipo, activos, exBarberos, citas, registros, gastos, onAviso: mostrarAviso };
-  // Membresía: el plan Gratis usa todo con límites; finanzas, inventario y marketplace piden el plan Total.
+  // Membresía: el plan Gratis usa todo con límites; finanzas, existencia y marketplace piden el plan Total.
   const membresia = estadoMembresia(establecimiento);
   const pagoPendiente = pagosMembresia.some((p) => p.estado === 'pendiente');
   const requerido = planDeSeccion(seccion);
@@ -231,7 +231,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
       {seccion === 'vacantes' && <VacantesBarberia {...props} />}
       {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
       {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={{ uid }} limite={gratis ? LIMITES_GRATIS.servicios : null} onLimite={avisarLimite} /></div>}
-      {seccion === 'inventario' && <div className="space-y-4"><Encabezado titulo="Inventario" texto="Entradas, salidas y stock mínimo de tus productos." /><Inventario establecimientoId={uid} /></div>}
+      {seccion === 'inventario' && <Existencia uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} />}
       {seccion === 'marketplace' && <MarketplaceBarberia {...props} />}
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
       {seccion === 'referidos' && <div className="space-y-4 max-w-2xl"><Encabezado titulo="Referidos" texto="Invita establecimientos y profesionales: ganas el 10 % de cada membresía que paguen." /><BilleteraReferidos uid={duenoUid} nombre={establecimiento?.nombre || ''} correo={establecimiento?.email || ''} /></div>}

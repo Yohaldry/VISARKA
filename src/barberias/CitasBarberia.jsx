@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import FichaCita from './FichaCita';
 import { RevisionPago } from './RevisionPago';
+import SelectorCortesias, { useCortesias } from './existencia/SelectorCortesias';
+import { descontarCortesias } from './existencia/datosExistencia';
 import HojaCita from './HojaCita';
 import { carritoDeCita, useCarrito } from './carritoCita';
 import { segmentosDe } from '../pages/profesionales/agendaBarberia/utilAgenda';
@@ -245,7 +247,10 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
   const [propina, setPropina] = useState('');
   const [motivo, setMotivo] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [cortesias, setCortesias] = useState({});
   const est = estadoDe(cita);
+  const estCita = cita.establecimientoId || establecimiento?.id || '';
+  const insumos = useCortesias(estCita, paso === 'finalizar');
   const barbero = equipo.find((b) => b.id === barberoDe(cita));
   const ficha = (clientes || []).find((c) => c.id === cita.clienteBarberiaId) || null;
   const tel = telLocal(ficha?.telefono || cita.clienteTelefono || cita.telefono || '');
@@ -274,7 +279,12 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
         precio: Number(precioFinal) || 0, precioTotal: Number(precioFinal) || 0, propina: Number(propina) || 0,
         porcentajeBarbero: porcentajeBarbero(barbero), finalizadaEn: ahora(), actualizadoEn: ahora(),
       });
-      onAviso?.('Servicio finalizado y cobrado');
+      // Insumos de cortesía usados: no se cobran y salen del stock.
+      const usados = insumos.filter((p) => cortesias[p.id] > 0).map((p) => ({ producto: p, cantidad: cortesias[p.id] }));
+      if (usados.length) {
+        try { await descontarCortesias(db, estCita, usados, cita.id, clienteDe(cita)); } catch (e2) { console.error('Cortesías', e2); }
+      }
+      onAviso?.(usados.length ? 'Servicio finalizado · cortesías descontadas del stock' : 'Servicio finalizado y cobrado');
       // Si hay un cliente identificado, ofrece dejar agendada la próxima visita.
       if (ficha && onNueva) setPaso('proxima'); else onCerrar();
     } catch (e) {
@@ -398,6 +408,7 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
               <Campo etiqueta="Valor cobrado"><input inputMode="numeric" value={precioFinal} onChange={(e) => setPrecioFinal(e.target.value.replace(/\D/g, ''))} className={claseInput} /></Campo>
               <Campo etiqueta="Propina"><input inputMode="numeric" value={propina} onChange={(e) => setPropina(e.target.value.replace(/\D/g, ''))} placeholder="0" className={claseInput} /></Campo>
             </div>
+            <SelectorCortesias productos={insumos} valor={cortesias} onCambiar={setCortesias} />
             <div className="flex gap-2">
               <Boton variante="suave" onClick={() => setPaso('')} className="flex-1">Volver</Boton>
               <Boton variante="exito" onClick={finalizar} disabled={ocupado} className="flex-[2]">{ocupado ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Finalizar servicio</Boton>

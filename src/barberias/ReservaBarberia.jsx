@@ -14,6 +14,7 @@ import { BotonesRedes, redesConEnlace } from '../components/redesSociales';
 import { horarioDia, hora12, hoyISO } from './utilBarberia';
 import { resolverBarberia } from './enlaceBarberia';
 import FlujoReservaBarberia from './FlujoReservaBarberia';
+import TiendaLink from './existencia/TiendaLink';
 
 // Link público de reservas de una barbería: /barberia/<nombre-corto o id>.
 export default function ReservaBarberia() {
@@ -140,6 +141,7 @@ export default function ReservaBarberia() {
         ) : (
           <FlujoReservaBarberia est={est} estId={estId} equipo={equipo} sesion={sesion} />
         )}
+        {disponible && <TiendaLink est={est} estId={estId} sesion={sesion} />}
         {disponible && (
           <button type="button" onClick={() => navigate('/')} className="mx-auto flex items-center gap-1.5 text-[11px] font-bold text-slate-400 hover:text-slate-600 pt-2 cursor-pointer">
             <img src={LOGO_VISARKA} alt="" className="w-4 h-4 object-contain opacity-80" /> Agenda con <span className="text-blue-700 tracking-wider">VISARKA</span>

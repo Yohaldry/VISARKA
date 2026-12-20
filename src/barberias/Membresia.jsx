@@ -414,7 +414,7 @@ export default function VistaMembresia({ uid, duenoUid, establecimiento, onAviso
         <p className="text-xs text-slate-500 mt-0.5">Para empezar sin pagar. No vence.</p>
         <ul className="mt-3 flex flex-wrap gap-1.5">
           {INCLUYE_GRATIS.map((x) => <li key={x} className="text-xs font-bold text-slate-700 bg-slate-100 rounded-full px-2.5 py-1">{x}</li>)}
-          {['Finanzas', 'Inventario', 'Marketplace'].map((x) => <li key={x} className="text-xs font-bold text-slate-400 bg-slate-50 ring-1 ring-slate-200 rounded-full px-2.5 py-1 flex items-center gap-1"><Lock size={11} /> {x}</li>)}
+          {['Finanzas', 'Existencia', 'Marketplace'].map((x) => <li key={x} className="text-xs font-bold text-slate-400 bg-slate-50 ring-1 ring-slate-200 rounded-full px-2.5 py-1 flex items-center gap-1"><Lock size={11} /> {x}</li>)}
         </ul>
       </div>
 
