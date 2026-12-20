@@ -5,11 +5,14 @@ import { db } from '../../components/firebase';
 import { nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
 import UbicacionRanking from '../../components/UbicacionRanking';
 import { LOGO_VISARKA } from '../../clientes/cuentaCliente';
-import { calcularRanking, rangoUltimosDias, DIAS_RANKING, useEsAdmin, pesosRanking } from '../../components/rankingFacturacion';
+import { calcularRanking, filtrarRanking, rangoUltimosDias, DIAS_RANKING, useEsAdmin } from '../../components/rankingFacturacion';
+import { fmtDinero, useTasasUSD } from '../../components/ubicacion/moneda';
 
 // Facturación de los últimos 30 días contra los 30 días anteriores, por profesional.
 // Mismo cálculo que el Top de Finanzas y el panel de admin (rankingFacturacion).
-function useRankingMensual() {
+// Los montos de otros países se convierten a la moneda del profesional que mira, igual que en Finanzas.
+function useRankingMensual(miId) {
+  const tasas = useTasasUSD(true);
   const [rangos] = useState(() => {
     const hoy = new Date();
     const actual = rangoUltimosDias(DIAS_RANKING, hoy);
@@ -33,8 +36,9 @@ function useRankingMensual() {
   const datos = useMemo(() => {
     if (!wallet || !citas || !profesionales) return null;
     const base = { profesionales, citas, wallet };
-    const act = calcularRanking(base, rangos.actual);
-    const ant = calcularRanking(base, rangos.anterior);
+    const pais = profesionales.find((p) => p.id === miId)?.pais;
+    const act = filtrarRanking(calcularRanking(base, rangos.actual), { alcance: 'mundo', pais, tasas });
+    const ant = filtrarRanking(calcularRanking(base, rangos.anterior), { alcance: 'mundo', pais, tasas });
     const previo = new Map(ant.filas.map((f) => [f.id, f.facturado]));
     const perfiles = Object.fromEntries(profesionales.map((p) => [p.id, p]));
     const lista = act.filas.map((f) => {
@@ -42,10 +46,10 @@ function useRankingMensual() {
       if (!perfiles[f.id]) perfiles[f.id] = { nombre: f.nombre };
       return { ...f, actual: f.facturado, anterior, cambio: anterior > 0 ? ((f.facturado - anterior) / anterior) * 100 : null };
     });
-    return { lista, perfiles, total: act.total, servicios: act.servicios };
-  }, [wallet, citas, profesionales, rangos]);
+    return { lista, perfiles, total: act.total, servicios: act.servicios, moneda: act.moneda };
+  }, [wallet, citas, profesionales, rangos, miId, tasas]);
 
-  return { lista: datos?.lista ?? null, perfiles: datos?.perfiles ?? {}, total: datos?.total || 0, servicios: datos?.servicios || 0, nombreMes: `Últimos ${DIAS_RANKING} días`, error };
+  return { lista: datos?.lista ?? null, perfiles: datos?.perfiles ?? {}, total: datos?.total || 0, servicios: datos?.servicios || 0, moneda: datos?.moneda, nombreMes: `Últimos ${DIAS_RANKING} días`, error };
 }
 
 const Cambio = ({ e, claro = false }) => {
@@ -77,9 +81,10 @@ const PUESTOS = [
 ];
 
 export default function RankingProfesionales({ miId }) {
-  const { lista, perfiles, nombreMes, error, total, servicios } = useRankingMensual();
+  const { lista, perfiles, nombreMes, error, total, servicios, moneda } = useRankingMensual(miId);
+  const dinero = (n) => fmtDinero(n, moneda);
   const esDueno = useEsAdmin();
-  const monto = (e) => (esDueno ? <span className="block text-[11px] font-black tabular-nums">{pesosRanking(e.facturado)} · {e.servicios} serv.</span> : null);
+  const monto = (e) => (esDueno ? <span className="block text-[11px] font-black tabular-nums">{dinero(e.facturado)} · {e.servicios} serv.</span> : null);
   const ordenados = lista || [];
   const top = ordenados.slice(0, 4);
   const resto = ordenados.slice(4);
@@ -100,7 +105,7 @@ export default function RankingProfesionales({ miId }) {
           <p className="text-[11px] font-extrabold tracking-[0.3em] mt-3 text-sky-100">VISARKA</p>
           <h1 className="text-2xl font-black">Ranking de facturación</h1>
           <p className="text-sm text-sky-100">{nombreMes}</p>
-          {esDueno && lista && <p className="mt-1 text-xs font-bold text-white/90 tabular-nums">Total {pesosRanking(total)} · {servicios} servicios</p>}
+          {esDueno && lista && <p className="mt-1 text-xs font-bold text-white/90 tabular-nums">Total {dinero(total)} · {servicios} servicios</p>}
           {miPuesto >= 0 && (
             <span className="mt-2 bg-white/15 ring-1 ring-white/25 text-xs font-bold px-3 py-1 rounded-full">Vas en el puesto #{miPuesto + 1}</span>
           )}
