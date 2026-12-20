@@ -78,6 +78,7 @@ export async function abrirPerfilRol(usuario, perfil = {}, rol, base_db = dbClie
     uid: usuario.uid, email: usuario.email || '', pais: perfil.pais ? paisDe(perfil.pais).id : 'Colombia', moneda: monedaDePais(perfil.pais || 'Colombia'),
     ciudad: perfil.ciudad || '', createdAt: new Date().toISOString(), aprobadoEn: serverTimestamp(), altaDirecta: true,
     ...(referido ? { ref: referido } : {}),
+    ...(perfil.embajador ? { embajadorCodigo: perfil.embajador.codigo, embajadorId: perfil.embajador.embajadorId, embajadorDescuento: perfil.embajador.descuento } : {}),
   };
   await setDoc(ref, rol === 'establecimiento'
     ? { ...base, tipo: 'establecimiento', nombre: String(perfil.nombreNegocio || '').trim(), whatsapp: telefono, telefono, direccion: '' }

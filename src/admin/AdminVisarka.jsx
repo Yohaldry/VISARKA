@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff } from 'lucide-react';
+import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff, BadgeCheck } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { actividadCuentas, cuentasParaDepurar, depurarCuenta, useDatosAdmin } from './datosAdmin';
 import ResumenAdmin from './ResumenAdmin';
@@ -10,6 +10,7 @@ import ClientesAdmin from './ClientesAdmin';
 import MarketplaceAdmin from './MarketplaceAdmin';
 import MembresiasAdmin from './MembresiasAdmin';
 import ReferidosAdmin from './ReferidosAdmin';
+import EquipoAdmin from './EquipoAdmin';
 import { ModalHabilitacion } from './uiAdmin';
 import { useRetirosAdmin } from '../referidos/referidos';
 
@@ -24,6 +25,7 @@ const SECCIONES = [
   { id: 'clientes', txt: 'Clientes', Icono: Users },
   { id: 'membresias', txt: 'Membresías', Icono: Crown },
   { id: 'referidos', txt: 'Referidos', Icono: Gift },
+  { id: 'equipo', txt: 'Equipo VISARKA', corto: 'Equipo', Icono: BadgeCheck },
   { id: 'marketplace', txt: 'Marketplace', Icono: ShoppingBag },
 ];
 // En el teléfono solo cuatro accesos abajo; el resto está en «Más».
@@ -178,6 +180,7 @@ export default function AdminVisarka({ usuario }) {
             {seccion === 'marketplace' && <MarketplaceAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'membresias' && <MembresiasAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'referidos' && <ReferidosAdmin datos={datos} onAviso={mostrarAviso} />}
+            {seccion === 'equipo' && <EquipoAdmin datos={datos} onAviso={mostrarAviso} />}
           </div>
         )}
       </main>

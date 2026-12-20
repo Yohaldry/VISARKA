@@ -127,7 +127,7 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso, onIrPerfil }) {
         </div>
       </div>
       {pagar && (
-        <ModalPago plan="pro" primero={!estado.pagos} enviar={(t, foto) => enviarPagoBarbero({ uid, nombre: barbero?.nombre, tasa: t, foto })}
+        <ModalPago plan="pro" primero={!estado.pagos} descuento={barbero?.embajadorDescuento} enviar={(t, foto) => enviarPagoBarbero({ uid, nombre: barbero?.nombre, tasa: t, foto, descuento: !estado.pagos ? barbero?.embajadorDescuento : 0, embajadorId: barbero?.embajadorId })}
           onCerrar={() => setPagar(false)} onAviso={onAviso} />
       )}
     </div>

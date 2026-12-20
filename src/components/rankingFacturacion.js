@@ -102,7 +102,10 @@ export function useEsAdmin() {
     if (!u) { setEs(false); return; }
     try {
       if (await esCorreoAdminMx(u.email)) { setEs(true); return; }
-      setEs((await getDoc(doc(db, 'admins', u.uid))).exists());
+      if ((await getDoc(doc(db, 'admins', u.uid))).exists()) { setEs(true); return; }
+      // El jefe de operaciones también ve todo el ranking (montos y servicios).
+      const jefe = await getDoc(doc(db, 'jefesOperacion', u.uid));
+      setEs(jefe.exists() && jefe.data().activo !== false);
     } catch { setEs(false); }
   }), []);
   return es;

@@ -211,12 +211,17 @@ export function usePagosBarbero(uid) {
   return pagos;
 }
 
-export const enviarPagoBarbero = ({ uid, nombre, tasa, foto }) => addDoc(collection(db, COL_PAGOS), {
+// Valor con el descuento del embajador (solo primer pago).
+const conDescuento = (valor, descuento) => (Number(descuento) > 0 ? Math.round(valor * (100 - Number(descuento))) / 100 : valor);
+const datosEmbajador = (descuento, embajadorId) => (Number(descuento) > 0 ? { descuentoEmbajador: Number(descuento), embajadorId: embajadorId || '' } : {});
+
+export const enviarPagoBarbero = ({ uid, nombre, tasa, foto, descuento = 0, embajadorId = '' }) => addDoc(collection(db, COL_PAGOS), {
   profesionalId: uid,
   nombre: nombre || '',
   plan: 'pro',
-  usd: PLAN_PRO.usd,
-  cop: aPesos(PLAN_PRO.usd, tasa) || 0,
+  usd: conDescuento(PLAN_PRO.usd, descuento),
+  cop: aPesos(conDescuento(PLAN_PRO.usd, descuento), tasa) || 0,
+  ...datosEmbajador(descuento, embajadorId),
   tasa: tasa || 0,
   llave: LLAVE_PAGO,
   foto,
@@ -224,12 +229,13 @@ export const enviarPagoBarbero = ({ uid, nombre, tasa, foto }) => addDoc(collect
   creadoEn: serverTimestamp(),
 });
 
-export const enviarPago = ({ uid, nombre, plan, tasa, foto }) => addDoc(collection(db, COL_PAGOS), {
+export const enviarPago = ({ uid, nombre, plan, tasa, foto, descuento = 0, embajadorId = '' }) => addDoc(collection(db, COL_PAGOS), {
   establecimientoId: uid,
   nombre: nombre || '',
   plan,
-  usd: PLANES[plan].usd,
-  cop: aPesos(PLANES[plan].usd, tasa) || 0,
+  usd: conDescuento(PLANES[plan].usd, descuento),
+  cop: aPesos(conDescuento(PLANES[plan].usd, descuento), tasa) || 0,
+  ...datosEmbajador(descuento, embajadorId),
   tasa: tasa || 0,
   llave: LLAVE_PAGO,
   foto,
