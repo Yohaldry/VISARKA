@@ -3,7 +3,7 @@ import {
   Crown, Check, Copy, CalendarDays, Sparkles, Lock, Upload, Clock3, ShieldCheck, AlertTriangle, Camera, Loader2, Zap, Receipt, Gift, Share2, Users, X,
 } from 'lucide-react';
 import { Modal, Boton } from './ui';
-import PostulacionPrelanzamiento from '../components/PostulacionPrelanzamiento';
+import CanjearCodigo from '../equipo/CanjearCodigo';
 import {
   PLANES, LLAVE_PAGO, WHATSAPP_SOPORTE, estadoMembresia, useTasaDolar, aPesos, usd, fechaLarga, enviarPago, usePagosBarberia,
   LIMITES_GRATIS, DIAS_PRUEBA, useReferidos, enlaceReferido,
@@ -357,7 +357,7 @@ export default function VistaMembresia({ uid, duenoUid, establecimiento, onAviso
   const enlace = enlaceReferido(uid);
   return (
     <div className="space-y-5">
-      {(!duenoUid || duenoUid === uid) && <div className="max-w-4xl"><PostulacionPrelanzamiento tipo="barberia" uid={uid} perfil={establecimiento} vinculados={vinculados} onCompletar={onIrAjustes} /></div>}
+      {(!duenoUid || duenoUid === uid) && <div className="max-w-4xl"><CanjearCodigo tipo="barberia" id={uid} perfil={establecimiento} /></div>}
       {duenoUid && duenoUid !== uid && <p className="max-w-4xl text-sm font-semibold text-blue-900 bg-blue-50 ring-1 ring-blue-200 rounded-2xl px-4 py-3">Membresía de la sucursal <b>{establecimiento?.nombreSucursal || establecimiento?.nombre}</b>. Cada sucursal paga la suya por aparte desde tu misma cuenta.</p>}
       {estado.activa ? (
         <Felicitacion claseExtra="rounded-[2rem] max-w-4xl"

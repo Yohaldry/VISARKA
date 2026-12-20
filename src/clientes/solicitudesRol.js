@@ -5,6 +5,7 @@
 import { monedaDePais, paisDe } from '../components/ubicacion/moneda';
 import { doc, getDoc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { db, dbCliente } from '../components/firebase';
+import { activarAnioGratis } from '../equipo/equipoVisarka';
 
 export const COL_SOLICITUDES = 'solicitudesRol';
 export const idSolicitud = (uid, rol) => `${uid}_${rol}`;
@@ -78,11 +79,15 @@ export async function abrirPerfilRol(usuario, perfil = {}, rol, base_db = dbClie
     uid: usuario.uid, email: usuario.email || '', pais: perfil.pais ? paisDe(perfil.pais).id : 'Colombia', moneda: monedaDePais(perfil.pais || 'Colombia'),
     ciudad: perfil.ciudad || '', createdAt: new Date().toISOString(), aprobadoEn: serverTimestamp(), altaDirecta: true,
     ...(referido ? { ref: referido } : {}),
-    ...(perfil.embajador ? { embajadorCodigo: perfil.embajador.codigo, embajadorId: perfil.embajador.embajadorId, embajadorDescuento: perfil.embajador.descuento } : {}),
+    ...(perfil.embajador ? { embajadorCodigo: perfil.embajador.codigo, embajadorId: perfil.embajador.embajadorId, ...(perfil.embajador.descuento > 0 ? { embajadorDescuento: perfil.embajador.descuento } : {}) } : {}),
   };
   await setDoc(ref, rol === 'establecimiento'
     ? { ...base, tipo: 'establecimiento', nombre: String(perfil.nombreNegocio || '').trim(), whatsapp: telefono, telefono, direccion: '' }
     : { ...base, nombre, apellido: String(perfil.apellido || '').trim(), telefono, correo: usuario.email || '', tipoTrabajador: 'empleado', establecimiento: '', porcentaje: 0 });
+  // Código de embajador: activa de una vez el año gratis (plan Total o VISARKA Pro).
+  if (perfil.embajador) {
+    try { await activarAnioGratis({ tipo: rol, id: usuario.uid, codigo: perfil.embajador, base: base_db }); } catch (e) { console.error('año gratis', e); }
+  }
 }
 
 // ───────── Admin ─────────

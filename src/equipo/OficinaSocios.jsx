@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { Activity, CalendarClock, CheckCircle2, Flag, Gift, Globe2, Loader2, Rocket, Scissors, ShieldCheck, Store, Target, TrendingUp, Users } from 'lucide-react';
-import { db } from '../components/firebase';
+import { auth, db } from '../components/firebase';
 import { paisDe } from '../components/ubicacion/moneda';
 import { COL_EMBAJADORES, META_USUARIOS } from './equipoVisarka';
+import { PanelEmbajadoresJefe } from './GestionEmbajadores';
 
 const DIA = 86400000;
 const aFecha = (x = {}) => {
@@ -25,10 +26,10 @@ const HITOS = [
   { n: 1000, titulo: '1000 · Meta 1', texto: 'Primera meta de VISARKA: 1000 usuarios entre todos los países.' },
 ];
 const PLAN = [
-  ['Embajadores', 'Cada embajador invita con su código y da descuento en la primera membresía.', Gift],
+  ['Embajadores', 'Cada embajador invita con su código corto y activa 1 año gratis a quien se registre.', Gift],
   ['Referidos', 'Profesionales y establecimientos ganan el 10 % de cada membresía que paguen sus referidos.', Users],
   ['QR en cada local', 'El QR fijo de reservas lleva a los clientes del local a crear su cuenta.', Store],
-  ['50 cupos de 1 año gratis', 'Prelanzamiento para los primeros establecimientos y profesionales.', Rocket],
+  ['1 año gratis sin solicitudes', 'Jefes y embajadores lo activan al momento a profesionales y establecimientos.', Rocket],
 ];
 
 function useCol(nombre) {
@@ -43,6 +44,9 @@ export default function OficinaSocios() {
   const clientes = useCol('clientes');
   const embajadores = useCol(COL_EMBAJADORES);
   const [rango, setRango] = useState('30');
+  const [aviso, setAviso] = useState('');
+  const avisoT = useRef(null);
+  const mostrarAviso = (t) => { clearTimeout(avisoT.current); setAviso(t); avisoT.current = setTimeout(() => setAviso(''), 2600); };
 
   const datos = useMemo(() => {
     if (!profesionales || !establecimientos || !clientes) return null;
@@ -236,6 +240,8 @@ export default function OficinaSocios() {
           </div>
         </section>
       </div>
+      <PanelEmbajadoresJefe uid={auth.currentUser?.uid || ''} onAviso={mostrarAviso} />
+      {aviso && <div className="fixed left-1/2 -translate-x-1/2 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[95] rounded-2xl bg-slate-900 text-white text-sm font-bold px-4 py-2.5 shadow-2xl">{aviso}</div>}
       <p className="text-[11px] text-slate-400 text-center">Se cuenta cada cuenta una sola vez aunque tenga varios paneles. Las sucursales no suman como usuarios nuevos.</p>
     </div>
   );
