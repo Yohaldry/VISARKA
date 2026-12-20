@@ -31,6 +31,7 @@ import { metodosDelNegocio } from './metodosPago';
 import { BloqueoMetodosPago, AvisoMetodosPago } from './BloqueoMetodosPago';
 import EstadoConexion from '../components/EstadoConexion';
 import UbicacionObligatoria, { faltaUbicacion } from '../components/ubicacion/UbicacionObligatoria';
+import { sincronizarFichas } from '../clientes/fichasReserva';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
@@ -114,6 +115,8 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   useGuardarPopularidad(dbPanel, admin ? null : uid, citasPropias);
   useMarcarActividad(dbPanel, 'establecimientos', admin ? null : datos?.establecimiento);
   const clientes = useClientesBarberia(uid);
+  // Fichas para que el link de reservas reconozca a los clientes guardados por su celular.
+  useEffect(() => { if (!admin && clientes?.length) sincronizarFichas(dbPanel, uid, 'establecimiento', clientes); }, [admin, clientes, uid]);
   const [seccion, setSeccionEstado] = useState(() => (admin ? 'resumen' : leerSeccion()));
   const [mas, setMas] = useState(false);
   const [confirmarSalida, setConfirmarSalida] = useState(false);

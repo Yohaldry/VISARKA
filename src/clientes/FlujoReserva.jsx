@@ -18,6 +18,7 @@ import {
   buscarClientePorTelefono, datosClienteParaCita, nombreCompleto,
 } from './cuentaCliente';
 import { iniciales } from './profesionalesInfo';
+import { buscarFichaCliente, guardarFichaCliente, direccionCorta } from './fichasReserva';
 
 /*
   Reserva paso a paso con un profesional:
@@ -49,14 +50,15 @@ const enviarCorreos = (cita, profesional) => {
   }).catch(() => { /* sin correo no se bloquea nada */ });
 };
 
+// El celular va primero: el link reconoce al cliente, carga sus datos y pregunta a qué dirección ir.
 const PASOS = [
+  ['telefono', 'Tus datos'],
   ['dia', 'Día'],
   ['hora', 'Hora'],
   ['servicios', 'Servicios'],
-  ['telefono', 'Tus datos'],
   ['confirmar', 'Confirmar'],
 ];
-const indicePaso = (p) => (p === 'datos' ? 3 : PASOS.findIndex(([id]) => id === p));
+const indicePaso = (p) => (p === 'datos' ? 0 : PASOS.findIndex(([id]) => id === p));
 
 const BotonPrincipal = ({ children, cargando, disabled, onClick, type = 'button' }) => (
   <button
@@ -82,7 +84,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
   const [slots, setSlots] = useState(null);
   const [citasDia, setCitasDia] = useState({ fecha: '', lista: [] });
 
-  const [paso, setPaso] = useState('dia');
+  const [paso, setPaso] = useState('telefono');
   const [mesElegido, setMesElegido] = useState(null);
   const [fecha, setFecha] = useState('');
   const [hora, setHora] = useState('');
@@ -91,6 +93,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
   const [telefono, setTelefono] = useState('');
   const [cliente, setCliente] = useState(null); // { tipo: 'sesion' | 'registrado' | 'nuevo', info }
   const [usarRegistrada, setUsarRegistrada] = useState(true);
+  const [idxDir, setIdxDir] = useState(0); // dirección guardada elegida (cliente con ficha)
   const [datos, setDatos] = useState(PERFIL_VACIO);
   const [mostrarErrores, setMostrarErrores] = useState(false);
 
@@ -205,8 +208,17 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
         setUsarRegistrada(conDireccion);
         setDatos({ ...PERFIL_VACIO, ...perfilSesion });
       } else {
-        const info = await buscarClientePorTelefono(tel);
-        if (info) {
+        // 1) Cliente que ya atendió este profesional (ficha o citas anteriores); 2) cuenta VISARKA.
+        const [ficha, info] = await Promise.all([
+          buscarFichaCliente(db, { negocioId: barberoId, campo: 'barberoId', telefono: tel }),
+          buscarClientePorTelefono(tel).catch(() => null),
+        ]);
+        if (ficha && ficha.nombre) {
+          const conDireccion = ficha.direcciones.length > 0;
+          setCliente({ tipo: 'ficha', info: { ...ficha, uid: info?.uid || '' }, conDireccion });
+          setUsarRegistrada(conDireccion); setIdxDir(0);
+          setDatos({ ...PERFIL_VACIO, nombre: ficha.nombre, apellido: ficha.apellido || '', email: ficha.email || info?.acceso || '', telefono: tel });
+        } else if (info) {
           const conDireccion = info.tieneDireccion !== false && !!info.direccionParcial;
           setCliente({ tipo: 'registrado', info, conDireccion });
           setUsarRegistrada(conDireccion);
@@ -240,7 +252,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
     setMostrarErrores(true);
     const f = faltantesDatos();
     if (f.length) return setError(`Completa: ${f.join(', ')}.`);
-    ir('confirmar');
+    ir(fecha && hora && unidades ? 'confirmar' : 'dia');
   };
 
   // Datos del cliente que viajan en la cita.
@@ -254,6 +266,17 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
     if (cliente.tipo === 'sesion') {
       const base = datosClienteParaCita(sesion.usuario.uid, perfilSesion);
       return usarRegistrada && cliente.conDireccion ? { ...base, direccionRegistrada: false } : { ...base, ...direccionNueva };
+    }
+    if (cliente.tipo === 'ficha') {
+      const nombre = nombreCompleto(datos) || cliente.info.nombre;
+      const base = {
+        ...(cliente.info.uid ? { clienteId: cliente.info.uid } : {}), clienteNombre: nombre, nombreCliente: nombre,
+        clienteTelefono: tel, telefono: tel, clienteEmail: datos.email || '', email: datos.email || '',
+      };
+      const guardada = cliente.info.direcciones[idxDir];
+      return usarRegistrada && guardada
+        ? { ...base, ...guardada, parqueaderoMoto: guardada.parqueadero === 'si', direccionRegistrada: false }
+        : { ...base, ...direccionNueva };
     }
     if (cliente.tipo === 'registrado') {
       const { info } = cliente;
@@ -293,6 +316,15 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
         creadoEn: serverTimestamp(),
       };
       const ref = await addDoc(collection(db, 'citas'), cita);
+      // Ficha del cliente con este profesional: la próxima vez el link lo reconoce y le ofrece esta dirección.
+      guardarFichaCliente(db, {
+        negocioId: barberoId, tipo: 'profesional', telefono: cita.clienteTelefono,
+        nombre: cliente.tipo === 'registrado' ? cliente.info.nombre : datos.nombre || perfilSesion?.nombre,
+        apellido: cliente.tipo === 'registrado' ? '' : datos.apellido || perfilSesion?.apellido,
+        email: cita.clienteEmail,
+        direccion: cita.direccion ? { direccion: cita.direccion, zona: cita.zona, torreApto: cita.torreApto, referencia: cita.referencia, parqueadero: cita.parqueadero } : null,
+        direccionesPrevias: cliente.tipo === 'ficha' ? cliente.info.direcciones : [],
+      }).catch((e) => console.warn('ficha', e));
       updateDoc(doc(db, 'calendarioprofesionales', `${barberoId}_${fecha}_${hora.replace(/\s+/g, '_')}`), {
         ocupado: true, clienteNombre: cita.clienteNombre, clienteEmail: cita.clienteEmail, clienteTelefono: cita.clienteTelefono,
       }).catch(() => { /* el horario puede no tener documento propio */ });
@@ -309,7 +341,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
 
   const reiniciar = () => {
     setCitaCreada(null); setFecha(''); setHora(''); setCantidades({}); setCliente(null); setTelefono('');
-    setDatos(PERFIL_VACIO); ir('dia');
+    setDatos(PERFIL_VACIO); ir('telefono');
   };
 
   // ---------- ¡Listo! ----------
@@ -367,8 +399,8 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
 
         <ModalAccesoCliente
           abierto={acceso}
-          modoInicial={cliente?.tipo === 'nuevo' ? 'registro' : 'telefono'}
-          perfilActual={cliente?.tipo === 'nuevo' ? datos : null}
+          modoInicial={cliente?.tipo === 'nuevo' || (cliente?.tipo === 'ficha' && !cliente.info.uid) ? 'registro' : 'telefono'}
+          perfilActual={cliente?.tipo === 'nuevo' || (cliente?.tipo === 'ficha' && !cliente.info.uid) ? datos : null}
           encontradoInicial={cliente?.tipo === 'registrado' ? cliente.info : null}
           telefonoInicial={normalizarTelefono(telefonoMostrado)}
           titulo="Sigue tu servicio"
@@ -380,7 +412,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
   }
 
   const i = indicePaso(paso);
-  const volver = { hora: 'dia', servicios: 'hora', telefono: 'servicios', datos: 'telefono', confirmar: 'datos' }[paso];
+  const volver = { datos: 'telefono', dia: 'datos', hora: 'dia', servicios: 'hora', confirmar: 'servicios' }[paso];
 
   return (
     <div ref={raiz} className="bg-white ring-1 ring-slate-200/80 rounded-[2rem] shadow-xl shadow-slate-900/5 overflow-hidden scroll-mt-4">
@@ -404,7 +436,17 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
             <span key={id} className={`h-1.5 rounded-full transition-colors duration-300 ${n < i ? 'bg-emerald-500' : n === i ? 'bg-vk' : 'bg-slate-200'}`} />
           ))}
         </div>
-        {(fecha || hora || unidades > 0) && paso !== 'dia' && (
+        {cliente && !['telefono', 'datos'].includes(paso) && (() => {
+          const d = datosCliente();
+          return (
+            <div className="vk-aparecer mt-3 flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-50 to-sky-50 ring-1 ring-emerald-200 px-3 py-2">
+              <span className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0"><Home size={14} /></span>
+              <span className="text-xs font-bold text-emerald-900 min-w-0 truncate">{d.clienteNombre} · {d.direccionRegistrada ? 'Tu dirección registrada' : [d.direccion, d.zona].filter(Boolean).join(' · ')}</span>
+              <button type="button" onClick={() => ir('datos')} className="ml-auto text-[11px] font-extrabold text-emerald-700 cursor-pointer shrink-0">Cambiar</button>
+            </div>
+          );
+        })()}
+        {(fecha || hora || unidades > 0) && !['dia', 'telefono', 'datos'].includes(paso) && (
           <div className="flex flex-wrap gap-1.5 mt-3">
             {fecha && <button type="button" onClick={() => ir('dia')} className="vk-presion text-xs font-bold bg-slate-100 text-slate-700 rounded-full pl-2 pr-2.5 py-1 flex items-center gap-1 cursor-pointer"><CalendarDays size={12} className="text-blue-600" />{mayus(fechaCorta(fecha))}</button>}
             {hora && paso !== 'hora' && <button type="button" onClick={() => ir('hora')} className="vk-presion text-xs font-bold bg-slate-100 text-slate-700 rounded-full pl-2 pr-2.5 py-1 flex items-center gap-1 cursor-pointer"><Clock size={12} className="text-blue-600" />{hora}</button>}
@@ -531,17 +573,17 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
                 <p className="text-xs text-slate-500 font-semibold">{unidades ? `${unidades} ${unidades === 1 ? 'servicio' : 'servicios'}` : 'Elige al menos uno'}</p>
                 <p className="text-xl font-black text-slate-900 tabular-nums">{fmtCOP(total)}</p>
               </div>
-              <button type="button" disabled={!unidades || !horaSigueLibre} onClick={() => ir('telefono')} className="vk-presion px-6 py-3.5 rounded-2xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer bg-vk text-white shadow-lg shadow-sky-500/30 disabled:bg-none disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
+              <button type="button" disabled={!unidades || !horaSigueLibre} onClick={() => ir(cliente ? 'confirmar' : 'telefono')} className="vk-presion px-6 py-3.5 rounded-2xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer bg-vk text-white shadow-lg shadow-sky-500/30 disabled:bg-none disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
                 Siguiente <ChevronRight size={16} />
               </button>
             </BarraFija>
           </div>
         )}
 
-        {/* 4. Celular */}
+        {/* 1. Celular */}
         {paso === 'telefono' && (
           <form onSubmit={verificarTelefono} className="vk-aparecer space-y-4">
-            <p className="text-sm text-slate-600">Con tu número revisamos si ya eres cliente VISARKA para no pedirte los datos otra vez.</p>
+            <p className="text-sm text-slate-600">Escribe tu celular. Si {nombreProf.split(' ')[0]} ya te ha atendido o tienes cuenta VISARKA, cargamos tus datos solos.</p>
             <label className="block">
               <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Phone size={13} className="text-blue-600" /> Celular</span>
               <div className="flex items-center gap-2 bg-slate-50 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-white rounded-2xl px-3.5">
@@ -568,7 +610,54 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
         {/* 5. Dirección o datos */}
         {paso === 'datos' && cliente && (
           <div className="vk-aparecer space-y-4">
-            {cliente.tipo !== 'nuevo' ? (
+            {cliente.tipo === 'ficha' ? (
+              <>
+                <div className="bg-vk-suave ring-1 ring-sky-200 rounded-2xl p-3.5 flex items-center gap-3">
+                  <span className="w-11 h-11 rounded-full bg-vk text-white font-black flex items-center justify-center shrink-0">{(datos.nombre || '?').charAt(0).toUpperCase()}</span>
+                  <div className="min-w-0">
+                    <p className="font-black text-slate-900 truncate">¡Hola de nuevo, {datos.nombre}!</p>
+                    <p className="text-xs text-slate-600">Ya cargamos tus datos.</p>
+                  </div>
+                </div>
+                <div className="space-y-2" role="radiogroup" aria-label="Dirección del domicilio">
+                  <p className="text-sm font-bold text-slate-700">{cliente.conDireccion ? '¿Quieres el domicilio en la dirección de siempre o en una nueva?' : '¿A qué dirección vamos?'}</p>
+                  {cliente.info.direcciones.map((dir, n) => {
+                    const sel = usarRegistrada && idxDir === n;
+                    return (
+                      <button key={n} type="button" role="radio" aria-checked={sel} onClick={() => { setUsarRegistrada(true); setIdxDir(n); setError(''); }}
+                        style={{ animationDelay: `${n * 60}ms` }}
+                        className={`vk-aparecer vk-presion w-full text-left rounded-2xl p-3.5 flex items-center gap-3 cursor-pointer transition-colors ${sel ? 'bg-vk-suave ring-2 ring-blue-500' : 'bg-slate-50 ring-1 ring-slate-200'}`}>
+                        <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${sel ? 'bg-vk text-white' : 'bg-white text-blue-600 ring-1 ring-slate-200'}`}><Home size={18} /></span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block font-extrabold text-slate-900 text-sm">{n === 0 ? 'La dirección de siempre' : 'Otra dirección que usaste'}</span>
+                          <span className="block text-xs text-slate-500 truncate">{[direccionCorta(dir), dir.zona].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${sel ? 'bg-blue-600 text-white' : 'ring-2 ring-slate-300'}`}>{sel && <Check size={12} strokeWidth={3} />}</span>
+                      </button>
+                    );
+                  })}
+                  {(() => {
+                    const sel = !usarRegistrada || !cliente.conDireccion;
+                    return (
+                      <button type="button" role="radio" aria-checked={sel} onClick={() => { setUsarRegistrada(false); setError(''); }}
+                        className={`vk-presion w-full text-left rounded-2xl p-3.5 flex items-center gap-3 cursor-pointer transition-colors ${sel ? 'bg-vk-suave ring-2 ring-blue-500' : 'bg-slate-50 ring-1 ring-slate-200'}`}>
+                        <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${sel ? 'bg-vk text-white' : 'bg-white text-blue-600 ring-1 ring-slate-200'}`}><PencilLine size={18} /></span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block font-extrabold text-slate-900 text-sm">Agregar una nueva dirección</span>
+                          <span className="block text-xs text-slate-500 truncate">El domicilio va a otro lugar esta vez</span>
+                        </span>
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${sel ? 'bg-blue-600 text-white' : 'ring-2 ring-slate-300'}`}>{sel && <Check size={12} strokeWidth={3} />}</span>
+                      </button>
+                    );
+                  })()}
+                </div>
+                {(!usarRegistrada || !cliente.conDireccion) && (
+                  <div className="vk-aparecer">
+                    <FormularioDatosCliente valores={datos} onCambiar={setDatos} mostrarErrores={mostrarErrores} conNombre={false} conTelefono={false} conEmail={false} />
+                  </div>
+                )}
+              </>
+            ) : cliente.tipo !== 'nuevo' ? (
               <>
                 <div className="bg-vk-suave ring-1 ring-sky-200 rounded-2xl p-3.5 flex items-center gap-3">
                   <span className="w-11 h-11 rounded-full bg-vk text-white font-black flex items-center justify-center shrink-0">{(cliente.info.nombre || '?').charAt(0).toUpperCase()}</span>
@@ -579,10 +668,10 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
                 </div>
                 {cliente.conDireccion ? (
                   <div className="space-y-2" role="radiogroup" aria-label="Dirección del servicio">
-                    <p className="text-sm font-bold text-slate-700">¿Quieres el servicio en tu dirección registrada?</p>
+                    <p className="text-sm font-bold text-slate-700">¿Quieres el domicilio en la dirección de siempre o en una nueva?</p>
                     {[
-                      [true, Home, 'Sí, en mi dirección registrada', cliente.tipo === 'sesion' ? [cliente.info.direccion, cliente.info.torreApto].filter(Boolean).join(' · ') : `${cliente.info.direccionParcial}${cliente.info.zona ? ` · ${cliente.info.zona}` : ''}`],
-                      [false, PencilLine, 'No, cambiar a otra dirección', 'Escribe dónde te atendemos esta vez'],
+                      [true, Home, 'La dirección de siempre', cliente.tipo === 'sesion' ? [cliente.info.direccion, cliente.info.torreApto].filter(Boolean).join(' · ') : `${cliente.info.direccionParcial}${cliente.info.zona ? ` · ${cliente.info.zona}` : ''}`],
+                      [false, PencilLine, 'Agregar una nueva dirección', 'El domicilio va a otro lugar esta vez'],
                     ].map(([v, I, t, sub]) => {
                       const sel = usarRegistrada === v;
                       return (
@@ -645,7 +734,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
               {(() => {
                 const d = datosCliente();
                 const filas = [
-                  [UserRound, cliente.tipo === 'nuevo' ? nombreCompleto(datos) : d.clienteNombre],
+                  [UserRound, cliente.tipo === 'nuevo' || cliente.tipo === 'ficha' ? nombreCompleto(datos) : d.clienteNombre],
                   [Phone, normalizarTelefono(telefonoMostrado)],
                 ];
                 if (cliente.tipo === 'nuevo') filas.push([Mail, datos.email]);

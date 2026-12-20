@@ -5,6 +5,7 @@ import { Search, Phone, Mail, MapPin, Building2, Landmark, Car, X, MessageCircle
 import { exportarExcel, fechaExcel } from '../../components/exportarClientes';
 import { db } from '../../components/firebase';
 import { iniciales } from '../../clientes/profesionalesInfo';
+import { sincronizarFichas } from '../../clientes/fichasReserva';
 
 const CAMPOS_BARBERO = ['barberId', 'barberoId', 'barberoid'];
 const soloDigitos = (t) => String(t || '').replace(/\D/g, '');
@@ -131,6 +132,9 @@ export default function ClientesProfesional({ uid }) {
       .filter((c) => !c.eliminado || c.ultima > c.eliminadoEn.slice(0, 10))
       .sort((a, b) => b.ultima.localeCompare(a.ultima) || a.nombre.localeCompare(b.nombre));
   }, [citas, wallet, ajustes]);
+
+  // Fichas para que el link de reservas reconozca a estos clientes por su celular.
+  useEffect(() => { if (uid && clientes?.length) sincronizarFichas(db, uid, 'profesional', clientes.filter((c) => !c.eliminado)); }, [uid, clientes]);
 
   const filtrados = useMemo(() => {
     if (!clientes) return null;

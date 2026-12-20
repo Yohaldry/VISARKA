@@ -341,6 +341,23 @@ service cloud.firestore {
 
     // Índice por celular para reconocer a un cliente al reservar. Solo se puede pedir un
     // número concreto (no listar) y guarda datos parciales; lo escribe su dueño.
+    // Ficha del cliente en cada negocio (establecimiento o profesional) para que el link de reservas
+    // lo reconozca por su celular: solo se lee por id (nunca como lista). La escribe el link al reservar
+    // y el panel del negocio con sus clientes guardados; la borra solo el negocio.
+    match /fichasReserva/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if request.resource.data.negocioId is string
+        && id.matches('^' + request.resource.data.negocioId + '__[0-9]{7,15}$')
+        && request.resource.data.keys().hasOnly(['negocioId', 'tipo', 'telefono', 'nombre', 'apellido', 'email', 'direcciones', 'actualizadoEn'])
+        && request.resource.data.get('nombre', '') is string && request.resource.data.get('nombre', '').size() <= 60
+        && request.resource.data.get('apellido', '') is string && request.resource.data.get('apellido', '').size() <= 60
+        && request.resource.data.get('email', '') is string && request.resource.data.get('email', '').size() <= 120
+        && request.resource.data.get('direcciones', []) is list && request.resource.data.get('direcciones', []).size() <= 3
+        && (resource == null || resource.data.negocioId == request.resource.data.negocioId);
+      allow delete: if conSesion() && (resource.data.negocioId == request.auth.uid || duenoDe(resource.data.negocioId) || esAdmin());
+    }
+
     match /telefonosClientes/{tel} {
       allow get: if true;
       allow list: if false;
