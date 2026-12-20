@@ -97,4 +97,4 @@ export function citasDeBarberia(citas, periodos, uid) {
     return cuentaEn(periodos, c, id);
   });
 }
-export const registrosDeBarberia = (registros, periodos) => registros.filter((w) => cuentaEn(periodos, w, w.barberId || w.barberoId));
+export const registrosDeBarberia = (registros, periodos) => registros.filter((w) => !w.esProducidoDomicilio && cuentaEn(periodos, w, w.barberId || w.barberoId));
