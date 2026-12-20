@@ -6,6 +6,7 @@ import {
   PORCENTAJE_REFERIDO, RETIRO_MINIMO, TIPOS_REFERIDO, fechaCorta, linkReferido, solicitarRetiro, useBilleteraReferidos, useMisReferidos, usdTxt,
 } from './referidos';
 import EtiquetaMembresia, { conMembresia } from './EtiquetaMembresia';
+import TarjetaMiCodigo from '../equipo/TarjetaMiCodigo';
 
 const METODOS = ['Nequi', 'Bancolombia', 'Daviplata', 'Llave Bre-B', 'Binance (USDT)', 'Zelle', 'PayPal', 'Pago Móvil', 'Otro'];
 
@@ -50,6 +51,7 @@ export default function BilleteraReferidos({ uid, nombre, correo, tipos = ['esta
 
   return (
     <div className="space-y-4">
+      <TarjetaMiCodigo uid={uid} />
       {/* Saldo */}
       <section className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 text-white p-5 shadow-xl shadow-emerald-500/20">
         <span className="absolute -right-12 -top-14 w-44 h-44 rounded-full bg-white/10" />
