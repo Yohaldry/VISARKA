@@ -149,7 +149,10 @@ function ModalNueva({ duenoUid, sedes, sedeActiva, onCerrar, onAviso }) {
             </select>
           </Campo>
         ) : <p className="text-[12px] font-bold text-blue-700 flex items-center gap-1"><Building2 size={13} /> Administrará {nombreSede(sedes[0], duenoUid)}</p>}
-        <Campo etiqueta="Permisos (el Resumen siempre está)"><SelectorPermisos valor={f.permisos} onCambiar={(permisos) => setF((x) => ({ ...x, permisos }))} /></Campo>
+        <div>
+          <p className="text-[13px] font-bold text-slate-700 mb-1.5">Permisos <span className="font-medium text-slate-400">(el Resumen siempre está)</span></p>
+          <SelectorPermisos valor={f.permisos} onCambiar={(permisos) => setF((x) => ({ ...x, permisos }))} />
+        </div>
         {error && <p className="text-sm font-bold text-rose-600">{error}</p>}
       </div>
     </Modal>
