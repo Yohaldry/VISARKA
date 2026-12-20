@@ -2,10 +2,11 @@ import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspens
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { accesoCliente, pasarACliente } from '../../clientes/pasarRol';
+import { accesoCliente } from '../../clientes/pasarRol';
+import ConfirmarSalida from '../../clientes/ConfirmarSalida';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
 import { esGratis, LIMITES_GRATIS, estadoBarbero } from '../../barberias/membresia';
@@ -106,6 +107,7 @@ export default function PanelProfesionales() {
   const salirSeleccion = () => { setModoSeleccion(false); setSeleccionados(new Set()); setConfirmarBorradoMasivo(false); };
   const alternarSeleccion = (id) => setSeleccionados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [menuHamburguesaAbierto, setMenuHamburguesaAbierto] = useState(false);
+  const [confirmarSalida, setConfirmarSalida] = useState(false);
   const temporada = useTemporada();
   const [asesoriaAbierta, setAsesoriaAbierta] = useState(false);
   const [verPro, setVerPro] = useState(false);
@@ -831,36 +833,20 @@ export default function PanelProfesionales() {
 
                   <div className="border-t border-slate-100 my-1.5 mx-2" />
 
-                  {barberData?.establecimientoId && barberData.establecimientoId === authUser?.uid && (
-                    <button
-                      type="button"
-                      onClick={() => { setMenuHamburguesaAbierto(false); window.location.assign('/panelestablecimientos'); }}
-                      className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-violet-50 flex items-center gap-3 text-violet-700 cursor-pointer"
-                    >
-                      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-violet-700 text-white flex items-center justify-center shrink-0">
-                        <Store className="w-[18px] h-[18px]" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-extrabold">Mi barbería</span>
-                        <span className="block text-xs text-slate-500 font-semibold">Tu barbería y tu producido en una sola vista</span>
-                      </span>
-                    </button>
-                  )}
-
                   <button
                     type="button"
                     onClick={() => {
                       setMenuHamburguesaAbierto(false);
-                      pasarACliente();
+                      setConfirmarSalida(true);
                     }}
-                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-sky-50 flex items-center gap-3 text-blue-700 cursor-pointer"
+                    className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-rose-50 flex items-center gap-3 text-rose-600 cursor-pointer"
                   >
-                    <span className="w-9 h-9 rounded-full bg-vk text-white flex items-center justify-center shrink-0">
-                      <UserRound className="w-[18px] h-[18px]" />
+                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-rose-500 to-pink-500 text-white flex items-center justify-center shrink-0">
+                      <LogOut className="w-[18px] h-[18px]" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-extrabold">Pasar a cliente</span>
-                      <span className="block text-xs text-slate-500 font-semibold">Tu cuenta y tus otros paneles</span>
+                      <span className="block text-sm font-extrabold">Cerrar sesión</span>
+                      <span className="block text-xs text-slate-500 font-semibold">Salir de tu panel de profesional</span>
                     </span>
                   </button>
                 </div>
@@ -869,6 +855,7 @@ export default function PanelProfesionales() {
           </div>
         </div>
       </header>
+      <ConfirmarSalida abierto={confirmarSalida} onCancelar={() => setConfirmarSalida(false)} texto="Para volver a tu panel de profesional tendrás que iniciar sesión otra vez." />
 
       <main className="flex-1 px-3 pt-3 sm:px-5 w-full max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto overflow-x-clip mt-16">
         {asesoriaAbierta && (

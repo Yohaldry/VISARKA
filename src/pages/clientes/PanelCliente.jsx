@@ -1,13 +1,11 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import {
   Home, CalendarClock, UserRound, Zap, CalendarDays, Star, LogOut, MapPin, ChevronRight,
-  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace, Plus, ShoppingBag, Package, ArrowLeftRight,
+  AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace, Plus, ShoppingBag, Package,
 } from 'lucide-react';
-import CuentasVisarka from '../../clientes/CuentasVisarka';
-import { cerrarTodo, entrarAlRol, irARegistroMx, rolPorId } from '../../clientes/pasarRol';
+import { accesoCliente, entrarAlRol, irARegistroMx, rolPorId } from '../../clientes/pasarRol';
 import { abrirPerfilRol, estadoCuentas } from '../../clientes/solicitudesRol';
 import SolicitudRol from '../../clientes/SolicitudRol';
 import ConfirmarPanel from '../../clientes/ConfirmarPanel';
@@ -19,7 +17,7 @@ import {
   guardarPerfilCliente, nombreCompleto, buscarClientePorTelefono, normalizarTelefono,
 } from '../../clientes/cuentaCliente';
 import FormularioDatosCliente from '../../clientes/FormularioDatosCliente';
-import AccesoCompleto from '../../clientes/AccesoCompleto';
+import ConfirmarSalida from '../../clientes/ConfirmarSalida';
 import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
 import { useProfesionales, nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
 import { recordarCliente, olvidarCliente } from '../../clientes/sesionRecordada';
@@ -245,9 +243,8 @@ export default function PanelCliente() {
   const [cargandoServicios, setCargandoServicios] = useState(true);
   const [grupoElegido, setGrupo] = useState(null);
   const [calificando, setCalificando] = useState(null);
-  const [acceso, setAcceso] = useState(() => (['entrar', 'registro'].includes(params.get('acceso')) ? params.get('acceso') : null));
+  const [acceso] = useState(() => (['entrar', 'registro'].includes(params.get('acceso')) ? params.get('acceso') : null));
   const [hojaPedir, setHojaPedir] = useState(false);
-  const [hojaCuentas, setHojaCuentas] = useState(() => params.get('cuentas') === '1');
   const [solicitud, setSolicitud] = useState(null);
   const [bloqueoBarberia, setBloqueoBarberia] = useState('');
   const [confirmarPanel, setConfirmarPanel] = useState(null); // { rol, enlazar, fase }
@@ -351,14 +348,12 @@ export default function PanelCliente() {
   const tieneOtraCuenta = !!cuentas && Object.values(cuentas).some((c) => c.estado !== 'ninguna');
   // Un profesional que entró por aquí sin perfil de cliente ve de una vez sus cuentas.
   // Solo se abre al tocar «Pasar a» (o una vez si llega con ?cuentas=1, que se quita de la dirección).
-  const verCuentas = hojaCuentas;
   useEffect(() => {
     if (params.get('cuentas') !== '1') return;
     const u = new URL(window.location.href); u.searchParams.delete('cuentas');
     window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const cerrarCuentas = () => setHojaCuentas(false);
-  const abrirCuentas = () => { setHojaCuentas(true); recargarCuentas(); };
+  const cerrarCuentas = () => {};
 
   // Aprobado: pasa directo a su panel con la misma sesión. Si no, la solicitud o su estado.
   const pasarA = async (id, lista = cuentas) => {
@@ -408,6 +403,7 @@ export default function PanelCliente() {
     // (la ventana de acceso solo existe sin sesión)
     if (!destino || cargando || !usuario || !cuentas) return;
     setParams({}, { replace: true });
+    if (destino === 'establecimiento' || destino === 'barbero') { navigate(accesoCliente(destino)); return; }
     pasarA(destino, cuentas);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destino, cargando, usuario, cuentas]);
@@ -443,12 +439,6 @@ export default function PanelCliente() {
   };
 
   const [confirmarSalir, setConfirmarSalir] = useState(false);
-  const [saliendo, setSaliendo] = useState(false);
-  const salir = async () => {
-    setSaliendo(true);
-    await cerrarTodo();
-    navigate('/', { replace: true });
-  };
 
   // Venía de postularse a una vacante: al entrar vuelve a ella y sigue la postulación.
   useEffect(() => {
@@ -456,17 +446,15 @@ export default function PanelCliente() {
   }, [vacantePendiente, usuario, cargando, navigate]);
 
   // ---------- Sin sesión ----------
+  // Cada panel tiene su propio login: el cliente entra por /acceso/cliente y vuelve aquí
+  // con lo que estaba haciendo (pedir un servicio, una vacante, Mensajería).
   if (!cargando && !usuario) {
-    return (
-      <AccesoCompleto
-        modo={acceso || 'entrar'}
-        onModo={setAcceso}
-        destino={vacantePendiente ? 'vacante' : destino}
-        pedir={pedirPendiente}
-        onVolver={() => navigate('/')}
-        onListo={() => setAcceso(null)}
-      />
-    );
+    if (destino === 'establecimiento' || destino === 'barbero') return <Navigate to={accesoCliente(destino, acceso === 'registro')} replace />;
+    const volver = pedirPendiente ? `/cliente?pedir=${pedirPendiente}` : vacantePendiente ? `/cliente?vacante=${encodeURIComponent(vacantePendiente)}` : destino ? `/cliente?destino=${destino}` : '';
+    const q = new URLSearchParams();
+    if (acceso === 'registro') q.set('modo', 'registro');
+    if (volver) q.set('volver', volver);
+    return <Navigate to={`/acceso/cliente${q.toString() ? `?${q}` : ''}`} replace />;
   }
 
   const nombre = perfil?.nombre || usuario?.email?.split('@')[0] || '';
@@ -490,9 +478,8 @@ export default function PanelCliente() {
             </span>
           </button>
           <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={abrirCuentas} aria-label="Pasar a profesional o a establecimiento" className="vk-presion h-10 pl-3 pr-3.5 rounded-full bg-vk-suave ring-1 ring-sky-200 text-blue-700 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"><ArrowLeftRight size={16} /> Pasar a</button>
           <button type="button" onClick={() => setConfirmarSalir(true)} aria-label="Cerrar sesión" className="vk-presion w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 flex items-center justify-center cursor-pointer"><LogOut size={18} /></button>
-          {confirmarSalir && <ConfirmarSalida saliendo={saliendo} onCancelar={() => setConfirmarSalir(false)} onConfirmar={salir} />}
+          <ConfirmarSalida abierto={confirmarSalir} onCancelar={() => setConfirmarSalir(false)} texto="Tendrás que volver a entrar con tu correo y contraseña para ver tus citas y pedir servicios." />
           </div>
         </div>
       </header>
@@ -658,11 +645,6 @@ export default function PanelCliente() {
             <button type="submit" disabled={guardando} className="vk-presion w-full bg-vk text-white font-extrabold py-3.5 rounded-2xl shadow-lg shadow-sky-500/25 disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2">
               {guardando ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Guardar mis datos
             </button>
-            <section className="bg-slate-50 ring-1 ring-slate-200/80 rounded-3xl p-4">
-              <h2 className="font-black text-slate-900">Tus otras cuentas en VISARKA</h2>
-              <p className="text-xs text-slate-500 mt-0.5 mb-3">Pasa con tu misma sesión a tu panel de profesional o de establecimiento. Se abre al instante.</p>
-              <CuentasVisarka cuentas={cuentas} onElegir={(id) => pasarA(id)} entrando={entrando} />
-            </section>
           </form>
         )}
       </main>
@@ -698,22 +680,6 @@ export default function PanelCliente() {
 
       {solicitud && (
         <SolicitudRol {...solicitud} usuario={usuario} perfil={perfil} onCerrar={() => setSolicitud(null)} onEnviada={recargarCuentas} />
-      )}
-
-      {verCuentas && (
-        <div className="vk-capa fixed inset-0 z-[85] bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={(e) => e.target === e.currentTarget && cerrarCuentas()}>
-          <div className="w-full sm:max-w-md bg-slate-50 rounded-t-[2rem] sm:rounded-[2rem] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
-            <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto sm:hidden" />
-            <div className="flex items-start justify-between gap-3 mt-2">
-              <div>
-                <h2 className="text-lg font-black text-slate-900">Pasar a otra cuenta</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Con tu misma sesión. Los paneles aprobados por VISARKA tienen ✓.</p>
-              </div>
-              <button type="button" onClick={cerrarCuentas} aria-label="Cerrar" className="w-9 h-9 rounded-full bg-white ring-1 ring-slate-200 flex items-center justify-center cursor-pointer shrink-0"><X size={17} /></button>
-            </div>
-            <div className="mt-4"><CuentasVisarka cuentas={cuentas} onElegir={(id) => pasarA(id)} entrando={entrando} /></div>
-          </div>
-        </div>
       )}
 
       {hojaPedir && (
@@ -784,30 +750,5 @@ export default function PanelCliente() {
         onListo={() => {}}
       />
     </div>
-  );
-}
-
-// Confirmación con estilo VISARKA antes de cerrar la sesión del cliente.
-function ConfirmarSalida({ saliendo, onCancelar, onConfirmar }) {
-  useEffect(() => {
-    const esc = (e) => { if (e.key === 'Escape' && !saliendo) onCancelar(); };
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [saliendo, onCancelar]);
-  return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="titulo-salir">
-      <button type="button" aria-label="Cancelar" onClick={saliendo ? undefined : onCancelar} className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm vk-aparecer cursor-default" />
-      <div className="vk-aparecer relative w-full max-w-sm overflow-hidden rounded-[2rem] bg-white shadow-2xl ring-1 ring-slate-200 text-center p-6 pt-7">
-        <span className="absolute -right-14 -top-14 w-44 h-44 rounded-full bg-gradient-to-br from-sky-300/40 to-violet-300/40 blur-2xl" aria-hidden="true" />
-        <span className="relative mx-auto w-16 h-16 rounded-3xl bg-vk text-white flex items-center justify-center shadow-lg shadow-sky-500/30"><LogOut size={26} /></span>
-        <h2 id="titulo-salir" className="relative mt-4 text-xl font-black text-slate-900">¿Cerrar sesión?</h2>
-        <p className="relative mt-1 text-sm text-slate-500">Tendrás que volver a entrar con tu correo y contraseña para ver tus citas y pedir servicios.</p>
-        <div className="relative mt-6 grid grid-cols-2 gap-2.5">
-          <button type="button" onClick={onCancelar} disabled={saliendo} className="vk-presion py-3.5 rounded-2xl bg-slate-100 text-slate-800 font-extrabold text-sm cursor-pointer disabled:opacity-50">Quedarme</button>
-          <button type="button" onClick={onConfirmar} disabled={saliendo} className="vk-presion py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-extrabold text-sm shadow-lg shadow-rose-500/25 cursor-pointer disabled:opacity-70">{saliendo ? 'Cerrando…' : 'Sí, cerrar sesión'}</button>
-        </div>
-      </div>
-    </div>,
-    document.body,
   );
 }

@@ -16,6 +16,8 @@ const ProfesionalesActivos = lazy(() => import('./pages/profesionales/vistaclien
 const AdminGuard = lazy(() => import('./pages/admin/AdminGuard.jsx'));
 const Catalogo = lazy(() => import('./components/Catalogo'));
 const PanelCliente = lazy(() => import('./pages/clientes/PanelCliente.jsx'));
+const ElegirAcceso = lazy(() => import('./acceso/ElegirAcceso.jsx'));
+const AccesoRol = lazy(() => import('./acceso/AccesoRol.jsx'));
 const PaginaVacantes = lazy(() => import('./vacantes/PaginaVacantes.jsx'));
 const DetalleVacante = lazy(() => import('./vacantes/DetalleVacante.jsx'));
 // VISARKA Mensajería Express
@@ -62,6 +64,8 @@ export default function App() {
 
             {/* Un solo inicio de sesión: el del cliente (/cliente). */}
             <Route path="/login" element={<RedirigirAcceso />} />
+            <Route path="/acceso" element={<ElegirAcceso />} />
+            <Route path="/acceso/:tipo" element={<AccesoRol />} />
 
             {/* Ruta para el Panel de Profesionales */}
             <Route path="/panelprofesionales" element={<PanelProfesionales />} />

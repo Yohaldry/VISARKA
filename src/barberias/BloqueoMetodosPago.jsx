@@ -1,5 +1,6 @@
 import React from 'react';
 import { Landmark, ArrowRight, AlertTriangle, ShieldCheck } from 'lucide-react';
+import SalirBloqueo from '../clientes/SalirBloqueo';
 
 // Pantalla que cubre el panel hasta que el establecimiento registre al menos un método de pago.
 export function BloqueoMetodosPago({ nombre, onIr }) {
@@ -17,6 +18,7 @@ export function BloqueoMetodosPago({ nombre, onIr }) {
           <button type="button" onClick={onIr} autoFocus className="vk-presion w-full mt-2 bg-vk text-white font-extrabold text-sm py-3.5 rounded-2xl inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-sky-500/25">
             Ir a métodos de pago <ArrowRight size={16} />
           </button>
+          <SalirBloqueo className="pt-1" />
         </div>
       </div>
     </div>

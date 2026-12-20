@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { Camera, Loader2, ShieldCheck, UserRound, Store } from 'lucide-react';
 import { comprimirFoto } from '../clientes/solicitudesRol';
+import SalirBloqueo from '../clientes/SalirBloqueo';
 
 /*
   Foto de perfil obligatoria: mientras el profesional (o la barbería) no tenga foto, esta
@@ -55,6 +56,7 @@ export default function FotoObligatoria({ db, coleccion, id, tipo = 'profesional
             {guardando ? <Loader2 size={17} className="animate-spin" /> : <ShieldCheck size={17} />} Guardar y continuar
           </button>
           <p className="text-[11px] text-slate-400 text-center">Debes guardar una foto para seguir usando tu panel.</p>
+          <SalirBloqueo />
         </div>
       </div>
     </div>

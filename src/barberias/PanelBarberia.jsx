@@ -13,9 +13,10 @@ import { useMarcarActividad } from '../components/actividad';
 import { contarVinculados } from '../components/perfilCompleto';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import { ArrowLeft, Eye, Bike,
-  Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, UserRound, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
+  Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
 } from 'lucide-react';
-import { accesoCliente, pasarACliente } from '../clientes/pasarRol';
+import { accesoCliente } from '../clientes/pasarRol';
+import ConfirmarSalida from '../clientes/ConfirmarSalida';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
 import ResumenBarberia from './ResumenBarberia';
 import AgendaBarberia from './AgendaBarberia';
@@ -115,6 +116,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   const clientes = useClientesBarberia(uid);
   const [seccion, setSeccionEstado] = useState(() => (admin ? 'resumen' : leerSeccion()));
   const [mas, setMas] = useState(false);
+  const [confirmarSalida, setConfirmarSalida] = useState(false);
   // Dueño que también es barbero: su perfil de profesional se une a su barbería (una sola vista).
   const estCargado = !!datos?.establecimiento;
   useEffect(() => {
@@ -153,19 +155,19 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   };  useSeccionAsistente('/panelestablecimientos', (s) => { if (SECCIONES.some((x) => x.id === s)) setSeccion(s); }, !admin);
 
   const mostrarAviso = (t) => { setAviso(t); setTimeout(() => setAviso(''), 2800); };
-  const salir = () => (admin ? admin.onVolver() : pasarACliente());
-  const textoSalir = admin ? 'Volver al admin' : 'Pasar a cliente';
-  const IconoSalir = admin ? ArrowLeft : UserRound;
+  const salir = () => (admin ? admin.onVolver() : setConfirmarSalida(true));
+  const textoSalir = admin ? 'Volver al admin' : 'Cerrar sesión';
+  const IconoSalir = admin ? ArrowLeft : LogOut;
 
   if (sesion.cargando || (uid && datos.cargando)) {
     return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
   }
   if (!uid) {
     const textos = {
-      barbero: ['Esta cuenta es de barbero', 'Pasa a tu panel de barbero desde tu cuenta.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
-      'sin-establecimiento': ['Esta cuenta aún no tiene panel de establecimiento', 'Desde tu cuenta toca «Pasar a establecimiento» y entras de inmediato.', '/cliente?cuentas=1', 'Ir a mi cuenta'],
+      barbero: ['Esta cuenta es de profesional', 'Si también tienes un establecimiento, créalo desde el acceso de establecimientos.', '/acceso/establecimiento', 'Crear mi establecimiento'],
+      'sin-establecimiento': ['Esta cuenta aún no tiene panel de establecimiento', 'Créalo en un momento desde el acceso de establecimientos.', '/acceso/establecimiento', 'Crear mi panel'],
       red: ['Sin conexión', 'No pudimos verificar tu cuenta. Revisa tu internet.', '/panelestablecimientos', 'Reintentar'],
-    }[sesion.error] || ['Inicia sesión', 'Entra con tu cuenta VISARKA y pasa a tu barbería.', accesoCliente('establecimiento'), 'Iniciar sesión'];
+    }[sesion.error] || ['Inicia sesión', 'Entra con tu cuenta de establecimiento.', accesoCliente('establecimiento'), 'Iniciar sesión'];
     return (
       <Pantalla>
         <div className="max-w-sm">
@@ -238,6 +240,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   return (
     <div className={`min-h-dvh bg-slate-100/70 text-slate-800 ${angosta ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}`}>
       {!admin && <EstadoConexion db={dbPanel} />}
+      <ConfirmarSalida abierto={confirmarSalida} onCancelar={() => setConfirmarSalida(false)} texto="Para volver a tu panel de establecimiento tendrás que iniciar sesión otra vez." />
       {!admin && !tieneCategoria(establecimiento) && <ElegirCategoria id={uid} nombre={establecimiento.nombre} />}
       {!admin && !establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
       {!admin && tieneCategoria(establecimiento) && establecimiento.foto && faltaUbicacion(establecimiento) && <UbicacionObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="establecimiento" />}

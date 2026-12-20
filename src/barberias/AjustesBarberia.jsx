@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import SelectorUbicacion from '../components/ubicacion/SelectorUbicacion';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
-import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, UserRound, ShieldCheck, Landmark, Plus, Trash2 } from 'lucide-react';
+import { Camera, Check, Copy, ExternalLink, Loader2, Store, Clock3, Link2, LocateFixed, LogOut, ShieldCheck, Landmark, Plus, Trash2 } from 'lucide-react';
 import { TIPOS_CUENTA, metodoDe, metodosDePais } from './metodosPago';
 import { OPCIONES_ANTICIPACION, OPCIONES_CANCELAR, OPCIONES_DIAS, OPCIONES_INTERVALO, reglasDe } from './agendaPro';
 import { faltantesBarberia } from '../components/perfilCompleto';
@@ -255,7 +255,7 @@ export default function AjustesBarberia({ uid, establecimiento, activos = [], on
         </div>
       </section>
 
-      <Boton variante="borde" onClick={onSalir} className="w-full sm:w-auto"><UserRound size={16} /> Pasar a cliente</Boton>
+      <Boton variante="borde" onClick={onSalir} className="w-full sm:w-auto"><LogOut size={16} /> Cerrar sesión</Boton>
     </div>
   );
 }

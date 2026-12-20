@@ -18,8 +18,15 @@ export const ROLES_VISIBLES = ROLES_VISARKA.filter((r) => r.visible);
 export const rolPorId = (id) => ROLES_VISARKA.find((r) => r.id === id) || null;
 
 // El único inicio de sesión de la web es el del cliente; "destino" dice a qué rol pasar.
-export const accesoCliente = (destino, registro = false) =>
-  `/cliente?acceso=${registro ? 'registro' : 'entrar'}${destino ? `&destino=${destino}` : ''}`;
+// Profesional y establecimiento tienen su propio login (/acceso/…); sin destino se pregunta
+// a qué panel entrar. Pedir un servicio o Mensajería siguen con el acceso del cliente.
+const RUTA_ACCESO_ROL = { establecimiento: 'establecimiento', barbero: 'profesional' };
+export const accesoCliente = (destino, registro = false) => {
+  if (!destino) return `/acceso${registro ? '?modo=registro' : ''}`;
+  if (RUTA_ACCESO_ROL[destino]) return `/acceso/${RUTA_ACCESO_ROL[destino]}${registro ? '?modo=registro' : ''}`;
+  if (destino === 'inmediato' || destino === 'anticipacion') return `/cliente?acceso=${registro ? 'registro' : 'entrar'}&pedir=${destino}`;
+  return `/cliente?acceso=${registro ? 'registro' : 'entrar'}&destino=${destino}`;
+};
 
 // Abre en los paneles la misma cuenta con la que el cliente ya entró.
 export async function continuarConCuentaCliente() {

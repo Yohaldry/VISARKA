@@ -3,6 +3,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { Check, Loader2 } from 'lucide-react';
 import { db } from '../components/firebase';
 import { CATEGORIAS } from './categorias';
+import SalirBloqueo from '../clientes/SalirBloqueo';
 
 // Alerta obligatoria: el establecimiento que aún no tiene categoría la elige para seguir con su gestión.
 export default function ElegirCategoria({ id, nombre }) {
@@ -36,6 +37,7 @@ export default function ElegirCategoria({ id, nombre }) {
         <button type="button" onClick={guardar} disabled={!elegida || guardando} className="vk-presion mt-4 w-full py-3.5 rounded-2xl bg-vk text-white font-extrabold text-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer">
           {guardando ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Guardar y continuar
         </button>
+        <SalirBloqueo className="mt-3" />
       </div>
     </div>
   );

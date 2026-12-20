@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { cerrarTodo, pasarACliente, EN_APP } from '../clientes/pasarRol';
-import { LogOut, Headset, UserRound } from 'lucide-react';
+import { cerrarTodo, EN_APP } from '../clientes/pasarRol';
+import ConfirmarSalida, { cerrarSesionYElegir } from '../clientes/ConfirmarSalida';
+import { LogOut, Headset } from 'lucide-react';
 import { LogoMx } from './ui';
 import { useBarrasSistema } from './barrasSistema';
 import { linkSoporte } from './mx';
@@ -23,7 +24,7 @@ export function BotonSoporte({ rol, guia, oscuro = false, texto = true, classNam
 export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPestana, acciones, children, rolTxt, nombre, lleno = false, soporte = '' }) {
   useBarrasSistema(false);
   // En la web, tienda y domiciliario vuelven a su cuenta de cliente; en la APK y el admin se cierra sesión.
-  const aCliente = !!soporte && !EN_APP;
+  const [salir, setSalir] = useState(false);
   return (
     <div className={`bg-[#f5f6fa] text-slate-900 lg:pl-64 ${lleno ? 'h-dvh flex flex-col overflow-hidden' : 'min-h-dvh'}`}>
       {/* Barra lateral (PC) */}
@@ -43,7 +44,7 @@ export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPest
           <p className="text-[10px] font-black tracking-widest uppercase text-orange-300">{rolTxt}</p>
           <p className="text-sm font-bold truncate mt-0.5">{nombre}</p>
           {soporte && <BotonSoporte rol={soporte} oscuro className="mt-2.5 w-full !h-9" />}
-          <button type="button" onClick={() => (aCliente ? pasarACliente() : cerrarTodo())} className="mt-2.5 w-full flex items-center justify-center gap-2 text-xs font-bold text-white/70 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg py-2 cursor-pointer">{aCliente ? <><UserRound size={14} /> Pasar a cliente</> : <><LogOut size={14} /> Cerrar sesión</>}</button>
+          <button type="button" onClick={() => setSalir(true)} className="mt-2.5 w-full flex items-center justify-center gap-2 text-xs font-bold text-white/70 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg py-2 cursor-pointer"><LogOut size={14} /> Cerrar sesión</button>
         </div>
       </aside>
 
@@ -60,7 +61,8 @@ export default function MarcoPanel({ titulo, subtitulo, pestanas, actual, onPest
           <div className="flex items-center gap-2 shrink-0">
             {acciones}
             {soporte && <BotonSoporte rol={soporte} texto={false} className="lg:hidden w-10 !px-0" />}
-            <button type="button" onClick={() => (aCliente ? pasarACliente() : cerrarTodo())} aria-label={aCliente ? 'Pasar a cliente' : 'Cerrar sesión'} title={aCliente ? 'Pasar a cliente' : 'Cerrar sesión'} className="lg:hidden w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">{aCliente ? <UserRound size={17} /> : <LogOut size={17} />}</button>
+            <button type="button" onClick={() => setSalir(true)} aria-label="Cerrar sesión" title="Cerrar sesión" className="lg:hidden w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"><LogOut size={17} /></button>
+            <ConfirmarSalida abierto={salir} onCancelar={() => setSalir(false)} alSalir={EN_APP ? cerrarTodo : cerrarSesionYElegir} />
           </div>
         </div>
       </header>

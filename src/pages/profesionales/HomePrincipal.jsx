@@ -317,7 +317,7 @@ export default function HomePrincipal() {
         </div>
         <p className="text-xs text-slate-500 mt-2 max-w-md mx-auto">Belleza profesional a domicilio y software para establecimientos de belleza.</p>
         <div className="flex flex-wrap justify-center gap-5 text-xs font-bold text-blue-700 mt-3">
-          <a href={accesoCliente()}>Entrar como cliente</a>
+          <a href="/acceso/cliente">Entrar como cliente</a>
           <a href={accesoRol('barbero')}>Soy profesional</a>
           <a href={accesoRol('establecimiento', true)}>Registrar establecimiento</a>
         </div>

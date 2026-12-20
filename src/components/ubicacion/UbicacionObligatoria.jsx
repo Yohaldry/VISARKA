@@ -3,6 +3,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { Globe2, Loader2, CheckCircle2 } from 'lucide-react';
 import SelectorUbicacion from './SelectorUbicacion';
 import { paisDe } from './moneda';
+import SalirBloqueo from '../../clientes/SalirBloqueo';
 
 // ¿Falta que esta cuenta establezca su país (verificado con GPS) y su ciudad?
 export const faltaUbicacion = (d) => Boolean(d) && (!d.paisVerificadoEn || !String(d.pais || '').trim() || !String(d.ciudad || '').trim());
@@ -50,6 +51,7 @@ export default function UbicacionObligatoria({ db, coleccion, id, tipo = 'cuenta
             className="vk-presion w-full bg-vk text-white font-extrabold text-sm py-3.5 rounded-2xl inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-sky-500/25">
             {guardando ? <Loader2 size={17} className="animate-spin" /> : <CheckCircle2 size={17} />} {listo ? 'Guardar y continuar' : !u.pais ? 'Elige tu país' : 'Elige tu ciudad'}
           </button>
+          <SalirBloqueo className="mt-3" />
         </div>
       </div>
     </div>

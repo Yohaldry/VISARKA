@@ -1,0 +1,91 @@
+/* Pantallas de acceso: selector de panel y login/registro de cada panel. */
+.ac-fondo { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.ac-blob { position: absolute; border-radius: 9999px; filter: blur(60px); opacity: .55; animation: ac-aurora 16s ease-in-out infinite alternate; }
+@keyframes ac-aurora {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vw, -4vh) scale(1.15); }
+  100% { transform: translate(-5vw, 5vh) scale(.95); }
+}
+.ac-particula { position: absolute; bottom: -20px; border-radius: 9999px; animation: ac-sube linear infinite; }
+@keyframes ac-sube {
+  0% { transform: translateY(0) scale(.6); opacity: 0; }
+  15% { opacity: .9; }
+  100% { transform: translateY(-110vh) scale(1.1); opacity: 0; }
+}
+.ac-entra { animation: ac-entra .75s cubic-bezier(.2, .85, .25, 1) both; }
+@keyframes ac-entra {
+  from { opacity: 0; transform: translateY(26px) scale(.97); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.ac-lado { animation: ac-lado .7s cubic-bezier(.2, .85, .25, 1) both; }
+@keyframes ac-lado { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+
+/* Borde de luz que gira alrededor de las tarjetas. */
+.ac-borde { position: relative; isolation: isolate; }
+.ac-borde::before {
+  content: ''; position: absolute; inset: -1.5px; border-radius: inherit; z-index: -1;
+  background: conic-gradient(from var(--ac-ang, 0deg), transparent 0deg, var(--c1) 70deg, var(--c2) 140deg, transparent 220deg);
+  opacity: .55; transition: opacity .3s;
+  animation: ac-giro 5s linear infinite;
+}
+.ac-borde:hover::before, .ac-borde:focus-visible::before { opacity: 1; }
+@property --ac-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes ac-giro { to { --ac-ang: 360deg; } }
+
+.ac-brillo { position: relative; overflow: hidden; }
+.ac-brillo::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .55) 50%, transparent 65%);
+  transform: translateX(-120%); animation: ac-barrido 4.5s ease-in-out infinite;
+}
+@keyframes ac-barrido { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+
+.ac-icono { animation: ac-icono 4s ease-in-out infinite; }
+@keyframes ac-icono { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(-4deg); } }
+
+.ac-anillo { animation: ac-anillo 2.4s ease-out infinite; }
+@keyframes ac-anillo { from { transform: scale(.8); opacity: .7; } to { transform: scale(1.9); opacity: 0; } }
+
+.ac-sacudir { animation: ac-sacudir .45s cubic-bezier(.36, .07, .19, .97) both; }
+@keyframes ac-sacudir {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-7px); }
+  40%, 60% { transform: translateX(7px); }
+}
+
+/* Transición al elegir un panel: un círculo del color del panel cubre la pantalla. */
+.ac-cortina { position: fixed; z-index: 200; border-radius: 9999px; pointer-events: none; animation: ac-cortina .6s cubic-bezier(.7, 0, .3, 1) forwards; }
+@keyframes ac-cortina { from { transform: translate(-50%, -50%) scale(0); } to { transform: translate(-50%, -50%) scale(1); } }
+
+.ac-abre { animation: ac-abre .7s cubic-bezier(.2, .85, .25, 1) both; }
+@keyframes ac-abre { from { clip-path: circle(0% at 50% 0%); } to { clip-path: circle(150% at 50% 0%); } }
+
+/* Éxito */
+.ac-exito-fondo { animation: ac-fundido .35s ease both; }
+@keyframes ac-fundido { from { opacity: 0; } to { opacity: 1; } }
+.ac-exito-circulo { animation: ac-pop .6s cubic-bezier(.2, 1.4, .3, 1) both; }
+@keyframes ac-pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+.ac-trazo { stroke-dasharray: 30; stroke-dashoffset: 30; animation: ac-trazo .5s .35s ease-out forwards; }
+@keyframes ac-trazo { to { stroke-dashoffset: 0; } }
+.ac-onda { animation: ac-onda 1.2s ease-out infinite; }
+@keyframes ac-onda { from { transform: scale(1); opacity: .6; } to { transform: scale(2.6); opacity: 0; } }
+.ac-chispa { animation: ac-chispa .9s .25s ease-out both; }
+@keyframes ac-chispa {
+  from { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-90px) scale(.3); opacity: 0; }
+}
+.ac-sube-texto { animation: ac-sube-texto .5s .45s ease-out both; }
+@keyframes ac-sube-texto { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.ac-tab { transition: transform .35s cubic-bezier(.3, 1.3, .4, 1), width .35s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-blob, .ac-particula, .ac-borde::before, .ac-brillo::after, .ac-icono, .ac-anillo, .ac-onda { animation: none !important; }
+  .ac-entra, .ac-lado, .ac-abre { animation-duration: .01s !important; }
+}
+
+/* Campos de los formularios de acceso: el color del panel al enfocar. */
+.ac-campo { transition: box-shadow .2s, background-color .2s; }
+.ac-campo:focus-within { background: #fff; box-shadow: 0 0 0 2px var(--c1), 0 10px 24px -14px var(--c1); }
+.ac-campo.ac-error { box-shadow: 0 0 0 2px #f43f5e; background: #fff1f2; }

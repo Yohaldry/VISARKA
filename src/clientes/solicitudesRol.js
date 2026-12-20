@@ -80,7 +80,7 @@ export async function abrirPerfilRol(usuario, perfil = {}, rol, base_db = dbClie
     ...(referido ? { ref: referido } : {}),
   };
   await setDoc(ref, rol === 'establecimiento'
-    ? { ...base, tipo: 'establecimiento', nombre: '', whatsapp: telefono, telefono, direccion: '' }
+    ? { ...base, tipo: 'establecimiento', nombre: String(perfil.nombreNegocio || '').trim(), whatsapp: telefono, telefono, direccion: '' }
     : { ...base, nombre, apellido: String(perfil.apellido || '').trim(), telefono, correo: usuario.email || '', tipoTrabajador: 'empleado', establecimiento: '', porcentaje: 0 });
 }
 
