@@ -209,7 +209,8 @@ async function tarjetaParaImprimir(est, url) {
   return c;
 }
 
-export default function EnlaceReservas({ uid, establecimiento, activos = [], ir }) {
+export default function EnlaceReservas({ uid, establecimiento, activos = [], ir, compacto = false }) {
+  const [abierto, setAbierto] = useState(false);
   const est = establecimiento || {};
   const faltan = faltantesBarberia(est, activos.length);
   const completo = faltan.length === 0 && !est.inhabilitado;
@@ -257,8 +258,27 @@ export default function EnlaceReservas({ uid, establecimiento, activos = [], ir 
     try { descargar(await dibujarQR(url, 1024), `QR-${nombreArchivo}.png`); } finally { setBajando(''); }
   };
 
+  if (compacto && !abierto) {
+    return (
+      <section className={`rounded-2xl ring-1 px-3 py-2.5 flex items-center gap-2.5 ${completo ? 'bg-white ring-slate-200/80 shadow-sm' : 'bg-amber-50 ring-amber-300'}`}>
+        <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${completo ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-amber-950'}`}>{completo ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}</span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">{completo ? 'Link de reservas activo' : `Te falta: ${faltan.slice(0, 2).join(', ')}${faltan.length > 2 ? '…' : ''}`}</span>
+          <span className="block text-sm font-extrabold text-blue-700 truncate" title={url}>{url.replace(/^https?:\/\//, '')}</span>
+        </span>
+        <button type="button" onClick={copiar} aria-label="Copiar link" className="vk-presion shrink-0 w-9 h-9 rounded-xl bg-slate-50 ring-1 ring-slate-200 text-slate-700 flex items-center justify-center cursor-pointer">{copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}</button>
+        <button type="button" onClick={() => setAbierto(true)} aria-label="Ver QR y opciones del link" className="vk-presion shrink-0 h-9 px-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer"><QrCode size={14} /> QR</button>
+      </section>
+    );
+  }
+
   return (
     <section className="grid lg:grid-cols-5 gap-3">
+      {compacto && (
+        <div className="lg:col-span-5 flex justify-end -mb-1">
+          <button type="button" onClick={() => setAbierto(false)} className="text-xs font-bold text-slate-500 cursor-pointer">Ocultar ▲</button>
+        </div>
+      )}
       {/* Estado de publicación */}
       <div className={`lg:col-span-5 rounded-3xl p-4 sm:p-5 ring-1 ${completo ? 'bg-emerald-50 ring-emerald-200' : 'bg-amber-50 ring-amber-300'}`}>
         {completo ? (
