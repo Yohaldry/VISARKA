@@ -14,7 +14,9 @@ import { choca, duracionDeSeleccion, huecosLibres, ocupadosDelDia } from './agen
 import { horaCorta } from './agendaBarberia/utilAgenda';
 import { minutosDe } from '../../barberias/utilBarberia';
 import { moneda, fmtDinero, useTasaBs, paisDe, useTasasUSD, dineroCorto } from '../../components/ubicacion/moneda';
-import { HojaRegistroPro, HojaProducido, HojaProducidoDomicilio, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
+import { HojaRegistroPro, HojaProducido, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
+import { useAscensoRanking, AnimacionAscenso, ChipUltimoAscenso } from './AscensoRanking';
+import { AnimatePresence } from 'framer-motion';
 import ModalDesvincular from '../../barberias/ModalDesvincular';
 
 const aHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -431,8 +433,6 @@ const Wallet = ({ pro = true, onVerPro } = {}) => {
   // Botón "Registrar": elegir entre un servicio suelto o el producido de todo el día.
   const [menuRegistrarOpen, setMenuRegistrarOpen] = useState(false);
   const [modalProducidoOpen, setModalProducidoOpen] = useState(false);
-  const [domProducido, setDomProducido] = useState(null);
-  const [domOk, setDomOk] = useState(false);
   const [producido, setProducido] = useState({ total: '', porcentaje: 35, cantidad: '', fecha: '' });
   const [modalVerMasOpen, setModalVerMasOpen] = useState(false);
   const [servicioSeleccionado, setServicioSeleccionado] = useState(null);
@@ -1157,53 +1157,6 @@ useEffect(() => {
     setModalProducidoOpen(true);
   };
 
-  const abrirProducidoDomicilio = () => {
-    setMenuRegistrarOpen(false);
-    if (!pro && onVerPro) { onVerPro(); return; }
-    setDomOk(false);
-    setDomProducido({ total: '', cantidad: '1', fecha: hoyStr });
-  };
-
-  const handleGuardarProducidoDomicilio = async (e) => {
-    e?.preventDefault?.();
-    const user = auth.currentUser;
-    if (!user || !domProducido) return;
-    const totalVal = Number(String(domProducido.total).replace(/[^0-9]/g, '')) || 0;
-    const cantidad = parseInt(domProducido.cantidad, 10) || 0;
-    if (totalVal <= 0 || cantidad <= 0) return;
-    setGuardando(true);
-    const ahora = new Date();
-    const itemAEnviar = {
-      barberId: user.uid,
-      barberEmail: user.email || '',
-      cliente: 'Producido a domicilio',
-      servicio: `Producido a domicilio · ${cantidad} ${cantidad === 1 ? 'servicio' : 'servicios'}`,
-      total: totalVal,
-      ganancias: totalVal,
-      porcentaje: true,
-      porcentajeValor: 100,
-      cantidadServicios: cantidad,
-      esDomicilio: true,
-      esProducidoDomicilio: true,
-      esProducidoDia: true,
-      estado: 'finalizado',
-      fecha: domProducido.fecha || hoyStr,
-      hora: ahora.toTimeString().slice(0, 5),
-      createdAt: ahora.toISOString()
-    };
-    try {
-      const docRef = await addDoc(collection(db, 'wallet'), itemAEnviar);
-      setServicios(prev => [{ id: docRef.id, ...itemAEnviar }, ...prev.filter(x => x.id !== docRef.id)]);
-      setDomOk(true);
-      setTimeout(() => { setDomProducido(null); setDomOk(false); }, 1400);
-    } catch (error) {
-      console.error('Error al guardar el producido a domicilio:', error);
-      alert('No se pudo guardar. Intenta de nuevo.');
-    } finally {
-      setGuardando(false);
-    }
-  };
-
   const handleGuardarProducido = async (e) => {
     e.preventDefault();
     const user = auth.currentUser;
@@ -1453,12 +1406,6 @@ useEffect(() => {
     return acc + gananciaItem;
   }, 0), [serviciosFiltrados, porcentajeBarbero]);
 
-  const totalDomicilioPeriodo = useMemo(() => serviciosFiltrados.reduce((acc, item) => {
-    if (!item.esDomicilio || !esEstadoDomicilioFinalizado(item.estado)) return acc;
-    const v = item.ganancias !== undefined && !Number.isNaN(Number(item.ganancias)) ? Number(item.ganancias) : (Number(item.total) || 0);
-    return acc + v;
-  }, 0), [serviciosFiltrados]);
-
   const citasFiltradas = useMemo(() => filtrarServiciosPorTiempo(citasFinalizadas), [filtrarServiciosPorTiempo, citasFinalizadas]);
   const totalDomicilios100 = useMemo(() => citasFiltradas.reduce((acc, item) => acc + parsearPrecioCita(item), 0), [citasFiltradas]);
 
@@ -1493,6 +1440,7 @@ useEffect(() => {
   // Ranking de facturación de los últimos 30 días (el mismo cálculo del panel de admin).
   const rankingTodo = useRankingFacturacion();
   const esDueno = useEsAdmin();
+  const ascensoRanking = useAscensoRanking({ uid: auth.currentUser?.uid, perfil: barberData, rankingTodo });
   // Por defecto el ranking es de la ciudad del profesional; también por país o mundial (convertido a su moneda).
   const [alcanceRanking, setAlcanceRanking] = useState('ciudad');
   const tasasUSD = useTasasUSD(alcanceRanking === 'mundo');
@@ -1505,6 +1453,9 @@ useEffect(() => {
 
   return (
     <div className="px-1 pb-3 sm:px-2 text-slate-800 min-h-screen w-full max-w-4xl mx-auto relative font-sans overflow-x-clip select-none">
+      <AnimatePresence>
+        {ascensoRanking.ascenso && <AnimacionAscenso key={ascensoRanking.ascenso.fecha} datos={ascensoRanking.ascenso} onCerrar={ascensoRanking.cerrar} />}
+      </AnimatePresence>
       <AlertaDescansosQuincena descansos={descansosPro} hoy={new Date(hoyStr + 'T12:00:00')} />
       {editarDescansoIdx !== null && (
         <ModalDescansos idx={editarDescansoIdx} inicial={descansosDe(descansosPro.descansos, editarDescansoIdx) || []}
@@ -2263,19 +2214,6 @@ useEffect(() => {
     ))}
   </div>
 
-  {/* Producido a domicilio: solo el monto, fecha y hora automáticas */}
-  <button
-    type="button"
-    onClick={abrirProducidoDomicilio}
-    className="vk-presion w-full flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-blue-600 to-sky-500 text-white pl-1.5 pr-3 py-1.5 shadow-md shadow-indigo-500/25 cursor-pointer text-left"
-  >
-    <span className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center shrink-0"><Home size={16} /></span>
-    <span className="min-w-0 flex-1">
-      <span className="block text-[12px] font-black leading-tight flex items-center gap-1.5">Sumar producido a domicilio {!pro && <span className="text-[9px] font-black text-amber-900 bg-amber-300 rounded-full px-1.5 py-0.5">PRO</span>}</span>
-      <span className="block text-[10px] font-semibold text-white/75 truncate">Domicilios del período: {fmtDinero(totalDomicilioPeriodo)}</span>
-    </span>
-    <Plus size={16} strokeWidth={3} className="shrink-0" />
-  </button>
 
   </div>
 
@@ -2685,6 +2623,11 @@ useEffect(() => {
             Ver ranking <ChevronRight size={12} />
           </button>
         </div>
+        {ascensoRanking.ultimo && (
+          <div className="flex justify-end -mt-0.5 mb-1.5 px-1">
+            <ChipUltimoAscenso ascenso={ascensoRanking.ultimo} onVer={() => ascensoRanking.ver()} />
+          </div>
+        )}
         <FiltroAlcanceRanking valor={alcanceRanking} onCambiar={setAlcanceRanking} className="mb-2 max-w-xs" />
         {!rankingListo ? (
           <div className="grid grid-cols-4 gap-1.5">
@@ -3044,34 +2987,11 @@ useEffect(() => {
                 <span className="block text-[11px] text-slate-500">El total del día y cuántos servicios fueron.</span>
               </span>
             </button>
-            <button
-              type="button"
-              onClick={abrirProducidoDomicilio}
-              className="vk-presion w-full flex items-center gap-3 p-3.5 rounded-2xl ring-1 ring-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-left cursor-pointer"
-            >
-              <span className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0"><Home size={18} /></span>
-              <span className="min-w-0">
-                <span className="block text-[13px] font-black text-slate-900 flex items-center gap-1.5">Sumar producido a domicilio {!pro && <span className="text-[9px] font-black text-amber-700 bg-amber-100 rounded-full px-1.5 py-0.5">PRO</span>}</span>
-                <span className="block text-[11px] text-slate-500">Solo el monto: sin cliente ni teléfono. Fecha y hora automáticas.</span>
-              </span>
-            </button>
           </div>
         </div>
       )}
 
       {/* Registrar el producido total del día */}
-      {domProducido && (
-        <HojaProducidoDomicilio
-          valor={domProducido}
-          cambiar={(cambio) => setDomProducido((p) => ({ ...p, ...cambio }))}
-          moneda={moneda()}
-          onGuardar={handleGuardarProducidoDomicilio}
-          onCerrar={() => { if (!domOk) setDomProducido(null); }}
-          guardando={guardando}
-          ok={domOk}
-        />
-      )}
-
       {modalProducidoOpen && (
         <HojaProducido
           valor={producido}

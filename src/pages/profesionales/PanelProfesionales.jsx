@@ -24,6 +24,7 @@ import useTemporada from '../../components/efectos/useTemporada';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
 import Wallet from './Wallet';
 import WalletConAgenda from './agendaBarberia/WalletConAgenda';
+import ProducidoDomicilio from './ProducidoDomicilio';
 import { faltantesBarbero } from '../../components/perfilCompleto';
 import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
 import Comunidad from './Comunidad';
@@ -1733,7 +1734,7 @@ export default function PanelProfesionales() {
 
         {/* Domicilios queda montado aunque se vea otra pestaña, para avisar de solicitudes nuevas. */}
         <div className={activeTab === 'facturacion' && pestanaFin === 'agenda' && subAgenda === 'domicilios' ? 'mt-3' : 'hidden'}>
-          {pro ? <CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} />
+          {pro ? <><ProducidoDomicilio /><CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} /></>
             : <BloqueoPro Icono={Bike} titulo="Recibe clientes a domicilio" texto="Publica tus horas libres, aparece en VISARKA y recibe solicitudes de servicio a domicilio." onIr={() => setVerPro(true)} />}
         </div>
 
