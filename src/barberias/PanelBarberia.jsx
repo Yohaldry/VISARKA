@@ -14,7 +14,7 @@ import { contarVinculados } from '../components/perfilCompleto';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import { ArrowLeft, Eye, Bike,
   Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
-  ShieldCheck,
+  ShieldCheck, UserCog,
 } from 'lucide-react';
 import { accesoCliente } from '../clientes/pasarRol';
 import ConfirmarSalida from '../clientes/ConfirmarSalida';
@@ -35,6 +35,7 @@ import UbicacionObligatoria, { faltaUbicacion } from '../components/ubicacion/Ub
 import { sincronizarFichas } from '../clientes/fichasReserva';
 import { useRolEquipo } from '../equipo/equipoVisarka';
 import EtiquetaJefe from '../equipo/EtiquetaJefe';
+import { PrivacidadContext } from '../equipo/privacidad';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
 const EquipoBarberia = lazy(() => import('./EquipoBarberia'));
@@ -48,6 +49,7 @@ const SucursalesBarberia = lazy(() => import('./SucursalesBarberia'));
 const Servicios = lazy(() => import('../pages/profesionales/establecimientos/Servicios'));
 const Existencia = lazy(() => import('./existencia/Existencia'));
 const OficinaSocios = lazy(() => import('../equipo/OficinaSocios'));
+const AdministradorasBarberia = lazy(() => import('../equipo/AdministradorasBarberia'));
 
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -66,6 +68,7 @@ const SECCIONES = [
   { id: 'ajustes', texto: 'Ajustes', Icono: Settings },
   { id: 'membresia', texto: 'Membresía', Icono: Crown },
   { id: 'referidos', texto: 'Referidos', Icono: Gift },
+  { id: 'administradoras', texto: 'Administradoras', Icono: UserCog },
 ];
 // Solo para el jefe de operaciones de VISARKA.
 const SECCION_SOCIOS = { id: 'socios', texto: 'Oficina Socios', Icono: ShieldCheck };
@@ -76,18 +79,25 @@ const leerSeccion = () => {
   return SECCIONES.some((x) => x.id === s) || s === 'socios' ? s : 'resumen';
 };
 
+function EtiquetaAdministradora({ nombre, className = '' }) {
+  return <span className={`inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-700 ring-1 ring-violet-200 px-2 py-0.5 text-[9.5px] font-black uppercase tracking-wider whitespace-nowrap ${className}`}><UserCog size={10} /> Administradora{nombre ? ` · ${nombre.split(' ')[0]}` : ''}</span>;
+}
+
 function Pantalla({ children }) {
   return <div className="min-h-dvh flex items-center justify-center bg-slate-50 p-6 text-center">{children}</div>;
 }
 
 export default function PanelBarberia() {
   const sesion = useSesionBarberia();
-  const duenoUid = sesion.usuario?.uid;
+  // Administradora de un local: entra al panel del dueño, solo a su sede y con sus permisos.
+  const adm = sesion.administradora || null;
+  const duenoUid = adm ? adm.duenoId : sesion.usuario?.uid;
   const sucursales = useSucursales(duenoUid);
   const [elegida, setElegida] = useState(null);
   // Sede abierta: la principal (id de la cuenta) o una sucursal propia guardada en este equipo.
   let uid = duenoUid;
-  if (duenoUid) {
+  if (adm) uid = adm.establecimientoId;
+  else if (duenoUid) {
     const pedida = elegida || leerSucursalActiva(duenoUid);
     if (pedida !== duenoUid && sucursales === null) uid = null; // esperando la lista de sucursales
     else if (pedida === duenoUid || (sucursales || []).some((x) => x.id === pedida)) uid = pedida;
@@ -101,7 +111,7 @@ export default function PanelBarberia() {
     setElegida(id);
   };
   if (duenoUid && !uid) return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
-  return <PanelSede key={uid || 'sin'} sesion={sesion} uid={uid} duenoUid={duenoUid} sucursales={sucursales || []} onCambiarSede={cambiarSede} />;
+  return <PanelSede key={uid || 'sin'} sesion={sesion} uid={uid} duenoUid={duenoUid} sucursales={adm ? [] : sucursales || []} onCambiarSede={cambiarSede} restringido={adm} />;
 }
 
 // Vista del administrador de VISARKA: el panel completo del establecimiento, tal como lo ve su dueño.
@@ -114,24 +124,29 @@ export function PanelSedeAdmin({ establecimientoId, duenoUid, onVolver, acciones
   );
 }
 
-function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = null }) {
+function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = null, restringido = null }) {
   const esPrincipal = uid === duenoUid;
   const datos = useDatosBarberia(uid);
-  const { jefe } = useRolEquipo(admin ? null : duenoUid);
-  const secciones = jefe ? [...SECCIONES, SECCION_SOCIOS] : SECCIONES;
+  const { jefe } = useRolEquipo(admin || restringido ? null : duenoUid);
+  // La administradora solo ve el Resumen y las secciones que el dueño le habilitó.
+  const secciones = restringido
+    ? SECCIONES.filter((x) => x.id === 'resumen' || (restringido.permisos || []).includes(x.id))
+    : jefe ? [...SECCIONES, SECCION_SOCIOS] : SECCIONES;
+  const ajeno = Boolean(admin || restringido);
   const citasPropias = useMemo(() => (datos.citas || []).filter((c) => c.establecimientoId === uid), [datos.citas, uid]);
   useGuardarPopularidad(dbPanel, admin ? null : uid, citasPropias);
-  useMarcarActividad(dbPanel, 'establecimientos', admin ? null : datos?.establecimiento);
+  useMarcarActividad(dbPanel, 'establecimientos', ajeno ? null : datos?.establecimiento);
   const clientes = useClientesBarberia(uid);
   // Fichas para que el link de reservas reconozca a los clientes guardados por su celular.
   useEffect(() => { if (!admin && clientes?.length) sincronizarFichas(dbPanel, uid, 'establecimiento', clientes); }, [admin, clientes, uid]);
-  const [seccion, setSeccionEstado] = useState(() => (admin ? 'resumen' : leerSeccion()));
+  const [seccionPedida, setSeccionEstado] = useState(() => (admin ? 'resumen' : leerSeccion()));
+  const seccion = secciones.some((x) => x.id === seccionPedida) ? seccionPedida : 'resumen';
   const [mas, setMas] = useState(false);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   // Dueño que también es barbero: su perfil de profesional se une a su barbería (una sola vista).
   const estCargado = !!datos?.establecimiento;
   useEffect(() => {
-    if (!uid || !estCargado || !esPrincipal || admin) return;
+    if (!uid || !estCargado || !esPrincipal || ajeno) return;
     vincularDueno(uid, datos.establecimiento).catch((e) => console.warn('Vincular dueño', e?.code || e));
   }, [uid, estCargado]); // eslint-disable-line react-hooks/exhaustive-deps
   const [principalSede, setPrincipalSede] = useState(null);
@@ -177,6 +192,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
     const textos = {
       barbero: ['Esta cuenta es de profesional', 'Si también tienes un establecimiento, créalo desde el acceso de establecimientos.', '/acceso/establecimiento', 'Crear mi establecimiento'],
       'sin-establecimiento': ['Esta cuenta aún no tiene panel de establecimiento', 'Créalo en un momento desde el acceso de establecimientos.', '/acceso/establecimiento', 'Crear mi panel'],
+      'administradora-pausada': ['Tu acceso está pausado', 'El dueño del establecimiento pausó tu cuenta de administradora. Escríbele para reactivarla.', accesoCliente('establecimiento'), 'Usar otra cuenta'],
       red: ['Sin conexión', 'No pudimos verificar tu cuenta. Revisa tu internet.', '/panelestablecimientos', 'Reintentar'],
     }[sesion.error] || ['Inicia sesión', 'Entra con tu cuenta de establecimiento.', accesoCliente('establecimiento'), 'Iniciar sesión'];
     return (
@@ -221,17 +237,17 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   const citasHoy = citasDelDia(citas, hoyISO());
   const actual = secciones.find((s) => s.id === seccion);
   // Dueño que también trabaja como barbero en su barbería: acceso directo a su panel de profesional.
-  const soyBarbero = !admin && (equipo || []).some((b) => b.id === duenoUid && b.estadoVinculacion === 'aceptado');
+  const soyBarbero = !ajeno && (equipo || []).some((b) => b.id === duenoUid && b.estadoVinculacion === 'aceptado');
   const todasSedes = [{ ...(principalDatos || {}), id: duenoUid }, ...sucursales];
   // En la agenda el menú lateral se reduce a iconos para dar todo el ancho al calendario.
   const angosta = seccion === 'agenda';
   // Sin al menos un método de pago el panel queda bloqueado (menos Ajustes, donde se configuran).
-  const sinMetodos = !admin && metodosDelNegocio(establecimiento).length === 0;
+  const sinMetodos = !ajeno && metodosDelNegocio(establecimiento).length === 0;
   const irMetodos = () => { setSeccion('ajustes'); setTimeout(() => document.getElementById('metodos-pago')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 450); };
 
   const contenido = (
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
-      {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} />}
+      {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} permisos={restringido ? restringido.permisos || [] : null} />}
       {seccion === 'agenda' && <AgendaBarberia {...props} clientes={clientes} onCita={abrirCita} onNueva={abrirNueva} />}
       {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} limite={gratis ? LIMITES_GRATIS.clientes : null} />}
       {seccion === 'domicilios' && <DomiciliosBarberia {...props} />}
@@ -244,18 +260,20 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
       {seccion === 'referidos' && <div className="space-y-4 max-w-2xl"><Encabezado titulo="Referidos" texto="Invita establecimientos y profesionales: ganas el 10 % de cada membresía que paguen." /><BilleteraReferidos uid={duenoUid} nombre={establecimiento?.nombre || ''} correo={establecimiento?.email || ''} /></div>}
       {seccion === 'socios' && jefe && <OficinaSocios />}
+      {seccion === 'administradoras' && <AdministradorasBarberia duenoUid={duenoUid} sedes={[{ ...(principalDatos || {}), id: duenoUid }, ...sucursales]} sedeActiva={uid} onAviso={mostrarAviso} />}
       {seccion === 'sucursales' && <SucursalesBarberia duenoUid={duenoUid} principal={esPrincipal ? establecimiento : principalDatos} sucursales={sucursales} activaId={uid} onCambiar={onCambiarSede} onAviso={mostrarAviso} />}
       {seccion === 'membresia' && <VistaMembresia duenoUid={duenoUid} uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} vinculados={contarVinculados(equipo, uid)} onIrAjustes={() => setSeccion('ajustes')} />}
     </Suspense>
   );
 
   return (
+    <PrivacidadContext.Provider value={{ ocultarContacto: Boolean(restringido) }}>
     <div className={`min-h-dvh bg-slate-100/70 text-slate-800 ${angosta ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}`}>
       {!admin && <EstadoConexion db={dbPanel} />}
       <ConfirmarSalida abierto={confirmarSalida} onCancelar={() => setConfirmarSalida(false)} texto="Para volver a tu panel de establecimiento tendrás que iniciar sesión otra vez." />
-      {!admin && !tieneCategoria(establecimiento) && <ElegirCategoria id={uid} nombre={establecimiento.nombre} />}
-      {!admin && !establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
-      {!admin && tieneCategoria(establecimiento) && establecimiento.foto && faltaUbicacion(establecimiento) && <UbicacionObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="establecimiento" />}
+      {!ajeno && !tieneCategoria(establecimiento) && <ElegirCategoria id={uid} nombre={establecimiento.nombre} />}
+      {!ajeno && !establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
+      {!ajeno && tieneCategoria(establecimiento) && establecimiento.foto && faltaUbicacion(establecimiento) && <UbicacionObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="establecimiento" />}
       {sinMetodos && seccion !== 'ajustes' && tieneCategoria(establecimiento) && establecimiento.foto && !faltaUbicacion(establecimiento) && <BloqueoMetodosPago nombre={establecimiento.nombre} onIr={irMetodos} />}
       {/* Barra lateral (computador) */}
       <aside className={`hidden lg:flex fixed inset-y-0 left-0 ${angosta ? 'w-[4.5rem]' : 'w-64'} bg-[#0a1124] text-white flex-col z-40`}>
@@ -264,6 +282,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
           <div className={`min-w-0 ${angosta ? 'hidden' : ''}`}>
             <p className="font-black truncate">{establecimiento.nombre || 'Mi barbería'}</p>
             {jefe && <EtiquetaJefe className="mt-1" />}
+            {restringido && <EtiquetaAdministradora nombre={restringido.nombre} className="mt-1" />}
             {todasSedes.length > 1 ? (
               <label className="relative mt-1 flex items-center gap-1 text-[11px] font-extrabold text-cyan-300">
                 <Building2 size={12} className="shrink-0" />
@@ -301,7 +320,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
         <div className="px-4 h-14 flex items-center gap-3">
           <span className="w-9 h-9 rounded-xl bg-vk-suave ring-1 ring-sky-200 p-1 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-black text-slate-900 truncate flex items-center gap-1.5"><span className="truncate">{establecimiento.nombre || 'Mi barbería'}</span>{jefe && <EtiquetaJefe className="shrink-0 !text-[8.5px] !px-1.5" />}</p>
+            <p className="text-sm font-black text-slate-900 truncate flex items-center gap-1.5"><span className="truncate">{establecimiento.nombre || 'Mi barbería'}</span>{jefe && <EtiquetaJefe className="shrink-0 !text-[8.5px] !px-1.5" />}{restringido && <EtiquetaAdministradora className="shrink-0" />}</p>
             {todasSedes.length > 1 ? (
               <label className="relative flex items-center gap-1 text-[11px] font-extrabold text-blue-700">
                 <Building2 size={12} className="shrink-0" />
@@ -327,7 +346,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
           </div>
         )}
         {sinMetodos && seccion === 'ajustes' && <AvisoMetodosPago onIr={irMetodos} />}
-        {!admin && seccion !== 'membresia' && <BannerMembresia estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} citasHoy={citasHoy} perdidas={perdidas} />}
+        {!ajeno && seccion !== 'membresia' && <BannerMembresia estado={membresia} pendiente={pagoPendiente} onIr={irMembresia} citasHoy={citasHoy} perdidas={perdidas} />}
         <div onClickCapture={interceptar} onPointerDownCapture={interceptar} onFocusCapture={interceptar} onSubmitCapture={interceptar} onDragStartCapture={interceptar} onKeyDownCapture={(e) => bloqueada && (e.key === 'Enter' || e.key === ' ') && interceptar(e)}>
           {bloqueada ? <SeccionBloqueada requerido={requerido} onIr={irMembresia}>{contenido}</SeccionBloqueada> : contenido}
         </div>
@@ -402,5 +421,6 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
       )}
       {aviso && <div role="status" className="vk-aparecer fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center">{aviso}</div>}
     </div>
+    </PrivacidadContext.Provider>
   );
 }

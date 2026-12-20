@@ -77,6 +77,15 @@ function Pantalla({ t }) {
     }
     const ref = doc(dbCliente, COLECCION[t.rol], usuario.uid);
     const snap = await getDoc(ref);
+    // Administradora de un local: entra directo al panel de ese local.
+    if (!snap.exists() && t.rol === 'establecimiento' && !perfil) {
+      const adm = await getDoc(doc(dbCliente, 'administradorasLocal', usuario.uid)).catch(() => null);
+      if (adm?.exists()) {
+        if (!authCliente.currentUser && usuario) await updateCurrentUser(authCliente, usuario);
+        await continuarConCuentaCliente();
+        return terminar('¡Bienvenida!', t.panel);
+      }
+    }
     if (!snap.exists()) {
       if (!perfil) {
         const cli = await getDoc(doc(dbCliente, 'clientes', usuario.uid)).then((d) => d.data() || {}).catch(() => ({}));

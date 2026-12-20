@@ -1,3 +1,4 @@
+import { Contacto, useOcultarContacto } from '../equipo/privacidad';
 import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
 import { collection, doc } from 'firebase/firestore';
@@ -38,7 +39,7 @@ function ClienteDeCita({ clientes, f, set }) {
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold text-emerald-700">Cliente encontrado</p>
           <p className="font-extrabold text-slate-900 truncate">{nombreCompleto(encontrado)}</p>
-          <p className="text-xs text-slate-500 truncate">{encontrado.telefono}{encontrado.email ? ` · ${encontrado.email}` : ''}</p>
+          <p className="text-xs text-slate-500 truncate"><Contacto>{encontrado.telefono}{encontrado.email ? ` · ${encontrado.email}` : ''}</Contacto></p>
         </div>
         <button type="button" onClick={() => { set('clienteId', ''); set('telefono', ''); }} className="vk-presion text-xs font-extrabold text-slate-600 bg-white ring-1 ring-slate-200 rounded-full px-3 py-1.5 cursor-pointer">Cambiar</button>
       </div>
@@ -52,7 +53,7 @@ function ClienteDeCita({ clientes, f, set }) {
       {sugeridos.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {sugeridos.map((c) => (
-            <button key={c.id} type="button" onClick={() => { set('clienteId', c.id); set('telefono', c.telefono); }} className="vk-presion text-xs font-bold bg-white ring-1 ring-slate-200 rounded-full px-3 py-1.5 cursor-pointer">{nombreCompleto(c)} · {c.telefono}</button>
+            <button key={c.id} type="button" onClick={() => { set('clienteId', c.id); set('telefono', c.telefono); }} className="vk-presion text-xs font-bold bg-white ring-1 ring-slate-200 rounded-full px-3 py-1.5 cursor-pointer">{nombreCompleto(c)} <Contacto oculto="">· {c.telefono}</Contacto></button>
           ))}
         </div>
       )}
@@ -251,6 +252,7 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
   const est = estadoDe(cita);
   const estCita = cita.establecimientoId || establecimiento?.id || '';
   const insumos = useCortesias(estCita, paso === 'finalizar');
+  const ocultarContacto = useOcultarContacto();
   const barbero = equipo.find((b) => b.id === barberoDe(cita));
   const ficha = (clientes || []).find((c) => c.id === cita.clienteBarberiaId) || null;
   const tel = telLocal(ficha?.telefono || cita.clienteTelefono || cita.telefono || '');
@@ -326,9 +328,9 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
   const wa = tel ? `https://wa.me/${numeroWhatsApp(tel, establecimiento?.pais)}?text=${encodeURIComponent(`Hola ${clienteDe(cita)}, te escribimos de ${establecimiento?.nombre || 'la barbería'} por tu cita del ${fechaLarga(fechaDe(cita))} a las ${cita.hora}.`)}` : '';
   const cliente = {
     nombre: ficha ? nombreCompleto(ficha) : clienteDe(cita),
-    contacto: [correo, tel ? tel.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : ''],
+    contacto: ocultarContacto ? ['Contacto reservado al dueño'] : [correo, tel ? tel.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : ''],
     etiquetas,
-    acciones: tel ? (
+    acciones: tel && !ocultarContacto ? (
       <div className="grid grid-cols-2 gap-2">
         <a href={`tel:${tel}`} className="vk-presion rounded-full ring-1 ring-slate-200 bg-white py-2 text-sm font-extrabold text-slate-700 flex items-center justify-center gap-1.5"><Phone size={14} /> Llamar</a>
         <a href={wa} target="_blank" rel="noreferrer" className="vk-presion rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 py-2 text-sm font-extrabold flex items-center justify-center gap-1.5"><MessageCircle size={14} /> WhatsApp</a>

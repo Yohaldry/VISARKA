@@ -53,6 +53,37 @@ service cloud.firestore {
       allow read: if esAdmin() || esJefe() || (conSesion() && request.auth.uid == uid);
       allow write: if esAdmin();
     }
+    // Invitaciones de administradora: el código (10 letras) es el secreto del link.
+    match /invitacionesAdmin/{codigo} {
+      allow get: if true;
+      allow list: if conSesion() && resource.data.duenoId == request.auth.uid;
+      allow create: if conSesion() && request.resource.data.duenoId == request.auth.uid
+        && soloDuenoDe(request.resource.data.establecimientoId)
+        && request.resource.data.estado == 'pendiente' && request.resource.data.permisos is list
+        && request.resource.data.email is string;
+      allow delete: if conSesion() && resource.data.duenoId == request.auth.uid;
+      // Aceptar: solo con el mismo correo invitado, una vez.
+      allow update: if conSesion() && resource.data.estado == 'pendiente'
+        && request.auth.token.email is string && request.auth.token.email.lower() == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'usadaPor', 'usadaEn'])
+        && request.resource.data.estado == 'usada' && request.resource.data.usadaPor == request.auth.uid;
+    }
+    match /administradorasLocal/{uid} {
+      allow read: if conSesion() && (request.auth.uid == uid || resource.data.duenoId == request.auth.uid);
+      // Se crea al aceptar la invitación (en el mismo lote) con sus mismos datos.
+      allow create: if conSesion() && request.auth.uid == uid
+        && request.resource.data.codigo is string
+        && getAfter(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.usadaPor == uid
+        && get(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.estado == 'pendiente'
+        && get(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.establecimientoId == request.resource.data.establecimientoId
+        && get(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.duenoId == request.resource.data.duenoId
+        && get(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.permisos == request.resource.data.permisos
+        && request.resource.data.activo == true;
+      // El dueño cambia permisos o pausa; no puede mover la cuenta a otra sede.
+      allow update: if conSesion() && resource.data.duenoId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['permisos', 'activo']);
+      allow delete: if conSesion() && resource.data.duenoId == request.auth.uid;
+    }
     // Códigos de embajador: públicos para validarlos al registrarse.
     match /codigosEmbajador/{codigo} {
       allow read: if true;
@@ -90,7 +121,19 @@ service cloud.firestore {
     // Dueño de una barbería: la principal tiene el id de su cuenta; cada sucursal guarda duenoId.
     function duenoDe(est) {
       return conSesion() && est is string && est != '' && (est == request.auth.uid
+        || get(/databases/$(database)/documents/establecimientos/$(est)).data.get('duenoId', '') == request.auth.uid
+        || administradoraDe(est));
+    }
+    // Solo el dueño (no la administradora): invitar, quitar o cambiar permisos.
+    function soloDuenoDe(est) {
+      return conSesion() && est is string && est != '' && (est == request.auth.uid
         || get(/databases/$(database)/documents/establecimientos/$(est)).data.get('duenoId', '') == request.auth.uid);
+    }
+    // Administradora activa de esa sede (la nombra el dueño con una invitación).
+    function administradoraDe(est) {
+      return exists(/databases/$(database)/documents/administradorasLocal/$(request.auth.uid))
+        && get(/databases/$(database)/documents/administradorasLocal/$(request.auth.uid)).data.get('establecimientoId', '') == est
+        && get(/databases/$(database)/documents/administradorasLocal/$(request.auth.uid)).data.get('activo', true) == true;
     }
     // Alta inmediata: el mismo usuario crea su perfil de profesional o de establecimiento,
     // sin membresía, sin habilitación ni vinculación, y con la fecha de alta del servidor.
