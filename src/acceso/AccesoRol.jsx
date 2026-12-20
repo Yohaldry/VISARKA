@@ -266,7 +266,7 @@ function Pantalla({ t }) {
                       </div>
                     )}
                     {registro && t.rol !== 'cliente' && (
-                      <Campo id="ac-codigo" etiqueta="Código de embajador (opcional)" Icono={Gift} valor={f.codigo} onChange={(e) => { setF((x) => ({ ...x, codigo: normalizarCodigo(e.target.value) })); setErrores((x) => ({ ...x, codigo: '' })); }} error={errores.codigo} placeholder="Ej. VK-ANDRES-7KQ" autoComplete="off" />
+                      <Campo id="ac-codigo" etiqueta="Código de embajador · 1 año gratis (opcional)" Icono={Gift} valor={f.codigo} onChange={(e) => { setF((x) => ({ ...x, codigo: normalizarCodigo(e.target.value) })); setErrores((x) => ({ ...x, codigo: '' })); }} error={errores.codigo} placeholder="Ej. AN7K4" autoComplete="off" />
                     )}
                   </div>
                   {!registro && <button type="button" onClick={recuperar} className="text-[13px] font-bold cursor-pointer" style={{ color: t.c2 }}>¿Olvidaste tu contraseña?</button>}
