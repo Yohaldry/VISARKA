@@ -35,6 +35,7 @@ import UbicacionObligatoria, { faltaUbicacion } from '../components/ubicacion/Ub
 import { sincronizarFichas } from '../clientes/fichasReserva';
 import { useRolEquipo } from '../equipo/equipoVisarka';
 import EtiquetaJefe from '../equipo/EtiquetaJefe';
+import EtiquetaEmbajador from '../equipo/EtiquetaEmbajador';
 import { PrivacidadContext } from '../equipo/privacidad';
 
 const ClientesBarberia = lazy(() => import('./ClientesBarberia'));
@@ -127,7 +128,7 @@ export function PanelSedeAdmin({ establecimientoId, duenoUid, onVolver, acciones
 function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = null, restringido = null }) {
   const esPrincipal = uid === duenoUid;
   const datos = useDatosBarberia(uid);
-  const { jefe } = useRolEquipo(admin || restringido ? null : duenoUid);
+  const { jefe, embajador } = useRolEquipo(admin || restringido ? null : duenoUid);
   // La administradora solo ve el Resumen y las secciones que el dueño le habilitó.
   const secciones = restringido
     ? SECCIONES.filter((x) => x.id === 'resumen' || (restringido.permisos || []).includes(x.id))
@@ -281,7 +282,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
           <span className="w-11 h-11 rounded-2xl bg-white p-1.5 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className={`min-w-0 ${angosta ? 'hidden' : ''}`}>
             <p className="font-black truncate">{establecimiento.nombre || 'Mi barbería'}</p>
-            {jefe && <EtiquetaJefe className="mt-1" />}
+            {(jefe || embajador) && <span className="flex flex-wrap gap-1 mt-1">{jefe && <EtiquetaJefe />}{embajador && <EtiquetaEmbajador />}</span>}
             {restringido && <EtiquetaAdministradora nombre={restringido.nombre} className="mt-1" />}
             {todasSedes.length > 1 ? (
               <label className="relative mt-1 flex items-center gap-1 text-[11px] font-extrabold text-cyan-300">
@@ -320,7 +321,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
         <div className="px-4 h-14 flex items-center gap-3">
           <span className="w-9 h-9 rounded-xl bg-vk-suave ring-1 ring-sky-200 p-1 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-black text-slate-900 truncate flex items-center gap-1.5"><span className="truncate">{establecimiento.nombre || 'Mi barbería'}</span>{jefe && <EtiquetaJefe className="shrink-0 !text-[8.5px] !px-1.5" />}{restringido && <EtiquetaAdministradora className="shrink-0" />}</p>
+            <p className="text-sm font-black text-slate-900 truncate flex items-center gap-1.5"><span className="truncate">{establecimiento.nombre || 'Mi barbería'}</span>{jefe && <EtiquetaJefe className="shrink-0 !text-[8.5px] !px-1.5" />}{embajador && <EtiquetaEmbajador className="shrink-0 !text-[8.5px] !px-1.5" />}{restringido && <EtiquetaAdministradora className="shrink-0" />}</p>
             {todasSedes.length > 1 ? (
               <label className="relative flex items-center gap-1 text-[11px] font-extrabold text-blue-700">
                 <Building2 size={12} className="shrink-0" />
