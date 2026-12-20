@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, Trophy } from 'lucide-react';
 import { useRankingFacturacion, filtrarRanking, DIAS_RANKING } from '../components/rankingFacturacion';
+import UbicacionRanking from '../components/UbicacionRanking';
 import FiltroAlcanceRanking from '../components/FiltroAlcanceRanking';
 import { dineroCorto, fmtDinero, paisDe, useTasasUSD } from '../components/ubicacion/moneda';
 
@@ -47,7 +48,8 @@ export default function RankingResumen({ establecimiento, equipo }) {
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-extrabold text-slate-900 truncate">{f.nombre}{propio && alcance !== 'establecimiento' && <span className="ml-1.5 text-[9px] font-black uppercase text-blue-700 bg-blue-100 rounded-full px-1.5 py-0.5 align-middle">Tu equipo</span>}</span>
-                  <span className="block text-[11px] font-semibold text-slate-500 truncate">{f.servicios} servicio{f.servicios === 1 ? '' : 's'}{alcance !== 'establecimiento' && f.perfil?.ciudad ? ` · ${f.perfil.ciudad}${alcance === 'mundo' ? ` ${paisDe(f.perfil?.pais).bandera}` : ''}` : ''}</span>
+                  <span className="block text-[11px] font-semibold text-slate-500 truncate">{f.servicios} servicio{f.servicios === 1 ? '' : 's'}</span>
+                  <UbicacionRanking perfil={f.perfil} />
                 </span>
                 {propio ? (
                   <span className="text-right shrink-0">

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRankingFacturacion, useEsAdmin, DIAS_RANKING, filtrarRanking } from '../../components/rankingFacturacion';
+import UbicacionRanking from '../../components/UbicacionRanking';
 import FiltroAlcanceRanking from '../../components/FiltroAlcanceRanking';
 import { analizarMetas, descansosDe, indiceQuincena } from './metasAutomaticas';
 import { useDescansos, ModalDescansos, AlertaDescansosQuincena } from './DescansosQuincena';
@@ -2656,6 +2657,7 @@ useEffect(() => {
                   </span>
                   <span className={`text-[10px] font-extrabold truncate max-w-full leading-tight mt-1 ${idx === 0 ? 'text-white' : 'text-slate-900'}`}>{b.nombre.split(' ')[0]}</span>
                   <span className={`text-[9px] font-semibold truncate max-w-full leading-tight ${idx === 0 ? 'text-emerald-50' : 'text-slate-500'}`}>{b.nombre.split(' ').slice(1).join(' ') || ' '}</span>
+                  <UbicacionRanking perfil={b.perfil} claro={idx === 0} className="justify-center" />
                   {esDueno ? (
                     <span className={`text-[10px] font-black leading-tight tabular-nums ${idx === 0 ? 'text-white' : 'text-blue-700'}`}>{dineroCorto(b.facturado, ranking.moneda)}</span>
                   ) : null}
@@ -2703,7 +2705,8 @@ useEffect(() => {
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-xs font-extrabold text-blue-950 truncate">{prof.nombre}</span>
-                        <span className="block text-[11px] font-semibold text-slate-500 truncate">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}{alcanceRanking !== 'ciudad' && prof.perfil?.ciudad ? ` · ${prof.perfil.ciudad}${alcanceRanking === 'mundo' ? ` ${paisDe(prof.perfil?.pais).bandera}` : ''}` : ''}</span>
+                        <span className="block text-[11px] font-semibold text-slate-500 truncate">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}</span>
+                        <UbicacionRanking perfil={prof.perfil} />
                       </span>
                       {esDueno && <span className="text-sm font-black text-slate-900 tabular-nums shrink-0 text-right">{fmtRanking(prof.facturado)}{prof.convertido && <span className="block text-[9px] font-bold text-slate-400">desde {prof.monedaOrigen}</span>}</span>}
                     </div>

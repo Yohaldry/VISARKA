@@ -3,6 +3,7 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { TrendingUp, TrendingDown, Minus, Sparkles, Crown } from 'lucide-react';
 import { db } from '../../components/firebase';
 import { nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
+import UbicacionRanking from '../../components/UbicacionRanking';
 import { LOGO_VISARKA } from '../../clientes/cuentaCliente';
 import { calcularRanking, rangoUltimosDias, DIAS_RANKING, useEsAdmin, pesosRanking } from '../../components/rankingFacturacion';
 
@@ -125,6 +126,7 @@ export default function RankingProfesionales({ miId }) {
                 <span className="absolute -bottom-1 -right-1 text-3xl drop-shadow" aria-hidden="true">🏆</span>
               </span>
               <p className="text-lg font-black mt-3 leading-tight">{nombreProfesional(perfiles[top[0].id] || {})}</p>
+              <UbicacionRanking perfil={perfiles[top[0].id]} claro className="mt-0.5 text-[11px]" />
               <p className="text-xs text-amber-200 font-extrabold uppercase tracking-wider">1.er lugar {top[0].id === miId && '· Tú'}</p>
               <div className="mt-1 text-sky-50">{monto(top[0])}</div>
               <div className="mt-1.5"><Cambio e={top[0]} claro /></div>
@@ -138,6 +140,7 @@ export default function RankingProfesionales({ miId }) {
                     <span className="absolute -bottom-1 -right-1.5 text-xl" aria-hidden="true">{PUESTOS[i + 1].icono}</span>
                   </span>
                   <p className="text-xs font-extrabold mt-2 leading-tight line-clamp-2 break-words w-full">{nombreProfesional(perfiles[e.id] || {})}</p>
+                  <UbicacionRanking perfil={perfiles[e.id]} claro className="justify-center" />
                   <p className="text-[10px] text-sky-100 font-bold">{PUESTOS[i + 1].titulo}{e.id === miId ? ' · Tú' : ''}</p>
                   <div className="mt-0.5 text-sky-50">{monto(e)}</div>
                   <div className="mt-1"><Cambio e={e} claro /></div>
@@ -164,6 +167,7 @@ export default function RankingProfesionales({ miId }) {
                   <Foto p={perfiles[e.id]} clase="w-11 h-11 text-xs" anillo="ring-slate-100" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-extrabold text-slate-900 truncate">{nombreProfesional(perfiles[e.id] || {})}{yo && <span className="ml-1.5 text-[10px] font-black text-white bg-vk px-1.5 py-0.5 rounded-full align-middle">Tú</span>}</p>
+                    <UbicacionRanking perfil={perfiles[e.id]} />
                     <div className="h-1.5 rounded-full bg-slate-100 mt-1.5 overflow-hidden">
                       <div className="h-full rounded-full bg-vk transition-[width] duration-700" style={{ width: `${Math.max(4, (e.actual / lider) * 100)}%` }} />
                     </div>
