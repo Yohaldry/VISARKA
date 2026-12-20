@@ -38,6 +38,7 @@ import UbicacionObligatoria, { faltaUbicacion } from '../../components/ubicacion
 import { useTransicionModales } from '../../components/transicionModales';
 import { ocultarTelefono } from '../../barberias/clientesBarberia';
 import { useSeccionAsistente } from '../../components/asistente/irA.js';
+import { correoVinculacion } from '../../components/correos';
 
 // Horario completo de las 24 horas del día
 const horasCalendario = [
@@ -250,6 +251,7 @@ export default function PanelProfesionales() {
       const profRef = doc(db, 'profesionales', authUser.uid);
       await updateDoc(profRef, { estadoVinculacion: 'aceptado', vinculadoDesde: new Date().toISOString() });
       setSuccessMsg('¡Te has vinculado exitosamente al establecimiento!');
+      correoVinculacion({ email: authUser.email || barberData?.email, nombre: barberData?.nombre, negocio: barberData?.establecimientoNombre || barberData?.establecimiento, vinculado: true });
       // Las horas de domicilio que chocan con el horario de la barbería dejan de estar disponibles.
       if (barberData?.establecimientoId) {
         getDoc(doc(db, 'establecimientos', barberData.establecimientoId))

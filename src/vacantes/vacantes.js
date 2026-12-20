@@ -4,6 +4,7 @@ import {
   setDoc, updateDoc, deleteDoc, where, writeBatch, limit,
 } from 'firebase/firestore';
 import { comprimirFoto } from '../clientes/solicitudesRol';
+import { correoPostulacion } from '../components/correos';
 
 export const CARGOS = ['Barbero', 'Estilista', 'Manicurista', 'Colorista', 'Recepcionista', 'Aprendiz', 'Otro'];
 export const MODALIDADES = ['Porcentaje', 'Sueldo fijo', 'Sueldo + porcentaje', 'Alquiler de silla'];
@@ -112,6 +113,10 @@ export async function postular(db, { vacante, uid, perfil, hoja, mensaje }) {
   });
   b.update(doc(db, 'vacantes', vacante.id), { postulados: increment(1) });
   await b.commit();
+  getDoc(doc(db, 'establecimientos', vacante.establecimientoId)).then((e) => {
+    const d = e.data() || {};
+    correoPostulacion({ email: d.email || d.correo, nombre: d.nombre || vacante.barberiaNombre, candidato: [perfil.nombre, perfil.apellido].filter(Boolean).join(' '), vacante: vacante.cargo, telefono: perfil.telefono });
+  }).catch(() => {});
 }
 export const retirarPostulacion = (db, vacanteId, uid) => deleteDoc(doc(db, 'postulaciones', idPostulacion(vacanteId, uid)));
 export const marcarPostulacion = (db, id, estado) => updateDoc(doc(db, 'postulaciones', id), { estado, vistaEn: serverTimestamp() });

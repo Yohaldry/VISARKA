@@ -11,9 +11,10 @@
 // Los campos membresia* del establecimiento solo los escribe el admin (reglas de Firestore).
 import { useEffect, useState } from 'react';
 import {
-  addDoc, collection, doc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, updateDoc, where, writeBatch,
+  addDoc, collection, doc, getDoc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, Timestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from '../components/firebase';
+import { correoMembresia } from '../components/correos';
 
 export const LLAVE_PAGO = '@YQP634';
 export const WHATSAPP_SOPORTE = '573332548430';
@@ -242,7 +243,15 @@ const sumarMeses = (fecha, meses) => { const d = new Date(fecha); d.setMonth(d.g
 // Admin: activa o extiende la membresía. Primer pago: 2 meses; los siguientes: 1 mes.
 // Si la membresía sigue vigente, el tiempo se suma desde su vencimiento.
 export async function aprobarPago(pago) {
-  if (pago.profesionalId) return aprobarPagoBarbero(pago);
+  const r = await (pago.profesionalId ? aprobarPagoBarbero(pago) : aprobarPagoEstablecimiento(pago));
+  correoMembresia({
+    email: r.email, nombre: r.nombre || pago.nombre, plan: pago.profesionalId ? 'Pro' : (PLANES[pago.plan]?.nombre || 'VISARKA'), vence: r.vence,
+    panel: pago.profesionalId ? '/panelprofesionales' : '/panelestablecimientos',
+  });
+  return r;
+}
+
+async function aprobarPagoEstablecimiento(pago) {
   return runTransaction(db, async (tx) => {
     const refE = doc(db, 'establecimientos', pago.establecimientoId);
     const refP = doc(db, COL_PAGOS, pago.id);
@@ -281,7 +290,7 @@ export async function aprobarPago(pago) {
       });
     }
     tx.update(refP, { estado: 'aprobado', revisadoEn: serverTimestamp(), meses, conOferta: Boolean(conOferta), venceHasta: Timestamp.fromDate(vence) });
-    return { meses, vence, referido: refId && padrino?.exists() ? padrino.data().nombre || 'barbería' : '' };
+    return { meses, vence, email: datos.email || '', nombre: datos.nombre || '', referido: refId && padrino?.exists() ? padrino.data().nombre || 'barbería' : '' };
   });
 }
 
@@ -303,7 +312,7 @@ async function aprobarPagoBarbero(pago) {
   lote.update(refB, { membresiaPlan: 'pro', membresiaVence: Timestamp.fromDate(vence), membresiaPagos: previos + 1, membresiaActualizadaEn: serverTimestamp() });
   lote.update(refP, { estado: 'aprobado', revisadoEn: serverTimestamp(), meses, venceHasta: Timestamp.fromDate(vence) });
   await lote.commit();
-  return { meses, vence };
+  return { meses, vence, email: datos.email || datos.correo || '', nombre: datos.nombre || '' };
 }
 export async function activarManualBarbero(id, meses) {
   return runTransaction(db, async (tx) => {
@@ -316,7 +325,15 @@ export async function activarManualBarbero(id, meses) {
 }
 export const pausarBarbero = (id) => updateDoc(doc(db, 'profesionales', id), { membresiaVence: Timestamp.fromDate(new Date()), membresiaActualizadaEn: serverTimestamp() });
 
-export const rechazarPago = (id, motivo) => updateDoc(doc(db, COL_PAGOS, id), { estado: 'rechazado', motivo: motivo || '', revisadoEn: serverTimestamp() });
+export async function rechazarPago(id, motivo) {
+  await updateDoc(doc(db, COL_PAGOS, id), { estado: 'rechazado', motivo: motivo || '', revisadoEn: serverTimestamp() });
+  try {
+    const p = (await getDoc(doc(db, COL_PAGOS, id))).data() || {};
+    const quien = p.profesionalId ? await getDoc(doc(db, 'profesionales', p.profesionalId)) : p.establecimientoId ? await getDoc(doc(db, 'establecimientos', p.establecimientoId)) : null;
+    const d = quien?.data() || {};
+    correoMembresia({ email: d.email || d.correo, nombre: d.nombre || p.nombre, aprobada: false, motivo, panel: p.profesionalId ? '/panelprofesionales' : '/panelestablecimientos' });
+  } catch { /* el correo es opcional */ }
+}
 
 // Admin: activar sin pago (cortesía o corrección), o pausar.
 export async function activarManual(estId, plan, meses) {

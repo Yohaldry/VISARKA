@@ -4,7 +4,8 @@ import {
   addDoc, collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-import { db } from '../components/firebase';
+import { auth, authCliente, db } from '../components/firebase';
+import { correoRetiro } from '../components/correos';
 
 export const PORCENTAJE_REFERIDO = 10;
 export const RETIRO_MINIMO = 10;
@@ -74,11 +75,24 @@ export function useMisReferidos(uid, correo) {
   return lista.filter((r) => { const k = `${r.tipo}|${r.id}`; if (vistos.has(k)) return false; vistos.add(k); return true; });
 }
 
-export const solicitarRetiro = ({ uid, nombre, usd, metodo, cuenta, titular }) => addDoc(collection(db, COL_RETIROS), {
-  beneficiarioId: uid, nombre: nombre || '', usd: Math.round(Number(usd) * 100) / 100,
-  metodo: String(metodo || '').slice(0, 40), cuenta: String(cuenta || '').slice(0, 120), titular: String(titular || '').slice(0, 80),
-  estado: 'pendiente', creadoEn: serverTimestamp(),
-});
+export async function solicitarRetiro({ uid, nombre, usd, metodo, cuenta, titular }) {
+  const r = await addDoc(collection(db, COL_RETIROS), {
+    beneficiarioId: uid, nombre: nombre || '', usd: Math.round(Number(usd) * 100) / 100,
+    metodo: String(metodo || '').slice(0, 40), cuenta: String(cuenta || '').slice(0, 120), titular: String(titular || '').slice(0, 80),
+    estado: 'pendiente', creadoEn: serverTimestamp(),
+  });
+  correoRetiro({ email: auth.currentUser?.email || authCliente.currentUser?.email, nombre, monto: usdTxt(usd), metodo });
+  return r;
+}
+
+// Correo de una cuenta (profesional o establecimiento) para avisarle.
+async function correoDeCuenta(uid) {
+  for (const col of ['profesionales', 'establecimientos']) {
+    const s = await getDoc(doc(db, col, uid)).catch(() => null);
+    if (s?.exists()) { const d = s.data(); return { email: d.email || d.correo || '', nombre: d.nombre || '' }; }
+  }
+  return { email: '', nombre: '' };
+}
 
 // ───────── Admin ─────────
 // Quién refirió a esta cuenta: el campo "ref" guarda el uid de quien invitó (o su correo, en cuentas antiguas).
@@ -128,5 +142,12 @@ export function useComisionesAdmin() {
   useEffect(() => onSnapshot(collection(db, COL_COMISIONES), (s) => setLista(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setLista([])), []);
   return lista;
 }
-export const marcarRetiroPagado = (id, comprobante, nota) => updateDoc(doc(db, COL_RETIROS, id), { estado: 'pagado', comprobante, nota: nota || '', pagadoEn: serverTimestamp() });
+export async function marcarRetiroPagado(id, comprobante, nota) {
+  await updateDoc(doc(db, COL_RETIROS, id), { estado: 'pagado', comprobante, nota: nota || '', pagadoEn: serverTimestamp() });
+  try {
+    const r = (await getDoc(doc(db, COL_RETIROS, id))).data() || {};
+    const c = await correoDeCuenta(r.beneficiarioId);
+    correoRetiro({ email: c.email, nombre: c.nombre || r.nombre, monto: usdTxt(r.usd), metodo: r.metodo, pagado: true });
+  } catch { /* el correo es opcional */ }
+}
 export const rechazarRetiro = (id, nota) => updateDoc(doc(db, COL_RETIROS, id), { estado: 'rechazado', nota: nota || '', revisadoEn: serverTimestamp() });
