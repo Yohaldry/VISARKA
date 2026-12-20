@@ -10,6 +10,7 @@ import { fmtDinero, monedaDePais, numeroWhatsApp } from '../../components/ubicac
 import { lineasMetodo, metodoDe, metodosDelNegocio } from '../metodosPago';
 import { comprimirFoto } from '../../clientes/solicitudesRol';
 import { codigoPedido, crearPedido, escucharTiendaPublica, leerPedido } from './datosExistencia';
+import { correoPedidoNegocio } from '../../components/correos';
 
 const CLAVE = (estId) => `vk_pedidos_${estId}`;
 const misIds = (estId) => { try { return JSON.parse(localStorage.getItem(CLAVE(estId)) || '[]'); } catch { return []; } };
@@ -157,6 +158,7 @@ function ModalPago({ est, estId, sesion, items, total, fmt, onCerrar, onListo })
         items: items.map((i) => ({ marketplaceId: i.id, existenciaId: i.existenciaId || '', nombre: i.nombre, precio: i.precio, cantidad: i.cantidad, foto: i.foto })),
         metodo: metodoDe(est.pais, m.tipo)?.nombre || m.tipo, comprobante,
       });
+      correoPedidoNegocio({ cliente: { nombre: nombre.trim(), telefono }, items, metodo: metodoDe(est.pais, m.tipo)?.nombre || m.tipo }, { email: est.email || est.correo, nombre: est.nombre });
       setHecho(r);
       onListo(r.id);
     } catch (e) { console.error(e); setError('No se pudo enviar el pedido. Revisa tu conexión e intenta de nuevo.'); } finally { setEnviando(false); }

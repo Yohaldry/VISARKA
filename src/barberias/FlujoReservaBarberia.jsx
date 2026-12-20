@@ -19,6 +19,7 @@ import { hayCupo } from './membresia';
 import { cruzan, montoAnticipo, rangosDeCita, rangosNuevos, reglasDe, textoPolitica, tiemposDeServicios } from './agendaPro';
 import { lineasMetodo, metodoDe, metodosDelNegocio } from './metodosPago';
 import { guardarComprobante } from './pagosCita';
+import { correoCitaCliente, correoCitaNegocio } from '../components/correos';
 import { comprimirFoto } from '../clientes/solicitudesRol';
 import { FRANJAS, agregarAEspera } from './listaEspera';
 import { fijarMoneda, fijarPais } from '../components/ubicacion/moneda';
@@ -379,6 +380,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         creadoEn: serverTimestamp(),
       };
       const ref = await addDoc(collection(db, 'citas'), cita);
+      correoCitaCliente(cita, montoPagar > 0 ? 'nueva' : 'confirmada', { negocio: est.nombre });
+      correoCitaNegocio(cita, 'nueva', { email: est.email || est.correo, nombre: est.nombre });
       if (cliente.tipo === 'nuevo' || cliente.tipo === 'ficha') {
         guardarFichaCliente(db, { negocioId: estId, tipo: 'establecimiento', telefono: cita.clienteTelefono, nombre: datos.nombre, apellido: datos.apellido, email: datos.email }).catch((e) => console.warn('ficha', e));
       }

@@ -15,6 +15,7 @@ import { abrirPerfilRol } from '../clientes/solicitudesRol';
 import { cerrarTodo, continuarConCuentaCliente } from '../clientes/pasarRol';
 import ElegirPais from '../components/ubicacion/ElegirPais';
 import { validarCodigoEmbajador, normalizarCodigo } from '../equipo/equipoVisarka';
+import { correoBienvenida } from '../components/correos';
 import './acceso.css';
 
 const COLECCION = { establecimiento: 'establecimientos', barbero: 'profesionales' };
@@ -135,7 +136,8 @@ function Pantalla({ t }) {
         }
         const perfil = { nombre: f.nombre.trim(), apellido: f.apellido.trim(), telefono: f.telefono, email: f.email.trim(), pais: f.pais };
         await registrarCliente({ ...perfil, password: f.password, pais: f.pais });
-        await entrarAlPanel(authCliente.currentUser, { ...perfil, nombreNegocio: f.nombreNegocio.trim(), embajador });
+        const r = await entrarAlPanel(authCliente.currentUser, { ...perfil, nombreNegocio: f.nombreNegocio.trim(), embajador });
+        if (r !== null) correoBienvenida({ email: perfil.email, nombre: perfil.nombre, rol: t.rol, negocio: esNegocio ? f.nombreNegocio.trim() : '' });
       } else {
         const cred = await iniciarSesionCliente(f.email, f.password);
         await entrarAlPanel(cred.user);
@@ -172,6 +174,7 @@ function Pantalla({ t }) {
     try {
       const { usuario, cli } = crearPanel;
       await entrarAlPanel(usuario, { nombre: cli.nombre || '', apellido: cli.apellido || '', telefono: cli.telefono || '', pais: cli.pais || '', ciudad: cli.ciudad || '', nombreNegocio: f.nombreNegocio.trim() });
+      correoBienvenida({ email: usuario.email, nombre: cli.nombre, rol: t.rol, negocio: esNegocio ? f.nombreNegocio.trim() : '' });
       setCrearPanel(null);
     } catch (err) { fallar(err.mensaje || mensajeErrorAuth(err)); } finally { setCargando(false); }
   };

@@ -3,6 +3,7 @@ import { X, Loader2, Lock, Mail, Phone, ArrowLeft, CheckCircle2 } from 'lucide-r
 import { authCliente as auth } from '../components/firebase';
 import FormularioDatosCliente, { claseInput } from './FormularioDatosCliente';
 import ElegirPais from '../components/ubicacion/ElegirPais';
+import { correoBienvenida } from '../components/correos';
 import {
   LOGO_VISARKA, PERFIL_VACIO, camposFaltantes, camposFaltantesDe, normalizarTelefono,
   buscarClientePorTelefono, iniciarSesionCliente, registrarCliente, guardarPerfilCliente, mensajeErrorAuth,
@@ -119,7 +120,10 @@ function Contenido({ onCerrar, onListo, onModo, enLinea = false, modoInicial = '
       if (existente && existente.uid !== uidActual) {
         throw Object.assign(new Error('tel'), { mensaje: 'Ese celular ya está registrado. Entra con tu número.' });
       }
-      if (modo === 'registro' && !uidActual) await registrarCliente({ ...datos, password });
+      if (modo === 'registro' && !uidActual) {
+        await registrarCliente({ ...datos, password });
+        correoBienvenida({ email: datos.email, nombre: datos.nombre, rol: 'cliente' });
+      }
       else await guardarPerfilCliente(uidActual, datos);
       onListo?.();
     });

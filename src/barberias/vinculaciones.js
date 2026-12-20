@@ -4,6 +4,7 @@
 import { collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { hoyISO, minutosDe, turnoBarbero } from './utilBarberia';
 import { db } from '../components/firebase';
+import { correoVinculacion } from '../components/correos';
 
 export const COL_VINCULACIONES = 'vinculaciones';
 
@@ -34,6 +35,9 @@ export async function cerrarVinculacion({ barbero, establecimientoId, establecim
   // (red lenta, varias pestañas). No dejamos al usuario esperando: tras 6 s se da por hecha
   // y termina de sincronizar sola. Un rechazo real del servidor sí llega como error.
   const envio = lote.commit();
+  if (barbero.estadoVinculacion === 'aceptado') {
+    envio.then(() => correoVinculacion({ email: barbero.email || barbero.correo, nombre: barbero.nombre, negocio: establecimientoNombre || barbero.establecimientoNombre, vinculado: false })).catch(() => {});
+  }
   const espera = new Promise((ok) => { setTimeout(() => ok('pendiente'), 6000); });
   return Promise.race([envio.then(() => 'ok'), espera]);
 }

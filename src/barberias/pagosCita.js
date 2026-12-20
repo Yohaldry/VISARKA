@@ -3,6 +3,7 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { setDoc, updateDoc } from '../components/escrituraLocal';
 import { db as dbPanel } from '../components/firebase';
+import { correoPagoCita } from '../components/correos';
 
 export const COL_COMPROBANTES = 'comprobantesCita';
 
@@ -26,12 +27,18 @@ export async function leerComprobante(citaId) {
 
 const ahora = () => new Date().toISOString();
 
-export const aprobarPago = (c) => updateDoc(doc(dbPanel, 'citas', c.id), {
-  'pago.estado': 'aprobado', 'pago.revisadoEn': ahora(), estado: 'confirmada', actualizadoEn: ahora(),
-});
+export const aprobarPago = async (c) => {
+  await updateDoc(doc(dbPanel, 'citas', c.id), {
+    'pago.estado': 'aprobado', 'pago.revisadoEn': ahora(), estado: 'confirmada', actualizadoEn: ahora(),
+  });
+  correoPagoCita(c, true);
+};
 
 // Rechazado: la cita sale de la agenda (queda cancelada con el motivo, para el historial).
-export const rechazarPago = (c, motivo) => updateDoc(doc(dbPanel, 'citas', c.id), {
-  'pago.estado': 'rechazado', 'pago.motivo': motivo || 'Pago no válido', 'pago.revisadoEn': ahora(),
-  estado: 'cancelada', motivoCancelacion: `Pago rechazado: ${motivo || 'pago no válido'}`, canceladaEn: ahora(), actualizadoEn: ahora(),
-});
+export const rechazarPago = async (c, motivo) => {
+  await updateDoc(doc(dbPanel, 'citas', c.id), {
+    'pago.estado': 'rechazado', 'pago.motivo': motivo || 'Pago no válido', 'pago.revisadoEn': ahora(),
+    estado: 'cancelada', motivoCancelacion: `Pago rechazado: ${motivo || 'pago no válido'}`, canceladaEn: ahora(), actualizadoEn: ahora(),
+  });
+  correoPagoCita(c, false, { motivo });
+};

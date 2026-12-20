@@ -1,6 +1,7 @@
 import { Contacto, useOcultarContacto } from '../equipo/privacidad';
 import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
+import { correoCitaCliente } from '../components/correos';
 import { collection, doc } from 'firebase/firestore';
 import { addDoc, deleteDoc, updateDoc } from '../components/escrituraLocal';
 import {
@@ -163,6 +164,9 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, citas = [], 
       datos.espera = tiempos.espera || null;
       if (cita) {
         await updateDoc(doc(db, 'citas', cita.id), { ...datos, origen: cita.origen || 'barberia', actualizadoEn: ahora() });
+        if ((datos.fecha && datos.fecha !== (cita.fecha || cita.fechaStr)) || (datos.hora && datos.hora !== cita.hora)) {
+          correoCitaCliente({ ...cita, ...datos }, 'reprogramada', { negocio: establecimiento?.nombre || cita.establecimientoNombre || '' });
+        }
         onListo?.('Cita actualizada');
         return;
       }
@@ -263,6 +267,9 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
     setOcupado(true);
     try {
       await updateDoc(doc(db, 'citas', cita.id), { ...cambios, actualizadoEn: ahora() });
+      const negocio = establecimiento?.nombre || cita.establecimientoNombre || '';
+      if (cambios.estado === 'cancelada' && est !== 'cancelada') correoCitaCliente({ ...cita, ...cambios }, 'cancelada', { negocio, motivo: cambios.motivoCancelacion });
+      else if (cambios.estado === 'confirmada' && est === 'pendiente') correoCitaCliente({ ...cita, ...cambios }, 'confirmada', { negocio });
       onAviso?.(aviso);
       onCerrar();
     } catch (e) {
