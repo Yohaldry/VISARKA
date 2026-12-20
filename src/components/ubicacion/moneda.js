@@ -73,6 +73,56 @@ export function useTasaBs(activa = true) {
   return tasa;
 }
 
+// Tasas del dólar para comparar montos de distintos países (ranking mundial).
+// Valor = cuántas unidades de esa moneda vale 1 USD. Se guarda por día; si no hay internet usa valores de respaldo.
+const RESPALDO_TASAS = { USD: 1, COP: 4000, MXN: 18, VES: 40 };
+const FUENTES_TASAS = [
+  ['https://open.er-api.com/v6/latest/USD', (j) => j?.rates],
+  ['https://api.exchangerate-api.com/v4/latest/USD', (j) => j?.rates],
+  ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json', (j) => j?.usd && Object.fromEntries(Object.entries(j.usd).map(([k, v]) => [k.toUpperCase(), v]))],
+];
+export function useTasasUSD(activa = true) {
+  const hoy = new Date().toLocaleDateString('en-CA');
+  const [tasas, setTasas] = useState(() => {
+    try { const g = JSON.parse(localStorage.getItem('vk_tasas_usd') || 'null'); return g?.fecha === hoy ? g.valor : null; } catch { return null; }
+  });
+  useEffect(() => {
+    if (!activa || tasas) return undefined;
+    let vivo = true;
+    (async () => {
+      for (const [url, leer] of FUENTES_TASAS) {
+        try {
+          const r = await fetch(url);
+          if (!r.ok) continue;
+          const t = leer(await r.json());
+          if (t && Number(t.COP) > 0 && Number(t.MXN) > 0) {
+            const valor = { USD: 1, COP: Number(t.COP), MXN: Number(t.MXN), VES: Number(t.VES) || RESPALDO_TASAS.VES };
+            if (vivo) setTasas(valor);
+            try { localStorage.setItem('vk_tasas_usd', JSON.stringify({ fecha: hoy, valor })); } catch { /* sin almacenamiento */ }
+            return;
+          }
+        } catch { /* probar la siguiente fuente */ }
+      }
+    })();
+    return () => { vivo = false; };
+  }, [activa, tasas, hoy]);
+  return tasas || RESPALDO_TASAS;
+}
+// Convierte un monto de una moneda a otra usando las tasas contra el dólar.
+export function convertirMoneda(monto, de, a, tasas = RESPALDO_TASAS) {
+  if (!monto || de === a) return Number(monto) || 0;
+  const td = tasas[de] || RESPALDO_TASAS[de] || 1; const ta = tasas[a] || RESPALDO_TASAS[a] || 1;
+  return (Number(monto) / td) * ta;
+}
+// Monto corto para tarjetas pequeñas: $1.2M, $350k (pesos) o $1.250 (dólares).
+export function dineroCorto(n, m = actual) {
+  const v = Math.round(Number(n) || 0);
+  if (m === 'USD') return v >= 10000 ? `$${(v / 1000).toFixed(1).replace('.0', '')}k` : `$${v.toLocaleString('en-US')}`;
+  if (v >= 1e6) return `$${(v / 1e6).toFixed(1).replace('.0', '')}M`;
+  if (v >= 1e3) return `$${Math.round(v / 1e3)}k`;
+  return `$${v}`;
+}
+
 // Listas de estados y ciudades (archivos estáticos en /geo, se cargan al abrir el selector).
 const cacheGeo = {};
 export function cargarGeo(iso) {

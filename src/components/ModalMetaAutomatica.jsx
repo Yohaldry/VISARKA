@@ -1,9 +1,9 @@
 import React from 'react';
-import { Target, TrendingUp, TrendingDown, X } from 'lucide-react';
+import { Target, TrendingUp, TrendingDown, X, Coffee } from 'lucide-react';
 import { fmtDinero } from './ubicacion/moneda';
 
 // Meta automática de la quincena: análisis, avance y quincenas anteriores.
-export default function ModalMetaAutomatica({ m, onCerrar, quien = 'tu' }) {
+export default function ModalMetaAutomatica({ m, onCerrar, quien = 'tu', onEditarDescanso }) {
   const f = (v) => fmtDinero(v);
   const pctEsperado = m.listo ? Math.min(100, (m.esperado / m.meta) * 100) : 0;
   return (
@@ -33,6 +33,16 @@ export default function ModalMetaAutomatica({ m, onCerrar, quien = 'tu' }) {
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">
+          {onEditarDescanso && (
+            <button type="button" onClick={onEditarDescanso} className="vk-presion w-full flex items-center gap-3 rounded-2xl bg-amber-50 ring-1 ring-amber-200 px-3.5 py-2.5 text-left cursor-pointer">
+              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shrink-0"><Coffee size={16} /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Días de descanso</span>
+                <span className="block text-sm font-bold text-amber-950">{m.descanso?.definido ? `${m.descanso.cantidad} ${m.descanso.cantidad === 1 ? 'día' : 'días'} · trabajas ${m.descanso.diasTrabajo}` : 'Sin definir · la meta cuenta todos los días'}</span>
+              </span>
+              <span className="text-xs font-extrabold text-orange-600">Editar</span>
+            </button>
+          )}
           {m.listo ? (
             <>
               <div className={`rounded-2xl px-4 py-3 flex items-start gap-3 ${m.falta <= 0 ? 'bg-emerald-50 text-emerald-900' : m.adelantado ? 'bg-sky-50 text-sky-900' : 'bg-amber-50 text-amber-900'}`}>

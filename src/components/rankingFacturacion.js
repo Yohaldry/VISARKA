@@ -9,6 +9,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from './firebase';
 import { calcularFinanzas, isoFecha } from '../barberias/utilBarberia';
 import { esCorreoAdminMx } from '../mensajeria/mx';
+import { paisDe, convertirMoneda } from './ubicacion/moneda';
 
 export const DIAS_RANKING = 30;
 
@@ -105,6 +106,38 @@ export function useEsAdmin() {
     } catch { setEs(false); }
   }), []);
   return es;
+}
+
+// Alcance del ranking: establecimiento, ciudad, país o mundial.
+export const ALCANCES_RANKING = [
+  { id: 'establecimiento', texto: 'Mi establecimiento', corto: 'Equipo' },
+  { id: 'ciudad', texto: 'Mi ciudad', corto: 'Ciudad' },
+  { id: 'pais', texto: 'Mi país', corto: 'País' },
+  { id: 'mundo', texto: 'Mundial', corto: 'Mundial' },
+];
+// Filtra por alcance y lleva todos los montos a la moneda de quien mira (en mundial convierte entre monedas).
+export function filtrarRanking(datos, { alcance = 'ciudad', pais = '', ciudad = '', establecimientoId = '', equipoIds = null, tasas } = {}) {
+  const miPais = paisDe(pais);
+  const destino = miPais.moneda;
+  const miCiudad = norm(ciudad);
+  const filas = (datos?.filas || []).filter((f) => {
+    const p = f.perfil || {};
+    if (alcance === 'establecimiento') {
+      if (equipoIds) return equipoIds.has(f.id);
+      return Boolean(establecimientoId) && (p.establecimientoId === establecimientoId || f.id === establecimientoId);
+    }
+    if (alcance === 'mundo') return true;
+    if (paisDe(p.pais).id !== miPais.id) return false;
+    if (alcance === 'pais') return true;
+    return Boolean(miCiudad) && norm(p.ciudad) === miCiudad;
+  }).map((f) => {
+    const origen = paisDe(f.perfil?.pais).moneda;
+    const c = (v) => convertirMoneda(v, origen, destino, tasas);
+    return { ...f, monedaOrigen: origen, convertido: origen !== destino, facturado: c(f.facturado), ganancia: c(f.ganancia), ticket: c(f.ticket) };
+  }).sort((a, b) => b.facturado - a.facturado || b.servicios - a.servicios);
+  const total = filas.reduce((a, f) => a + f.facturado, 0);
+  filas.forEach((f) => { f.participacion = total ? Math.round((f.facturado / total) * 1000) / 10 : 0; });
+  return { filas, total, servicios: filas.reduce((a, f) => a + f.servicios, 0), moneda: destino, alcance };
 }
 
 export const pesosRanking = (n = 0) => `$${Math.round(n).toLocaleString('es-CO')}`;

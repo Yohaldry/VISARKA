@@ -59,7 +59,20 @@ const metaPara = (idx, totales) => {
   return { base, factor, meta: redondear(base * factor) };
 };
 
-export function analizarMetas(ingresos, porcentaje = 0, hoy = new Date()) {
+const dosDig = (n) => String(n).padStart(2, '0');
+export const fechaQuincena = (q, dia) => `${q.anio}-${dosDig(q.mes + 1)}-${dosDig(dia)}`;
+// Días de la quincena (yyyy-mm-dd) para elegir descansos.
+export const diasDeQuincena = (q) => Array.from({ length: q.dias }, (_, i) => fechaQuincena(q, q.desde + i));
+// Descansos válidos de una quincena (solo fechas que caen en ella).
+export const descansosDe = (descansos, idx) => {
+  const l = descansos?.[idx];
+  if (!Array.isArray(l)) return null;
+  const q = datosQuincena(idx); const validas = new Set(diasDeQuincena(q));
+  return l.filter((f) => validas.has(f));
+};
+
+// descansos: { [indiceQuincena]: ['yyyy-mm-dd', ...] } — los días que el profesional no trabaja.
+export function analizarMetas(ingresos, porcentaje = 0, hoy = new Date(), descansos = {}) {
   const pct = Number(porcentaje) || 0;
   const totales = new Map();
   (ingresos || []).forEach((it) => {
@@ -75,7 +88,15 @@ export function analizarMetas(ingresos, porcentaje = 0, hoy = new Date()) {
   const idxHoy = indiceQuincena(hoy);
   const actual = datosQuincena(idxHoy);
   const ganado = totales.get(idxHoy) || 0;
-  const calc = metaPara(idxHoy, totales);
+  const calcBase = metaPara(idxHoy, totales);
+  const libres = descansosDe(descansos, idxHoy) || [];
+  const diasTrabajo = Math.max(1, actual.dias - libres.length);
+  // La meta se ajusta a los días que de verdad se trabajan (comparado con lo que se trabajó antes).
+  const ratioDe = (i) => { const l = descansosDe(descansos, i); const q = datosQuincena(i); return l ? Math.max(1, q.dias - l.length) / q.dias : 1; };
+  const previasR = []; for (let i = idxHoy - 1; i >= idxHoy - 3; i--) previasR.push(ratioDe(i));
+  const ratioPrev = previasR.reduce((a, b) => a + b, 0) / previasR.length;
+  const ajuste = (diasTrabajo / actual.dias) / (ratioPrev || 1);
+  const calc = calcBase ? { ...calcBase, meta: redondear(calcBase.meta * Math.min(1.25, ajuste)) } : null;
 
   const historial = [];
   for (let i = idxHoy - 1; i >= idxHoy - 6; i--) {
@@ -86,15 +107,24 @@ export function analizarMetas(ingresos, porcentaje = 0, hoy = new Date()) {
     historial.push({ ...q, total, meta: m?.meta || 0, cumplida: m ? total >= m.meta : null });
   }
 
+  const descanso = { dias: libres, cantidad: libres.length, diasTrabajo, definido: Array.isArray(descansos?.[idxHoy]) };
   if (!calc) {
-    return { listo: false, actual, ganado, historial };
+    return { listo: false, actual, ganado, historial, descanso };
   }
 
-  const diaHoy = Math.min(actual.dias, hoy.getDate() - actual.desde + 1);
-  const restantes = Math.max(1, actual.dias - diaHoy + 1);
-  const esperado = (calc.meta * diaHoy) / actual.dias;
+  const libresSet = new Set(libres);
+  const hoyNum = Math.min(actual.hasta, Math.max(actual.desde, hoy.getDate()));
+  let trabajados = 0; let restantesT = 0;
+  for (let d = actual.desde; d <= actual.hasta; d++) {
+    if (libresSet.has(fechaQuincena(actual, d))) continue;
+    if (d <= hoyNum) trabajados++;
+    if (d >= hoyNum) restantesT++;
+  }
+  const diaHoy = Math.max(1, trabajados);
+  const restantes = Math.max(1, restantesT);
+  const esperado = (calc.meta * trabajados) / diasTrabajo;
   const progreso = Math.min(100, (ganado / calc.meta) * 100);
-  const proyeccion = diaHoy > 0 ? (ganado / diaHoy) * actual.dias : 0;
+  const proyeccion = (ganado / diaHoy) * diasTrabajo;
   const falta = Math.max(0, calc.meta - ganado);
   const ultima = historial.find((h) => h.total > 0);
   const rachas = historial.filter((h) => h.cumplida !== null);
@@ -115,7 +145,8 @@ export function analizarMetas(ingresos, porcentaje = 0, hoy = new Date()) {
     proyeccion,
     falta,
     porDia: redondear(falta / restantes),
-    metaDiaria: redondear(calc.meta / actual.dias),
+    metaDiaria: redondear(calc.meta / diasTrabajo),
+    descanso,
     diaHoy,
     restantes,
     ultima,

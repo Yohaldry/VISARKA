@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useRankingFacturacion, useEsAdmin, pesosRanking, DIAS_RANKING } from '../../components/rankingFacturacion';
-import { analizarMetas } from './metasAutomaticas';
+import { useRankingFacturacion, useEsAdmin, DIAS_RANKING, filtrarRanking } from '../../components/rankingFacturacion';
+import FiltroAlcanceRanking from '../../components/FiltroAlcanceRanking';
+import { analizarMetas, descansosDe, indiceQuincena } from './metasAutomaticas';
+import { useDescansos, ModalDescansos, AlertaDescansosQuincena } from './DescansosQuincena';
 import ModalMetaAutomatica from '../../components/ModalMetaAutomatica';
 import { Crown, Target, TrendingUp, TrendingDown, HandCoins, Tag, Plus, Wallet as WalletIcon, Calendar, Eye, Edit3, Trash2, Clock, User, Scissors, CheckCircle2, Percent, Layers, ChevronRight, AlertTriangle, X, Home, Edit2, EyeOff, Unlink } from 'lucide-react';
 import { db, auth } from '../../components/firebase';
@@ -10,7 +12,7 @@ import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../compon
 import { choca, duracionDeSeleccion, huecosLibres, ocupadosDelDia } from './agendaBarberia/ocupacion';
 import { horaCorta } from './agendaBarberia/utilAgenda';
 import { minutosDe } from '../../barberias/utilBarberia';
-import { moneda, fmtDinero, useTasaBs, paisDe } from '../../components/ubicacion/moneda';
+import { moneda, fmtDinero, useTasaBs, paisDe, useTasasUSD, dineroCorto } from '../../components/ubicacion/moneda';
 import { HojaRegistroPro, HojaProducido, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
 import ModalDesvincular from '../../barberias/ModalDesvincular';
 
@@ -1392,7 +1394,9 @@ useEffect(() => {
   const serviciosFiltrados = useMemo(() => filtrarServiciosPorTiempo(todosLosIngresos), [filtrarServiciosPorTiempo, todosLosIngresos]);
   const totalWallet = useMemo(() => serviciosFiltrados.reduce((acc, item) => acc + (Number(item.total) || 0), 0), [serviciosFiltrados]);
   
-  const metaAuto = useMemo(() => analizarMetas(historialIngresos, porcentajeBarbero, new Date(hoyStr + 'T12:00:00')), [historialIngresos, porcentajeBarbero, hoyStr]);
+  const descansosPro = useDescansos();
+  const [editarDescansoIdx, setEditarDescansoIdx] = useState(null);
+  const metaAuto = useMemo(() => analizarMetas(historialIngresos, porcentajeBarbero, new Date(hoyStr + 'T12:00:00'), descansosPro.descansos), [historialIngresos, porcentajeBarbero, hoyStr, descansosPro.descansos]);
 
   const gananciaBarbero = useMemo(() => serviciosFiltrados.reduce((acc, item) => {
     const gananciaItem = item.ganancias !== undefined ? Number(item.ganancias) : ((Number(item.total) || 0) * (Number(porcentajeBarbero) || 0) / 100);
@@ -1431,14 +1435,25 @@ useEffect(() => {
   };
 
   // Ranking de facturación de los últimos 30 días (el mismo cálculo del panel de admin).
-  const ranking = useRankingFacturacion();
+  const rankingTodo = useRankingFacturacion();
   const esDueno = useEsAdmin();
+  // Por defecto el ranking es de la ciudad del profesional; también por país o mundial (convertido a su moneda).
+  const [alcanceRanking, setAlcanceRanking] = useState('ciudad');
+  const tasasUSD = useTasasUSD(alcanceRanking === 'mundo');
+  const ranking = useMemo(() => ({ ...rankingTodo, ...filtrarRanking(rankingTodo, { alcance: alcanceRanking, pais: barberData?.pais, ciudad: barberData?.ciudad, tasas: tasasUSD }) }), [rankingTodo, alcanceRanking, barberData?.pais, barberData?.ciudad, tasasUSD]);
+  const fmtRanking = (n) => fmtDinero(n, ranking.moneda);
+  const textoAlcance = alcanceRanking === 'mundo' ? 'mundial' : alcanceRanking === 'pais' ? (paisDe(barberData?.pais).id) : (barberData?.ciudad || 'tu ciudad');
   const rankingQuincenaActiva = ranking.filas;
   const rankingListo = !ranking.cargando;
   const top4Barberos = useMemo(() => rankingQuincenaActiva.slice(0, 4), [rankingQuincenaActiva]);
 
   return (
     <div className="px-1 pb-3 sm:px-2 text-slate-800 min-h-screen w-full max-w-4xl mx-auto relative font-sans overflow-x-clip select-none">
+      <AlertaDescansosQuincena descansos={descansosPro} hoy={new Date(hoyStr + 'T12:00:00')} />
+      {editarDescansoIdx !== null && (
+        <ModalDescansos idx={editarDescansoIdx} inicial={descansosDe(descansosPro.descansos, editarDescansoIdx) || []}
+          onGuardar={(l) => descansosPro.guardar(editarDescansoIdx, l)} onCerrar={() => setEditarDescansoIdx(null)} />
+      )}
       {desvincular && barberData && (
         <ModalDesvincular uid={auth.currentUser?.uid} barbero={barberData} onCerrar={() => setDesvincular(false)} />
       )}
@@ -1705,24 +1720,41 @@ useEffect(() => {
 
                     <div className="p-6 overflow-y-auto space-y-5 flex-grow">
                       <div className="flex justify-between items-center gap-2 bg-gradient-to-r from-sky-50 to-blue-50 p-4 rounded-2xl border border-sky-100 shadow-inner">
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0">
                           <select
                             aria-label="Seleccionar tipo de facturación de la quincena"
                             value={modoActivo}
                             onChange={(e) => setModoMontoGrafico(e.target.value)}
-                            className="bg-white border border-sky-200 text-slate-700 text-xs font-bold rounded-xl px-2.5 py-1 focus:outline-none focus:border-blue-500 cursor-pointer shadow-2xs"
+                            className="max-w-[8.5rem] bg-white border border-sky-200 text-slate-600 text-[10px] font-bold rounded-lg pl-1.5 pr-5 py-0.5 focus:outline-none focus:border-blue-500 cursor-pointer shadow-2xs"
                           >
-                            <option value="manual">Facturación Manual</option>
+                            <option value="manual">Establecimiento</option>
                             <option value="domicilios">Domicilios</option>
-                            <option value="manual_domicilios">Facturación Manual + Domicilios</option>
+                            <option value="manual_domicilios">Todo junto</option>
                           </select>
-                          <p className="text-2xl font-black text-vk"><NumeroAnimado valor={montoSeleccionado} /></p>
+                          <p className="text-2xl font-black text-vk truncate"><NumeroAnimado valor={montoSeleccionado} /></p>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                           <p className="text-xs text-slate-500 font-medium">Total Servicios</p>
                           <p className="text-lg font-bold text-slate-800">{quincenaActivaModal.serv} serv.</p>
                         </div>
                       </div>
+
+                      {descansosPro.uid && (() => {
+                        const idxQ = Number(quincenaActivaModal.anioRef) * 24 + Number(quincenaActivaModal.mesRef) * 2 + (Number(quincenaActivaModal.datos?.[0]?.dia) > 15 ? 1 : 0);
+                        const lib = descansosDe(descansosPro.descansos, idxQ);
+                        const total = quincenaActivaModal.datos?.length || 15;
+                        return (
+                          <button type="button" onClick={() => setEditarDescansoIdx(idxQ)}
+                            className="vk-presion w-full flex items-center gap-3 rounded-2xl bg-amber-50 ring-1 ring-amber-200 px-3.5 py-2.5 text-left cursor-pointer hover:ring-amber-300 transition">
+                            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-sm"><Calendar size={16} /></span>
+                            <span className="flex-1 min-w-0">
+                              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Días de descanso</span>
+                              <span className="block text-sm font-bold text-amber-950">{lib === null ? 'Sin definir' : `${lib.length} ${lib.length === 1 ? 'día' : 'días'} · trabajas ${Math.max(0, total - lib.length)}`}</span>
+                            </span>
+                            <span className="text-xs font-extrabold text-orange-600 flex items-center gap-1"><Edit2 size={13} /> Editar</span>
+                          </button>
+                        );
+                      })()}
 
                       {(() => {
                         const diasQuincena = quincenaActivaModal.datos.map(d => d.dia);
@@ -2545,7 +2577,7 @@ useEffect(() => {
             
 
             {modalMetaAbierto && (
-              <ModalMetaAutomatica m={metaAuto} onCerrar={() => setModalMetaAbierto(false)} />
+              <ModalMetaAutomatica m={metaAuto} onCerrar={() => setModalMetaAbierto(false)} onEditarDescanso={descansosPro.uid ? () => setEditarDescansoIdx(indiceQuincena(new Date(hoyStr + 'T12:00:00'))) : undefined} />
             )}
           </>
         );
@@ -2574,7 +2606,7 @@ useEffect(() => {
   {/* Top 4 de los últimos 30 días */}
       <div className="mb-3 relative z-10">
         <div className="flex items-center justify-between mb-1.5 px-1">
-          <h2 className="text-sm font-black text-slate-900">Top · últimos {DIAS_RANKING} días</h2>
+          <h2 className="text-sm font-black text-slate-900 min-w-0 truncate">Top · {textoAlcance} <span className="font-semibold text-slate-400 text-xs">· {DIAS_RANKING} días</span></h2>
           <button
             type="button"
             onClick={() => setModalTop4VerMasOpen(true)}
@@ -2583,13 +2615,14 @@ useEffect(() => {
             Ver ranking <ChevronRight size={12} />
           </button>
         </div>
+        <FiltroAlcanceRanking valor={alcanceRanking} onCambiar={setAlcanceRanking} className="mb-2 max-w-xs" />
         {!rankingListo ? (
           <div className="grid grid-cols-4 gap-1.5">
             {[0, 1, 2, 3].map(i => <div key={i} className="vk-esqueleto h-[58px] rounded-xl" />)}
           </div>
         ) : top4Barberos.length === 0 ? (
           <div className="bg-white ring-1 ring-slate-200/80 rounded-xl p-3 text-center text-xs text-slate-500 font-medium">
-            Aún no hay facturación en los últimos {DIAS_RANKING} días.
+            Aún no hay facturación en {alcanceRanking === 'mundo' ? 'VISARKA' : textoAlcance} en los últimos {DIAS_RANKING} días.
           </div>
         ) : (
           <div className="grid grid-cols-4 gap-1.5">
@@ -2624,7 +2657,7 @@ useEffect(() => {
                   <span className={`text-[10px] font-extrabold truncate max-w-full leading-tight mt-1 ${idx === 0 ? 'text-white' : 'text-slate-900'}`}>{b.nombre.split(' ')[0]}</span>
                   <span className={`text-[9px] font-semibold truncate max-w-full leading-tight ${idx === 0 ? 'text-emerald-50' : 'text-slate-500'}`}>{b.nombre.split(' ').slice(1).join(' ') || ' '}</span>
                   {esDueno ? (
-                    <span className={`text-[10px] font-black leading-tight tabular-nums ${idx === 0 ? 'text-white' : 'text-blue-700'}`}>{b.facturado >= 1e6 ? `$${(b.facturado / 1e6).toFixed(1).replace('.0', '')}M` : `$${Math.round(b.facturado / 1e3)}k`}</span>
+                    <span className={`text-[10px] font-black leading-tight tabular-nums ${idx === 0 ? 'text-white' : 'text-blue-700'}`}>{dineroCorto(b.facturado, ranking.moneda)}</span>
                   ) : null}
                   <span className={`text-[9px] font-bold leading-none ${idx === 0 ? 'text-white' : 'text-slate-400'}`}>{idx + 1}.º · {b.servicios} serv.</span>
                 </div>
@@ -2646,7 +2679,7 @@ useEffect(() => {
                 <h3 className="text-sm font-black text-blue-950 uppercase">
                   Facturación por Profesional
                 </h3>
-                {esDueno && <p className="text-[11px] font-bold text-slate-600 mt-0.5 tabular-nums">Total {pesosRanking(ranking.total)} · {ranking.servicios} servicios</p>}
+                {esDueno && <p className="text-[11px] font-bold text-slate-600 mt-0.5 tabular-nums">Total {fmtRanking(ranking.total)} · {ranking.servicios} servicios</p>}
               </div>
               <button
                 type="button"
@@ -2658,6 +2691,8 @@ useEffect(() => {
             </div>
 
             <div className="p-4 overflow-y-auto space-y-2.5 flex-grow">
+              <FiltroAlcanceRanking valor={alcanceRanking} onCambiar={setAlcanceRanking} />
+              {alcanceRanking === 'mundo' && <p className="text-[10px] text-slate-500 font-semibold px-1">Montos de otros países convertidos a {ranking.moneda} con la tasa del día.</p>}
               {rankingQuincenaActiva.length > 0 ? (
                 rankingQuincenaActiva.map((prof, idx) => (
                   <div key={prof.id} className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-sky-50/80 to-white border border-sky-200/80 shadow-2xs">
@@ -2668,14 +2703,14 @@ useEffect(() => {
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-xs font-extrabold text-blue-950 truncate">{prof.nombre}</span>
-                        <span className="block text-[11px] font-semibold text-slate-500">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}</span>
+                        <span className="block text-[11px] font-semibold text-slate-500 truncate">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}{alcanceRanking !== 'ciudad' && prof.perfil?.ciudad ? ` · ${prof.perfil.ciudad}${alcanceRanking === 'mundo' ? ` ${paisDe(prof.perfil?.pais).bandera}` : ''}` : ''}</span>
                       </span>
-                      {esDueno && <span className="text-sm font-black text-slate-900 tabular-nums shrink-0">{pesosRanking(prof.facturado)}</span>}
+                      {esDueno && <span className="text-sm font-black text-slate-900 tabular-nums shrink-0 text-right">{fmtRanking(prof.facturado)}{prof.convertido && <span className="block text-[9px] font-bold text-slate-400">desde {prof.monedaOrigen}</span>}</span>}
                     </div>
                     {esDueno && (
                       <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
-                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ganancia</span><span className="block text-[11px] font-black text-emerald-700 tabular-nums">{pesosRanking(prof.ganancia)}</span></span>
-                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ticket</span><span className="block text-[11px] font-black text-slate-800 tabular-nums">{pesosRanking(prof.ticket)}</span></span>
+                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ganancia</span><span className="block text-[11px] font-black text-emerald-700 tabular-nums">{fmtRanking(prof.ganancia)}</span></span>
+                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ticket</span><span className="block text-[11px] font-black text-slate-800 tabular-nums">{fmtRanking(prof.ticket)}</span></span>
                         <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Del total</span><span className="block text-[11px] font-black text-blue-700 tabular-nums">{prof.participacion}%</span></span>
                       </div>
                     )}

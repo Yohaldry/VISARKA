@@ -8,6 +8,7 @@ import {
 import { MapaDia } from './AgendaBarberia';
 import { AvatarBarbero, Boton, Kpi } from './ui';
 import EnlaceReservas from './EnlaceReservas';
+import RankingResumen from './RankingResumen';
 import { activarDuenoBarbero } from './duenoBarbero';
 import { sumarDias, ingresosEstablecimiento } from './utilBarberia';
 import { analizarMetas } from '../pages/profesionales/metasAutomaticas';
@@ -61,6 +62,8 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
       )}
 
       <MetaEstablecimiento citas={citas} registros={registros} equipo={equipo} hoy={hoy} />
+
+      <RankingResumen establecimiento={establecimiento} equipo={equipo} />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
         <div className="col-span-2 lg:col-span-1"><Kpi destacado titulo="Producido del día" valor={pesos(fin.bruto)} detalle={`Utilidad barbería ${pesos(fin.bruto - fin.comisiones)}`} Icono={Wallet} /></div>
