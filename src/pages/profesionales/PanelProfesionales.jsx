@@ -41,6 +41,7 @@ import { ocultarTelefono } from '../../barberias/clientesBarberia';
 import { useSeccionAsistente } from '../../components/asistente/irA.js';
 import { useRolEquipo } from '../../equipo/equipoVisarka';
 import EtiquetaJefe from '../../equipo/EtiquetaJefe';
+import EtiquetaEmbajador from '../../equipo/EtiquetaEmbajador';
 import OficinaSocios from '../../equipo/OficinaSocios';
 
 // Horario completo de las 24 horas del día
@@ -65,7 +66,7 @@ export default function PanelProfesionales() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
   const [activeTab, setActiveTab] = useState('facturacion');
-  const { jefe } = useRolEquipo(authUser?.uid);
+  const { jefe, embajador } = useRolEquipo(authUser?.uid);
   const [notifUid, setNotifUid] = useState(() => auth.currentUser?.uid || '');
   useEffect(() => onAuthStateChanged(auth, (u) => setNotifUid(u?.uid || '')), []);
   const { lista: notificaciones, noLeidas, vistasHasta: notifVistasHasta, marcarVistas } = useNotificacionesProfesional(notifUid);
@@ -616,7 +617,7 @@ export default function PanelProfesionales() {
           ) : (
             <div className="flex flex-col min-w-0">
               <span className="text-base font-black text-slate-900 leading-tight truncate">Hola, {nombre ? nombre.split(' ')[0] : 'Profesional'} 👋</span>
-              {jefe && <EtiquetaJefe className="self-start my-0.5" />}
+              {(jefe || embajador) && <span className="flex flex-wrap gap-1 my-0.5">{jefe && <EtiquetaJefe />}{embajador && <EtiquetaEmbajador />}</span>}
               <span className="text-[11px] text-slate-500 font-semibold truncate"><span className="text-vk font-extrabold">VISARKA</span> · {ciudad} · {especialidad}</span>
             </div>
           )}
