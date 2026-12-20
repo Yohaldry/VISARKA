@@ -79,7 +79,7 @@ const PUESTOS = [
 export default function RankingProfesionales({ miId }) {
   const { lista, perfiles, nombreMes, error, total, servicios } = useRankingMensual();
   const esDueno = useEsAdmin();
-  const monto = (e) => (esDueno ? <span className="block text-[11px] font-black tabular-nums">{pesosRanking(e.facturado)} · {e.servicios} serv.</span> : <span className="block text-[11px] font-bold opacity-80">{e.servicios} servicio{e.servicios === 1 ? '' : 's'}</span>);
+  const monto = (e) => (esDueno ? <span className="block text-[11px] font-black tabular-nums">{pesosRanking(e.facturado)} · {e.servicios} serv.</span> : null);
   const ordenados = lista || [];
   const top = ordenados.slice(0, 4);
   const resto = ordenados.slice(4);

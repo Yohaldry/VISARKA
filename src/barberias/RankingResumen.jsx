@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, Trophy } from 'lucide-react';
-import { useRankingFacturacion, filtrarRanking, DIAS_RANKING } from '../components/rankingFacturacion';
+import { useRankingFacturacion, filtrarRanking, DIAS_RANKING, useEsAdmin } from '../components/rankingFacturacion';
 import UbicacionRanking from '../components/UbicacionRanking';
 import FiltroAlcanceRanking from '../components/FiltroAlcanceRanking';
 import { dineroCorto, fmtDinero, paisDe, useTasasUSD } from '../components/ubicacion/moneda';
@@ -13,6 +13,7 @@ export default function RankingResumen({ establecimiento, equipo }) {
   const [alcance, setAlcance] = useState('establecimiento');
   const [todos, setTodos] = useState(false);
   const base = useRankingFacturacion();
+  const esAdmin = useEsAdmin();
   const tasas = useTasasUSD(alcance === 'mundo');
   const idsEquipo = useMemo(() => new Set((equipo || []).map((b) => b.id)), [equipo]);
   const r = useMemo(() => filtrarRanking(base, {
@@ -48,10 +49,10 @@ export default function RankingResumen({ establecimiento, equipo }) {
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-extrabold text-slate-900 truncate">{f.nombre}{propio && alcance !== 'establecimiento' && <span className="ml-1.5 text-[9px] font-black uppercase text-blue-700 bg-blue-100 rounded-full px-1.5 py-0.5 align-middle">Tu equipo</span>}</span>
-                  <span className="block text-[11px] font-semibold text-slate-500 truncate">{f.servicios} servicio{f.servicios === 1 ? '' : 's'}</span>
+                  {(propio || esAdmin) && <span className="block text-[11px] font-semibold text-slate-500 truncate">{f.servicios} servicio{f.servicios === 1 ? '' : 's'}</span>}
                   <UbicacionRanking perfil={f.perfil} />
                 </span>
-                {propio ? (
+                {propio || esAdmin ? (
                   <span className="text-right shrink-0">
                     <span className="block text-sm font-black text-slate-900 tabular-nums" title={fmtDinero(f.facturado, r.moneda)}>{dineroCorto(f.facturado, r.moneda)}</span>
                     <span className="block text-[9px] font-bold text-slate-400">{f.participacion}%{f.convertido ? ` · desde ${f.monedaOrigen}` : ''}</span>
@@ -69,7 +70,7 @@ export default function RankingResumen({ establecimiento, equipo }) {
           {todos ? 'Ver menos' : `Ver los ${r.filas.length}`} <ChevronDown size={14} className={`transition-transform ${todos ? 'rotate-180' : ''}`} />
         </button>
       )}
-      {alcance === 'mundo' && <p className="mt-2 text-[10px] text-slate-400 text-center">Montos convertidos a {r.moneda} con la tasa del día.</p>}
+      {alcance === 'mundo' && esAdmin && <p className="mt-2 text-[10px] text-slate-400 text-center">Montos convertidos a {r.moneda} con la tasa del día.</p>}
     </section>
   );
 }

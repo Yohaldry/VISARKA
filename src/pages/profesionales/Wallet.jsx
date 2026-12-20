@@ -2661,7 +2661,7 @@ useEffect(() => {
                   {esDueno ? (
                     <span className={`text-[10px] font-black leading-tight tabular-nums ${idx === 0 ? 'text-white' : 'text-blue-700'}`}>{dineroCorto(b.facturado, ranking.moneda)}</span>
                   ) : null}
-                  <span className={`text-[9px] font-bold leading-none ${idx === 0 ? 'text-white' : 'text-slate-400'}`}>{idx + 1}.º · {b.servicios} serv.</span>
+                  <span className={`text-[9px] font-bold leading-none ${idx === 0 ? 'text-white' : 'text-slate-400'}`}>{idx + 1}.º{esDueno ? ` · ${b.servicios} serv.` : ''}</span>
                 </div>
               );
             })}
@@ -2694,7 +2694,7 @@ useEffect(() => {
 
             <div className="p-4 overflow-y-auto space-y-2.5 flex-grow">
               <FiltroAlcanceRanking valor={alcanceRanking} onCambiar={setAlcanceRanking} />
-              {alcanceRanking === 'mundo' && <p className="text-[10px] text-slate-500 font-semibold px-1">Montos de otros países convertidos a {ranking.moneda} con la tasa del día.</p>}
+              {alcanceRanking === 'mundo' && esDueno && <p className="text-[10px] text-slate-500 font-semibold px-1">Montos de otros países convertidos a {ranking.moneda} con la tasa del día.</p>}
               {rankingQuincenaActiva.length > 0 ? (
                 rankingQuincenaActiva.map((prof, idx) => (
                   <div key={prof.id} className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-sky-50/80 to-white border border-sky-200/80 shadow-2xs">
@@ -2705,7 +2705,7 @@ useEffect(() => {
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-xs font-extrabold text-blue-950 truncate">{prof.nombre}</span>
-                        <span className="block text-[11px] font-semibold text-slate-500 truncate">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}</span>
+                        {esDueno && <span className="block text-[11px] font-semibold text-slate-500 truncate">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}</span>}
                         <UbicacionRanking perfil={prof.perfil} />
                       </span>
                       {esDueno && <span className="text-sm font-black text-slate-900 tabular-nums shrink-0 text-right">{fmtRanking(prof.facturado)}{prof.convertido && <span className="block text-[9px] font-bold text-slate-400">desde {prof.monedaOrigen}</span>}</span>}
