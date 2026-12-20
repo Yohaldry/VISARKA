@@ -5,11 +5,15 @@ const ARCHIVOS = __ARCHIVOS__;
 const CACHE = `visarka-${VERSION}`;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.add(new Request('/', { cache: 'reload' })).catch(() => {})).finally(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.add(new Request('/', { cache: 'no-store' })).catch(() => {})).finally(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('visarka-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // Se conserva también la versión anterior: una pestaña abierta antes de publicar aún puede pedir sus archivos.
+  e.waitUntil(caches.keys().then((ks) => {
+    const viejas = ks.filter((k) => k.startsWith('visarka-') && k !== CACHE).sort().slice(0, -1);
+    return Promise.all(viejas.map((k) => caches.delete(k)));
+  }).then(() => self.clients.claim()));
 });
 
 // Un panel pide guardar toda la aplicación para poder usarla sin conexión.
@@ -32,7 +36,7 @@ self.addEventListener('fetch', (e) => {
 
   // Páginas: primero la red; sin conexión, la última versión guardada.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((r) => {
+    e.respondWith(fetch(req, { cache: 'no-store' }).then((r) => {
       if (r.ok) { const copia = r.clone(); caches.open(CACHE).then((c) => c.put('/', copia)); }
       return r;
     }).catch(() => caches.match('/', { cacheName: CACHE, ignoreVary: true }).then((r) => r || caches.match('/', { ignoreVary: true }))));
