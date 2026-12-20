@@ -9,6 +9,7 @@ import RedirigirAcceso from './components/RedirigirAcceso.jsx';
 // código de los paneles, el wallet ni el admin.
 const PanelProfesionales = lazy(() => import('./pages/profesionales/PanelProfesionales.jsx'));
 const PanelBarberia = lazy(() => import('./barberias/PanelBarberia.jsx'));
+const AccesoAdministradora = lazy(() => import('./equipo/AccesoAdministradora.jsx'));
 const ReservaBarberia = lazy(() => import('./barberias/ReservaBarberia.jsx'));
 const CalendarioBarberos = lazy(() => import('./pages/calendariobarberos/CalendarioBarberos.jsx'));
 const BarberBookingView = lazy(() => import('./pages/profesionales/BarberBookingView.jsx'));
@@ -66,6 +67,7 @@ export default function App() {
             <Route path="/login" element={<RedirigirAcceso />} />
             <Route path="/acceso" element={<ElegirAcceso />} />
             <Route path="/acceso/:tipo" element={<AccesoRol />} />
+            <Route path="/administradora" element={<AccesoAdministradora />} />
 
             {/* Ruta para el Panel de Profesionales */}
             <Route path="/panelprofesionales" element={<PanelProfesionales />} />
