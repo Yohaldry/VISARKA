@@ -181,7 +181,7 @@ export default function ClientesBarberia({ uid, clientes, citas, onAviso, onNuev
                 <div className="grid grid-cols-3 gap-1.5">
                   <Boton variante="suave" className="!px-2 text-xs" onClick={() => onNueva({ clienteId: c.id })}><Plus size={14} /> Cita</Boton>
                   <Boton variante="borde" className="!px-2 text-xs" onClick={() => setEditar(c)}><Pencil size={14} /> Editar</Boton>
-                  <Boton variante="peligro" className="!px-2 text-xs" onClick={() => setBorrar(c)}><Trash2 size={14} /> Eliminar</Boton>
+                  <SoloDueno><Boton variante="peligro" className="!px-2 text-xs" onClick={() => setBorrar(c)}><Trash2 size={14} /> Eliminar</Boton></SoloDueno>
                 </div>
               </div>
             );
