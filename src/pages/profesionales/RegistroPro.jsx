@@ -154,6 +154,74 @@ export function HojaProducido({ valor, cambiar, moneda = 'COP', onGuardar, onCer
   );
 }
 
+// Sumar producido a domicilio: solo el monto (y cuántos servicios). Fecha y hora van solas.
+export function HojaProducidoDomicilio({ valor, cambiar, moneda = 'COP', onGuardar, onCerrar, guardando, ok }) {
+  useEscape(ok ? null : onCerrar);
+  const total = Number(String(valor.total).replace(/[^0-9]/g, '')) || 0;
+  const cantidad = parseInt(valor.cantidad, 10) || 0;
+  const hoy = new Date();
+  const esHoy = !valor.fecha || valor.fecha === `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  const textoDia = new Date(`${valor.fecha || ''}T12:00:00`);
+  const diaBonito = Number.isNaN(textoDia.getTime()) ? '' : textoDia.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/60 backdrop-blur-sm rp-fundido" onMouseDown={(e) => { if (e.target === e.currentTarget && !ok) onCerrar?.(); }}>
+      <form onSubmit={onGuardar} role="dialog" aria-modal="true" aria-label="Sumar producido a domicilio" className={CAJA.replace('sm:max-w-lg', 'sm:max-w-md')}>
+        <Cabecera sobretitulo="DOMICILIOS · PRODUCIDO" titulo="Sumar producido a domicilio" onCerrar={onCerrar}>
+          <p className="relative mt-2 text-[12px] font-semibold text-white/70 flex items-center gap-1.5">
+            <Calendar size={13} className="text-amber-400 shrink-0" />
+            <span>{esHoy ? `Hoy · ${diaBonito}` : diaBonito.charAt(0).toUpperCase() + diaBonito.slice(1)}</span>
+            <span className="text-white/40">· la fecha y la hora se guardan solas</span>
+          </p>
+        </Cabecera>
+        {ok ? (
+          <div className="flex-1 px-5 py-10 text-center vk-aparecer">
+            <div className="mx-auto w-16 h-16 rounded-full bg-indigo-100 text-indigo-600 grid place-items-center shadow-inner"><Check size={30} /></div>
+            <p className="mt-3 text-base font-black text-slate-900">¡Producido sumado!</p>
+            <p className="text-[12px] text-slate-500">Ya cuenta en tus ganancias a domicilio de ese día.</p>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            <section>
+              <label className={etiqueta} htmlFor="dom-total">¿Cuánto hiciste a domicilio?</label>
+              <div className="flex items-center gap-1 rounded-2xl bg-gradient-to-r from-indigo-950 to-slate-900 ring-1 ring-indigo-900 focus-within:ring-2 focus-within:ring-indigo-400 px-3.5 py-2 shadow-lg shadow-indigo-900/20">
+                <span className="text-2xl font-black text-indigo-300">$</span>
+                <input id="dom-total" inputMode="numeric" required autoFocus value={total ? total.toLocaleString('es-CO') : ''} onChange={(e) => cambiar({ total: e.target.value.replace(/[^0-9]/g, '') })} placeholder="0" className="min-w-0 flex-1 bg-transparent text-[28px] font-black tabular-nums text-white placeholder:text-slate-500 outline-none" />
+                <span className="text-[11px] font-black text-slate-400">{moneda}</span>
+              </div>
+            </section>
+            <div className="grid grid-cols-2 gap-2.5">
+              <section>
+                <label className={etiqueta} htmlFor="dom-cantidad">Servicios</label>
+                <div className="flex items-center rounded-2xl bg-slate-50 ring-1 ring-slate-200 overflow-hidden">
+                  <button type="button" aria-label="Uno menos" onClick={() => cambiar({ cantidad: String(Math.max(1, cantidad - 1)) })} className="vk-presion w-10 h-11 grid place-items-center text-lg font-black text-slate-600 hover:bg-slate-100 cursor-pointer">−</button>
+                  <input id="dom-cantidad" type="number" inputMode="numeric" min="1" step="1" required value={valor.cantidad} onChange={(e) => cambiar({ cantidad: e.target.value })} className="min-w-0 flex-1 bg-transparent text-center text-[18px] font-black tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                  <button type="button" aria-label="Uno más" onClick={() => cambiar({ cantidad: String(cantidad + 1) })} className="vk-presion w-10 h-11 grid place-items-center text-lg font-black text-slate-600 hover:bg-slate-100 cursor-pointer">+</button>
+                </div>
+              </section>
+              <section>
+                <label className={etiqueta} htmlFor="dom-fecha">Día</label>
+                <input id="dom-fecha" type="date" required value={valor.fecha || ''} onChange={(e) => cambiar({ fecha: e.target.value })} className={`${campo} text-[14px] font-bold`} />
+              </section>
+            </div>
+            <div className="rounded-2xl bg-indigo-50 ring-1 ring-indigo-200 px-3.5 py-3 flex items-center justify-between">
+              <span className="text-[12px] font-bold text-indigo-900 flex items-center gap-1.5"><Home size={14} /> Es 100% tuyo</span>
+              <span key={total} className="vk-pop text-[17px] font-black text-indigo-700 tabular-nums">{dinero(total)}</span>
+            </div>
+            <p className="text-[11px] text-slate-500">Sin cliente ni teléfono: solo para llevar el control de los domicilios que no anotaste. Se suma a tus ganancias a domicilio y a la quincena.</p>
+          </div>
+        )}
+        {!ok && (
+          <div className="shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-white/95 flex gap-2.5">
+            <button type="button" onClick={onCerrar} className="vk-presion flex-1 rounded-2xl bg-slate-100 ring-1 ring-slate-200 py-3 font-bold text-slate-700 cursor-pointer">Cancelar</button>
+            <BotonGuardar disabled={guardando || total <= 0 || cantidad <= 0} guardando={guardando} texto="Sumar producido" />
+          </div>
+        )}
+      </form>
+    </div>,
+    document.body,
+  );
+}
+
 // Hoja para registrar o editar un servicio del profesional (Finanzas).
 export function HojaRegistroPro({
   valor, cambiar, catalogo = [], moneda = 'COP', ganancia = 0,
