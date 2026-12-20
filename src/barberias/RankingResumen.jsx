@@ -9,7 +9,7 @@ const MEDALLAS = ['🏆', '🥈', '🥉'];
 
 // Vista pequeña del ranking en el Resumen: por defecto solo los profesionales del establecimiento;
 // también por ciudad, país o mundial (los montos de otros países se convierten a la moneda del establecimiento).
-export default function RankingResumen({ establecimiento, equipo }) {
+export default function RankingResumen({ establecimiento, equipo, ocultarMontos = false }) {
   const [alcance, setAlcance] = useState('establecimiento');
   const [todos, setTodos] = useState(false);
   const base = useRankingFacturacion();
@@ -49,10 +49,10 @@ export default function RankingResumen({ establecimiento, equipo }) {
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-extrabold text-slate-900 truncate">{f.nombre}{propio && alcance !== 'establecimiento' && <span className="ml-1.5 text-[9px] font-black uppercase text-blue-700 bg-blue-100 rounded-full px-1.5 py-0.5 align-middle">Tu equipo</span>}</span>
-                  {(propio || esAdmin) && <span className="block text-[11px] font-semibold text-slate-500 truncate">{f.servicios} servicio{f.servicios === 1 ? '' : 's'}</span>}
+                  {(propio || esAdmin) && !ocultarMontos && <span className="block text-[11px] font-semibold text-slate-500 truncate">{f.servicios} servicio{f.servicios === 1 ? '' : 's'}</span>}
                   <UbicacionRanking perfil={f.perfil} />
                 </span>
-                {propio || esAdmin ? (
+                {(propio || esAdmin) && !ocultarMontos ? (
                   <span className="text-right shrink-0">
                     <span className="block text-sm font-black text-slate-900 tabular-nums" title={fmtDinero(f.facturado, r.moneda)}>{dineroCorto(f.facturado, r.moneda)}</span>
                     <span className="block text-[9px] font-bold text-slate-400">{f.participacion}%{f.convertido ? ` · desde ${f.monedaOrigen}` : ''}</span>
