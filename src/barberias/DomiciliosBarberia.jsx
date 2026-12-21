@@ -5,6 +5,7 @@ import { db } from '../components/firebase';
 import { Encabezado, Modal, Boton, AvatarBarbero, Vacio } from './ui';
 import { nombreBarbero, hora12 } from './utilBarberia';
 import { TIPO_OFERTA, contraofertar, precioDeOferta, tomarOferta } from '../clientes/ofertas';
+import { avisarCita } from '../components/correosCitas';
 import { fmtCOP } from '../clientes/servicios';
 
 const LLEGADA = [20, 30, 45, 60];
@@ -50,7 +51,7 @@ export default function DomiciliosBarberia({ uid, establecimiento, activos = [],
     });
     if (!gane) return false;
     const servicios = (sol.servicios || []).map((s) => ({ nombre: s.nombre, precio: Number(s.precioNum) || 0, duracion: 30 }));
-    await addDoc(collection(db, 'citas'), {
+    const nuevaCita = {
       establecimientoId: uid, establecimientoNombre: establecimiento?.nombre || 'Barbería',
       barberoId, profesionalId: barberoId, barberoName: nombreBarbero(b),
       clienteId: sol.clienteId || null, clienteNombre: sol.clienteNombre || 'Cliente', nombreCliente: sol.clienteNombre || 'Cliente',
@@ -61,7 +62,10 @@ export default function DomiciliosBarberia({ uid, establecimiento, activos = [],
       fecha: fechaLocal(llegada), fechaStr: fechaLocal(llegada), hora: hora12(llegada.getHours() * 60 + llegada.getMinutes()),
       estado: 'confirmada', origen: 'serviciosenlinea', deOferta: true, esDomicilio: true, solicitudId: sol.id, etapa: 'aceptada', minutosLlegada: minutos,
       createdAt: momento.toISOString(),
-    });
+      clienteEmail: sol.clienteEmail || sol.email || '',
+    };
+    await addDoc(collection(db, 'citas'), nuevaCita);
+    avisarCita(nuevaCita, 'nueva', { negocio: establecimiento });
     return true;
   };
 

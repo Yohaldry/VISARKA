@@ -1,0 +1,171 @@
+// Correos de las citas: cada movimiento (nueva, confirmada, reprogramada, cancelada, finalizada)
+// avisa al cliente y al negocio dueño de la cita (establecimiento o profesional independiente).
+// Domicilio → «tu servicio a domicilio quedó agendado» con el profesional y la dirección del cliente.
+// Establecimiento → el lugar, su dirección y un botón «Cómo llegar».
+// Nunca lanza error ni frena la acción del usuario.
+
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from './firebase';
+import { enviarCorreo } from './correos';
+
+const esCorreo = (c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c || '').trim());
+const primerCorreo = (...l) => l.map((c) => String(c || '').trim()).find(esCorreo) || '';
+const unir = (...l) => l.map((x) => String(x || '').trim()).filter(Boolean).join(', ');
+
+const fechaBonita = (f) => {
+  if (!f) return '';
+  const [y, m, d] = String(f).slice(0, 10).split('-').map(Number);
+  if (!y) return String(f);
+  const t = new Date(y, m - 1, d).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const serviciosDe = (c) => (Array.isArray(c?.servicios) ? c.servicios.map((s) => s?.nombre || s).filter(Boolean).join(', ') : c?.servicio || '');
+const nombreCliente = (c) => String(c?.clienteNombre || c?.nombreCliente || '').trim();
+const totalDe = (c) => {
+  const t = c?.precioTotal ?? c?.precio;
+  if (t === undefined || t === null || t === '') return '';
+  return typeof t === 'number' ? `$${t.toLocaleString('es-CO')}` : String(t);
+};
+
+export const esCitaDomicilio = (c) => Boolean(
+  c?.esDomicilio || c?.origen === 'serviciosenlinea' || c?.solicitudId || c?.tipo === 'domicilio'
+  || (!c?.establecimientoId && (c?.direccion || c?.direccionRegistrada || c?.tipoReserva === 'link_profesional')),
+);
+
+const nombreProfesional = (c, p) => String(c?.profesionalNombre || c?.barberoName || c?.barberoNombre
+  || [p?.nombre, p?.apellido].filter(Boolean).join(' ') || '').trim();
+
+// Datos del negocio dueño de la cita. Se pueden pasar ya cargados para no leer de nuevo.
+async function negocioDe(cita, dado) {
+  try {
+    const est = cita?.establecimientoId ? (dado ? { exists: () => true, data: () => dado } : await getDoc(doc(db, 'establecimientos', cita.establecimientoId))) : null;
+    if (est?.exists()) {
+      const d = est.data() || {};
+      return {
+        tipo: 'establecimiento', datos: d, nombre: d.nombre || cita.establecimientoNombre || 'el establecimiento',
+        email: primerCorreo(d.email, d.correo), panel: '/panelestablecimientos',
+        direccion: unir(d.direccion, d.barrio, d.ciudad),
+        mapa: d.ubicacion?.lat && d.ubicacion?.lng
+          ? `https://www.google.com/maps/search/?api=1&query=${d.ubicacion.lat},${d.ubicacion.lng}`
+          : (d.direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(unir(d.direccion, d.ciudad))}` : ''),
+        telefono: d.whatsapp || d.telefono || '',
+      };
+    }
+    const id = cita?.profesionalId || cita?.barberoId;
+    if (!id) return null;
+    const d = (dado && !cita?.establecimientoId ? dado : null) || (await getDoc(doc(db, 'profesionales', id))).data() || {};
+    return {
+      tipo: 'profesional', datos: d, nombre: nombreProfesional(cita, d) || 'tu profesional',
+      email: primerCorreo(d.email, d.correo), panel: '/panelprofesionales', telefono: d.telefono || '',
+    };
+  } catch (e) {
+    console.warn('Correo de cita: no se pudo leer el negocio', e);
+    return null;
+  }
+}
+
+const COLORES = { nueva: '#2563eb', pendiente: '#2563eb', confirmada: '#16a34a', reprogramada: '#ea580c', cancelada: '#dc2626', finalizada: '#7c3aed' };
+
+function textoCliente(evento, dom, n, cita) {
+  const prof = nombreProfesional(cita, n?.datos);
+  if (dom) {
+    return {
+      nueva: ['Tu servicio a domicilio quedó agendado', `${prof || 'Tu profesional'} llegará a tu dirección el día y la hora acordados.`],
+      confirmada: ['Tu servicio a domicilio está confirmado', `${prof || 'Tu profesional'} confirmó tu servicio. Ten lista tu dirección a la hora acordada.`],
+      reprogramada: ['Tu servicio a domicilio cambió de fecha u hora', 'Revisa los nuevos datos de tu servicio.'],
+      cancelada: ['Tu servicio a domicilio fue cancelado', 'Si quieres, puedes agendar otro servicio desde VISARKA.'],
+      finalizada: ['¡Gracias por elegir VISARKA!', `Tu servicio con ${prof || 'tu profesional'} quedó finalizado. Califícalo para ayudar a otros clientes.`],
+    }[evento];
+  }
+  return {
+    pendiente: ['Recibimos tu reserva', `Tu reserva en ${n?.nombre || 'el establecimiento'} quedó registrada. Te avisaremos cuando revisen tu pago y la confirmen.`],
+    nueva: ['Tu cita quedó agendada', `Te esperamos en ${n?.nombre || 'el establecimiento'}. Si no puedes asistir, avisa con tiempo.`],
+    confirmada: ['Tu cita está confirmada', `Te esperamos en ${n?.nombre || 'el establecimiento'}. Si no puedes asistir, avisa con tiempo.`],
+    reprogramada: ['Tu cita cambió de fecha u hora', 'Revisa los nuevos datos de tu cita.'],
+    cancelada: ['Tu cita fue cancelada', 'Si quieres, puedes agendar una nueva hora desde VISARKA.'],
+    finalizada: ['¡Gracias por tu visita!', `Tu cita en ${n?.nombre || 'el establecimiento'} quedó finalizada. Califica tu experiencia desde VISARKA.`],
+  }[evento];
+}
+
+function textoNegocio(evento, dom, cita) {
+  const cli = nombreCliente(cita) || 'un cliente';
+  const que = dom ? 'servicio a domicilio' : 'cita';
+  return {
+    pendiente: [`Nueva reserva por aprobar: ${cli}`, 'Tienes una reserva con comprobante de pago por revisar', `${cli} reservó y envió su comprobante. Revísalo en tu agenda para confirmar la cita.`],
+    nueva: [`${dom ? 'Nuevo domicilio' : 'Nueva cita'}: ${cli} · ${cita?.hora || ''}`, dom ? 'Tienes un nuevo servicio a domicilio' : 'Tienes una nueva cita', `${cli} agendó un${dom ? ' servicio a domicilio' : 'a cita'} contigo en VISARKA.`],
+    confirmada: [`${dom ? 'Domicilio' : 'Cita'} confirmado: ${cli}`, `${dom ? 'Servicio a domicilio' : 'Cita'} confirmado`, `La ${que} de ${cli} quedó confirmada.`],
+    reprogramada: [`${dom ? 'Domicilio' : 'Cita'} reprogramado: ${cli}`, 'Una cita cambió de fecha u hora', `La ${que} de ${cli} tiene nueva fecha u hora.`],
+    cancelada: [`${dom ? 'Domicilio' : 'Cita'} cancelado: ${cli}`, `${dom ? 'Servicio a domicilio' : 'Cita'} cancelado`, 'El espacio quedó libre en tu agenda.'],
+    finalizada: [`${dom ? 'Domicilio' : 'Cita'} finalizado: ${cli}`, `${dom ? 'Servicio a domicilio' : 'Cita'} finalizado`, `La ${que} de ${cli} quedó finalizada y registrada en tu panel.`],
+  }[evento];
+}
+
+const direccionCliente = (c) => (c?.direccionRegistrada ? 'Tu dirección registrada'
+  : unir(c?.direccion, c?.torreApto, c?.zona));
+
+/**
+ * Avisa al cliente y al negocio de un movimiento de la cita.
+ * evento: 'nueva' | 'pendiente' | 'confirmada' | 'reprogramada' | 'cancelada' | 'finalizada'
+ * opciones: { negocio (datos ya cargados), motivo, avisarCliente = true, avisarNegocio = true }
+ */
+export async function notificarCita(cita, evento, { negocio = null, motivo = '', avisarCliente = true, avisarNegocio = true } = {}) {
+  try {
+    if (!cita || cita.esBloqueo || cita.estado === 'bloqueado') return;
+    const dom = esCitaDomicilio(cita);
+    const n = await negocioDe(cita, negocio);
+    const color = COLORES[evento] || '#2563eb';
+    const fecha = fechaBonita(cita.fecha || cita.fechaStr);
+    const prof = nombreProfesional(cita, n?.tipo === 'profesional' ? n.datos : null);
+    const envios = [];
+
+    const correoCliente = primerCorreo(cita.clienteEmail, cita.email, cita.correo);
+    if (avisarCliente && correoCliente) {
+      const [titulo, mensaje] = textoCliente(evento, dom, n, cita) || textoCliente('nueva', dom, n, cita);
+      const detalles = dom
+        ? [['Profesional', prof || n?.nombre], ['Fecha', fecha], ['Hora', cita.hora], ['Dirección', direccionCliente(cita).replace('Tu dirección registrada', 'Tu dirección registrada en VISARKA')], ['Servicios', serviciosDe(cita)], ['Total', totalDe(cita)], ['Teléfono del profesional', n?.telefono]]
+        : [['Lugar', n?.nombre], ['Dirección', n?.direccion], ['Profesional', prof], ['Fecha', fecha], ['Hora', cita.hora], ['Servicios', serviciosDe(cita)], ['Total', totalDe(cita)], ['WhatsApp', n?.telefono]];
+      const terminada = evento === 'cancelada' || evento === 'finalizada';
+      envios.push(enviarCorreo({
+        para: correoCliente, nombre: nombreCliente(cita), color,
+        etiqueta: dom ? 'Servicio a domicilio' : 'Tu cita',
+        asunto: dom ? `${titulo}${prof ? ` · ${prof}` : ''}` : `${titulo}${n?.nombre ? ` · ${n.nombre}` : ''}`,
+        titulo,
+        mensaje: evento === 'cancelada' && motivo ? `${mensaje} Motivo: ${motivo}.` : mensaje,
+        detalles: terminada ? detalles.filter(([k]) => !['Teléfono del profesional', 'WhatsApp'].includes(k)) : detalles,
+        boton: !dom && !terminada && n?.mapa ? { texto: 'Cómo llegar', url: n.mapa } : { texto: evento === 'finalizada' ? 'Calificar' : 'Ver mis citas', url: '/cliente' },
+      }));
+    }
+
+    if (avisarNegocio && n?.email && n.email.toLowerCase() !== correoCliente.toLowerCase()) {
+      const [asunto, titulo, mensaje] = textoNegocio(evento, dom, cita) || textoNegocio('nueva', dom, cita);
+      envios.push(enviarCorreo({
+        para: n.email, nombre: n.nombre, color, etiqueta: dom ? 'Domicilios' : 'Agenda',
+        asunto, titulo, mensaje: evento === 'cancelada' && motivo ? `${mensaje} Motivo: ${motivo}.` : mensaje,
+        detalles: [
+          ['Cliente', nombreCliente(cita)], ['Teléfono', cita.clienteTelefono || cita.telefono],
+          ...(n.tipo === 'establecimiento' ? [['Profesional', prof]] : []),
+          ['Fecha', fecha], ['Hora', cita.hora],
+          ...(dom ? [['Dirección', cita.direccionRegistrada ? 'Dirección registrada del cliente (mírala en tu agenda)' : unir(cita.direccion, cita.torreApto, cita.zona)]] : []),
+          ['Servicios', serviciosDe(cita)], ['Total', totalDe(cita)],
+        ],
+        boton: { texto: 'Ver mi agenda', url: n.panel },
+      }));
+    }
+    await Promise.allSettled(envios);
+  } catch (e) {
+    console.warn('Correo de cita no enviado', e);
+  }
+}
+
+// Sin esperar: para llamar justo después de guardar.
+export const avisarCita = (cita, evento, opciones) => { notificarCita(cita, evento, opciones); };
+
+// Evento de correo según el cambio de estado guardado.
+export const eventoDeEstado = (antes, cambios = {}) => {
+  const e = cambios.estado;
+  if (cambios.etapa === 'finalizada' || e === 'finalizada' || e === 'completada') return antes?.estado === 'finalizada' ? '' : 'finalizada';
+  if (e === 'cancelada' && antes?.estado !== 'cancelada') return 'cancelada';
+  if (e === 'confirmada' && antes?.estado !== 'confirmada') return 'confirmada';
+  if ((cambios.fecha && cambios.fecha !== antes?.fecha) || (cambios.hora && cambios.hora !== antes?.hora)) return 'reprogramada';
+  return '';
+};

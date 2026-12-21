@@ -12,6 +12,7 @@ import { horaEnTurnoBarberia, limpiarHorasEnBarberia } from '../../barberias/vin
 import { HojaInferior, DeslizarParaConfirmar, Insignia, EstadoVacio, Icono, EstilosAgenda } from './agenda/componentesBase';
 import MapaDemanda from './agenda/MapaDemanda';
 import { useDemanda, zonaAprox } from '../../clientes/demanda';
+import { avisarCita } from '../../components/correosCitas';
 import { esOferta, tomarOferta, contraofertar, precioDeOferta } from '../../clientes/ofertas';
 
 // Citas que agenda la barbería: el barbero las ve, pero solo la barbería las modifica,
@@ -428,8 +429,9 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       etapa: 'aceptada', minutosLlegada: minutos, ...(esOferta(sol) ? { precioAcordado: precioDeOferta(sol) } : {}),
     });
     if (!gane) return { hora, gane: false };
-    await addDoc(collection(db, 'citas'), {
+    const nuevaCita = {
       barberoId,
+      ...(nombreYo ? { profesionalNombre: nombreYo } : {}),
       nombreCliente: sol.clienteNombre || 'Cliente',
       clienteNombre: sol.clienteNombre || 'Cliente',
       clienteId: sol.clienteId || null,
@@ -455,7 +457,9 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       etapa: 'aceptada',
       minutosLlegada: minutos,
       aceptadaEn: momento.toISOString()
-    });
+    };
+    await addDoc(collection(db, 'citas'), nuevaCita);
+    avisarCita(nuevaCita, 'nueva');
     return { hora, gane: true };
   };
 
@@ -652,6 +656,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     try {
       await updateDoc(doc(db, 'citas', citaId), { estado: 'finalizada', etapa: 'finalizada', finalizadaEn: new Date().toISOString() });
       try { await updateDoc(doc(db, 'calendarioprofesionales', `${barberoId}_${fechaCita}_${String(horaCita || '').replace(/\s+/g, '_')}`), { ocupado: false }); } catch { /* sin horario asociado */ }
+      const c = citasBase.find((x) => x.id === citaId);
+      if (c && c.estado !== 'finalizada') avisarCita({ ...c, estado: 'finalizada' }, 'finalizada');
       cerrarDrawerCita();
       mostrarAviso('¡Servicio finalizado!');
     } catch { mostrarAviso('Error al finalizar.', 'error'); }

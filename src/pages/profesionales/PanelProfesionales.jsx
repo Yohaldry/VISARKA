@@ -44,6 +44,7 @@ import { correoVinculacion, correoRespuestaVinculo } from '../../components/corr
 import { useRolEquipo } from '../../equipo/equipoVisarka';
 import EtiquetaJefe from '../../equipo/EtiquetaJefe';
 import EtiquetaEmbajador from '../../equipo/EtiquetaEmbajador';
+import { avisarCita } from '../../components/correosCitas';
 import OficinaSocios from '../../equipo/OficinaSocios';
 
 // Horario completo de las 24 horas del día
@@ -1336,6 +1337,7 @@ export default function PanelProfesionales() {
 
                     try {
                       await addDoc(collection(db, 'citas'), nuevaCitaDoc);
+                      avisarCita({ ...nuevaCitaDoc, profesionalId: authUser.uid, establecimientoId: estVinculadoId || '' }, 'nueva');
                       setSuccessMsg('¡Cita creada correctamente!');
                       setModalNuevaCitaAbierto(false);
                       setDatosNuevaCita({ 
