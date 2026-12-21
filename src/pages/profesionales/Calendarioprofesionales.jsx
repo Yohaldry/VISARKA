@@ -694,7 +694,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     const serviciosLimpios = normalizarServicios(serviciosSeleccionadosCita);
     const totalF = formatearCOP(serviciosLimpios.reduce((a, s) => a + s.precioNum, 0));
     try {
-      await updateDoc(doc(db, 'citas', citaModal.id), { servicios: serviciosLimpios, precioTotal: totalF });
+      await updateDoc(doc(db, 'citas', citaModal.id), { servicios: serviciosLimpios, servicio: serviciosLimpios.map((s) => s?.nombre || s).filter(Boolean).join(', '), precioTotal: totalF, precio: serviciosLimpios.reduce((a, s) => a + (Number(s.precioNum) || 0), 0) });
       setCitaModal(prev => ({ ...prev, servicios: serviciosLimpios, precioTotal: totalF }));
       setEditandoServicios(false);
       mostrarAviso('Servicios actualizados.');

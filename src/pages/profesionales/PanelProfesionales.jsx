@@ -2435,6 +2435,7 @@ export default function PanelProfesionales() {
                             serviciosArray: serviciosModalCita,
                             servicio: nombresServicios || 'Servicio General',
                             precioTotal: totalCalculado,
+                            precio: serviciosModalCita.reduce((acc, sv) => acc + (Number(sv.precioNum) || parseInt(String(sv.precio ?? '').replace(/[^0-9]/g, ''), 10) || 0), 0),
                             monto: totalCalculado
                           };
 

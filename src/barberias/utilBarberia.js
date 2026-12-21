@@ -40,7 +40,8 @@ export function hora12(min) {
 
 // Precio de una cita: número o texto como "$45.000 COP".
 export function precioDe(c) {
-  for (const v of [c.precio, c.total, c.precioTotal, c.valor]) {
+  // precioTotal va primero: es el que se actualiza cuando se agregan o quitan servicios.
+  for (const v of [c.precioTotal, c.precio, c.total, c.valor]) {
     if (typeof v === 'number' && v > 0) return v;
     if (typeof v === 'string' && /\d/.test(v)) {
       const n = Number(v.replace(/,\d{1,2}$/, '').replace(/[^\d]/g, ''));
@@ -82,6 +83,21 @@ export const duracionDe = (c, catalogo) => {
 export const fechaDe = (c) => String(c.fecha || c.fechaStr || '').slice(0, 10);
 export const barberoDe = (c) => c.barberoId || c.profesionalId || c.barberId || '';
 export const clienteDe = (c) => (c.esBloqueo ? `🔒 ${c.motivo || 'Bloqueo'}` : c.clienteNombre || c.cliente || c.nombreCliente || 'Cliente');
+// Cuántos servicios incluye una cita o un registro (una cita con 3 servicios cuenta 3).
+export const cantidadServicios = (c) => {
+  if (Number(c?.cantidadServicios) > 0) return Number(c.cantidadServicios);
+  const l = Array.isArray(c?.servicios) && c.servicios.length ? c.servicios : (Array.isArray(c?.serviciosArray) ? c.serviciosArray : []);
+  if (l.length) return l.reduce((a, s) => a + (Number(s?.cantidad) > 0 ? Number(s.cantidad) : 1), 0);
+  return 1;
+};
+
+// Nombres de cada servicio de una cita, uno por unidad.
+export const nombresServicios = (c) => {
+  const l = Array.isArray(c?.servicios) && c.servicios.length ? c.servicios : [];
+  if (!l.length) return [c?.servicio || 'Servicio'];
+  return l.flatMap((s) => Array.from({ length: Number(s?.cantidad) > 0 ? Number(s.cantidad) : 1 }, () => (typeof s === 'string' ? s : s?.nombre || 'Servicio')));
+};
+
 export const servicioDe = (c) => {
   if (Array.isArray(c.servicios) && c.servicios.length) return c.servicios.map((s) => (typeof s === 'string' ? s : s?.nombre)).filter(Boolean).join(', ');
   return c.servicio || 'Servicio';
@@ -187,12 +203,12 @@ export function calcularFinanzas({ citas, registros, gastos, equipo, rango }) {
     const pct = c.porcentajeBarbero ?? porcentajeBarbero(r.barbero);
     const com = Math.round(valor * pct / 100);
     const prop = Number(c.propina) || 0;
-    finalizadas += 1; bruto += valor; comisiones += com; propinas += prop;
-    r.servicios += 1; r.bruto += valor; r.comision += com; r.propinas += prop;
+    const n = cantidadServicios(c);
+    finalizadas += n; bruto += valor; comisiones += com; propinas += prop;
+    r.servicios += n; r.bruto += valor; r.comision += com; r.propinas += prop;
     const met = c.metodoPago || 'sin registrar';
     metodos[met] = (metodos[met] || 0) + valor;
-    const srv = servicioDe(c);
-    porServicio[srv] = (porServicio[srv] || 0) + 1;
+    nombresServicios(c).forEach((srv) => { porServicio[srv] = (porServicio[srv] || 0) + 1; });
     porDia[f] = (porDia[f] || 0) + valor;
   });
 
