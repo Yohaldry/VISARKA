@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspens
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck, Home, Wallet as IconoWallet
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck, Home, Wallet as IconoWallet, XCircle
 } from 'lucide-react';
 import InicioProfesional from './InicioProfesional';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -1914,6 +1914,11 @@ export default function PanelProfesionales() {
                         : valor
                           ? <span className="block text-sm font-semibold text-slate-900 truncate">{valor}</span>
                           : <span className="block text-sm font-semibold text-rose-600">Falta completar</span>}
+                      {etiqueta === 'Correo' && authUser?.email && (
+                        authUser.emailVerified || correoOk
+                          ? <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 px-2 py-0.5 text-[10px] font-extrabold"><CheckCircle2 size={12} /> Verificado</span>
+                          : <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-50 text-rose-700 ring-1 ring-rose-200 px-2 py-0.5 text-[10px] font-extrabold"><XCircle size={12} /> No verificado</span>
+                      )}
                     </span>
                     {!valor && !(perfilCargando && !barberData) ? <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" /> : <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />}
                   </button>
