@@ -1,7 +1,7 @@
 import { Contacto, useOcultarContacto } from '../equipo/privacidad';
 import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
-import { correoCitaCliente } from '../components/correos';
+import { avisarCita, eventoDeEstado } from '../components/correosCitas';
 import { collection, doc } from 'firebase/firestore';
 import { addDoc, deleteDoc, updateDoc } from '../components/escrituraLocal';
 import {
@@ -165,7 +165,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, citas = [], 
       if (cita) {
         await updateDoc(doc(db, 'citas', cita.id), { ...datos, origen: cita.origen || 'barberia', actualizadoEn: ahora() });
         if ((datos.fecha && datos.fecha !== (cita.fecha || cita.fechaStr)) || (datos.hora && datos.hora !== cita.hora)) {
-          correoCitaCliente({ ...cita, ...datos }, 'reprogramada', { negocio: establecimiento?.nombre || cita.establecimientoNombre || '' });
+          avisarCita({ ...cita, ...datos, clienteEmail: cita.clienteEmail || cliente?.email || '' }, 'reprogramada', { negocio: establecimiento });
         }
         onListo?.('Cita actualizada');
         return;
@@ -181,6 +181,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, citas = [], 
           if (ocupado || !(await hayCupo(establecimiento, uid, fecha, 'barberia'))) { saltadas.push(fecha); continue; }
         }
         await addDoc(collection(db, 'citas'), { ...datos, fecha, fechaStr: fecha, ...(serieId ? { serieId, serieNumero: n + 1, serieTotal: fechas.length } : {}), estado: 'confirmada', origen: 'barberia', createdAt: ahora() });
+        if (creadas === 0) avisarCita({ ...datos, fecha, fechaStr: fecha, estado: 'confirmada', clienteEmail: cliente?.email || '' }, 'nueva', { negocio: establecimiento });
         creadas += 1;
       }
       onListo?.(creadas > 1
@@ -267,9 +268,8 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
     setOcupado(true);
     try {
       await updateDoc(doc(db, 'citas', cita.id), { ...cambios, actualizadoEn: ahora() });
-      const negocio = establecimiento?.nombre || cita.establecimientoNombre || '';
-      if (cambios.estado === 'cancelada' && est !== 'cancelada') correoCitaCliente({ ...cita, ...cambios }, 'cancelada', { negocio, motivo: cambios.motivoCancelacion });
-      else if (cambios.estado === 'confirmada' && est === 'pendiente') correoCitaCliente({ ...cita, ...cambios }, 'confirmada', { negocio });
+      const evento = eventoDeEstado({ ...cita, estado: est }, cambios);
+      if (evento) avisarCita({ ...cita, ...cambios, clienteEmail: correo }, evento, { negocio: establecimiento, motivo: cambios.motivoCancelacion });
       onAviso?.(aviso);
       onCerrar();
     } catch (e) {
@@ -288,6 +288,7 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
         precio: Number(precioFinal) || 0, precioTotal: Number(precioFinal) || 0, propina: Number(propina) || 0,
         porcentajeBarbero: porcentajeBarbero(barbero), finalizadaEn: ahora(), actualizadoEn: ahora(),
       });
+      avisarCita({ ...cita, estado: 'finalizada', precioTotal: Number(precioFinal) || cita.precioTotal, clienteEmail: correo }, 'finalizada', { negocio: establecimiento });
       // Insumos de cortesía usados: no se cobran y salen del stock.
       const usados = insumos.filter((p) => cortesias[p.id] > 0).map((p) => ({ producto: p, cantidad: cortesias[p.id] }));
       if (usados.length) {

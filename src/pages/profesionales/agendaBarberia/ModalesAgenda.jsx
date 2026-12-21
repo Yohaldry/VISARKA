@@ -16,6 +16,7 @@ import HojaCita from '../../../barberias/HojaCita';
 import { useCarrito } from '../../../barberias/carritoCita';
 import { horaEnTurnoBarberia } from '../../../barberias/vinculaciones';
 import { HORAS } from '../agenda/agendaUtils';
+import { avisarCita, eventoDeEstado } from '../../../components/correosCitas';
 import { hayCupo, LIMITES_GRATIS } from '../../../barberias/membresia';
 
 export const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none transition';
@@ -133,13 +134,15 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
     setGuardando(true);
     try {
       if (personal) {
-        await addDoc(collection(db, 'citas'), {
+        const nueva = {
           origen: 'profesional', creadaPor: 'barbero', establecimientoId: '',
           barberoId: uid, profesionalId: uid, barberoName: barbero?.nombre || 'Barbero',
           ...(sinDatos ? citaSinDatos(nombreCliente) : { clienteNombre: nombreCliente }),
           clienteTelefono: tel, clienteEmail: f.email.trim().toLowerCase(),
           ...comunes,
-        });
+        };
+        await addDoc(collection(db, 'citas'), nueva);
+        avisarCita(nueva, 'nueva');
         onAviso('Cita agendada');
         onCerrar();
         return;
@@ -150,12 +153,15 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
       }
       const cliente = { nombre: f.nombre, apellido: f.apellido, email: f.email, telefono: f.telefono };
       const id = sinDatos ? '' : await asegurarClienteComoBarbero(est.id, cliente);
-      await addDoc(collection(db, 'citas'), {
+      const nuevaEst = {
         establecimientoId: est.id, establecimientoNombre: est.nombre || 'Barbería', origen: 'barberia', creadaPor: 'barbero',
         barberoId: uid, profesionalId: uid, barberoName: barbero?.nombre || 'Barbero',
         ...(sinDatos ? citaSinDatos(nombreCliente) : datosClienteEnCita({ ...cliente, id })), clienteTelefono: '', telefono: '', clienteEmail: '', correo: '',
         ...comunes,
-      });
+      };
+      await addDoc(collection(db, 'citas'), nuevaEst);
+      // El correo del cliente no se guarda en la cita (el barbero no ve contactos), pero sí se le avisa.
+      avisarCita({ ...nuevaEst, clienteEmail: sinDatos ? '' : f.email.trim() }, 'nueva', { negocio: est });
       onAviso('Cita agendada para la barbería');
       onCerrar();
     } catch (e) {
@@ -322,6 +328,8 @@ export function DetalleEvento({ ev, est, servicios: propios = [], onCerrar, onAv
     setOcupado(true); setError('');
     try {
       await updateDoc(doc(db, 'citas', c.id), { ...cambios, actualizadoEn: ahora() });
+      const evento = eventoDeEstado(c, cambios);
+      if (evento) avisarCita({ ...c, ...cambios }, evento, { motivo: cambios.motivoCancelacion });
       onAviso(aviso);
       onCerrar();
     } catch (e) {

@@ -18,7 +18,7 @@ import {
   buscarClientePorTelefono, datosClienteParaCita, nombreCompleto,
 } from './cuentaCliente';
 import { iniciales } from './profesionalesInfo';
-import { correo, correoCitaCliente } from '../components/correos';
+import { avisarCita } from '../components/correosCitas';
 import { buscarFichaCliente, guardarFichaCliente, direccionCorta } from './fichasReserva';
 
 /*
@@ -34,20 +34,6 @@ const fechaLarga = (f) => desdeFecha(f).toLocaleDateString('es-CO', { weekday: '
 const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const fechaCorta = (f) => desdeFecha(f).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').replace(/ de /g, ' ');
 const DIAS_SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-
-// Avisos por correo en segundo plano (plantilla general de VISARKA): no frenan la confirmación de la cita.
-const enviarCorreos = (cita, profesional) => {
-  correoCitaCliente(cita, 'nueva', { negocio: profesional.nombre });
-  const dir = cita.direccionRegistrada ? 'Dirección registrada del cliente (mírala en tu agenda)' : `${cita.direccion || ''} ${cita.torreApto || ''}`.trim();
-  correo({
-    para: profesional.email, nombre: profesional.nombre, etiqueta: 'Domicilio', color: '#2563eb',
-    asunto: `Nuevo domicilio: ${cita.clienteNombre || 'cliente'} · ${cita.hora || ''}`,
-    titulo: 'Tienes un nuevo domicilio',
-    mensaje: 'Un cliente reservó un servicio a domicilio desde tu link de VISARKA.',
-    detalles: [['Cliente', cita.clienteNombre], ['Teléfono', cita.clienteTelefono], ['Fecha', cita.fecha], ['Hora', cita.hora], ['Dirección', dir], ['Servicios', (cita.servicios || []).map((s) => s.nombre).join(', ')], ['Total', cita.precioTotal]],
-    boton: { texto: 'Ver mi agenda', url: '/panelprofesionales' },
-  });
-};
 
 // El celular va primero: el link reconoce al cliente, carga sus datos y pregunta a qué dirección ir.
 const PASOS = [
@@ -327,7 +313,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
       updateDoc(doc(db, 'calendarioprofesionales', `${barberoId}_${fecha}_${hora.replace(/\s+/g, '_')}`), {
         ocupado: true, clienteNombre: cita.clienteNombre, clienteEmail: cita.clienteEmail, clienteTelefono: cita.clienteTelefono,
       }).catch(() => { /* el horario puede no tener documento propio */ });
-      enviarCorreos(cita, { nombre: nombreProf, email: prof?.correo || prof?.email || '' });
+      avisarCita(cita, 'nueva', { negocio: prof || null });
       setCitaCreada({ id: ref.id, ...cita });
       setPaso('exito');
     } catch (err) {
