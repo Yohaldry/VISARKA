@@ -21,6 +21,7 @@
     "@rapideditor/country-coder": "^6.0.0",
     "d3-delaunay": "^6.0.6",
     "firebase": "^12.19.0",
+    "firebase-admin": "^13.10.0",
     "framer-motion": "^12.42.2",
     "lucide-react": "^1.76.0",
     "maplibre-gl": "^6.21.0",
