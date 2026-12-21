@@ -18,6 +18,7 @@ import {
 import useSesionMx, { guardarRolPreferido, URL_ACCESO } from './useSesionMx';
 import { leerAlta } from './datosMx';
 import { accesoCliente } from '../clientes/pasarRol';
+import { recuperarContrasena } from '../clientes/cuentaCliente';
 import { dbCliente } from '../components/firebase';
 
 const ROLES = {
@@ -374,7 +375,7 @@ function Acceso({ rol }) {
     setError('');
     setCargando(true);
     try {
-      await sendPasswordResetEmail(auth, email.trim(), { url: `${window.location.origin}/mensajeria/acceso` }).catch((err) => { if (/continue-uri|unauthorized/.test(String(err?.code))) return sendPasswordResetEmail(auth, email.trim()); throw err; });
+      await recuperarContrasena(email.trim(), '/mensajeria/acceso');
       setInfo('Te enviamos un correo para crear una nueva contraseña. Revisa también la carpeta de spam.');
     } catch (err) {
       setError(msgError(err));

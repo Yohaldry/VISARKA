@@ -34,6 +34,11 @@ export const correoValido = (t = '') => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(Str
 // autorizado en Firebase, se envía igual sin enlace de regreso.
 export const recuperarContrasena = async (email, volver = '/acceso') => {
   const e = String(email).trim();
+  // Primero, el correo con diseño VISARKA desde el servidor; si no está configurado, el de Firebase.
+  try {
+    const r = await fetch('/api/recuperar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e, volver }) });
+    if (r.ok) return;
+  } catch { /* sin servidor: sigue con Firebase */ }
   try { await sendPasswordResetEmail(auth, e, { url: `${window.location.origin}${volver}` }); }
   catch (err) {
     if (String(err?.code || '').includes('continue-uri') || String(err?.code || '').includes('unauthorized')) await sendPasswordResetEmail(auth, e);
