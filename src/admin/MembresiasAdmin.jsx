@@ -8,7 +8,7 @@ import { Boton, Encabezado, Vacio, Modal, Campo, claseInput, Kpi } from '../barb
 import { ChipMembresia } from '../barberias/Membresia';
 import {
   PLANES, estadoMembresia, aprobarPago, rechazarPago, activarManual, pausarMembresia, mensajeVencida, fechaLarga, usd,
-  estadoBarbero, activarManualBarbero, pausarBarbero, PLAN_PRO, activarPrelanzamiento, CUPO_PRELANZAMIENTO,
+  estadoBarbero, activarManualBarbero, pausarBarbero, PLAN_PRO, activarPrelanzamiento,
 } from '../barberias/membresia';
 import { normalizar } from './datosAdmin';
 import { Filtros } from './uiAdmin';
@@ -70,7 +70,7 @@ export default function MembresiasAdmin({ datos, onAviso }) {
         <Kpi titulo="Vencidas (plan Gratis)" valor={vencidas.length} detalle={`${porVencer.length} por vencer · ${filas.filter((f) => f.m.enPrueba).length} en prueba · ${barberos.filter((x) => x.m.activa).length} profesionales Pro`} Icono={AlertTriangle} color="bg-rose-50 text-rose-600" />
         <Kpi titulo="Ingresos del mes" valor={pesos(ingresosMes)} detalle="Pagos aprobados" Icono={Receipt} color="bg-emerald-50 text-emerald-600" />
       </div>
-      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['prelanzamiento', 'Prelanzamiento'], ['barberias', 'Establecimientos'], ['barberos', 'Profesionales Pro'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
+      <Filtros etiqueta="Vista" opciones={[['aprobar', `Por aprobar (${porAprobar.length})`], ['prelanzamiento', 'Año gratis'], ['barberias', 'Establecimientos'], ['barberos', 'Profesionales Pro'], ['historial', 'Historial']]} valor={vista} onCambiar={setVista} />
 
       {vista === 'aprobar' && (porAprobar.length === 0 ? <Vacio Icono={Check} titulo="No hay pagos por aprobar" texto="Cuando un establecimiento o un profesional envíe su captura aparecerá aquí." /> : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -209,8 +209,8 @@ export default function MembresiasAdmin({ datos, onAviso }) {
   );
 }
 
-// Prelanzamiento: 1 año gratis para los establecimientos y profesionales elegidos.
-// Se buscan por correo; no crea pagos, así que no suma a ingresos ni a comisiones.
+// Año gratis: el admin, los jefes y los embajadores lo activan directo, sin solicitudes ni cupos.
+// No crea pagos, así que no suma a ingresos ni a comisiones.
 function Prelanzamiento({ datos, onAviso }) {
   const [correo, setCorreo] = useState('');
   const [tipo, setTipo] = useState('barberia');
@@ -218,40 +218,13 @@ function Prelanzamiento({ datos, onAviso }) {
   const [confirmar, setConfirmar] = useState(null);
   const estabs = datos.establecimientos || [];
   const pros = datos.profesionales || [];
-  const conCortesia = (l) => l.filter((x) => x.membresiaCortesia === 'prelanzamiento');
+  const conCortesia = (l) => l.filter((x) => x.membresiaCortesia === 'prelanzamiento' || x.membresiaCortesia === 'embajador');
   const usadosE = conCortesia(estabs).length;
   const usadosP = conCortesia(pros).length;
   const q = normalizar(correo.trim());
   const fuente = tipo === 'barberia' ? estabs : pros;
   const resultados = q.length < 3 ? [] : fuente.filter((x) => normalizar([x.email, x.correo, x.nombre, x.apellido].filter(Boolean).join(' ')).includes(q)).slice(0, 12);
   const nombre = (x) => (tipo === 'barberia' ? x.nombre : [x.nombre, x.apellido].filter(Boolean).join(' ')) || x.email || 'Sin nombre';
-
-  const [postulaciones, setPostulaciones] = useState([]);
-  const [rechazo, setRechazo] = useState(null);
-  const [motivoRechazo, setMotivoRechazo] = useState('');
-  useEffect(() => onSnapshot(collection(dbAdminMemb, 'postulacionesPrelanzamiento'), (s) => {
-    const l = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-    l.sort((a, b) => (b.creadoEn?.seconds || 0) - (a.creadoEn?.seconds || 0));
-    setPostulaciones(l);
-  }, (e) => console.error(e)), []);
-  const pendientesP = postulaciones.filter((x) => x.estado === 'pendiente');
-  const aprobarPost = async (x) => {
-    if (x.tipo === 'barberia' && usadosE >= CUPO_PRELANZAMIENTO) { onAviso(`Ya se usaron los ${CUPO_PRELANZAMIENTO} cupos de establecimientos`); return; }
-    setCargando(x.id);
-    try {
-      await activarPrelanzamiento(x.tipo, x.uid);
-      await updateDoc(doc(dbAdminMemb, 'postulacionesPrelanzamiento', x.id), { estado: 'aprobada', revisadoEn: serverTimestamp() });
-      onAviso(`${x.nombre}: postulación aprobada, 1 año gratis activo`);
-    } catch (e) { console.error(e); onAviso(`No se pudo aprobar (${e.code || e.message || 'error'})`); } finally { setCargando(''); }
-  };
-  const rechazarPost = async () => {
-    const x = rechazo; setRechazo(null);
-    try {
-      await updateDoc(doc(dbAdminMemb, 'postulacionesPrelanzamiento', x.id), { estado: 'rechazada', motivoRechazo: motivoRechazo.trim().slice(0, 300), revisadoEn: serverTimestamp() });
-      onAviso(`${x.nombre}: postulación rechazada`);
-    } catch (e) { console.error(e); onAviso(`No se pudo rechazar (${e.code || 'error'})`); }
-    setMotivoRechazo('');
-  };
 
   const activar = async (x) => {
     setConfirmar(null);
@@ -265,39 +238,13 @@ function Prelanzamiento({ datos, onAviso }) {
   return (
     <div className="space-y-4">
       <div className="rounded-3xl p-5 text-white bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 shadow-lg shadow-blue-600/20">
-        <p className="text-xs font-extrabold uppercase tracking-widest text-white/80 flex items-center gap-1.5"><Rocket size={14} /> Prelanzamiento oficial</p>
+        <p className="text-xs font-extrabold uppercase tracking-widest text-white/80 flex items-center gap-1.5"><Rocket size={14} /> Año gratis VISARKA</p>
         <h2 className="text-xl font-black mt-1">1 año gratis con todos los beneficios</h2>
-        <p className="text-sm text-white/85 mt-1">Busca por correo y activa. No se registra ningún pago: no suma a los ingresos ni a las estadísticas.</p>
+        <p className="text-sm text-white/85 mt-1">Sin solicitudes ni cupos: se activa al momento por correo o con el código de un embajador. No se registra ningún pago.</p>
         <div className="grid grid-cols-2 gap-2 mt-4">
-          <div className="bg-white/15 rounded-2xl p-3"><p className="text-[11px] font-bold text-white/80">Establecimientos</p><p className="text-2xl font-black tabular-nums">{usadosE}<span className="text-sm font-bold text-white/70"> / {CUPO_PRELANZAMIENTO}</span></p></div>
+          <div className="bg-white/15 rounded-2xl p-3"><p className="text-[11px] font-bold text-white/80">Establecimientos</p><p className="text-2xl font-black tabular-nums">{usadosE}</p></div>
           <div className="bg-white/15 rounded-2xl p-3"><p className="text-[11px] font-bold text-white/80">Profesionales</p><p className="text-2xl font-black tabular-nums">{usadosP}</p></div>
         </div>
-      </div>
-
-      <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4">
-        <h3 className="font-black text-slate-900 flex items-center gap-2">Postulaciones por revisar {pendientesP.length > 0 && <span className="text-xs font-black text-white bg-rose-500 rounded-full px-2 py-0.5">{pendientesP.length}</span>}</h3>
-        <p className="text-xs text-slate-500 mt-0.5 mb-3">Establecimientos y profesionales que pidieron entrar al programa desde su panel.</p>
-        {pendientesP.length === 0 ? <p className="text-sm text-slate-400 text-center py-3">No hay postulaciones pendientes.</p> : (
-          <div className="space-y-2.5">
-            {pendientesP.map((x) => (
-              <div key={x.id} className="bg-slate-50 rounded-2xl p-3.5">
-                <div className="flex items-start gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center text-blue-600 shrink-0">{x.tipo === 'barberia' ? <Store size={18} /> : <Scissors size={18} />}</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block font-extrabold text-slate-900 text-sm">{x.nombre} <span className="text-[11px] font-bold text-slate-400">· {x.tipo === 'barberia' ? 'Establecimiento' : 'Profesional'}</span></span>
-                    <span className="block text-xs text-slate-500 break-words">{[x.email, x.whatsapp, x.ciudad, x.tamano && (x.tipo === 'barberia' ? `${x.tamano} profesionales` : `${x.tamano} años`), x.instagram].filter(Boolean).join(' · ')}</span>
-                  </span>
-                </div>
-                <p className="text-sm text-slate-700 mt-2 bg-white rounded-xl px-3 py-2 ring-1 ring-slate-200/70">“{x.motivo}”</p>
-                <div className="flex gap-2 mt-2.5">
-                  {x.whatsapp && <a href={`https://wa.me/${telefonoWa(x.whatsapp, x.pais)}`} target="_blank" rel="noreferrer" className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center" aria-label="WhatsApp"><MessageCircle size={17} /></a>}
-                  <Boton variante="secundario" className="!text-xs flex-1" onClick={() => setRechazo(x)}><X size={14} /> Rechazar</Boton>
-                  <Boton className="!text-xs flex-[2]" disabled={cargando === x.id} onClick={() => aprobarPost(x)}><Check size={14} /> Aprobar · 1 año gratis</Boton>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 space-y-3">
@@ -311,7 +258,7 @@ function Prelanzamiento({ datos, onAviso }) {
         <div className="space-y-2">
           {resultados.map((x) => {
             const m = tipo === 'barberia' ? estadoMembresia(x) : estadoBarbero(x);
-            const ya = x.membresiaCortesia === 'prelanzamiento';
+            const ya = x.membresiaCortesia === 'prelanzamiento' || x.membresiaCortesia === 'embajador';
             return (
               <div key={x.id} className="flex items-center gap-3 bg-slate-50 rounded-2xl p-3">
                 <span className="w-10 h-10 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center text-blue-600 shrink-0">{tipo === 'barberia' ? <Store size={18} /> : <Scissors size={18} />}</span>
@@ -320,31 +267,23 @@ function Prelanzamiento({ datos, onAviso }) {
                   <span className="block text-xs text-slate-500 truncate">{x.email || x.correo || 'Sin correo'} · {m.activa ? `activa hasta el ${fechaLarga(m.vence)}` : 'sin membresía'}</span>
                 </span>
                 {ya ? <span className="shrink-0 text-xs font-extrabold text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 rounded-full px-3 py-1.5 flex items-center gap-1"><Gift size={13} /> Activada</span> : (
-                  <Boton className="!text-xs !px-3 !py-2 shrink-0" disabled={cargando === x.id || (tipo === 'barberia' && usadosE >= CUPO_PRELANZAMIENTO)} onClick={() => setConfirmar(x)}><Gift size={14} /> 1 año gratis</Boton>
+                  <Boton className="!text-xs !px-3 !py-2 shrink-0" disabled={cargando === x.id} onClick={() => setConfirmar(x)}><Gift size={14} /> 1 año gratis</Boton>
                 )}
               </div>
             );
           })}
         </div>
-        {tipo === 'barberia' && usadosE >= CUPO_PRELANZAMIENTO && <p className="text-xs font-bold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-xl px-3 py-2">Ya activaste los {CUPO_PRELANZAMIENTO} establecimientos del prelanzamiento.</p>}
       </div>
 
       {(conCortesia(estabs).length + conCortesia(pros).length) > 0 && (
         <div className="bg-white ring-1 ring-slate-200/80 rounded-3xl p-4">
-          <h3 className="font-black text-slate-900 mb-2">Activados en el prelanzamiento</h3>
+          <h3 className="font-black text-slate-900 mb-2">Cuentas con año gratis</h3>
           <div className="divide-y divide-slate-100 text-sm">
             {[...conCortesia(estabs).map((x) => ['Establecimiento', x.nombre || x.email, estadoMembresia(x)]), ...conCortesia(pros).map((x) => ['Profesional', [x.nombre, x.apellido].filter(Boolean).join(' ') || x.email, estadoBarbero(x)])].map(([t, n, m], i) => (
               <p key={i} className="flex justify-between gap-2 py-2"><span className="truncate"><b>{n}</b> <span className="text-slate-400">· {t}</span></span><span className="text-slate-500 shrink-0">hasta {fechaLarga(m.vence)}</span></p>
             ))}
           </div>
         </div>
-      )}
-
-      {rechazo && (
-        <Modal titulo="Rechazar postulación" subtitulo={rechazo.nombre} onCerrar={() => setRechazo(null)}
-          pie={<Boton className="w-full" onClick={rechazarPost}><X size={16} /> Rechazar</Boton>}>
-          <Campo etiqueta="Motivo (lo verá en su panel)"><input className={claseInput} value={motivoRechazo} onChange={(e) => setMotivoRechazo(e.target.value)} placeholder="Ej: completa la foto y la ubicación de tu establecimiento" /></Campo>
-        </Modal>
       )}
 
       {confirmar && (

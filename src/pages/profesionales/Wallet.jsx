@@ -15,6 +15,8 @@ import { horaCorta } from './agendaBarberia/utilAgenda';
 import { minutosDe } from '../../barberias/utilBarberia';
 import { moneda, fmtDinero, useTasaBs, paisDe, useTasasUSD, dineroCorto } from '../../components/ubicacion/moneda';
 import { HojaRegistroPro, HojaProducido, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
+import { useAscensoRanking, AnimacionAscenso, ChipUltimoAscenso } from './AscensoRanking';
+import { AnimatePresence } from 'framer-motion';
 import ModalDesvincular from '../../barberias/ModalDesvincular';
 
 const aHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -397,11 +399,14 @@ const cantidadServiciosDe = (w) => (Number(w?.cantidadServicios) > 0 ? Number(w.
 
 const ORDEN_GRUPO = Object.fromEntries(GRUPOS_SERVICIO.map((g, i) => [g.id, i]));
 
-const Wallet = ({ pro = true, onVerPro } = {}) => {
+const Wallet = ({ pro = true, onVerPro, modalidad = '' } = {}) => {
   const vistaTab = 'manual';
 
   const [filtroTiempo, setFiltroTiempo] = useState('dia');
-  const [modoMontoGrafico, setModoMontoGrafico] = useState('manual');
+  // Métricas que se ven primero: domicilios si trabaja a domicilio; si no, el establecimiento.
+  const modoInicial = modalidad === 'domicilio' ? 'domicilios' : 'manual';
+  const [modoMontoGrafico, setModoMontoGrafico] = useState(modoInicial);
+  useEffect(() => { setModoMontoGrafico(modoInicial); }, [modoInicial]);
   
   const obtenerFechaLocal = () => {
     const d = new Date();
@@ -950,7 +955,7 @@ useEffect(() => {
             const bNombre =
               item.barberNombre || item.barberoNombre || item.nombreBarbero || item.profesionalNombre;
             const entry = asegurarEntrada(idProf, bNombre);
-            entry.manual += gananciaItem;
+            if (item.esDomicilio) entry.domicilio += gananciaItem; else entry.manual += gananciaItem;
             entry.producido += gananciaItem;
           });
 
@@ -1438,6 +1443,7 @@ useEffect(() => {
   // Ranking de facturación de los últimos 30 días (el mismo cálculo del panel de admin).
   const rankingTodo = useRankingFacturacion();
   const esDueno = useEsAdmin();
+  const ascensoRanking = useAscensoRanking({ uid: auth.currentUser?.uid, perfil: barberData, rankingTodo });
   // Por defecto el ranking es de la ciudad del profesional; también por país o mundial (convertido a su moneda).
   const [alcanceRanking, setAlcanceRanking] = useState('ciudad');
   const tasasUSD = useTasasUSD(alcanceRanking === 'mundo');
@@ -1450,6 +1456,9 @@ useEffect(() => {
 
   return (
     <div className="px-1 pb-3 sm:px-2 text-slate-800 min-h-screen w-full max-w-4xl mx-auto relative font-sans overflow-x-clip select-none">
+      <AnimatePresence>
+        {ascensoRanking.ascenso && <AnimacionAscenso key={ascensoRanking.ascenso.fecha} datos={ascensoRanking.ascenso} onCerrar={ascensoRanking.cerrar} />}
+      </AnimatePresence>
       <AlertaDescansosQuincena descansos={descansosPro} hoy={new Date(hoyStr + 'T12:00:00')} />
       {editarDescansoIdx !== null && (
         <ModalDescansos idx={editarDescansoIdx} inicial={descansosDe(descansosPro.descansos, editarDescansoIdx) || []}
@@ -1630,7 +1639,7 @@ useEffect(() => {
           key={mesData.mesId}
           mesData={mesData}
           setQuincenaActivaModal={(modalData) => {
-            setModoMontoGrafico('manual');
+            setModoMontoGrafico(modoInicial);
             setQuincenaActivaModal(modalData);
           }}
           anioActual={anioActual}
@@ -2208,6 +2217,7 @@ useEffect(() => {
     ))}
   </div>
 
+
   </div>
 
   {/* Selector de Filtros de Tiempo Pro (Integrado) */}
@@ -2616,6 +2626,11 @@ useEffect(() => {
             Ver ranking <ChevronRight size={12} />
           </button>
         </div>
+        {ascensoRanking.ultimo && (
+          <div className="flex justify-end -mt-0.5 mb-1.5 px-1">
+            <ChipUltimoAscenso ascenso={ascensoRanking.ultimo} onVer={() => ascensoRanking.ver()} />
+          </div>
+        )}
         <FiltroAlcanceRanking valor={alcanceRanking} onCambiar={setAlcanceRanking} className="mb-2 max-w-xs" />
         {!rankingListo ? (
           <div className="grid grid-cols-4 gap-1.5">
@@ -2772,12 +2787,13 @@ useEffect(() => {
             const srv = movDetalle;
             const m = datosMovimiento(srv);
             const editable = !srv.esDomicilio && !srv.esBarberia;
+            const borrable = editable || Boolean(srv.esProducidoDomicilio);
             return (
               <DetalleMovimiento
                 srv={srv} catalogo={catalogoColores} {...m}
                 onCerrar={() => setMovDetalle(null)}
                 onEditar={editable ? () => { setMovDetalle(null); abrirModalEditar(srv); } : null}
-                onEliminar={editable ? () => { setMovDetalle(null); setServicioAEliminar(srv); setModalEliminarOpen(true); } : null}
+                onEliminar={borrable ? () => { setMovDetalle(null); setServicioAEliminar(srv); setModalEliminarOpen(true); } : null}
               />
             );
           })()}

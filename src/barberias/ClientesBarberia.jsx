@@ -1,3 +1,4 @@
+import { Contacto, SoloDueno } from '../equipo/privacidad';
 import React, { useMemo, useState } from 'react';
 import { Contact, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, UserPlus, Check, Lock, FileSpreadsheet } from 'lucide-react';
 import { exportarExcel, fechaExcel } from '../components/exportarClientes';
@@ -47,12 +48,12 @@ function ModalCliente({ uid, cliente, clientes, onCerrar, onAviso }) {
       )}
     >
       <div className="space-y-3">
-        <Campo etiqueta="Celular"><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} placeholder="300 123 4567" className={claseInput} /></Campo>
+        <SoloDueno mostrar={!cliente}><Campo etiqueta="Celular"><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} placeholder="300 123 4567" className={claseInput} /></Campo></SoloDueno>
         <div className="grid grid-cols-2 gap-3">
           <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseInput} /></Campo>
           <Campo etiqueta="Apellido"><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseInput} /></Campo>
         </div>
-        <Campo etiqueta="Correo electrónico"><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} className={claseInput} /></Campo>
+        <SoloDueno mostrar={!cliente}><Campo etiqueta="Correo electrónico"><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} className={claseInput} /></Campo></SoloDueno>
         <Campo etiqueta="Notas (opcional)"><textarea rows={2} value={f.notas} onChange={(e) => set('notas', e.target.value)} placeholder="Preferencias, alergias…" className={`${claseInput} resize-none`} /></Campo>
         {error && <p role="alert" className="text-sm font-semibold text-rose-600">{error}</p>}
       </div>
@@ -129,9 +130,9 @@ export default function ClientesBarberia({ uid, clientes, citas, onAviso, onNuev
   return (
     <div className="space-y-4">
       <Encabezado titulo="Clientes" texto="Los clientes que agenda tu barbería. Solo tú los ves: tus barberos ven la cita, no el contacto completo.">
-        <button type="button" onClick={exportar} disabled={exportando} className="vk-presion h-11 px-4 rounded-2xl bg-emerald-600 text-white text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 shadow-md shadow-emerald-600/20">
+        <SoloDueno><button type="button" onClick={exportar} disabled={exportando} className="vk-presion h-11 px-4 rounded-2xl bg-emerald-600 text-white text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 shadow-md shadow-emerald-600/20">
           {exportando ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />}<span className="hidden sm:inline">Exportar a Excel</span><span className="sm:hidden">Excel</span>
-        </button>
+        </button></SoloDueno>
         <Boton onClick={() => setEditar({})}><UserPlus size={16} /> Nuevo cliente</Boton>
       </Encabezado>
 
@@ -163,8 +164,8 @@ export default function ClientesBarberia({ uid, clientes, citas, onAviso, onNuev
                   <span className="w-11 h-11 rounded-full bg-vk-suave text-blue-700 font-black flex items-center justify-center shrink-0">{nombreCompleto(c).charAt(0).toUpperCase()}</span>
                   <div className="min-w-0 flex-1">
                     <p className="font-black text-slate-900 truncate">{nombreCompleto(c)}</p>
-                    <p className="text-xs text-slate-500 flex items-center gap-1 truncate"><Phone size={11} /> {c.telefono || '—'}</p>
-                    {c.email && <p className="text-xs text-slate-500 flex items-center gap-1 truncate"><Mail size={11} /> {c.email}</p>}
+                    <p className="text-xs text-slate-500 flex items-center gap-1 truncate"><Phone size={11} /> <Contacto>{c.telefono || '—'}</Contacto></p>
+                    <SoloDueno>{c.email && <p className="text-xs text-slate-500 flex items-center gap-1 truncate"><Mail size={11} /> {c.email}</p>}</SoloDueno>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
@@ -180,7 +181,7 @@ export default function ClientesBarberia({ uid, clientes, citas, onAviso, onNuev
                 <div className="grid grid-cols-3 gap-1.5">
                   <Boton variante="suave" className="!px-2 text-xs" onClick={() => onNueva({ clienteId: c.id })}><Plus size={14} /> Cita</Boton>
                   <Boton variante="borde" className="!px-2 text-xs" onClick={() => setEditar(c)}><Pencil size={14} /> Editar</Boton>
-                  <Boton variante="peligro" className="!px-2 text-xs" onClick={() => setBorrar(c)}><Trash2 size={14} /> Eliminar</Boton>
+                  <SoloDueno><Boton variante="peligro" className="!px-2 text-xs" onClick={() => setBorrar(c)}><Trash2 size={14} /> Eliminar</Boton></SoloDueno>
                 </div>
               </div>
             );

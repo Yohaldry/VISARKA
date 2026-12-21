@@ -3,7 +3,7 @@ import {
   Crown, Check, Copy, CalendarDays, Sparkles, Lock, Upload, Clock3, ShieldCheck, AlertTriangle, Camera, Loader2, Zap, Receipt, Gift, Share2, Users, X,
 } from 'lucide-react';
 import { Modal, Boton } from './ui';
-import PostulacionPrelanzamiento from '../components/PostulacionPrelanzamiento';
+import CanjearCodigo from '../equipo/CanjearCodigo';
 import {
   PLANES, LLAVE_PAGO, WHATSAPP_SOPORTE, estadoMembresia, useTasaDolar, aPesos, usd, fechaLarga, enviarPago, usePagosBarberia,
   LIMITES_GRATIS, DIAS_PRUEBA, useReferidos, enlaceReferido,
@@ -239,8 +239,11 @@ function TarjetaPlan({ plan, actual, destacado, onComprar }) {
 }
 
 // Pago a la llave de VISARKA con captura. `enviar(tasa, foto)` guarda el pago.
-export function ModalPago({ plan, primero, enviar: guardarPago, onCerrar, onAviso }) {
+export function ModalPago({ plan, primero, descuento = 0, enviar: guardarPago, onCerrar, onAviso }) {
   const p = PLANES[plan];
+  // Descuento de embajador: solo en el primer pago.
+  const dcto = primero ? Number(descuento) || 0 : 0;
+  const valorUsd = dcto ? Math.round(p.usd * (100 - dcto)) / 100 : p.usd;
   const { tasa, fecha, error } = useTasaDolar();
   const [copiado, setCopiado] = useState(false);
   const [foto, setFoto] = useState('');
@@ -248,7 +251,7 @@ export function ModalPago({ plan, primero, enviar: guardarPago, onCerrar, onAvis
   const [enviando, setEnviando] = useState(false);
   const [err, setErr] = useState('');
   const archivo = useRef(null);
-  const valorCop = aPesos(p.usd, tasa);
+  const valorCop = aPesos(valorUsd, tasa);
   const elegir = async (ev) => {
     const f = ev.target.files?.[0];
     ev.target.value = '';
@@ -299,13 +302,15 @@ export function ModalPago({ plan, primero, enviar: guardarPago, onCerrar, onAvis
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 p-3.5">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">En dólares</p>
-              <p className="text-2xl font-black text-slate-900 tabular-nums">{usd(p.usd)}</p>
+              <p className="text-2xl font-black text-slate-900 tabular-nums">{usd(valorUsd)}</p>
+              {dcto > 0 && <p className="text-[11px] font-bold text-slate-400 line-through tabular-nums">{usd(p.usd)}</p>}
             </div>
             <div className="rounded-2xl bg-vk-suave ring-1 ring-sky-200 p-3.5">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">En pesos (COP)</p>
               <p className="text-2xl font-black text-slate-900 tabular-nums">{valorCop ? pesos(valorCop) : error ? '—' : <Loader2 size={20} className="animate-spin mt-1" />}</p>
             </div>
           </div>
+          {dcto > 0 && <p className="rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 text-[13px] font-bold px-3 py-2 text-center">🎁 Código de embajador: {dcto}% de descuento en tu primer pago</p>}
           <p className="text-xs text-slate-500 text-center">{tasa ? `Tasa del día ${new Date(`${fecha}T12:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })}: US$1 = ${pesos(tasa)} COP` : error ? 'No pudimos consultar la tasa de hoy. Paga el equivalente en pesos de la tasa del día o escríbenos.' : 'Consultando la tasa del día…'}</p>
           <ul className="space-y-1.5 text-sm text-slate-600">
             {['Haz la transferencia a la llave por el valor en pesos.', 'Toma una captura del comprobante.', 'Toca «Enviar evidencia de pago» y súbela.'].map((x, i) => (
@@ -316,7 +321,7 @@ export function ModalPago({ plan, primero, enviar: guardarPago, onCerrar, onAvis
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">Sube la captura del depósito de <b>{valorCop ? pesos(valorCop) : usd(p.usd)}</b> a la llave <b>{LLAVE_PAGO}</b>.</p>
+          <p className="text-sm text-slate-600">Sube la captura del depósito de <b>{valorCop ? pesos(valorCop) : usd(valorUsd)}</b> a la llave <b>{LLAVE_PAGO}</b>.</p>
           <input ref={archivo} type="file" accept="image/*" className="hidden" onChange={elegir} aria-label="Captura del pago" />
           {foto ? (
             <div className="relative">
@@ -352,7 +357,7 @@ export default function VistaMembresia({ uid, duenoUid, establecimiento, onAviso
   const enlace = enlaceReferido(uid);
   return (
     <div className="space-y-5">
-      {(!duenoUid || duenoUid === uid) && <div className="max-w-4xl"><PostulacionPrelanzamiento tipo="barberia" uid={uid} perfil={establecimiento} vinculados={vinculados} onCompletar={onIrAjustes} /></div>}
+      {(!duenoUid || duenoUid === uid) && <div className="max-w-4xl"><CanjearCodigo tipo="barberia" id={uid} perfil={establecimiento} /></div>}
       {duenoUid && duenoUid !== uid && <p className="max-w-4xl text-sm font-semibold text-blue-900 bg-blue-50 ring-1 ring-blue-200 rounded-2xl px-4 py-3">Membresía de la sucursal <b>{establecimiento?.nombreSucursal || establecimiento?.nombre}</b>. Cada sucursal paga la suya por aparte desde tu misma cuenta.</p>}
       {estado.activa ? (
         <Felicitacion claseExtra="rounded-[2rem] max-w-4xl"
@@ -463,7 +468,7 @@ export default function VistaMembresia({ uid, duenoUid, establecimiento, onAviso
 
       {comprar && (comprar.enRevision
         ? <Modal titulo="Ya tienes un pago en revisión" onCerrar={() => setComprar(null)} pie={<Boton className="w-full" onClick={() => setComprar(null)}>Entendido</Boton>}><p className="text-sm text-slate-600">Espera a que VISARKA apruebe tu pago del plan {PLANES[pendiente?.plan]?.nombre || ""}. Si te equivocaste, escríbenos por WhatsApp.</p></Modal>
-        : <ModalPago plan={comprar.plan} primero={!establecimiento.membresiaPagos} enviar={(tasa, foto) => enviarPago({ uid, nombre: establecimiento.nombre, plan: comprar.plan, tasa, foto })} onCerrar={() => setComprar(null)} onAviso={onAviso} />)}
+        : <ModalPago plan={comprar.plan} primero={!establecimiento.membresiaPagos} descuento={establecimiento.embajadorDescuento} enviar={(tasa, foto) => enviarPago({ uid, nombre: establecimiento.nombre, plan: comprar.plan, tasa, foto, descuento: !establecimiento.membresiaPagos ? establecimiento.embajadorDescuento : 0, embajadorId: establecimiento.embajadorId })} onCerrar={() => setComprar(null)} onAviso={onAviso} />)}
     </div>
   );
 }

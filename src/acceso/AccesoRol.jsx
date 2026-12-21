@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-
 import { onAuthStateChanged, updateCurrentUser } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import {
-  ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, Phone, Store, User, AlertCircle, CheckCircle2, LogOut,
+  ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, Phone, Store, User, AlertCircle, CheckCircle2, LogOut, Gift,
 } from 'lucide-react';
 import FondoAcceso from './FondoAcceso';
 import { TEMAS_ACCESO } from './temasAcceso';
@@ -15,10 +15,11 @@ import { abrirPerfilRol } from '../clientes/solicitudesRol';
 import { cerrarTodo, continuarConCuentaCliente } from '../clientes/pasarRol';
 import ElegirPais from '../components/ubicacion/ElegirPais';
 import { correoBienvenida } from '../components/correos';
+import { validarCodigoEmbajador, normalizarCodigo } from '../equipo/equipoVisarka';
 import './acceso.css';
 
 const COLECCION = { establecimiento: 'establecimientos', barbero: 'profesionales' };
-const VACIO = { nombreNegocio: '', nombre: '', apellido: '', telefono: '', email: '', password: '', pais: '' };
+const VACIO = { nombreNegocio: '', nombre: '', apellido: '', telefono: '', email: '', password: '', pais: '', codigo: '' };
 
 // Login y registro propios de cada panel: establecimiento, profesional o cliente.
 export default function AccesoRol() {
@@ -32,7 +33,7 @@ function Pantalla({ t }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [modo, setModo] = useState(params.get('modo') === 'registro' ? 'registro' : 'entrar');
-  const [f, setF] = useState(VACIO);
+  const [f, setF] = useState(() => ({ ...VACIO, codigo: normalizarCodigo(params.get('codigo') || '') }));
   const [ver, setVer] = useState(false);
   const [errores, setErrores] = useState({});
   const [error, setError] = useState('');
@@ -77,6 +78,15 @@ function Pantalla({ t }) {
     }
     const ref = doc(dbCliente, COLECCION[t.rol], usuario.uid);
     const snap = await getDoc(ref);
+    // Administradora de un local: entra directo al panel de ese local.
+    if (!snap.exists() && t.rol === 'establecimiento' && !perfil) {
+      const adm = await getDoc(doc(dbCliente, 'administradorasLocal', usuario.uid)).catch(() => null);
+      if (adm?.exists()) {
+        if (!authCliente.currentUser && usuario) await updateCurrentUser(authCliente, usuario);
+        await continuarConCuentaCliente();
+        return terminar('¡Bienvenida!', t.panel);
+      }
+    }
     if (!snap.exists()) {
       if (!perfil) {
         const cli = await getDoc(doc(dbCliente, 'clientes', usuario.uid)).then((d) => d.data() || {}).catch(() => ({}));
@@ -118,9 +128,15 @@ function Pantalla({ t }) {
     setError('');
     try {
       if (modo === 'registro') {
+        // Código de embajador (opcional): se valida antes de crear la cuenta.
+        let embajador = null;
+        if (t.rol !== 'cliente' && f.codigo.trim()) {
+          embajador = await validarCodigoEmbajador(f.codigo);
+          if (!embajador) { setCargando(false); return fallar('Ese código de embajador no existe o ya no está activo.', { codigo: 'Revisa el código o déjalo vacío.' }); }
+        }
         const perfil = { nombre: f.nombre.trim(), apellido: f.apellido.trim(), telefono: f.telefono, email: f.email.trim(), pais: f.pais };
         await registrarCliente({ ...perfil, password: f.password, pais: f.pais });
-        const r = await entrarAlPanel(authCliente.currentUser, { ...perfil, nombreNegocio: f.nombreNegocio.trim() });
+        const r = await entrarAlPanel(authCliente.currentUser, { ...perfil, nombreNegocio: f.nombreNegocio.trim(), embajador });
         if (r !== null) correoBienvenida({ email: perfil.email, nombre: perfil.nombre, rol: t.rol, negocio: esNegocio ? f.nombreNegocio.trim() : '' });
       } else {
         const cred = await iniciarSesionCliente(f.email, f.password);
@@ -251,6 +267,9 @@ function Pantalla({ t }) {
                         <ElegirPais valor={f.pais} onCambiar={(p) => { setF((x) => ({ ...x, pais: p })); setErrores((x) => ({ ...x, pais: '' })); setError(''); }} confirmarCambio={false} titulo="País donde te ubicas" compacto />
                         {errores.pais && <p className="mt-1 px-1 text-[12px] font-bold text-rose-600">{errores.pais}</p>}
                       </div>
+                    )}
+                    {registro && t.rol !== 'cliente' && (
+                      <Campo id="ac-codigo" etiqueta="Código de embajador · 1 año gratis (opcional)" Icono={Gift} valor={f.codigo} onChange={(e) => { setF((x) => ({ ...x, codigo: normalizarCodigo(e.target.value) })); setErrores((x) => ({ ...x, codigo: '' })); }} error={errores.codigo} placeholder="Ej. AN7K4" autoComplete="off" />
                     )}
                   </div>
                   {!registro && <button type="button" onClick={recuperar} className="text-[13px] font-bold cursor-pointer" style={{ color: t.c2 }}>¿Olvidaste tu contraseña?</button>}

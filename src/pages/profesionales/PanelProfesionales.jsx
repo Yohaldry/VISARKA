@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspens
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente } from '../../clientes/pasarRol';
@@ -24,6 +24,7 @@ import useTemporada from '../../components/efectos/useTemporada';
 import InterruptorTema, { useTemaPanel } from '../../components/InterruptorTema';
 import Wallet from './Wallet';
 import WalletConAgenda from './agendaBarberia/WalletConAgenda';
+import ProducidoDomicilio from './ProducidoDomicilio';
 import { faltantesBarbero } from '../../components/perfilCompleto';
 import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
 import Comunidad from './Comunidad';
@@ -31,6 +32,7 @@ import CalendarioProfesionales from './Calendarioprofesionales';
 import ClientesProfesional from './ClientesProfesional';
 import RankingProfesionales from './RankingProfesionales';
 import EditarPerfil from './perfil/EditarPerfil';
+import ModalidadObligatoria, { modalidadValida } from './ModalidadTrabajo';
 const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
 import FotoObligatoria from '../../components/FotoObligatoria';
@@ -39,6 +41,10 @@ import { useTransicionModales } from '../../components/transicionModales';
 import { ocultarTelefono } from '../../barberias/clientesBarberia';
 import { useSeccionAsistente } from '../../components/asistente/irA.js';
 import { correoVinculacion } from '../../components/correos';
+import { useRolEquipo } from '../../equipo/equipoVisarka';
+import EtiquetaJefe from '../../equipo/EtiquetaJefe';
+import EtiquetaEmbajador from '../../equipo/EtiquetaEmbajador';
+import OficinaSocios from '../../equipo/OficinaSocios';
 
 // Horario completo de las 24 horas del día
 const horasCalendario = [
@@ -62,6 +68,7 @@ export default function PanelProfesionales() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
   const [activeTab, setActiveTab] = useState('facturacion');
+  const { jefe, embajador } = useRolEquipo(authUser?.uid);
   const [notifUid, setNotifUid] = useState(() => auth.currentUser?.uid || '');
   useEffect(() => onAuthStateChanged(auth, (u) => setNotifUid(u?.uid || '')), []);
   const { lista: notificaciones, noLeidas, vistasHasta: notifVistasHasta, marcarVistas } = useNotificacionesProfesional(notifUid);
@@ -81,6 +88,14 @@ export default function PanelProfesionales() {
   const [subAgenda, setSubAgendaEstado] = useState(() => (sessionStorage.getItem('vk-agenda-sub') === 'domicilios' ? 'domicilios' : 'calendario'));
   const setPestanaFin = useCallback((p) => { setPestanaFinEstado(p); sessionStorage.setItem('vk-wallet-pestana', p); }, []);
   const setSubAgenda = useCallback((p) => { setSubAgendaEstado(p); sessionStorage.setItem('vk-agenda-sub', p); }, []);
+  // Pestaña inicial según cómo trabaja: a domicilio abre Agenda › Domicilios; si no, Finanzas.
+  const modalidadAplicada = useRef('');
+  const aplicarModalidad = useCallback((m) => {
+    if (!modalidadValida(m) || modalidadAplicada.current === m) return;
+    modalidadAplicada.current = m;
+    setActiveTab('facturacion');
+    if (m === 'domicilio') { setPestanaFin('agenda'); setSubAgenda('domicilios'); } else setPestanaFin('finanzas');
+  }, [setPestanaFin, setSubAgenda]);
   const irAAgenda = useCallback(() => { setActiveTab('facturacion'); setPestanaFin('agenda'); setSubAgenda('domicilios'); }, [setPestanaFin, setSubAgenda]);
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
@@ -152,6 +167,7 @@ export default function PanelProfesionales() {
   const [formServicio, setFormServicio] = useState({ nombre: '', descripcion: '', precio: '', duracion: '45 min', categoria: 'servicio' });
 
   const [barberData, setBarberData] = useState(null);
+  useEffect(() => { aplicarModalidad(barberData?.modalidadTrabajo); }, [barberData?.modalidadTrabajo, aplicarModalidad]);
   fijarMoneda(monedaDePais(barberData?.pais));
   fijarPais(barberData?.pais);
   // VISARKA Pro: sin él solo se usan Finanzas y los servicios internos.
@@ -171,6 +187,7 @@ export default function PanelProfesionales() {
   const [pais, setPais] = useState('Colombia');
   const [estadoGeo, setEstadoGeo] = useState('');
   const [especialidad, setEspecialidad] = useState('Fade & Visagismo');
+  const [modalidadTrabajo, setModalidadTrabajo] = useState('');
   const [citasFirestore, setCitasFirestore] = useState([]);
   const citasPropiasPop = useMemo(() => citasFirestore.filter((c) => !c.esBloqueo && !c.establecimientoId && c.origen !== 'barberia'), [citasFirestore]);
   useGuardarPopularidad(db, authUser?.uid, citasPropiasPop);
@@ -293,6 +310,7 @@ export default function PanelProfesionales() {
           if (docSnap.exists()) {
             const d = docSnap.data();
             setBarberData({ id: docSnap.id, ...d });
+            setModalidadTrabajo(d.modalidadTrabajo || '');
             setNombre(d.nombre || 'Profesional'); 
             setCiudad(d.ciudad || 'Bogotá D.C.');
             setPais(d.pais || 'Colombia');
@@ -589,6 +607,7 @@ export default function PanelProfesionales() {
         </div>
       )}
       {barberData?.id && !perfilCargando && barberData.foto && faltaUbicacion(barberData) && <UbicacionObligatoria db={db} coleccion="profesionales" id={barberData.id} tipo="profesional" />}
+      {barberData?.id && !perfilCargando && barberData.foto && !faltaUbicacion(barberData) && !modalidadValida(barberData.modalidadTrabajo) && <ModalidadObligatoria db={db} id={barberData.id} onGuardada={(m) => { setModalidadTrabajo(m); setBarberData((b) => ({ ...b, modalidadTrabajo: m })); }} />}
       {barberData?.id && !perfilCargando && !barberData.foto && <FotoObligatoria db={db} coleccion="profesionales" id={barberData.id} onGuardada={(f) => setFoto(f)} />}
       <header className="fixed top-0 left-0 right-0 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/70 px-3 sm:px-5 py-2.5 flex items-center justify-between z-40">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -613,6 +632,7 @@ export default function PanelProfesionales() {
           ) : (
             <div className="flex flex-col min-w-0">
               <span className="text-base font-black text-slate-900 leading-tight truncate">Hola, {nombre ? nombre.split(' ')[0] : 'Profesional'} 👋</span>
+              {(jefe || embajador) && <span className="flex flex-wrap gap-1 my-0.5">{jefe && <EtiquetaJefe />}{embajador && <EtiquetaEmbajador />}</span>}
               <span className="text-[11px] text-slate-500 font-semibold truncate"><span className="text-vk font-extrabold">VISARKA</span> · {ciudad} · {especialidad}</span>
             </div>
           )}
@@ -765,6 +785,22 @@ export default function PanelProfesionales() {
                       </span>
                     </button>
                   ))}
+
+                  {jefe && (
+                    <button
+                      type="button"
+                      onClick={() => { setActiveTab('socios'); setMenuHamburguesaAbierto(false); }}
+                      className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-amber-50 flex items-center gap-3 cursor-pointer"
+                    >
+                      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-orange-500/30">
+                        <ShieldCheck className="w-[18px] h-[18px]" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-extrabold text-slate-900">Oficina Socios</span>
+                        <span className="block text-[11px] text-slate-500 font-medium">Meta 1: 1000 usuarios</span>
+                      </span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -1717,6 +1753,8 @@ export default function PanelProfesionales() {
 
         {activeTab === 'ranking' && <RankingProfesionales miId={authUser?.uid} />}
 
+        {activeTab === 'socios' && jefe && <OficinaSocios />}
+
         {activeTab === 'comunidad' && (
           <Comunidad />
         )}
@@ -1724,7 +1762,7 @@ export default function PanelProfesionales() {
         {activeTab === 'facturacion' && (
           authUser ? (
             <WalletConAgenda uid={authUser.uid} barbero={barberData} pro={pro} onPro={setModalPro} onVerPro={() => setVerPro(true)} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio}>
-              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={pro} onVerPro={() => setVerPro(true)}/>
+              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={pro} onVerPro={() => setVerPro(true)} modalidad={barberData?.modalidadTrabajo || ''}/>
             </WalletConAgenda>
           ) : (
             <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
@@ -1733,7 +1771,7 @@ export default function PanelProfesionales() {
 
         {/* Domicilios queda montado aunque se vea otra pestaña, para avisar de solicitudes nuevas. */}
         <div className={activeTab === 'facturacion' && pestanaFin === 'agenda' && subAgenda === 'domicilios' ? 'mt-3' : 'hidden'}>
-          {pro ? <CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} />
+          {pro ? <><ProducidoDomicilio /><CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} /></>
             : <BloqueoPro Icono={Bike} titulo="Recibe clientes a domicilio" texto="Publica tus horas libres, aparece en VISARKA y recibe solicitudes de servicio a domicilio." onIr={() => setVerPro(true)} />}
         </div>
 
@@ -1930,8 +1968,8 @@ export default function PanelProfesionales() {
 
             <EditarPerfil
               abierto={isModalOpen}
-              valores={{ nombre, descripcion, foto, telefono, correoPerfil, zonasTrabajo, experiencia, ciudad, pais, estado: estadoGeo, especialidad, porcentaje }}
-              cambiar={(campo, valor) => campo === 'ubicacion' ? (setPais(valor.pais), setEstadoGeo(valor.estado || ''), setCiudad(valor.ciudad || '')) : ({ nombre: setNombre, descripcion: setDescripcion, telefono: setTelefono, zonasTrabajo: setZonasTrabajo, experiencia: setExperiencia, ciudad: setCiudad, especialidad: setEspecialidad, porcentaje: setPorcentaje })[campo]?.(valor)}
+              valores={{ nombre, descripcion, foto, telefono, correoPerfil, zonasTrabajo, experiencia, ciudad, pais, estado: estadoGeo, especialidad, porcentaje, modalidadTrabajo }}
+              cambiar={(campo, valor) => campo === 'ubicacion' ? (setPais(valor.pais), setEstadoGeo(valor.estado || ''), setCiudad(valor.ciudad || '')) : ({ nombre: setNombre, descripcion: setDescripcion, telefono: setTelefono, zonasTrabajo: setZonasTrabajo, experiencia: setExperiencia, ciudad: setCiudad, especialidad: setEspecialidad, porcentaje: setPorcentaje, modalidadTrabajo: setModalidadTrabajo })[campo]?.(valor)}
               onFoto={handleFileChange}
               guardando={loading}
               onCerrar={() => setIsModalOpen(false)}
@@ -1953,6 +1991,7 @@ export default function PanelProfesionales() {
                     estado: estadoGeo || '',
                     moneda: monedaDePais(pais),
                     especialidad: especialidad ?? '',
+                    ...(modalidadValida(modalidadTrabajo) ? { modalidadTrabajo } : {}),
                     porcentaje: porcentaje !== '' && porcentaje !== undefined ? Number(porcentaje) : 0
                   });
                   setSuccessMsg('¡Perfil actualizado con éxito!');

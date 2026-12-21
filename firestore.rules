@@ -44,26 +44,132 @@ service cloud.firestore {
       allow read: if conSesion() && request.auth.uid == uid;
       allow write: if false;
     }
+    // Equipo VISARKA: lo nombra el administrador; cada quien lee su propio nombramiento.
+    match /jefesOperacion/{uid} {
+      allow read: if esAdmin() || (conSesion() && request.auth.uid == uid);
+      allow write: if esAdmin();
+    }
+    match /embajadores/{uid} {
+      allow read: if esAdmin() || esJefe() || (conSesion() && request.auth.uid == uid);
+      // Los jefes de operaciones también crean y quitan embajadores.
+      allow write: if esAdmin() || esJefe();
+    }
+    // Invitaciones de administradora: el código (10 letras) es el secreto del link.
+    match /invitacionesAdmin/{codigo} {
+      allow get: if true;
+      allow list: if conSesion() && resource.data.duenoId == request.auth.uid;
+      allow create: if conSesion() && request.resource.data.duenoId == request.auth.uid
+        && soloDuenoDe(request.resource.data.establecimientoId)
+        && request.resource.data.estado == 'pendiente' && request.resource.data.permisos is list
+        && request.resource.data.email is string;
+      allow delete: if conSesion() && resource.data.duenoId == request.auth.uid;
+      // Aceptar: solo con el mismo correo invitado, una vez.
+      allow update: if conSesion() && resource.data.estado == 'pendiente'
+        && request.auth.token.email is string && request.auth.token.email.lower() == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'usadaPor', 'usadaEn'])
+        && request.resource.data.estado == 'usada' && request.resource.data.usadaPor == request.auth.uid;
+    }
+    match /administradorasLocal/{uid} {
+      allow read: if conSesion() && (request.auth.uid == uid || resource.data.duenoId == request.auth.uid);
+      // Se crea al aceptar la invitación (en el mismo lote) con sus mismos datos.
+      allow create: if conSesion() && request.auth.uid == uid
+        && request.resource.data.codigo is string
+        && getAfter(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.usadaPor == uid
+        && get(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.estado == 'pendiente'
+        && get(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.establecimientoId == request.resource.data.establecimientoId
+        && get(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.duenoId == request.resource.data.duenoId
+        && get(/databases/$(database)/documents/invitacionesAdmin/$(request.resource.data.codigo)).data.permisos == request.resource.data.permisos
+        && request.resource.data.activo == true;
+      // El dueño cambia permisos o pausa; no puede mover la cuenta a otra sede.
+      allow update: if conSesion() && resource.data.duenoId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['permisos', 'activo']);
+      allow delete: if conSesion() && resource.data.duenoId == request.auth.uid;
+    }
+    // Códigos de embajador: públicos para validarlos al registrarse.
+    match /codigosEmbajador/{codigo} {
+      allow read: if true;
+      allow write: if esAdmin() || esJefe();
+    }
 
     // Catálogo público (lectura libre, escritura con sesión).
     // Los perfiles de profesional y establecimiento los crea el mismo usuario desde su cuenta de cliente.
     // La membresía (plan, vencimiento y pagos) solo la escribe VISARKA al aprobar un pago.
     function camposMembresia() {
-      return ['membresiaPlan', 'membresiaVence', 'membresiaPagos', 'membresiaActualizadaEn', 'membresiaCortesia', 'membresiaCortesiaEn'];
+      return ['membresiaPlan', 'membresiaVence', 'membresiaPagos', 'membresiaActualizadaEn', 'membresiaCortesia', 'membresiaCortesiaEn', 'membresiaActivadaPor'];
     }
     // Además, la barbería no puede cambiar el inicio de su prueba ni quién la refirió.
     function camposProtegidosBarberia() {
-      return camposMembresia().concat(['membresiaReferidos', 'refPremiado', 'ref', 'aprobadoEn', 'createdAt', 'duenoId']);
+      return camposMembresia().concat(camposEmbajador()).concat(['membresiaReferidos', 'refPremiado', 'ref', 'aprobadoEn', 'createdAt', 'duenoId']);
+    }
+    // Código de embajador con el que se registró la cuenta (activa 1 año gratis).
+    function camposEmbajador() {
+      return ['embajadorCodigo', 'embajadorId', 'embajadorDescuento'];
+    }
+    // Al crear el perfil, el código y el descuento deben coincidir con un código activo.
+    function embajadorValido() {
+      return !request.resource.data.keys().hasAny(camposEmbajador())
+        || (request.resource.data.embajadorCodigo is string
+          && exists(/databases/$(database)/documents/codigosEmbajador/$(request.resource.data.embajadorCodigo))
+          && get(/databases/$(database)/documents/codigosEmbajador/$(request.resource.data.embajadorCodigo)).data.get('activo', true) == true
+          && get(/databases/$(database)/documents/codigosEmbajador/$(request.resource.data.embajadorCodigo)).data.get('descuento', 0) == request.resource.data.get('embajadorDescuento', 0)
+          && get(/databases/$(database)/documents/codigosEmbajador/$(request.resource.data.embajadorCodigo)).data.embajadorId == request.resource.data.get('embajadorId', '')
+          && request.resource.data.embajadorId != request.auth.uid);
+    }
+    // Año gratis de embajador: solo plan, vencimiento (hasta 12 meses, nunca menos del que ya tenía)
+    // y la marca de cortesía, con la hora del servidor.
+    function cambioAnioGratis(plan) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membresiaPlan', 'membresiaVence',
+          'membresiaCortesia', 'membresiaCortesiaEn', 'membresiaActualizadaEn', 'membresiaActivadaPor', 'embajadorCodigo', 'embajadorId'])
+        && request.resource.data.membresiaPlan == plan && request.resource.data.membresiaCortesia == 'embajador'
+        && request.resource.data.membresiaVence is timestamp
+        && request.resource.data.membresiaVence <= request.time + duration.value(367, 'd')
+        && (!(resource.data.get('membresiaVence', null) is timestamp) || resource.data.membresiaVence < request.resource.data.membresiaVence)
+        && request.resource.data.membresiaCortesiaEn == request.time
+        && request.resource.data.membresiaActualizadaEn == request.time;
+    }
+    // Lo activa un jefe de operaciones o un embajador activo, a nombre propio.
+    function activaEquipo() {
+      return conSesion() && request.resource.data.membresiaActivadaPor == request.auth.uid
+        && (esJefe() || (exists(/databases/$(database)/documents/embajadores/$(request.auth.uid))
+          && get(/databases/$(database)/documents/embajadores/$(request.auth.uid)).data.get('activo', true) != false));
+    }
+    // O lo canjea el mismo dueño con un código activo, una sola vez.
+    function canjePropio(esDueno) {
+      return esDueno && request.resource.data.get('embajadorCodigo', '') is string
+        && request.resource.data.get('embajadorCodigo', '') != ''
+        && exists(/databases/$(database)/documents/codigosEmbajador/$(request.resource.data.embajadorCodigo))
+        && get(/databases/$(database)/documents/codigosEmbajador/$(request.resource.data.embajadorCodigo)).data.get('activo', true) == true
+        && get(/databases/$(database)/documents/codigosEmbajador/$(request.resource.data.embajadorCodigo)).data.embajadorId == request.resource.data.membresiaActivadaPor
+        && request.resource.data.get('embajadorId', '') == request.resource.data.membresiaActivadaPor
+        && request.resource.data.membresiaActivadaPor != request.auth.uid
+        && resource.data.get('membresiaCortesia', '') != 'embajador'
+        && resource.data.get('embajadorCodigo', request.resource.data.embajadorCodigo) == request.resource.data.embajadorCodigo;
+    }
+    // Jefe de operaciones de VISARKA (lo nombra el administrador).
+    function esJefe() {
+      return conSesion() && exists(/databases/$(database)/documents/jefesOperacion/$(request.auth.uid));
     }
     // Dueño de una barbería: la principal tiene el id de su cuenta; cada sucursal guarda duenoId.
     function duenoDe(est) {
       return conSesion() && est is string && est != '' && (est == request.auth.uid
+        || get(/databases/$(database)/documents/establecimientos/$(est)).data.get('duenoId', '') == request.auth.uid
+        || administradoraDe(est));
+    }
+    // Solo el dueño (no la administradora): invitar, quitar o cambiar permisos.
+    function soloDuenoDe(est) {
+      return conSesion() && est is string && est != '' && (est == request.auth.uid
         || get(/databases/$(database)/documents/establecimientos/$(est)).data.get('duenoId', '') == request.auth.uid);
+    }
+    // Administradora activa de esa sede (la nombra el dueño con una invitación).
+    function administradoraDe(est) {
+      return exists(/databases/$(database)/documents/administradorasLocal/$(request.auth.uid))
+        && get(/databases/$(database)/documents/administradorasLocal/$(request.auth.uid)).data.get('establecimientoId', '') == est
+        && get(/databases/$(database)/documents/administradorasLocal/$(request.auth.uid)).data.get('activo', true) == true;
     }
     // Alta inmediata: el mismo usuario crea su perfil de profesional o de establecimiento,
     // sin membresía, sin habilitación ni vinculación, y con la fecha de alta del servidor.
     function altaPropia(id, extra) {
-      return conSesion() && request.auth.uid == id
+      return conSesion() && request.auth.uid == id && embajadorValido()
         && !request.resource.data.keys().hasAny(camposMembresia().concat(extra)
              .concat(['inhabilitado', 'motivoInhabilitado', 'inhabilitadoEn', 'membresiaReferidos', 'refPremiado']))
         && request.resource.data.get('aprobadoEn', request.time) == request.time;
@@ -78,8 +184,9 @@ service cloud.firestore {
       allow read: if true;
       allow create: if esAdmin() || altaPropia(id, ['establecimientoId', 'estadoVinculacion']);
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia()))
-        || (conSesion() && request.auth.uid == id && reactivacionPropia());
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia().concat(camposEmbajador())))
+        || (conSesion() && request.auth.uid == id && reactivacionPropia())
+        || (cambioAnioGratis('pro') && (activaEquipo() || canjePropio(conSesion() && request.auth.uid == id)));
       allow delete: if esAdmin();
     }
     match /establecimientos/{id} {
@@ -94,7 +201,8 @@ service cloud.firestore {
             && request.resource.data.get('createdAt', request.time) == request.time);
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosBarberia()))
-        || (duenoDe(id) && reactivacionPropia());
+        || (duenoDe(id) && reactivacionPropia())
+        || (cambioAnioGratis('total') && (activaEquipo() || canjePropio(soloDuenoDe(id))));
       allow delete: if esAdmin();
     }
     // Nombre corto del link de reservas de cada barbería (visarka.com/barberia/<slug>).
@@ -669,11 +777,11 @@ service cloud.firestore {
         && ((duenoDe(request.resource.data.get('establecimientoId', ''))
             && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.get('establecimientoId', '')))
             && request.resource.data.plan in ['agenda', 'total']
-            && request.resource.data.keys().hasOnly(['establecimientoId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn']))
+            && request.resource.data.keys().hasOnly(['establecimientoId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn', 'descuentoEmbajador', 'embajadorId']))
           || (request.resource.data.get('profesionalId', '') == request.auth.uid
             && exists(/databases/$(database)/documents/profesionales/$(request.auth.uid))
             && request.resource.data.plan == 'pro'
-            && request.resource.data.keys().hasOnly(['profesionalId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn'])));
+            && request.resource.data.keys().hasOnly(['profesionalId', 'nombre', 'plan', 'usd', 'cop', 'tasa', 'llave', 'foto', 'estado', 'creadoEn', 'descuentoEmbajador', 'embajadorId'])));
       allow update, delete: if esAdmin();
     }
 

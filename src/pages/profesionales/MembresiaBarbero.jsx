@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Crown, Check, Lock, Clock3, Receipt, Bike, ScanFace, Tag, Wallet, X, Sparkles } from 'lucide-react';
 import { Modal, Boton } from '../../barberias/ui';
 import { ModalPago, Felicitacion } from '../../barberias/Membresia';
-import PostulacionPrelanzamiento from '../../components/PostulacionPrelanzamiento';
+import CanjearCodigo from '../../equipo/CanjearCodigo';
 import {
   PLAN_PRO, WHATSAPP_SOPORTE, estadoBarbero, usePagosBarbero, enviarPagoBarbero, useTasaDolar, aPesos, usd, fechaLarga,
 } from '../../barberias/membresia';
@@ -76,7 +76,7 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso, onIrPerfil }) {
         )}
 
         <div className="p-4 sm:p-5 space-y-4">
-          <PostulacionPrelanzamiento tipo="profesional" uid={uid} perfil={barbero || {}} compacto onCompletar={onIrPerfil} />
+          <CanjearCodigo tipo="profesional" id={uid} perfil={barbero || {}} compacto />
           {!estado.activa && (<>
           <article className="rounded-[1.75rem] bg-white ring-1 ring-slate-200 p-5">
             <div className="flex items-end gap-1.5">
@@ -127,7 +127,7 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso, onIrPerfil }) {
         </div>
       </div>
       {pagar && (
-        <ModalPago plan="pro" primero={!estado.pagos} enviar={(t, foto) => enviarPagoBarbero({ uid, nombre: barbero?.nombre, tasa: t, foto })}
+        <ModalPago plan="pro" primero={!estado.pagos} descuento={barbero?.embajadorDescuento} enviar={(t, foto) => enviarPagoBarbero({ uid, nombre: barbero?.nombre, tasa: t, foto, descuento: !estado.pagos ? barbero?.embajadorDescuento : 0, embajadorId: barbero?.embajadorId })}
           onCerrar={() => setPagar(false)} onAviso={onAviso} />
       )}
     </div>

@@ -12,6 +12,14 @@ export function useSesionBarberia() {
     try {
       const snap = await getDoc(doc(db, 'establecimientos', u.uid));
       if (!snap.exists()) {
+        // ¿Es administradora de un local?
+        const adm = await getDoc(doc(db, 'administradorasLocal', u.uid)).catch(() => null);
+        if (adm?.exists()) {
+          const d = adm.data();
+          if (d.activo === false) { setEstado({ cargando: false, usuario: null, error: 'administradora-pausada' }); return; }
+          setEstado({ cargando: false, usuario: u, error: '', administradora: { id: adm.id, ...d } });
+          return;
+        }
         const esBarbero = (await getDoc(doc(db, 'profesionales', u.uid))).exists();
         setEstado({ cargando: false, usuario: null, error: esBarbero ? 'barbero' : 'sin-establecimiento' });
         return;
