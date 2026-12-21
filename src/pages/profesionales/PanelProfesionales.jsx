@@ -80,6 +80,17 @@ export default function PanelProfesionales() {
   const { lista: notificaciones, noLeidas, vistasHasta: notifVistasHasta, marcarVistas } = useNotificacionesProfesional(notifUid);
   const [notifResaltarDesde, setNotifResaltarDesde] = useState(0);
   const [calificacionPerfil, setCalificacionPerfil] = useState(null);
+  // Si esta misma cuenta tiene un establecimiento registrado y activo, puede pasar a su panel.
+  const [miEstablecimiento, setMiEstablecimiento] = useState(null);
+  useEffect(() => {
+    if (!notifUid) return undefined;
+    let vivo = true;
+    getDoc(doc(db, 'establecimientos', notifUid)).then((s) => {
+      const d = s.exists() ? s.data() : null;
+      if (vivo) setMiEstablecimiento(d && d.activo !== false && !['suspendido', 'inactivo', 'depurado', 'eliminado'].includes(d.estado) ? { nombre: d.nombre || 'Mi establecimiento' } : null);
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [notifUid]);
   // Cliente a abrir en «Clientes» desde las calificaciones del Inicio.
   const [clienteAbrir, setClienteAbrir] = useState(null);
   useEffect(() => {
@@ -901,6 +912,18 @@ export default function PanelProfesionales() {
                   )}
 
                   <div className="border-t border-slate-100 my-1.5 mx-2" />
+
+                  {miEstablecimiento && (
+                    <a href="/panelestablecimientos" className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-sky-50 flex items-center gap-3 cursor-pointer">
+                      <span className="w-9 h-9 rounded-full bg-vk text-white flex items-center justify-center shrink-0">
+                        <Store className="w-[18px] h-[18px]" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-extrabold text-blue-700">Mi panel de establecimiento</span>
+                        <span className="block text-xs text-slate-500 font-semibold truncate">{miEstablecimiento.nombre}</span>
+                      </span>
+                    </a>
+                  )}
 
                   <button
                     type="button"
@@ -1794,7 +1817,7 @@ export default function PanelProfesionales() {
         {activeTab === 'inicio' && (
           <InicioProfesional
             barbero={barberData} nombre={nombre} foto={foto} ciudad={ciudad} especialidad={especialidad}
-            pro={pro} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio}
+            pro={pro} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio} miEstablecimiento={miEstablecimiento}
             pendientesDomicilio={pendientesDomicilio} modalidad={barberData?.modalidadTrabajo || ''} jefe={jefe} embajador={embajador} miId={authUser?.uid}
             onIr={irSeccion} onEditarPerfil={() => irSeccion('perfil')} onVerPro={() => setVerPro(true)}
             onVerCliente={(ref) => { setClienteAbrir(ref); irSeccion('clientes'); }}

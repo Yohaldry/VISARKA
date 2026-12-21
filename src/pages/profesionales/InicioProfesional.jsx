@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Wallet as IconoWallet, Bike, CalendarDays, Crown, Lock, Sparkles, Store, Star, MapPin, TrendingUp,
+  Wallet as IconoWallet, ChevronRight, Bike, CalendarDays, Crown, Lock, Sparkles, Store, Star, MapPin, TrendingUp,
 } from 'lucide-react';
 import { fmtDinero } from '../../components/ubicacion/moneda';
 import EtiquetaJefe from '../../equipo/EtiquetaJefe';
@@ -54,7 +54,7 @@ function Dato({ valor, etiqueta, cargando, onClick }) {
 
 export default function InicioProfesional({
   barbero, nombre, foto, ciudad, pro, diasPro, calificacion, resumen,
-  pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId,
+  pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId, miEstablecimiento = null,
   onIr, onEditarPerfil, onVerPro, onVerCliente,
 }) {
   const [verCalificaciones, setVerCalificaciones] = useState(false);
@@ -140,6 +140,18 @@ export default function InicioProfesional({
           )}
         </div>
       </section>
+
+      {miEstablecimiento && (
+        <a href="/panelestablecimientos" className="vk-presion vk-aparecer relative overflow-hidden flex items-center gap-3 rounded-3xl bg-gradient-to-br from-blue-900 via-blue-700 to-sky-500 text-white p-3.5 shadow-lg shadow-sky-500/20">
+          <span className="absolute -right-6 -top-8 w-28 h-28 rounded-full bg-white/10" aria-hidden="true" />
+          <span className="w-11 h-11 rounded-2xl bg-white/15 ring-1 ring-white/25 grid place-items-center shrink-0"><Store size={20} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-black uppercase tracking-wider text-sky-100">Tu establecimiento</span>
+            <span className="block font-extrabold truncate">{miEstablecimiento.nombre}</span>
+          </span>
+          <span className="relative shrink-0 inline-flex items-center gap-1 bg-white text-blue-800 text-xs font-extrabold rounded-full px-3 py-1.5">Ir al panel <ChevronRight size={14} /></span>
+        </a>
+      )}
 
       {/* Ranking compacto */}
       <RankingInicio miId={miId} barbero={barbero} ciudad={ciudad} onVerTodo={() => onIr('ranking')} />
