@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { addDoc, collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Home, Plus, TrendingUp, TrendingDown } from 'lucide-react';
 import { esDomicilio, esFinalizada, totalDeCita } from './agenda/agendaUtils';
+import { cantidadServicios } from '../../barberias/utilBarberia';
 import { auth, db } from '../../components/firebase';
 import { moneda, fmtDinero } from '../../components/ubicacion/moneda';
 import { HojaProducidoDomicilio } from './RegistroPro';
@@ -67,7 +68,7 @@ export default function ProducidoDomicilio() {
     if (!uid) return undefined;
     return onSnapshot(query(collection(db, 'citas'), where('barberoId', '==', uid)), (s) => {
       setCitas(s.docs.map((d) => d.data()).filter((c) => esDomicilio(c) && esFinalizada(c))
-        .map((c) => ({ fecha: fechaDe(c.fecha), total: totalDeCita(c) || 0, servicios: 1 })));
+        .map((c) => ({ fecha: fechaDe(c.fecha), total: totalDeCita(c) || 0, servicios: cantidadServicios(c) })));
     }, (e) => console.error('Citas a domicilio:', e));
   }, [uid]);
 

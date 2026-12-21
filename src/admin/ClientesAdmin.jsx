@@ -2,7 +2,7 @@ import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
 import { Search, Users, MessageCircle } from 'lucide-react';
 import { Vacio, claseInput } from '../barberias/ui';
-import { estadoDe, pesos, precioDe } from '../barberias/utilBarberia';
+import { cantidadServicios, estadoDe, pesos, precioDe } from '../barberias/utilBarberia';
 import { fechaRegistro, nombreDe, normalizar } from './datosAdmin';
 import { Filtros } from './uiAdmin';
 
@@ -23,7 +23,7 @@ export default function ClientesAdmin({ datos }) {
     datos.citas.forEach((c) => {
       if (!c.clienteId) return;
       const r = porCliente.get(c.clienteId) || { servicios: 0, gastado: 0 };
-      if (estadoDe(c) === 'finalizada') { r.servicios += 1; r.gastado += precioDe(c); }
+      if (estadoDe(c) === 'finalizada') { r.servicios += cantidadServicios(c); r.gastado += precioDe(c); }
       porCliente.set(c.clienteId, r);
     });
     const todos = datos.clientes.map((c) => {

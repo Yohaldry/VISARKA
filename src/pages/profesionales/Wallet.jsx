@@ -12,7 +12,7 @@ import { collection, getDoc, addDoc, updateDoc, deleteDoc, doc, onSnapshot, quer
 import { GRUPOS_SERVICIO, grupoServicio, normalizarServicio } from '../../components/cartaPrecios';
 import { choca, duracionDeSeleccion, huecosLibres, ocupadosDelDia } from './agendaBarberia/ocupacion';
 import { horaCorta } from './agendaBarberia/utilAgenda';
-import { minutosDe } from '../../barberias/utilBarberia';
+import { cantidadServicios, minutosDe } from '../../barberias/utilBarberia';
 import { moneda, fmtDinero, useTasaBs, paisDe, useTasasUSD, dineroCorto } from '../../components/ubicacion/moneda';
 import { HojaRegistroPro, HojaProducido, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
 import { useAscensoRanking, AnimacionAscenso, ChipUltimoAscenso } from './AscensoRanking';
@@ -395,7 +395,7 @@ const MesCarruselItem = React.memo(({
 });
 
 // Un registro de "producido del día" agrupa varios servicios; los demás cuentan 1.
-const cantidadServiciosDe = (w) => (Number(w?.cantidadServicios) > 0 ? Number(w.cantidadServicios) : 1);
+const cantidadServiciosDe = (w) => cantidadServicios(w);
 
 const ORDEN_GRUPO = Object.fromEntries(GRUPOS_SERVICIO.map((g, i) => [g.id, i]));
 
@@ -572,6 +572,7 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
 
   const parsearPrecioCita = (cita) => {
     const valorBruto = cita.precioTotal || cita.precio || cita.total || cita.costo || cita.valor;
+    if (!valorBruto && Array.isArray(cita.servicios)) return cita.servicios.reduce((a, s) => a + (Number(String(s?.precio ?? '').replace(/[^0-9]/g, '')) || 0), 0);
     if (typeof valorBruto === 'number') return valorBruto;
     if (!valorBruto) return 0;
     const limpio = String(valorBruto).replace(/[^0-9]/g, '');
@@ -605,6 +606,7 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
             id: c.id,
             cliente: c.clienteNombre || c.cliente || 'Cliente',
             servicio: formatearNombresServicios(c.servicios?.length ? c.servicios : c.servicio),
+            cantidadServicios: cantidadServicios(c),
             total,
             ganancias: Math.round((total * pct) / 100),
             porcentajeValor: pct,
@@ -623,7 +625,8 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
         return {
           id: c.id,
           cliente: c.clienteNombre || c.nombreCliente || (propia ? 'Cliente' : 'Cliente Domicilio'),
-          servicio: formatearNombresServicios(c.servicio || c.servicios),
+          servicio: formatearNombresServicios(c.servicios?.length ? c.servicios : c.servicio),
+          cantidadServicios: cantidadServicios(c),
           total: montoCobrado,
           ganancias: montoCobrado,
           porcentajeValor: 100,
@@ -810,8 +813,8 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
     // Total histórico de servicios finalizados: registros manuales + citas finalizadas (establecimiento y domicilio).
     const abierto = (e) => ['pendiente', 'en curso', 'en_curso', 'cancelado', 'cancelada'].includes(String(e || '').toLowerCase().trim());
     setServiciosTotales(
-      walletDocsRef.current.filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && !abierto(item.estado)).length
-      + citasDocsRef.current.filter(item => !item.esBloqueo && esBarberoActual(item, uid) && esEstadoDomicilioFinalizado(String(item.estado || '').toLowerCase().trim())).length
+      walletDocsRef.current.filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && !abierto(item.estado)).reduce((a, it) => a + cantidadServicios(it), 0)
+      + citasDocsRef.current.filter(item => !item.esBloqueo && esBarberoActual(item, uid) && esEstadoDomicilioFinalizado(String(item.estado || '').toLowerCase().trim())).reduce((a, it) => a + cantidadServicios(it), 0)
     );
 
     if (mesesCargadosRef.current.size > 0) {
@@ -1478,9 +1481,9 @@ useEffect(() => {
     const puesto = rankingQuincenaActiva.findIndex((f) => f.id === miId);
     return {
       listo: true,
-      hoy: { ganancia: h.reduce((a, it) => a + gan(it), 0), servicios: h.length },
-      quincena: { ganancia: q.reduce((a, it) => a + gan(it), 0), servicios: q.length, nombre: esPrimeraQuincenaActiva ? '1ra quincena' : '2da quincena' },
-      domicilios: { total: domQ.reduce((a, it) => a + parsearPrecioCita(it), 0), servicios: domQ.length },
+      hoy: { ganancia: h.reduce((a, it) => a + gan(it), 0), servicios: h.reduce((a, it) => a + cantidadServicios(it), 0) },
+      quincena: { ganancia: q.reduce((a, it) => a + gan(it), 0), servicios: q.reduce((a, it) => a + cantidadServicios(it), 0), nombre: esPrimeraQuincenaActiva ? '1ra quincena' : '2da quincena' },
+      domicilios: { total: domQ.reduce((a, it) => a + parsearPrecioCita(it), 0), servicios: domQ.reduce((a, it) => a + cantidadServicios(it), 0) },
       meta: metaAuto?.listo ? { meta: metaAuto.meta, ganado: metaAuto.ganado, progreso: metaAuto.progreso, adelantado: metaAuto.adelantado } : null,
       puesto: puesto >= 0 ? puesto + 1 : null,
       serviciosTotales,
@@ -2013,7 +2016,7 @@ useEffect(() => {
 
                           <div className="p-6 overflow-y-auto space-y-3 flex-grow">
                             <div className="flex justify-between items-center bg-blue-50 px-4 py-3 rounded-2xl border border-blue-100 text-xs">
-                              <span className="text-slate-600">Total servicios: <strong className="text-slate-900">{serviciosDelDia.length}</strong></span>
+                              <span className="text-slate-600">Total servicios: <strong className="text-slate-900">{serviciosDelDia.reduce((a, it) => a + cantidadServicios(it), 0)}</strong></span>
                               <span className="text-slate-600">Ganancias: <strong className="text-blue-600">${totalGananciasDia.toLocaleString()}</strong></span>
                             </div>
 
