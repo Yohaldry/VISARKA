@@ -90,7 +90,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET' && req.query?.diag === '1') {
       // Diagnóstico sin datos: confirma que el servidor puede leer la base.
       const t0 = Date.now();
-      try { await leer('tokensCalificar/diagnostico'); return res.status(200).json({ ok: true, ms: Date.now() - t0 }); } catch (e) { return res.status(200).json({ ok: false, ms: Date.now() - t0, codigo: e?.code || e?.name || 'error' }); }
+      try { await leer('tokensCalificar/diagnostico'); return res.status(200).json({ ok: true, ms: Date.now() - t0 }); } catch (e) { return res.status(200).json({ ok: false, ms: Date.now() - t0, codigo: e?.code || e?.name || 'error', detalle: e?.detalle || '' }); }
     }
     if (req.method === 'GET') {
       const id = String(req.query?.id || '');
