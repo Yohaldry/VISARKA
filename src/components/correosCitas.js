@@ -103,19 +103,22 @@ function textoNegocio(evento, dom, cita) {
 // Enlace firmado para calificar desde el correo sin iniciar sesión (lo da el servidor
 // solo a quien finalizó la cita). Si no se puede, el botón lleva al panel del cliente.
 async function enlaceCalificar(citaId) {
-  try {
-    const usuario = auth.currentUser;
-    if (!citaId || !usuario || typeof fetch !== 'function') return '';
-    const r = await fetch('/api/calificar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await usuario.getIdToken()}` },
-      body: JSON.stringify({ accion: 'enlace', citaId }),
-    });
-    const d = r.ok ? await r.json() : null;
-    return typeof d?.url === 'string' && d.url.startsWith('https://') ? d.url : '';
-  } catch {
-    return '';
+  const usuario = auth.currentUser;
+  if (!citaId || !usuario || typeof fetch !== 'function') return '';
+  for (let i = 0; i < 3; i += 1) {
+    try {
+      const r = await fetch('/api/calificar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await usuario.getIdToken()}` },
+        body: JSON.stringify({ accion: 'enlace', citaId }),
+      });
+      const d = r.ok ? await r.json() : null;
+      if (typeof d?.url === 'string' && d.url.startsWith('https://')) return d.url;
+      if (r.status === 403 || r.status === 400) return '';
+    } catch { /* se reintenta */ }
+    await new Promise((ok) => setTimeout(ok, 1500));
   }
+  return '';
 }
 
 const direccionCliente = (c) => (c?.direccionRegistrada ? 'Tu dirección registrada'

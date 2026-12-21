@@ -89,6 +89,16 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
 
   // A domicilio solo se ofrecen los servicios externos (los internos son del trabajo en el local).
   const externos = useMemo(() => propios.filter((x) => !x.interno), [propios]);
+  // Clientes que ya conoces (tus citas propias y registros), para reconocerlos al instante por el celular.
+  const conocidos = useMemo(() => {
+    const tel = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length === 12 && d.startsWith('57') ? d.slice(2) : d; };
+    const deCitas = (citas || []).filter((c) => c.origen !== 'barberia' && c.tipoReserva !== 'link_barberia').map((c) => ({
+      telefono: tel(c.clienteTelefono || c.telefono), nombre: c.clienteNombre || c.nombreCliente || '', apellido: c.clienteApellido || '',
+      email: c.clienteEmail || c.email || '', direccion: c.direccionRegistrada ? '' : c.direccion || '', zona: c.zona || '', torreApto: c.torreApto || '', referencia: c.referencia || '', fecha: c.fecha || '',
+    }));
+    const deRegistros = registros.map((r) => ({ telefono: tel(r.telefono || r.clienteTelefono), nombre: r.cliente || r.clienteNombre || '', fecha: r.fecha || '' }));
+    return [...deCitas, ...deRegistros].filter((x) => x.telefono.length === 10);
+  }, [citas, registros]);
   const mostrarAviso = useCallback((texto, deshacer) => {
     clearTimeout(avisoTimer.current);
     setAviso({ texto, deshacer });
@@ -505,7 +515,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
         <ModalBloqueo uid={uid} est={est} bloqueo={bloqueo.nuevo ? null : bloqueo} inicial={bloqueo.nuevo ? bloqueo : null} onCerrar={() => setBloqueo(null)} onAviso={mostrarAviso} />
       )}
       {elegirTipo && <ElegirTipoCita est={est} pro={pro} enTurno={enTurno(elegirTipo.fecha, elegirTipo.ini)} onElegir={elegirNueva} onCerrar={() => setElegirTipo(null)} />}
-      {nueva && (nueva.deBarberia ? est : true) && <ModalNuevaCita uid={uid} est={nueva.deBarberia ? est : null} barbero={barbero} servicios={externos} inicial={nueva} onCerrar={() => setNueva(null)} onAviso={mostrarAviso} />}
+      {nueva && (nueva.deBarberia ? est : true) && <ModalNuevaCita uid={uid} est={nueva.deBarberia ? est : null} barbero={barbero} servicios={externos} conocidos={conocidos} inicial={nueva} onCerrar={() => setNueva(null)} onAviso={mostrarAviso} />}
       {horasDom && <ModalHorasDomicilio uid={uid} est={est} inicial={horasDom} slots={slots} onCerrar={() => setHorasDom(null)} onAviso={mostrarAviso} />}
       {verSlot && (
         <Ventana titulo="🛵 Libre para domicilio" subtitulo={`${diaCorto(verSlot.fecha)} ${deISO(verSlot.fecha).getDate()} · ${horaCorta(verSlot.ini, true)} – ${horaCorta(verSlot.fin, true)}`} onCerrar={() => setVerSlot(null)}
