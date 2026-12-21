@@ -10,11 +10,11 @@
 //    · estrellas / comentario       → el profesional que atendió (colección calificaciones)
 //    · estrellasEst / comentarioEst → el establecimiento, si la cita es de uno (calificacionesEstablecimientos)
 // Variable en Vercel: FIREBASE_SERVICE_ACCOUNT (la misma del bot y de recuperar contraseña).
+// La base de datos se usa por su API web (_firestoreRest.js): el SDK se queda colgado en Vercel.
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue } from 'firebase-admin/firestore';
-import { db } from './_whatsapp.js';
+import { appAdmin, escribir, leer, marcaServidor } from './_firestoreRest.js';
 
 const ORIGENES = /^https:\/\/(www\.)?visarka\.com$|^https:\/\/[a-z0-9-]+\.vercel\.app$|^http:\/\/localhost(:\d+)?$/;
 const SITIO = 'https://www.visarka.com';
@@ -41,26 +41,26 @@ const nota = (n) => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : 0);
 const esperar = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 // La cita puede tardar un instante en verse finalizada justo después de guardarla.
-async function leerCita(base, id, exigirFinal) {
+async function leerCita(id, exigirFinal) {
   for (let i = 0; i < 3; i += 1) {
-    const s = await base.doc(`citas/${id}`).get();
-    if (!s.exists) return null;
-    if (!exigirFinal || finalizada(s.data())) return s.data();
+    const c = await leer(`citas/${id}`);
+    if (!c) return null;
+    if (!exigirFinal || finalizada(c)) return c;
     await esperar(900);
   }
   return null;
 }
 
-async function puedePedirEnlace(base, uid, cita) {
+async function puedePedirEnlace(uid, cita) {
   if ([cita.barberoId, cita.profesionalId, cita.establecimientoId].includes(uid)) return true;
   const [admin, est, adm] = await Promise.all([
-    base.doc(`admins/${uid}`).get(),
-    cita.establecimientoId ? base.doc(`establecimientos/${cita.establecimientoId}`).get() : null,
-    cita.establecimientoId ? base.doc(`administradorasLocal/${uid}`).get() : null,
+    leer(`admins/${uid}`),
+    cita.establecimientoId ? leer(`establecimientos/${cita.establecimientoId}`) : null,
+    cita.establecimientoId ? leer(`administradorasLocal/${uid}`) : null,
   ]);
-  if (admin.exists) return true;
-  if (est?.exists && est.data().duenoId === uid) return true;
-  return Boolean(adm?.exists && adm.data().establecimientoId === cita.establecimientoId && adm.data().activo !== false);
+  if (admin) return true;
+  if (est && est.duenoId === uid) return true;
+  return Boolean(adm && adm.establecimientoId === cita.establecimientoId && adm.activo !== false);
 }
 
 const idCalificacion = (citaId, cita) => (ID_OK.test(String(cita?.solicitudId || '')) ? cita.solicitudId : citaId);
@@ -77,22 +77,21 @@ export default async function handler(req, res) {
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return res.status(503).json({ error: 'No configurado' });
   res.setHeader('Cache-Control', 'no-store');
 
-  const base = db();
   try {
     if (req.method === 'GET') {
       const id = String(req.query?.id || '');
       if (!firmaValida(id, String(req.query?.t || ''))) return res.status(403).json({ error: 'Enlace no válido' });
-      const cita = await leerCita(base, id, false);
+      const cita = await leerCita(id, false);
       if (!cita || !finalizada(cita)) return res.status(404).json({ error: 'Servicio no encontrado' });
       const profId = cita.barberoId || cita.profesionalId || '';
       const [prof, est, cal, calEst] = await Promise.all([
-        profId ? base.doc(`profesionales/${profId}`).get() : null,
-        cita.establecimientoId ? base.doc(`establecimientos/${cita.establecimientoId}`).get() : null,
-        base.doc(`calificaciones/${idCalificacion(id, cita)}`).get(),
-        cita.establecimientoId ? base.doc(`calificacionesEstablecimientos/${id}`).get() : null,
+        profId ? leer(`profesionales/${profId}`) : null,
+        cita.establecimientoId ? leer(`establecimientos/${cita.establecimientoId}`) : null,
+        leer(`calificaciones/${idCalificacion(id, cita)}`),
+        cita.establecimientoId ? leer(`calificacionesEstablecimientos/${id}`) : null,
       ]);
-      const p = prof?.exists ? prof.data() : {};
-      const e = est?.exists ? est.data() : null;
+      const p = prof || {};
+      const e = est || null;
       return res.status(200).json({
         cliente: String(cita.clienteNombre || cita.nombreCliente || '').trim().split(' ')[0],
         servicios: serviciosDe(cita),
@@ -101,8 +100,8 @@ export default async function handler(req, res) {
         domicilio: !cita.establecimientoId,
         profesional: profId ? { nombre: nombreDe(p) || cita.profesionalNombre || cita.barberoNombre || 'Tu profesional', foto: fotoDe(p) } : null,
         establecimiento: e ? { nombre: e.nombre || cita.establecimientoNombre || 'El establecimiento', foto: e.logo || e.foto || e.fotoPerfil || '', ciudad: e.ciudad || '' } : null,
-        calificado: Boolean(cal.exists),
-        calificadoEst: Boolean(calEst?.exists),
+        calificado: Boolean(cal),
+        calificadoEst: Boolean(calEst),
       });
     }
 
@@ -114,10 +113,10 @@ export default async function handler(req, res) {
       const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!ID_OK.test(citaId) || !token) return res.status(400).json({ error: 'Datos no válidos' });
       let uid;
-      try { uid = (await getAuth().verifyIdToken(token)).uid; } catch { return res.status(401).json({ error: 'Sesión no válida' }); }
-      const cita = await leerCita(base, citaId, true);
+      try { uid = (await getAuth(appAdmin()).verifyIdToken(token)).uid; } catch { return res.status(401).json({ error: 'Sesión no válida' }); }
+      const cita = await leerCita(citaId, true);
       if (!cita) return res.status(404).json({ error: 'La cita no está finalizada' });
-      if (!(await puedePedirEnlace(base, uid, cita))) return res.status(403).json({ error: 'Sin permiso' });
+      if (!(await puedePedirEnlace(uid, cita))) return res.status(403).json({ error: 'Sin permiso' });
       return res.status(200).json({ url: `${SITIO}/calificar/${citaId}?t=${firmar(citaId)}` });
     }
 
@@ -127,45 +126,47 @@ export default async function handler(req, res) {
       const estrellas = nota(body.estrellas);
       const estrellasEst = nota(body.estrellasEst);
       if (!estrellas && !estrellasEst) return res.status(400).json({ error: 'Elige de 1 a 5 estrellas' });
-      const cita = await leerCita(base, id, false);
+      const cita = await leerCita(id, false);
       if (!cita || !finalizada(cita)) return res.status(404).json({ error: 'Servicio no encontrado' });
       const profId = cita.barberoId || cita.profesionalId || '';
       const idCal = idCalificacion(id, cita);
       const comun = {
         citaId: id, clienteId: cita.clienteId || cita.clienteUid || '', clienteNombre: limpiar(cita.clienteNombre || cita.nombreCliente),
-        servicio: serviciosDe(cita), origen: 'correo', creadoEn: FieldValue.serverTimestamp(),
+        servicio: serviciosDe(cita), origen: 'correo', creadoEn: marcaServidor,
       };
+      const [yaP, yaE] = await Promise.all([
+        leer(`calificaciones/${idCal}`),
+        cita.establecimientoId ? leer(`calificacionesEstablecimientos/${id}`) : true,
+      ]);
       const hecho = { profesional: false, establecimiento: false };
-      await base.runTransaction(async (tx) => {
-        const refP = base.doc(`calificaciones/${idCal}`);
-        const refE = base.doc(`calificacionesEstablecimientos/${id}`);
-        const [sp, se] = await Promise.all([tx.get(refP), cita.establecimientoId ? tx.get(refE) : null]);
-        const cambios = {};
-        if (estrellas && profId && !sp.exists) {
-          const comentario = limpiar(body.comentario);
-          tx.create(refP, { ...comun, barberoId: profId, establecimientoId: cita.establecimientoId || '', estrellas, comentario });
-          Object.assign(cambios, { calificacion: estrellas, comentarioCalificacion: comentario });
-          hecho.profesional = true;
+      const ops = [];
+      const cambios = {};
+      if (estrellas && profId && !yaP) {
+        const comentario = limpiar(body.comentario);
+        ops.push({ crear: `calificaciones/${idCal}`, datos: { ...comun, barberoId: profId, establecimientoId: cita.establecimientoId || '', estrellas, comentario } });
+        Object.assign(cambios, { calificacion: estrellas, comentarioCalificacion: comentario });
+        hecho.profesional = true;
+      }
+      if (estrellasEst && !yaE) {
+        const comentario = limpiar(body.comentarioEst);
+        ops.push({ crear: `calificacionesEstablecimientos/${id}`, datos: { ...comun, establecimientoId: cita.establecimientoId, barberoId: profId, estrellas: estrellasEst, comentario } });
+        Object.assign(cambios, { calificacionEstablecimiento: estrellasEst, comentarioEstablecimiento: comentario });
+        hecho.establecimiento = true;
+      }
+      if (ops.length) {
+        ops.push({ actualizar: `citas/${id}`, datos: cambios });
+        if (hecho.profesional && ID_OK.test(String(cita.solicitudId || ''))) {
+          ops.push({ combinar: `serviciosenlinea/${cita.solicitudId}`, datos: { calificacion: cambios.calificacion, comentarioCalificacion: cambios.comentarioCalificacion } });
         }
-        if (estrellasEst && se && !se.exists) {
-          const comentario = limpiar(body.comentarioEst);
-          tx.create(refE, { ...comun, establecimientoId: cita.establecimientoId, barberoId: profId, estrellas: estrellasEst, comentario });
-          Object.assign(cambios, { calificacionEstablecimiento: estrellasEst, comentarioEstablecimiento: comentario });
-          hecho.establecimiento = true;
-        }
-        if (Object.keys(cambios).length) {
-          tx.update(base.doc(`citas/${id}`), cambios);
-          if (cita.solicitudId && ID_OK.test(cita.solicitudId) && hecho.profesional) {
-            tx.set(base.doc(`serviciosenlinea/${cita.solicitudId}`), { calificacion: cambios.calificacion, comentarioCalificacion: cambios.comentarioCalificacion }, { merge: true });
-          }
-        }
-      });
+        const r = await escribir(ops);
+        if (r.conflicto) return res.status(409).json({ error: 'Este servicio ya fue calificado' });
+      }
       if (!hecho.profesional && !hecho.establecimiento) return res.status(409).json({ error: 'Este servicio ya fue calificado' });
       return res.status(200).json({ ok: true, ...hecho });
     }
     return res.status(400).json({ error: 'Acción no válida' });
   } catch (e) {
-    console.error('calificar', e?.code || e?.message || e);
-    return res.status(502).json({ error: 'No se pudo completar' });
+    console.error('calificar', e?.code, e?.message || e);
+    return res.status(502).json({ error: 'No se pudo completar', codigo: String(e?.name === 'AbortError' ? 'TIEMPO' : e?.code || '') });
   }
 }
