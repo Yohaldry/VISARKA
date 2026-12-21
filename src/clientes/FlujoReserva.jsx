@@ -18,6 +18,7 @@ import {
   buscarClientePorTelefono, datosClienteParaCita, nombreCompleto,
 } from './cuentaCliente';
 import { iniciales } from './profesionalesInfo';
+import { correo, correoCitaCliente } from '../components/correos';
 import { buscarFichaCliente, guardarFichaCliente, direccionCorta } from './fichasReserva';
 
 /*
@@ -34,20 +35,18 @@ const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const fechaCorta = (f) => desdeFecha(f).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').replace(/ de /g, ' ');
 const DIAS_SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-// Avisos por correo en segundo plano: no frenan la confirmación de la cita.
+// Avisos por correo en segundo plano (plantilla general de VISARKA): no frenan la confirmación de la cita.
 const enviarCorreos = (cita, profesional) => {
-  import('@emailjs/browser').then(({ default: emailjs }) => {
-    const srvTxt = cita.servicios.map((s) => s.nombre).join(', ');
-    const envios = [];
-    if (cita.clienteEmail) {
-      envios.push(emailjs.send('service_z91pc3e', 'template_qqht1ab', { to_name: cita.clienteNombre, to_email: cita.clienteEmail, barbero_nombre: profesional.nombre, fecha_cita: cita.fecha, hora_cita: cita.hora, servicios: srvTxt, total: cita.precioTotal }, 'JkBxr3kN07cKntGLN'));
-    }
-    if (profesional.email) {
-      const dir = cita.direccionRegistrada ? 'Dirección registrada del cliente (mírala en tu agenda)' : `${cita.direccion} ${cita.torreApto}`.trim();
-      envios.push(emailjs.send('service_z91pc3e', 'template_reteht9', { to_name: profesional.nombre, to_email: profesional.email, cliente_nombre: cita.clienteNombre, cliente_telefono: cita.clienteTelefono, fecha_cita: cita.fecha, hora_cita: cita.hora, direccion: dir, servicios: srvTxt, total: cita.precioTotal }, 'JkBxr3kN07cKntGLN'));
-    }
-    return Promise.allSettled(envios);
-  }).catch(() => { /* sin correo no se bloquea nada */ });
+  correoCitaCliente(cita, 'nueva', { negocio: profesional.nombre });
+  const dir = cita.direccionRegistrada ? 'Dirección registrada del cliente (mírala en tu agenda)' : `${cita.direccion || ''} ${cita.torreApto || ''}`.trim();
+  correo({
+    para: profesional.email, nombre: profesional.nombre, etiqueta: 'Domicilio', color: '#2563eb',
+    asunto: `Nuevo domicilio: ${cita.clienteNombre || 'cliente'} · ${cita.hora || ''}`,
+    titulo: 'Tienes un nuevo domicilio',
+    mensaje: 'Un cliente reservó un servicio a domicilio desde tu link de VISARKA.',
+    detalles: [['Cliente', cita.clienteNombre], ['Teléfono', cita.clienteTelefono], ['Fecha', cita.fecha], ['Hora', cita.hora], ['Dirección', dir], ['Servicios', (cita.servicios || []).map((s) => s.nombre).join(', ')], ['Total', cita.precioTotal]],
+    boton: { texto: 'Ver mi agenda', url: '/panelprofesionales' },
+  });
 };
 
 // El celular va primero: el link reconoce al cliente, carga sus datos y pregunta a qué dirección ir.
