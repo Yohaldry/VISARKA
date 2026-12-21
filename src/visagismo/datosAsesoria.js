@@ -1,8 +1,8 @@
 // Asesorías visagistas guardadas en Firestore (colección asesoriasvisagistas).
 import {
-  addDoc, collection, doc, getDoc, limit, onSnapshot, query, serverTimestamp, updateDoc, where,
+  addDoc, collection, doc, getDoc, limit, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
-import { db, dbCliente } from '../components/firebase';
+import { authCliente, db, dbCliente } from '../components/firebase';
 
 export const COLECCION = 'asesoriasvisagistas';
 
@@ -36,9 +36,27 @@ export async function guardarAsesoria(datos) {
 
 export const actualizarEspecificaciones = (id, especificaciones) => updateDoc(doc(db, COLECCION, id), { especificaciones, actualizadoEn: serverTimestamp() });
 
-export const calificarAsesoria = (id, estrellas, comentario = '') => updateDoc(doc(dbCliente, COLECCION, id), {
-  calificacion: { estrellas, comentario: String(comentario).trim().slice(0, 500), fecha: new Date().toISOString() },
-});
+export async function calificarAsesoria(id, estrellas, comentario = '', asesoria = null) {
+  const nota = { estrellas, comentario: String(comentario).trim().slice(0, 500), fecha: new Date().toISOString() };
+  await updateDoc(doc(dbCliente, COLECCION, id), { calificacion: nota });
+  // Copia en «calificaciones» para que cuente en el perfil y en las calificaciones del profesional.
+  const uid = authCliente.currentUser?.uid;
+  if (uid && asesoria?.profesionalId) {
+    try {
+      await setDoc(doc(dbCliente, 'calificaciones', `asesoria_${id}`), {
+        barberoId: asesoria.profesionalId,
+        clienteId: uid,
+        clienteNombre: String(asesoria.clienteNombre || '').trim(),
+        estrellas,
+        comentario: nota.comentario,
+        servicio: `Asesoría visagista${asesoria.recomendacion?.corte?.nombre ? ` · ${asesoria.recomendacion.corte.nombre}` : ''}`,
+        tipo: 'asesoria',
+        asesoriaId: id,
+        creadoEn: serverTimestamp(),
+      });
+    } catch (e) { console.warn('Copia de la calificación de la asesoría:', e?.code || e); }
+  }
+}
 
 const ordenar = (lista) => lista.sort((a, b) => (b.creadoEn?.toMillis?.() || 0) - (a.creadoEn?.toMillis?.() || 0));
 
