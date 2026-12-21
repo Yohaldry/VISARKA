@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Target, CalendarCheck, CheckCircle2, Scissors, Clock, Wallet, XCircle, TrendingUp, ChevronRight, Plus, AlertTriangle, Package,
+  Star, Target, CalendarCheck, CheckCircle2, Scissors, Clock, Wallet, XCircle, TrendingUp, ChevronRight, Plus, AlertTriangle, Package,
 } from 'lucide-react';
 import {
   ESTADOS, calcularFinanzas, citasDelDia, clienteDe, hoyISO, hora12, pesos, servicioDe, turnoBarbero, fechaLarga,
@@ -13,6 +13,8 @@ import { sumarDias, ingresosEstablecimiento } from './utilBarberia';
 import { analizarMetas } from '../pages/profesionales/metasAutomaticas';
 import ModalMetaAutomatica from '../components/ModalMetaAutomatica';
 import { fmtDinero } from '../components/ubicacion/moneda';
+import { db } from '../components/firebase';
+import { useCalificacionEstablecimiento } from './calificacionEstablecimiento';
 
 export default function ResumenBarberia({ uid, establecimiento, equipo, activos, citas, registros, gastos, onCita, onNueva, ir, permisos = null }) {
   const hoy = hoyISO();
@@ -26,6 +28,7 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
 
   const trabajan = activos.filter((b) => turnoBarbero(establecimiento, b.id, hoy).trabaja);
   const puede = (sec) => !permisos || permisos.includes(sec);
+  const califEst = useCalificacionEstablecimiento(db, uid);
   const tiles = [
     puede('finanzas') && { t: 'Producido hoy', v: pesos(fin.bruto), d: `Utilidad ${pesos(fin.bruto - fin.comisiones)}`, I: Wallet, c: 'from-blue-600 to-sky-500', ir: 'finanzas', fuerte: true },
     { t: 'Citas hoy', v: activas.length, d: `${proximas.length} por atender`, I: CalendarCheck, c: 'bg-blue-50 text-blue-600', ir: 'agenda' },
@@ -46,6 +49,29 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
 
       {/* 1. Ranking de profesionales (por defecto, el equipo) */}
       <RankingResumen establecimiento={establecimiento} equipo={equipo} ocultarMontos={!puede('finanzas')} />
+
+      {/* Calificación del establecimiento (la dejan los clientes desde el correo) */}
+      {califEst && (
+        <div className="rounded-3xl bg-gradient-to-r from-amber-50 to-white ring-1 ring-amber-100 p-3.5">
+          <div className="flex items-center gap-3">
+            <span className="w-11 h-11 rounded-2xl bg-amber-400 text-white grid place-items-center shrink-0 shadow-md shadow-amber-400/30"><Star size={20} className="fill-white" /></span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Calificación de tus clientes</p>
+              <p className="text-lg font-black text-slate-900 leading-tight">{califEst.promedio.toFixed(1)} <span className="text-amber-400">{'★'.repeat(Math.round(califEst.promedio))}</span> <span className="text-xs font-bold text-slate-500">· {califEst.total} {califEst.total === 1 ? 'calificación' : 'calificaciones'}</span></p>
+            </div>
+          </div>
+          {califEst.ultimas.length > 0 && (
+            <ul className="mt-2.5 space-y-1.5">
+              {califEst.ultimas.map((c) => (
+                <li key={c.id} className="rounded-2xl bg-white ring-1 ring-slate-100 px-3 py-2 text-[12.5px]">
+                  <span className="font-extrabold text-amber-500">{'★'.repeat(Number(c.estrellas) || 0)}</span> <span className="text-slate-700">«{c.comentario}»</span>
+                  {c.clienteNombre && <span className="text-slate-400"> — {String(c.clienteNombre).split(' ')[0]}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* 2. Cifras del día: cada una lleva a su sección */}
       <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-1 px-1 pb-0.5">

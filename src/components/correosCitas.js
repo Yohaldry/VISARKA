@@ -5,7 +5,7 @@
 // Nunca lanza error ni frena la acción del usuario.
 
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import { enviarCorreo } from './correos';
 
 const esCorreo = (c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c || '').trim());
@@ -74,7 +74,7 @@ function textoCliente(evento, dom, n, cita) {
       confirmada: ['Tu servicio a domicilio está confirmado', `${prof || 'Tu profesional'} confirmó tu servicio. Ten lista tu dirección a la hora acordada.`],
       reprogramada: ['Tu servicio a domicilio cambió de fecha u hora', 'Revisa los nuevos datos de tu servicio.'],
       cancelada: ['Tu servicio a domicilio fue cancelado', 'Si quieres, puedes agendar otro servicio desde VISARKA.'],
-      finalizada: ['¡Gracias por elegir VISARKA!', `Tu servicio con ${prof || 'tu profesional'} quedó finalizado. Califícalo para ayudar a otros clientes.`],
+      finalizada: ['¡Gracias por elegir VISARKA!', `Tu servicio con ${prof || 'tu profesional'} quedó finalizado. ¿Cómo te fue? Califícalo con estrellas y déjale un comentario desde este correo, sin iniciar sesión.`],
     }[evento];
   }
   return {
@@ -83,7 +83,7 @@ function textoCliente(evento, dom, n, cita) {
     confirmada: ['Tu cita está confirmada', `Te esperamos en ${n?.nombre || 'el establecimiento'}. Si no puedes asistir, avisa con tiempo.`],
     reprogramada: ['Tu cita cambió de fecha u hora', 'Revisa los nuevos datos de tu cita.'],
     cancelada: ['Tu cita fue cancelada', 'Si quieres, puedes agendar una nueva hora desde VISARKA.'],
-    finalizada: ['¡Gracias por tu visita!', `Tu cita en ${n?.nombre || 'el establecimiento'} quedó finalizada. Califica tu experiencia desde VISARKA.`],
+    finalizada: ['¡Gracias por tu visita!', `Tu cita en ${n?.nombre || 'el establecimiento'} quedó finalizada. Califica con estrellas el establecimiento y al profesional que te atendió, directo desde este correo y sin iniciar sesión.`],
   }[evento];
 }
 
@@ -98,6 +98,24 @@ function textoNegocio(evento, dom, cita) {
     cancelada: [`${dom ? 'Domicilio' : 'Cita'} cancelado: ${cli}`, `${dom ? 'Servicio a domicilio' : 'Cita'} cancelado`, 'El espacio quedó libre en tu agenda.'],
     finalizada: [`${dom ? 'Domicilio' : 'Cita'} finalizado: ${cli}`, `${dom ? 'Servicio a domicilio' : 'Cita'} finalizado`, `La ${que} de ${cli} quedó finalizada y registrada en tu panel.`],
   }[evento];
+}
+
+// Enlace firmado para calificar desde el correo sin iniciar sesión (lo da el servidor
+// solo a quien finalizó la cita). Si no se puede, el botón lleva al panel del cliente.
+async function enlaceCalificar(citaId) {
+  try {
+    const usuario = auth.currentUser;
+    if (!citaId || !usuario || typeof fetch !== 'function') return '';
+    const r = await fetch('/api/calificar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await usuario.getIdToken()}` },
+      body: JSON.stringify({ accion: 'enlace', citaId }),
+    });
+    const d = r.ok ? await r.json() : null;
+    return typeof d?.url === 'string' && d.url.startsWith('https://') ? d.url : '';
+  } catch {
+    return '';
+  }
 }
 
 const direccionCliente = (c) => (c?.direccionRegistrada ? 'Tu dirección registrada'
@@ -125,6 +143,7 @@ export async function notificarCita(cita, evento, { negocio = null, motivo = '',
         ? [['Profesional', prof || n?.nombre], ['Fecha', fecha], ['Hora', cita.hora], ['Dirección', direccionCliente(cita).replace('Tu dirección registrada', 'Tu dirección registrada en VISARKA')], ['Servicios', serviciosDe(cita)], ['Total', totalDe(cita)], ['Teléfono del profesional', n?.telefono]]
         : [['Lugar', n?.nombre], ['Dirección', n?.direccion], ['Profesional', prof], ['Fecha', fecha], ['Hora', cita.hora], ['Servicios', serviciosDe(cita)], ['Total', totalDe(cita)], ['WhatsApp', n?.telefono]];
       const terminada = evento === 'cancelada' || evento === 'finalizada';
+      const urlCalificar = evento === 'finalizada' ? await enlaceCalificar(cita.id) : '';
       envios.push(enviarCorreo({
         para: correoCliente, nombre: nombreCliente(cita), color,
         etiqueta: dom ? 'Servicio a domicilio' : 'Tu cita',
@@ -132,7 +151,8 @@ export async function notificarCita(cita, evento, { negocio = null, motivo = '',
         titulo,
         mensaje: evento === 'cancelada' && motivo ? `${mensaje} Motivo: ${motivo}.` : mensaje,
         detalles: terminada ? detalles.filter(([k]) => !['Teléfono del profesional', 'WhatsApp'].includes(k)) : detalles,
-        boton: !dom && !terminada && n?.mapa ? { texto: 'Cómo llegar', url: n.mapa } : { texto: evento === 'finalizada' ? 'Calificar' : 'Ver mis citas', url: '/cliente' },
+        estrellasUrl: urlCalificar,
+        boton: !dom && !terminada && n?.mapa ? { texto: 'Cómo llegar', url: n.mapa } : (urlCalificar ? { texto: '⭐ Calificar ahora', url: urlCalificar } : { texto: evento === 'finalizada' ? 'Calificar' : 'Ver mis citas', url: '/cliente' }),
       }));
     }
 

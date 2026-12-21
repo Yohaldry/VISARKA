@@ -2,7 +2,7 @@ import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
-import { MapPin, Clock, Navigation, MessageCircle, Users } from 'lucide-react';
+import { MapPin, Star, Clock, Navigation, MessageCircle, Users } from 'lucide-react';
 import { dbCliente as db } from '../components/firebase';
 import { LOGO_VISARKA, useClienteSesion, nombreCompleto } from '../clientes/cuentaCliente';
 import ModalAccesoCliente from '../clientes/ModalAccesoCliente';
@@ -15,6 +15,7 @@ import { horarioDia, hora12, hoyISO } from './utilBarberia';
 import { resolverBarberia } from './enlaceBarberia';
 import FlujoReservaBarberia from './FlujoReservaBarberia';
 import TiendaLink from './existencia/TiendaLink';
+import { useCalificacionEstablecimiento } from './calificacionEstablecimiento';
 
 // Link público de reservas de una barbería: /barberia/<nombre-corto o id>.
 export default function ReservaBarberia() {
@@ -26,6 +27,7 @@ export default function ReservaBarberia() {
 
   const [estId, setEstId] = useState('');
   const [est, setEst] = useState(null);
+  const califEst = useCalificacionEstablecimiento(db, estId);
   const [equipo, setEquipo] = useState(null);
   const [noExiste, setNoExiste] = useState(false);
   const [acceso, setAcceso] = useState(null);
@@ -99,6 +101,9 @@ export default function ReservaBarberia() {
                   <h1 className="text-2xl sm:text-3xl font-black leading-tight break-words">{est.nombre}</h1>
                   <div className="flex flex-wrap items-center gap-2 mt-2">
                     <span className="flex items-center gap-1 bg-white/15 ring-1 ring-white/25 px-2.5 py-1 rounded-full text-xs font-bold"><MapPin size={13} /> {[est.barrio, est.ciudad].filter(Boolean).join(', ') || est.ciudad}</span>
+                    {califEst && (
+                      <span className="flex items-center gap-1 bg-white/15 ring-1 ring-white/25 px-2.5 py-1 rounded-full text-xs font-bold"><Star size={13} className="fill-amber-300 text-amber-300" /> {califEst.promedio.toFixed(1)} ({califEst.total})</span>
+                    )}
                     {horarioHoy && (
                       <span className="flex items-center gap-1 bg-white/15 ring-1 ring-white/25 px-2.5 py-1 rounded-full text-xs font-bold">
                         <Clock size={13} /> {horarioHoy.abierto ? `Hoy ${hora12(horarioHoy.inicio)} – ${hora12(horarioHoy.fin)}` : 'Hoy cerrado'}

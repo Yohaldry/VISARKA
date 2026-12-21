@@ -529,6 +529,12 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Calificaciones de establecimientos: las guarda solo el servidor (enlace firmado del correo).
+    match /calificacionesEstablecimientos/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Asesorías visagistas: las crea el profesional que las realiza; las ve él y el
     // cliente (por el correo de su sesión o por el celular de su perfil). El cliente
     // solo puede calificarla una vez; el profesional edita lo demás.
