@@ -180,8 +180,8 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, citas = [], 
           const ocupado = citas.some((c) => fechaDe(c) === fecha && barberoDe(c) === f.barberoId && !['cancelada', 'inasistente'].includes(estadoDe(c)) && cruzan(rangosDeCita(c, servicios), nuevos));
           if (ocupado || !(await hayCupo(establecimiento, uid, fecha, 'barberia'))) { saltadas.push(fecha); continue; }
         }
-        await addDoc(collection(db, 'citas'), { ...datos, fecha, fechaStr: fecha, ...(serieId ? { serieId, serieNumero: n + 1, serieTotal: fechas.length } : {}), estado: 'confirmada', origen: 'barberia', createdAt: ahora() });
-        if (creadas === 0) avisarCita({ ...datos, fecha, fechaStr: fecha, estado: 'confirmada', clienteEmail: cliente?.email || '' }, 'nueva', { negocio: establecimiento });
+        const refNueva = await addDoc(collection(db, 'citas'), { ...datos, fecha, fechaStr: fecha, ...(serieId ? { serieId, serieNumero: n + 1, serieTotal: fechas.length } : {}), estado: 'confirmada', origen: 'barberia', createdAt: ahora() });
+        if (creadas === 0) avisarCita({ ...datos, id: refNueva.id, fecha, fechaStr: fecha, estado: 'confirmada', clienteEmail: cliente?.email || '' }, 'nueva', { negocio: establecimiento });
         creadas += 1;
       }
       onListo?.(creadas > 1
@@ -380,9 +380,10 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
           {ficha?.notas && <p className="text-sm text-rose-900">📝 {ficha.notas}</p>}
         </div>
       )}
-      {(cita.confirmoCliente || cita.serieId) && (
+      {(cita.confirmoCliente || cita.clienteNoAsistira || cita.serieId) && (
         <div className="flex flex-wrap gap-1.5">
-          {cita.confirmoCliente && <span className="text-xs font-extrabold bg-emerald-100 text-emerald-800 rounded-full px-3 py-1 flex items-center gap-1"><CheckCircle2 size={13} /> El cliente confirmó</span>}
+          {cita.confirmoCliente && <span className="text-xs font-extrabold bg-emerald-100 text-emerald-800 rounded-full px-3 py-1 flex items-center gap-1"><CheckCircle2 size={13} /> El cliente confirmó{cita.confirmoPor === 'whatsapp' ? ' por WhatsApp' : ''}</span>}
+          {cita.clienteNoAsistira && !cita.confirmoCliente && <span className="text-xs font-extrabold bg-rose-100 text-rose-800 rounded-full px-3 py-1 flex items-center gap-1"><XCircle size={13} /> El cliente avisó que no asistirá</span>}
           {cita.serieId && <span className="text-xs font-extrabold bg-indigo-100 text-indigo-800 rounded-full px-3 py-1 flex items-center gap-1"><Repeat size={13} /> Cita {cita.serieNumero} de {cita.serieTotal}</span>}
         </div>
       )}

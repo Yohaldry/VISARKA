@@ -64,8 +64,8 @@ export default function DomiciliosBarberia({ uid, establecimiento, activos = [],
       createdAt: momento.toISOString(),
       clienteEmail: sol.clienteEmail || sol.email || '',
     };
-    await addDoc(collection(db, 'citas'), nuevaCita);
-    avisarCita(nuevaCita, 'nueva', { negocio: establecimiento });
+    const ref = await addDoc(collection(db, 'citas'), nuevaCita);
+    avisarCita({ ...nuevaCita, id: ref.id }, 'nueva', { negocio: establecimiento });
     return true;
   };
 

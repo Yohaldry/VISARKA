@@ -1,0 +1,25 @@
+name: Recordatorios de WhatsApp
+
+# Cada 15 minutos le pide a VISARKA que envíe los recordatorios de las citas
+# que empiezan en las próximas 12 horas. Necesita el secreto CRON_SECRET del repositorio
+# (el mismo valor que la variable CRON_SECRET de Vercel).
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  recordatorios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enviar recordatorios
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "Falta el secreto CRON_SECRET"; exit 0; fi
+          curl -sS --fail-with-body --max-time 120 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://www.visarka.com/api/recordatorios
