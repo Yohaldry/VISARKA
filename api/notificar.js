@@ -47,7 +47,7 @@ export default async function handler(req, res) {
     });
   } catch (e) {
     console.error('notificar: firestore', e?.message || e);
-    return res.status(502).json({ error: 'No se pudo leer la cita' });
+    return res.status(502).json({ error: 'No se pudo leer la cita', codigo: String(e?.code || '') });
   }
   if (!enviar.length) return res.status(200).json({ ok: true, enviados: [] });
 

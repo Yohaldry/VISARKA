@@ -133,7 +133,13 @@ async function procesar(base, m) {
   const de = String(m.from || '').replace(/\D/g, '');
   if (!de || !m.id) return;
   // Meta puede reenviar el mismo mensaje: se procesa una sola vez.
-  try { await base.doc(`waMensajes/${m.id}`).create({ de, tipo: m.type || '', en: new Date() }); } catch { return; }
+  const marca = base.doc(`waMensajes/${String(m.id).replace(/\//g, '_')}`);
+  const nuevo = await base.runTransaction(async (tx) => {
+    if ((await tx.get(marca)).exists) return false;
+    tx.set(marca, { de, tipo: m.type || '', en: new Date() });
+    return true;
+  });
+  if (!nuevo) return;
 
   if (m.type === 'button') { if (await respuestaBoton(base, de, m.button?.payload)) return; }
   if (m.type === 'interactive') {
