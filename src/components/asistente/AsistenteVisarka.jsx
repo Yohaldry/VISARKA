@@ -5,7 +5,7 @@ import { irA } from './irA.js';
 import './asistente.css';
 
 // "Ark": asistente con IA disponible en todas las vistas de VISARKA.
-const OCULTO_EN = [/^\/admin/, /^\/mensajeria\/panel/];
+const OCULTO_EN = [/^\/calificar\//, /^\/admin/, /^\/mensajeria\/panel/];
 const LLAVE_CHAT = 'vk-ark-chat';
 
 const ROL_POR_RUTA = [

@@ -24,8 +24,16 @@ function tablaDetalles(detalles = []) {
   }</table>`;
 }
 
+// Cinco estrellas con enlace: cada una abre la página de calificar con esa nota elegida.
+function filaEstrellas(url) {
+  if (!/^https:\/\//.test(String(url || ''))) return '';
+  const u = esc(url);
+  const estrellas = [1, 2, 3, 4, 5].map((n) => `<a href="${u}&amp;e=${n}" style="text-decoration:none;font-size:34px;line-height:40px;color:#f59e0b;padding:0 3px" title="${n} estrella${n > 1 ? 's' : ''}">&#9733;</a>`).join('');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 4px;background:#fffbeb;border:1px solid #fde68a;border-radius:14px"><tr><td align="center" style="padding:14px 10px 4px;font:800 14px Arial,sans-serif;color:#92400e">Toca las estrellas para calificar</td></tr><tr><td align="center" style="padding:0 10px 12px">${estrellas}</td></tr></table>`;
+}
+
 // Envío base. Nunca lanza error.
-export async function enviarCorreo({ para, nombre = '', asunto, titulo, mensaje, detalles = [], boton = null, etiqueta = 'Notificación', color = '#2563eb' }) {
+export async function enviarCorreo({ para, nombre = '', asunto, titulo, mensaje, detalles = [], boton = null, etiqueta = 'Notificación', color = '#2563eb', estrellasUrl = '' }) {
   if (!esCorreo(para) || !asunto) return false;
   try {
     const { default: emailjs } = await import('@emailjs/browser');
@@ -37,7 +45,7 @@ export async function enviarCorreo({ para, nombre = '', asunto, titulo, mensaje,
       color,
       titulo: titulo || asunto,
       mensaje,
-      detalles_html: tablaDetalles(detalles),
+      detalles_html: tablaDetalles(detalles) + filaEstrellas(estrellasUrl),
       boton_texto: boton?.texto || '',
       boton_url: boton?.url ? (boton.url.startsWith('http') ? boton.url : `${SITIO}${boton.url}`) : '',
       boton_display: boton?.texto ? 'inline-block' : 'none',
