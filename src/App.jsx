@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import HomePrincipal from './pages/profesionales/HomePrincipal.jsx';
 import CargandoVista from './components/CargandoVista.jsx';
 import ErrorPantalla from './components/ErrorPantalla.jsx';
+import AccionCuenta from './acceso/AccionCuenta';
 import RedirigirAcceso from './components/RedirigirAcceso.jsx';
 
 // Cada vista se descarga solo cuando se visita: la página de inicio ya no carga el
@@ -67,6 +68,7 @@ export default function App() {
             <Route path="/login" element={<RedirigirAcceso />} />
             <Route path="/acceso" element={<ElegirAcceso />} />
             <Route path="/acceso/:tipo" element={<AccesoRol />} />
+            <Route path="/cuenta/accion" element={<AccionCuenta />} />
             <Route path="/administradora" element={<AccesoAdministradora />} />
 
             {/* Ruta para el Panel de Profesionales */}

@@ -175,6 +175,30 @@ export function correoVinculacion({ email, nombre, negocio, vinculado = true, pa
   });
 }
 
+// Invitación del establecimiento al profesional (queda pendiente hasta que la acepte).
+export function correoInvitacionVinculo({ email, nombre, negocio, comision }) {
+  correo({
+    para: email, nombre, etiqueta: 'Equipo', color: '#0891b2',
+    asunto: `${negocio || 'Un establecimiento'} te invitó a su equipo en VISARKA`,
+    titulo: 'Tienes una invitación a un equipo',
+    mensaje: 'Entra a tu panel de profesional para aceptarla o rechazarla. Cuando la aceptes, tus servicios en ese establecimiento se registran en tu panel.',
+    detalles: [['Establecimiento', negocio], ['Comisión', comision ? `${comision}%` : '']],
+    boton: { texto: 'Ver invitación', url: '/panelprofesionales' },
+  });
+}
+// Aviso al establecimiento: el profesional aceptó o rechazó la invitación.
+export function correoRespuestaVinculo({ email, negocio, profesional, aceptado = true }) {
+  correo({
+    para: email, nombre: negocio, etiqueta: 'Equipo', color: aceptado ? '#16a34a' : '#475569',
+    asunto: aceptado ? `${profesional || 'Un profesional'} ya es parte de tu equipo` : `${profesional || 'El profesional'} no aceptó tu invitación`,
+    titulo: aceptado ? 'Nuevo profesional en tu equipo' : 'Invitación rechazada',
+    mensaje: aceptado ? 'Aceptó tu invitación. Desde ahora sus servicios y citas en tu establecimiento se registran en tu panel.'
+      : 'Puedes invitar a otro profesional desde la sección Equipo de tu panel.',
+    detalles: [['Profesional', profesional]],
+    boton: { texto: 'Ver mi equipo', url: '/panelestablecimientos' },
+  });
+}
+
 // ——— 8. Postulaciones ———
 export function correoPostulacion({ email, nombre, candidato, vacante = '', telefono = '' }) {
   correo({
