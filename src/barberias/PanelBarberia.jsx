@@ -7,6 +7,7 @@ import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimi
 import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitasPerdidas, citasDelDia, avisarLimite, LIMITES_GRATIS } from './membresia';
 import CuentaInhabilitada from '../components/CuentaInhabilitada';
 import FotoObligatoria from '../components/FotoObligatoria';
+import VerificarCorreo, { faltaVerificarCorreo } from '../components/VerificarCorreo';
 import ElegirCategoria from './ElegirCategoria';
 import { tieneCategoria } from './categorias';
 import { useMarcarActividad } from '../components/actividad';
@@ -95,6 +96,7 @@ export default function PanelBarberia() {
   const duenoUid = adm ? adm.duenoId : sesion.usuario?.uid;
   const sucursales = useSucursales(duenoUid);
   const [elegida, setElegida] = useState(null);
+  const [correoOk, setCorreoOk] = useState(false);
   // Sede abierta: la principal (id de la cuenta) o una sucursal propia guardada en este equipo.
   let uid = duenoUid;
   if (adm) uid = adm.establecimientoId;
@@ -112,7 +114,12 @@ export default function PanelBarberia() {
     setElegida(id);
   };
   if (duenoUid && !uid) return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
-  return <PanelSede key={uid || 'sin'} sesion={sesion} uid={uid} duenoUid={duenoUid} sucursales={adm ? [] : sucursales || []} onCambiarSede={cambiarSede} restringido={adm} />;
+  return (
+    <>
+      {sesion.usuario && !correoOk && faltaVerificarCorreo(sesion.usuario) && <VerificarCorreo usuario={sesion.usuario} onVerificado={() => setCorreoOk(true)} />}
+      <PanelSede key={uid || 'sin'} sesion={sesion} uid={uid} duenoUid={duenoUid} sucursales={adm ? [] : sucursales || []} onCambiarSede={cambiarSede} restringido={adm} />
+    </>
+  );
 }
 
 // Vista del administrador de VISARKA: el panel completo del establecimiento, tal como lo ve su dueño.
