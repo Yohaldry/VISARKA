@@ -37,6 +37,7 @@ import ModalidadObligatoria, { modalidadValida } from './ModalidadTrabajo';
 const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
 import FotoObligatoria from '../../components/FotoObligatoria';
+import VerificarCorreo, { faltaVerificarCorreo } from '../../components/VerificarCorreo';
 import UbicacionObligatoria, { faltaUbicacion } from '../../components/ubicacion/UbicacionObligatoria';
 import { useTransicionModales } from '../../components/transicionModales';
 import { ocultarTelefono } from '../../barberias/clientesBarberia';
@@ -67,6 +68,7 @@ const horasCalendario = [
 export default function PanelProfesionales() {
   useTransicionModales();
   const [authUser, setAuthUser] = useState(auth.currentUser || null);
+  const [correoOk, setCorreoOk] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
   const [activeTab, setActiveTab] = useState('inicio');
@@ -630,6 +632,7 @@ export default function PanelProfesionales() {
           </div>
         </div>
       )}
+      {authUser && !correoOk && faltaVerificarCorreo(authUser) && <VerificarCorreo usuario={authUser} onVerificado={() => setCorreoOk(true)} />}
       {barberData?.id && !perfilCargando && barberData.foto && faltaUbicacion(barberData) && <UbicacionObligatoria db={db} coleccion="profesionales" id={barberData.id} tipo="profesional" />}
       {barberData?.id && !perfilCargando && barberData.foto && !faltaUbicacion(barberData) && !modalidadValida(barberData.modalidadTrabajo) && <ModalidadObligatoria db={db} id={barberData.id} onGuardada={(m) => { setModalidadTrabajo(m); setBarberData((b) => ({ ...b, modalidadTrabajo: m })); }} />}
       {barberData?.id && !perfilCargando && !barberData.foto && <FotoObligatoria db={db} coleccion="profesionales" id={barberData.id} onGuardada={(f) => setFoto(f)} />}
