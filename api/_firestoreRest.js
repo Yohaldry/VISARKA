@@ -62,7 +62,12 @@ const deCampos = (f = {}) => Object.fromEntries(Object.entries(f).map(([k, v]) =
 export async function leer(ruta) {
   const r = await pedir(`${raiz()}/${ruta}`);
   if (r.status === 404) return null;
-  if (!r.ok) throw Object.assign(new Error(`firestore ${r.status}`), { code: r.status });
+  if (!r.ok) {
+    const t = await r.text().catch(() => '');
+    let detalle = '';
+    try { const e = JSON.parse(t).error || {}; detalle = `${e.status || ''} ${String(e.message || '').slice(0, 160)}`.trim(); } catch { /* sin detalle */ }
+    throw Object.assign(new Error(`firestore ${r.status}`), { code: r.status, detalle });
+  }
   return deCampos((await r.json()).fields);
 }
 
