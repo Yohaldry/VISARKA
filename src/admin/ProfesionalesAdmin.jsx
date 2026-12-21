@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, Mail, Phone, MapPin, Percent, Link2, Store, CalendarDays, ShieldCheck, ShieldOff, Bike, Scissors, BookOpen, Activity, Moon } from 'lucide-react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '../components/firebase';
+import SelectorUbicacion from '../components/ubicacion/SelectorUbicacion';
+import { paisDe } from '../components/ubicacion/moneda';
+import { Pencil, Loader2, ChevronLeft, ChevronRight, Search, Mail, Phone, MapPin, Percent, Link2, Store, CalendarDays, ShieldCheck, ShieldOff, Bike, Scissors, BookOpen, Activity, Moon } from 'lucide-react';
 import { AvatarBarbero, Boton, Modal, Vacio, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
 import { diasDeBarbero, facturacion, fechaRegistro, haceDias, nombreDe, normalizar, quincenaAnterior, quincenaDe, quincenaSiguiente, ultimasQuincenas } from './datosAdmin';
@@ -11,6 +15,7 @@ import CartaPreciosAdmin from './CartaPreciosAdmin';
 export function FichaProfesional({ prof, datos, actividad, onCerrar, onAviso, onVerEst }) {
   const [q, setQ] = useState(quincenaDe);
   const [habilitacion, setHabilitacion] = useState(false);
+  const [ubicacion, setUbicacion] = useState(false);
   const hoy = quincenaDe();
   const esActual = q.id === hoy.id;
   const detalle = useMemo(() => diasDeBarbero(datos, prof.id, q), [datos, prof.id, q]);
@@ -26,7 +31,7 @@ export function FichaProfesional({ prof, datos, actividad, onCerrar, onAviso, on
   const filas = [
     [Mail, 'Correo', prof.correo || prof.email || '—'],
     [Phone, 'Teléfono', prof.telefono || '—'],
-    [MapPin, 'Ciudad / zonas', [prof.ciudad, ...(prof.zonasTrabajo || [])].filter(Boolean).join(', ') || '—'],
+    [MapPin, 'Ciudad / zonas', [actualProf.ciudad, actualProf.estado, actualProf.pais, ...(actualProf.zonasTrabajo || [])].filter(Boolean).join(', ') || '—', () => setUbicacion(true)],
     [Scissors, 'Especialidad', prof.especialidad || '—'],
     [Percent, 'Porcentaje del profesional', prof.porcentaje !== undefined && prof.porcentaje !== '' ? `${prof.porcentaje}%` : '—'],
     [Store, 'Establecimiento', barberia?.nombre || 'Independiente'],
@@ -55,10 +60,11 @@ export function FichaProfesional({ prof, datos, actividad, onCerrar, onAviso, on
         </div>
 
         <section aria-label="Datos de la cuenta" className="grid sm:grid-cols-2 gap-2">
-          {filas.map(([I, k, v]) => (
+          {filas.map(([I, k, v, editar]) => (
             <div key={k} className="flex items-start gap-2.5 bg-slate-50 rounded-2xl px-3 py-2.5">
               <I size={15} className="text-slate-400 mt-0.5 shrink-0" />
-              <div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">{k}</p><p className="text-sm font-bold text-slate-900 break-words">{v}</p></div>
+              <div className="min-w-0 flex-1"><p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">{k}</p><p className="text-sm font-bold text-slate-900 break-words">{v}</p></div>
+              {editar && <button type="button" onClick={editar} className="vk-presion shrink-0 self-center inline-flex items-center gap-1 text-xs font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-full px-2.5 py-1.5 cursor-pointer"><Pencil size={12} /> Cambiar</button>}
             </div>
           ))}
         </section>
@@ -101,6 +107,33 @@ export function FichaProfesional({ prof, datos, actividad, onCerrar, onAviso, on
         </section>
       </div>
       {habilitacion && <ModalHabilitacion coleccion="profesionales" item={actualProf} nombre={nombre} onCerrar={() => setHabilitacion(false)} onAviso={onAviso} />}
+      {ubicacion && <ModalCiudad prof={actualProf} nombre={nombre} onCerrar={() => setUbicacion(false)} onAviso={onAviso} />}
+    </Modal>
+  );
+}
+
+// El admin corrige el país, departamento/estado y ciudad de un profesional (también su moneda).
+function ModalCiudad({ prof, nombre, onCerrar, onAviso }) {
+  const [u, setU] = useState({ pais: prof.pais || 'Colombia', estado: prof.estado || '', ciudad: prof.ciudad || '' });
+  const [guardando, setGuardando] = useState(false);
+  const guardar = async () => {
+    if (!u.ciudad) return;
+    setGuardando(true);
+    try {
+      const p = paisDe(u.pais);
+      await updateDoc(doc(db, 'profesionales', prof.id), {
+        pais: p.id, moneda: p.moneda, estado: u.estado || '', ciudad: u.ciudad,
+        ...(prof.paisVerificadoEn ? {} : { paisVerificadoEn: new Date().toISOString() }),
+      });
+      onAviso?.(`${nombre}: ciudad cambiada a ${u.ciudad}`);
+      onCerrar();
+    } catch (e) { console.error(e); onAviso?.(`No se pudo cambiar la ciudad (${e.code || 'error'})`); setGuardando(false); }
+  };
+  return (
+    <Modal titulo="Cambiar ciudad" subtitulo={nombre} onCerrar={onCerrar}
+      pie={<Boton className="w-full" disabled={!u.ciudad || guardando} onClick={guardar}>{guardando ? <Loader2 size={16} className="animate-spin" /> : <MapPin size={16} />} Guardar ciudad</Boton>}>
+      <p className="text-sm text-slate-600 mb-3">Ahora: <b>{[prof.ciudad, prof.estado, prof.pais].filter(Boolean).join(', ') || 'sin ciudad'}</b>. Con la nueva ciudad aparece en el ranking y en la búsqueda de esa zona.</p>
+      <SelectorUbicacion valor={u} onCambiar={(x) => setU({ pais: x.pais, estado: x.estado || '', ciudad: x.ciudad || '' })} />
     </Modal>
   );
 }
