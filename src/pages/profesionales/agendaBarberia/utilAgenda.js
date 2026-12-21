@@ -56,9 +56,11 @@ export function aEvento(c, { uid, estId, catalogo }) {
   const delLocal = c.origen === 'barberia' || c.tipoReserva === 'link_barberia';
   const tipo = bloqueo ? 'bloqueo' : (delLocal && deEsta ? 'cita' : (delLocal ? 'personal' : (domicilio ? 'domicilio' : 'personal')));
   const abierta = ['pendiente', 'confirmada'].includes(est);
+  // Domicilio agendado por el mismo profesional desde su agenda (no viene de una solicitud).
+  const domicilioPropio = tipo === 'domicilio' && !c.solicitudId && c.origen === 'profesional';
   const editable = tipo === 'bloqueo'
     ? (c.barberoId === uid || c.profesionalId === uid)
-    : tipo === 'cita' ? abierta : (tipo === 'personal' && !delLocal && abierta);
+    : tipo === 'cita' ? abierta : ((tipo === 'personal' && !delLocal && abierta) || (domicilioPropio && abierta));
   return { id: c.id, tipo, estado: est, fecha: String(c.fecha).slice(0, 10), ini, dur: Math.max(5, dur), fin: ini + Math.max(5, dur), cita: c, editable };
 }
 

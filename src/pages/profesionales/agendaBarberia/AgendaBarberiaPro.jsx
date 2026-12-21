@@ -11,7 +11,7 @@ import { duracionServicio, numero, registroAEvento } from './ocupacion';
 import {
   COLOR_EVENTO, PPM, PX_HORA, VISTAS, aEvento, segmentosDe, ajustar, diaCorto, diasVisibles, enCarriles, horaCorta, tituloRango,
 } from './utilAgenda';
-import { DetalleEvento, ModalBloqueo, ModalHorasDomicilio, ModalNuevaCita, Ventana } from './ModalesAgenda';
+import { DetalleEvento, ElegirTipoCita, ModalBloqueo, ModalHorasDomicilio, ModalNuevaCita, Ventana } from './ModalesAgenda';
 
 const ICONO_VISTA = { dia: Square, tres: Columns3, semana: Rows3 };
 const LLAVE_VISTA = 'vk-agenda-barberia-vista';
@@ -49,6 +49,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
   const [detalle, setDetalle] = useState(null);
   const [bloqueo, setBloqueo] = useState(null);
   const [nueva, setNueva] = useState(null);
+  const [elegirTipo, setElegirTipo] = useState(null);
   const [aviso, setAviso] = useState(null);
   const [arrastre, setArrastre] = useState(null);
   const scrollRef = useRef(null);
@@ -294,13 +295,19 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
     setHueco({ fecha: iso, ini });
   };
 
-  // Cita nueva: dentro del horario de la barbería es de la barbería; fuera, es un cliente tuyo.
   const enTurno = (fecha, ini) => { if (!est) return false; const t = turnoBarbero(est, uid, fecha); return Boolean(t.trabaja && ini >= t.inicio && ini < t.fin); };
-  // Sin VISARKA Pro: solo citas de la barbería; las propias y los domicilios piden Pro.
+  // Cita nueva: vinculado a un establecimiento → pregunta si es para el local o un cliente propio a domicilio.
+  // Sin establecimiento → directo a la cita a domicilio. Los domicilios propios piden VISARKA Pro.
   const abrirNueva = (h) => {
-    const deBarberia = enTurno(h.fecha, h.ini);
-    if (!deBarberia && !pro) { onPro?.('Agendar tus propios clientes'); return; }
-    setNueva({ ...h, deBarberia });
+    if (est) { setElegirTipo(h); return; }
+    if (!pro) { onPro?.('Agendar tus propios clientes a domicilio'); return; }
+    setNueva({ ...h, deBarberia: false });
+  };
+  const elegirNueva = (tipo) => {
+    const h = elegirTipo;
+    setElegirTipo(null);
+    if (tipo === 'domicilio' && !pro) { onPro?.('Agendar tus propios clientes a domicilio'); return; }
+    setNueva({ ...h, deBarberia: tipo === 'barberia' });
   };
   const slotBloqueado = (fecha, ini) => Boolean(est) && horaEnTurnoBarberia(est, uid, fecha, horaSlot(ini));
   const publicarSlot = async ({ fecha, ini }) => {
@@ -495,6 +502,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
       {bloqueo && (
         <ModalBloqueo uid={uid} est={est} bloqueo={bloqueo.nuevo ? null : bloqueo} inicial={bloqueo.nuevo ? bloqueo : null} onCerrar={() => setBloqueo(null)} onAviso={mostrarAviso} />
       )}
+      {elegirTipo && <ElegirTipoCita est={est} pro={pro} enTurno={enTurno(elegirTipo.fecha, elegirTipo.ini)} onElegir={elegirNueva} onCerrar={() => setElegirTipo(null)} />}
       {nueva && (nueva.deBarberia ? est : true) && <ModalNuevaCita uid={uid} est={nueva.deBarberia ? est : null} barbero={barbero} servicios={propios} inicial={nueva} onCerrar={() => setNueva(null)} onAviso={mostrarAviso} />}
       {horasDom && <ModalHorasDomicilio uid={uid} est={est} inicial={horasDom} slots={slots} onCerrar={() => setHorasDom(null)} onAviso={mostrarAviso} />}
       {verSlot && (
