@@ -20,6 +20,7 @@ import { avisarCita, eventoDeEstado } from '../../../components/correosCitas';
 import { hayCupo, LIMITES_GRATIS } from '../../../barberias/membresia';
 import { buscarFichaCliente, guardarFichaCliente } from '../../../clientes/fichasReserva';
 import PerfilClienteAgenda from './PerfilClienteAgenda';
+import { buscarClientePorTelefono } from '../../../clientes/cuentaCliente';
 
 export const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none transition';
 const ahora = () => new Date().toISOString();
@@ -216,6 +217,11 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
           ...domicilio,
           ...comunes,
         };
+        // Si el cliente tiene cuenta VISARKA, la cita queda en su historial y puede calificarla.
+        if (tel.length === 10) {
+          const cuenta = await Promise.race([buscarClientePorTelefono(tel).catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 2000))]);
+          if (cuenta?.uid) nueva.clienteId = cuenta.uid;
+        }
         const ref = await addDoc(collection(db, 'citas'), nueva);
         avisarCita({ ...nueva, id: ref.id }, 'nueva');
         // Ficha para reconocerlo la próxima vez (también en tu link de reservas).

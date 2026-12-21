@@ -69,6 +69,7 @@ export default function CalificarServicio() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const t = params.get('t') || '';
+  const k = params.get('k') || '';
   const pre = Number(params.get('e')) || 0;
 
   const [estado, setEstado] = useState('cargando'); // cargando | formulario | listo | error
@@ -82,8 +83,8 @@ export default function CalificarServicio() {
 
   useEffect(() => {
     let vivo = true;
-    if (!id || !t) { setError('El enlace está incompleto. Ábrelo de nuevo desde tu correo.'); setEstado('error'); return undefined; }
-    fetch(`/api/calificar?id=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`)
+    if (!id || (!t && !k)) { setError('El enlace está incompleto. Ábrelo de nuevo desde tu correo.'); setEstado('error'); return undefined; }
+    fetch(`/api/calificar?id=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}&k=${encodeURIComponent(k)}`)
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
@@ -114,7 +115,7 @@ export default function CalificarServicio() {
       const r = await fetch('/api/calificar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          accion: 'calificar', id, t,
+          accion: 'calificar', id, t, k,
           estrellas: pideProf ? prof : 0, comentario: comProf,
           estrellasEst: pideEst ? est : 0, comentarioEst: comEst,
         }),
