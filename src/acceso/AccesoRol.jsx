@@ -156,7 +156,7 @@ function Pantalla({ t }) {
   const recuperar = async () => {
     if (!correoValido(f.email)) return fallar('Escribe tu correo para enviarte el enlace.', { email: 'Escribe el correo de tu cuenta.' });
     setCargando(true);
-    try { await recuperarContrasena(f.email); } catch { /* no revelamos si existe */ }
+    try { await recuperarContrasena(f.email, window.location.pathname); } catch { /* no revelamos si existe */ }
     setCargando(false);
     setError('');
     setInfo('Si el correo tiene cuenta, te enviamos un enlace para crear una nueva contraseña.');

@@ -40,11 +40,11 @@ import UbicacionObligatoria, { faltaUbicacion } from '../../components/ubicacion
 import { useTransicionModales } from '../../components/transicionModales';
 import { ocultarTelefono } from '../../barberias/clientesBarberia';
 import { useSeccionAsistente } from '../../components/asistente/irA.js';
+import { correoVinculacion, correoRespuestaVinculo } from '../../components/correos';
 import { useRolEquipo } from '../../equipo/equipoVisarka';
 import EtiquetaJefe from '../../equipo/EtiquetaJefe';
 import EtiquetaEmbajador from '../../equipo/EtiquetaEmbajador';
 import OficinaSocios from '../../equipo/OficinaSocios';
-import { correoVinculacion } from '../../components/correos';
 
 // Horario completo de las 24 horas del día
 const horasCalendario = [
@@ -269,6 +269,7 @@ export default function PanelProfesionales() {
       await updateDoc(profRef, { estadoVinculacion: 'aceptado', vinculadoDesde: new Date().toISOString() });
       setSuccessMsg('¡Te has vinculado exitosamente al establecimiento!');
       correoVinculacion({ email: authUser.email || barberData?.email, nombre: barberData?.nombre, negocio: barberData?.establecimientoNombre || barberData?.establecimiento, vinculado: true });
+      avisarEstablecimiento(barberData?.establecimientoId, true);
       // Las horas de domicilio que chocan con el horario de la barbería dejan de estar disponibles.
       if (barberData?.establecimientoId) {
         getDoc(doc(db, 'establecimientos', barberData.establecimientoId))
@@ -280,14 +281,26 @@ export default function PanelProfesionales() {
     }
   };
 
+  // Correo al establecimiento con la respuesta del profesional a su invitación.
+  const avisarEstablecimiento = (estId, aceptado) => {
+    if (!estId) return;
+    getDoc(doc(db, 'establecimientos', estId)).then((e) => {
+      if (!e.exists()) return;
+      const d = e.data();
+      correoRespuestaVinculo({ email: d.email || d.correo, negocio: d.nombre, profesional: [barberData?.nombre, barberData?.apellido].filter(Boolean).join(' '), aceptado });
+    }).catch(() => {});
+  };
+
   const rechazarVinculacion = async () => {
     try {
+      const estPrevio = barberData?.establecimientoId;
       const profRef = doc(db, 'profesionales', authUser.uid);
       await updateDoc(profRef, {
         establecimientoId: '',
         establecimientoNombre: '',
         estadoVinculacion: 'rechazado'
       });
+      avisarEstablecimiento(estPrevio, false);
     } catch (err) {
       console.error("Error al rechazar:", err);
     }

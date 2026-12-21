@@ -30,7 +30,16 @@ export const camposFaltantesDe = (perfil, ids) => CAMPOS_OBLIGATORIOS.filter((c)
 
 export const correoValido = (t = '') => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(t).trim());
 
-export const recuperarContrasena = (email) => sendPasswordResetEmail(auth, String(email).trim());
+// Envía el correo de recuperación; el enlace vuelve al login de VISARKA. Si el dominio de regreso no está
+// autorizado en Firebase, se envía igual sin enlace de regreso.
+export const recuperarContrasena = async (email, volver = '/acceso') => {
+  const e = String(email).trim();
+  try { await sendPasswordResetEmail(auth, e, { url: `${window.location.origin}${volver}` }); }
+  catch (err) {
+    if (String(err?.code || '').includes('continue-uri') || String(err?.code || '').includes('unauthorized')) await sendPasswordResetEmail(auth, e);
+    else throw err;
+  }
+};
 
 export const PERFIL_VACIO = {
   nombre: '', apellido: '', telefono: '', email: '',

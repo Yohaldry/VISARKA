@@ -374,7 +374,7 @@ function Acceso({ rol }) {
     setError('');
     setCargando(true);
     try {
-      await sendPasswordResetEmail(auth, email.trim());
+      await sendPasswordResetEmail(auth, email.trim(), { url: `${window.location.origin}/mensajeria/acceso` }).catch((err) => { if (/continue-uri|unauthorized/.test(String(err?.code))) return sendPasswordResetEmail(auth, email.trim()); throw err; });
       setInfo('Te enviamos un correo para crear una nueva contraseña. Revisa también la carpeta de spam.');
     } catch (err) {
       setError(msgError(err));

@@ -9,6 +9,7 @@ import {
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Campo, Encabezado, Modal, Vacio, claseInput } from './ui';
 import { cerrarVinculacion } from './vinculaciones';
+import { correoInvitacionVinculo } from '../components/correos';
 import { LIMITES_GRATIS, avisarLimite, esGratis } from './membresia';
 
 // Buscar por correo un barbero ya registrado en VISARKA y enviarle la invitación.
@@ -46,6 +47,7 @@ function ModalVincular({ uid, establecimiento, onCerrar, onAviso }) {
         estadoVinculacion: 'pendiente', porcentaje: Number(comision) || 50, comisionBarbero: Number(comision) || 50,
         vinculadoEn: new Date().toISOString(), vinculadoDesde: '',
       });
+      correoInvitacionVinculo({ email: encontrado.email || encontrado.correo, nombre: encontrado.nombre, negocio: establecimiento.nombre, comision: Number(comision) || 50 });
       onAviso('Invitación enviada. El barbero debe aceptarla desde su panel.');
       onCerrar();
     } catch (err) {
