@@ -6,6 +6,7 @@ import {
 import { fmtDinero } from '../../components/ubicacion/moneda';
 import EtiquetaJefe from '../../equipo/EtiquetaJefe';
 import EtiquetaEmbajador from '../../equipo/EtiquetaEmbajador';
+import RankingInicio from './RankingInicio';
 
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -53,7 +54,7 @@ function Dato({ valor, etiqueta, cargando }) {
 
 export default function InicioProfesional({
   barbero, nombre, foto, ciudad, especialidad, pro, diasPro, calificacion, resumen,
-  pendientesDomicilio = 0, modalidad = '', jefe, embajador,
+  pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId,
   onIr, onEditarPerfil, onVerPro, onCopiarLink,
 }) {
   const cargando = !resumen?.listo;
@@ -140,6 +141,9 @@ export default function InicioProfesional({
           )}
         </div>
       </section>
+
+      {/* Ranking compacto */}
+      <RankingInicio miId={miId} barbero={barbero} ciudad={ciudad} onVerTodo={() => onIr('ranking')} />
 
       {/* Las tres secciones principales */}
       <section aria-label="Tus secciones">

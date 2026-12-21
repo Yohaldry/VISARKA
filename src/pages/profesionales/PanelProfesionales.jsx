@@ -1789,7 +1789,7 @@ export default function PanelProfesionales() {
           <InicioProfesional
             barbero={barberData} nombre={nombre} foto={foto} ciudad={ciudad} especialidad={especialidad}
             pro={pro} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio}
-            pendientesDomicilio={pendientesDomicilio} modalidad={barberData?.modalidadTrabajo || ''} jefe={jefe} embajador={embajador}
+            pendientesDomicilio={pendientesDomicilio} modalidad={barberData?.modalidadTrabajo || ''} jefe={jefe} embajador={embajador} miId={authUser?.uid}
             onIr={irSeccion} onEditarPerfil={() => irSeccion('perfil')} onVerPro={() => setVerPro(true)}
             onCopiarLink={() => { navigator.clipboard?.writeText(linkReserva); setSuccessMsg('¡Tu link de reservas quedó copiado!'); setTimeout(() => setSuccessMsg(''), 3000); }}
           />
