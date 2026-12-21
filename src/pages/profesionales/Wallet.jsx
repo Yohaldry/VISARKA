@@ -461,6 +461,7 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
 
   const [servicios, setServicios] = useState([]);
   const [historialIngresos, setHistorialIngresos] = useState([]);
+  const [serviciosTotales, setServiciosTotales] = useState(null);
   const [citasEstablecimiento, setCitasEstablecimiento] = useState([]);
   const [listaEgresos, setListaEgresos] = useState([]);
   const [listaPropinas, setListaPropinas] = useState([]);
@@ -806,6 +807,12 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
     ]);
     setCitasEstablecimiento(actual.citasRawMes);
     setCitasFinalizadas(actual.citasFinalMes);
+    // Total histórico de servicios finalizados: registros manuales + citas finalizadas (establecimiento y domicilio).
+    const abierto = (e) => ['pendiente', 'en curso', 'en_curso', 'cancelado', 'cancelada'].includes(String(e || '').toLowerCase().trim());
+    setServiciosTotales(
+      walletDocsRef.current.filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && !abierto(item.estado)).length
+      + citasDocsRef.current.filter(item => !item.esBloqueo && esBarberoActual(item, uid) && esEstadoDomicilioFinalizado(String(item.estado || '').toLowerCase().trim())).length
+    );
 
     if (mesesCargadosRef.current.size > 0) {
       const cacheNuevo = {};
@@ -1476,10 +1483,11 @@ useEffect(() => {
       domicilios: { total: domQ.reduce((a, it) => a + parsearPrecioCita(it), 0), servicios: domQ.length },
       meta: metaAuto?.listo ? { meta: metaAuto.meta, ganado: metaAuto.ganado, progreso: metaAuto.progreso, adelantado: metaAuto.adelantado } : null,
       puesto: puesto >= 0 ? puesto + 1 : null,
+      serviciosTotales,
       alcance: textoAlcance,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ingresosMesActual, citasFinalizadas, porcentajeBarbero, hoyStr, anioActual, mesActual, esPrimeraQuincenaActiva, ultimoDiaMes, metaAuto, rankingQuincenaActiva, barberData?.id, textoAlcance]);
+  }, [ingresosMesActual, citasFinalizadas, porcentajeBarbero, hoyStr, anioActual, mesActual, esPrimeraQuincenaActiva, ultimoDiaMes, metaAuto, rankingQuincenaActiva, barberData?.id, textoAlcance, serviciosTotales]);
   useEffect(() => { onResumenRef.current?.(resumenInicio); }, [resumenInicio]);
   const rankingListo = !ranking.cargando;
   const top4Barberos = useMemo(() => rankingQuincenaActiva.slice(0, 4), [rankingQuincenaActiva]);

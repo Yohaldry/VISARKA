@@ -59,8 +59,8 @@ export default function InicioProfesional({
   const vinculado = barbero?.establecimientoId && barbero?.estadoVinculacion === 'aceptado';
   const orden = modalidad === 'domicilio' ? ['domicilios', 'finanzas', 'agenda'] : ['finanzas', 'domicilios', 'agenda'];
   const meta = resumen?.meta;
-  // Servicios finalizados de la quincena: registros manuales y del establecimiento + domicilios.
-  const servicios = cargando ? 0 : (resumen.quincena.servicios || 0) + (resumen.domicilios.servicios || 0);
+  // Servicios finalizados desde que se creó la cuenta: manuales, establecimiento y domicilios.
+  const servicios = cargando ? 0 : (resumen.serviciosTotales || 0);
   const hora = new Date().getHours();
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
 
@@ -119,7 +119,7 @@ export default function InicioProfesional({
           <div className="mt-2.5 flex items-stretch rounded-2xl bg-slate-50 ring-1 ring-slate-100 py-2 divide-x divide-slate-200">
             <Dato valor={<span className="inline-flex items-center gap-1"><Star size={13} className="fill-amber-400 text-amber-400" />{calificacion ? calificacion.promedio.toFixed(1) : '—'}</span>}
               etiqueta={calificacion ? `${calificacion.total} calificaci${calificacion.total === 1 ? 'ón' : 'ones'}` : 'Sin calificaciones'} />
-            <Dato cargando={cargando} valor={cargando ? '' : servicios} etiqueta="Servicios finalizados" />
+            <Dato cargando={cargando} valor={cargando ? '' : servicios.toLocaleString('es-CO')} etiqueta="Servicios finalizados" />
             <Dato cargando={cargando} valor={cargando ? '' : (resumen.puesto ? `#${resumen.puesto}` : '—')} etiqueta={`Ranking ${resumen?.alcance || ''}`.trim()} />
           </div>
 
