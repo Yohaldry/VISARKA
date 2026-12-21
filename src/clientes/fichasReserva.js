@@ -30,23 +30,22 @@ export function unirDirecciones(nuevas = [], previas = []) {
 export async function buscarFichaCliente(db, { negocioId, campo = 'establecimientoId', telefono }) {
   const tel = telFicha(telefono);
   if (!negocioId || tel.length < 7) return null;
-  let ficha = null;
-  try {
-    const s = await getDoc(doc(db, COL_FICHAS, idFicha(negocioId, tel)));
-    if (s.exists()) ficha = s.data();
-  } catch (e) { console.warn('ficha cliente', e); }
+  // Ficha y citas anteriores en paralelo, cada una con tope de tiempo para no dejar al usuario esperando.
+  const tope = (p, ms, val) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(val), ms))]);
+  const pFicha = tope(getDoc(doc(db, COL_FICHAS, idFicha(negocioId, tel)))
+    .then((s) => (s.exists() ? s.data() : null))
+    .catch((e) => { console.warn('ficha cliente', e); return null; }), 2500, null);
   // Citas anteriores (las citas son públicas): completan nombre y direcciones si faltan.
-  let previas = [];
-  if (!ficha || !(ficha.direcciones || []).length) {
-    try {
-      const q = (c) => getDocs(query(collection(db, 'citas'), where(campo, '==', negocioId), where(c, '==', tel), limit(20)));
-      const [a, b] = await Promise.all([q('clienteTelefono'), q('telefono')]);
+  const q = (c) => getDocs(query(collection(db, 'citas'), where(campo, '==', negocioId), where(c, '==', tel), limit(20)));
+  const pCitas = tope(Promise.all([q('clienteTelefono'), q('telefono')])
+    .then(([a, b]) => {
       const vistos = new Set();
-      previas = [...a.docs, ...b.docs].filter((d) => !vistos.has(d.id) && vistos.add(d.id)).map((d) => d.data())
+      return [...a.docs, ...b.docs].filter((d) => !vistos.has(d.id) && vistos.add(d.id)).map((d) => d.data())
         .filter((c) => c.estado !== 'cancelada')
         .sort((x, y) => String(y.fecha || '').localeCompare(String(x.fecha || '')));
-    } catch (e) { console.warn('citas del cliente', e); }
-  }
+    })
+    .catch((e) => { console.warn('citas del cliente', e); return []; }), 2500, []);
+  const [ficha, previas] = await Promise.all([pFicha, pCitas]);
   if (!ficha && !previas.length) return null;
   const ultima = previas.find((c) => c.clienteNombre || c.nombreCliente) || {};
   const [n1, ...resto] = String(ultima.clienteNombre || ultima.nombreCliente || '').trim().split(/\s+/);
