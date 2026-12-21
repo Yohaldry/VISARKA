@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspens
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck, Home, Wallet as IconoWallet
 } from 'lucide-react';
+import InicioProfesional from './InicioProfesional';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente } from '../../clientes/pasarRol';
 import ConfirmarSalida from '../../clientes/ConfirmarSalida';
@@ -68,7 +69,8 @@ export default function PanelProfesionales() {
   const [authUser, setAuthUser] = useState(auth.currentUser || null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
-  const [activeTab, setActiveTab] = useState('facturacion');
+  const [activeTab, setActiveTab] = useState('inicio');
+  const [resumenInicio, setResumenInicio] = useState(null);
   const { jefe, embajador } = useRolEquipo(authUser?.uid);
   const [notifUid, setNotifUid] = useState(() => auth.currentUser?.uid || '');
   useEffect(() => onAuthStateChanged(auth, (u) => setNotifUid(u?.uid || '')), []);
@@ -89,13 +91,21 @@ export default function PanelProfesionales() {
   const [subAgenda, setSubAgendaEstado] = useState(() => (sessionStorage.getItem('vk-agenda-sub') === 'domicilios' ? 'domicilios' : 'calendario'));
   const setPestanaFin = useCallback((p) => { setPestanaFinEstado(p); sessionStorage.setItem('vk-wallet-pestana', p); }, []);
   const setSubAgenda = useCallback((p) => { setSubAgendaEstado(p); sessionStorage.setItem('vk-agenda-sub', p); }, []);
-  // Pestaña inicial según cómo trabaja: a domicilio abre Agenda › Domicilios; si no, Finanzas.
+  // El panel abre en Inicio; según cómo trabaja, Inicio pone primero Domicilios o Finanzas.
   const modalidadAplicada = useRef('');
   const aplicarModalidad = useCallback((m) => {
     if (!modalidadValida(m) || modalidadAplicada.current === m) return;
     modalidadAplicada.current = m;
-    setActiveTab('facturacion');
     if (m === 'domicilio') { setPestanaFin('agenda'); setSubAgenda('domicilios'); } else setPestanaFin('finanzas');
+  }, [setPestanaFin, setSubAgenda]);
+  // Secciones principales: Inicio, Finanzas, Domicilios, Agenda (las tres últimas viven en «facturación»).
+  const seccion = activeTab === 'facturacion' ? (pestanaFin === 'finanzas' ? 'finanzas' : subAgenda === 'domicilios' ? 'domicilios' : 'agenda') : activeTab;
+  const irSeccion = useCallback((s) => {
+    if (s === 'finanzas') { setActiveTab('facturacion'); setPestanaFin('finanzas'); }
+    else if (s === 'agenda') { setActiveTab('facturacion'); setPestanaFin('agenda'); setSubAgenda('calendario'); }
+    else if (s === 'domicilios') { setActiveTab('facturacion'); setPestanaFin('agenda'); setSubAgenda('domicilios'); }
+    else setActiveTab(s);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [setPestanaFin, setSubAgenda]);
   const irAAgenda = useCallback(() => { setActiveTab('facturacion'); setPestanaFin('agenda'); setSubAgenda('domicilios'); }, [setPestanaFin, setSubAgenda]);
   const [loading, setLoading] = useState(false);
@@ -130,7 +140,7 @@ export default function PanelProfesionales() {
   const [verPro, setVerPro] = useState(false);
   useSeccionAsistente('/panelprofesionales', (s) => {
     if (s === 'pro') { setVerPro(true); return; }
-    if (['facturacion', 'servicios', 'perfil', 'clientes', 'ranking', 'comunidad', 'estadisticas'].includes(s)) { setVerPro(false); setActiveTab(s); window.scrollTo({ top: 0 }); }
+    if (['inicio', 'facturacion', 'servicios', 'perfil', 'clientes', 'ranking', 'comunidad', 'estadisticas'].includes(s)) { setVerPro(false); setActiveTab(s); window.scrollTo({ top: 0 }); }
   });
   const [modalPro, setModalPro] = useState('');
   const menuRef = useRef(null);
@@ -778,6 +788,7 @@ export default function PanelProfesionales() {
                     </span>
                   </button>
                   {[
+                    { id: 'servicios', titulo: 'Servicios', texto: 'Tu carta de servicios y precios', Icono: Tag, color: 'bg-sky-50 text-sky-600' },
                     { id: 'clientes', titulo: 'Clientes', texto: 'Tu cartera y su información', Icono: Users, color: 'bg-blue-50 text-blue-600' },
                     { id: 'ranking', titulo: 'Ranking', texto: 'Top del mes en VISARKA', Icono: Trophy, color: 'bg-amber-50 text-amber-600' },
                   ].map(({ id, titulo, texto, Icono, color }) => (
@@ -1774,14 +1785,25 @@ export default function PanelProfesionales() {
           <Comunidad />
         )}
 
-        {activeTab === 'facturacion' && (
-          authUser ? (
-            <WalletConAgenda uid={authUser.uid} barbero={barberData} pro={pro} onPro={setModalPro} onVerPro={() => setVerPro(true)} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio}>
-              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={pro} onVerPro={() => setVerPro(true)} modalidad={barberData?.modalidadTrabajo || ''}/>
+        {activeTab === 'inicio' && (
+          <InicioProfesional
+            barbero={barberData} nombre={nombre} foto={foto} ciudad={ciudad} especialidad={especialidad}
+            pro={pro} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio}
+            pendientesDomicilio={pendientesDomicilio} modalidad={barberData?.modalidadTrabajo || ''} jefe={jefe} embajador={embajador}
+            onIr={irSeccion} onEditarPerfil={() => irSeccion('perfil')} onVerPro={() => setVerPro(true)}
+            onCopiarLink={() => { navigator.clipboard?.writeText(linkReserva); setSuccessMsg('¡Tu link de reservas quedó copiado!'); setTimeout(() => setSuccessMsg(''), 3000); }}
+          />
+        )}
+
+        {/* Finanzas y Agenda quedan montadas para que Inicio tenga el resumen al día. */}
+        {authUser ? (
+          <div hidden={activeTab !== 'facturacion'}>
+            <WalletConAgenda uid={authUser.uid} barbero={barberData} pro={pro} onPro={setModalPro} onVerPro={() => setVerPro(true)} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio} sinPestanas>
+              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={pro} onVerPro={() => setVerPro(true)} modalidad={barberData?.modalidadTrabajo || ''} onResumen={setResumenInicio}/>
             </WalletConAgenda>
-          ) : (
-            <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
-          )
+          </div>
+        ) : activeTab === 'facturacion' && (
+          <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
         )}
 
         {/* Domicilios queda montado aunque se vea otra pestaña, para avisar de solicitudes nuevas. */}
@@ -2024,25 +2046,27 @@ export default function PanelProfesionales() {
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/70 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_24px_rgba(15,23,42,0.07)] font-sans" aria-label="Navegación principal">
-        <div className="max-w-lg md:max-w-xl mx-auto grid grid-cols-3">
+        <div className="max-w-lg md:max-w-xl mx-auto grid grid-cols-5">
           {[
-            ['facturacion', 'Finanzas y agenda', CalendarDays, pendientesDomicilio],
-            ['servicios', 'Servicios', Tag, 0],
+            ['inicio', 'Inicio', Home, 0],
+            ['finanzas', 'Finanzas', IconoWallet, 0],
+            ['domicilios', 'Domicilios', Bike, pendientesDomicilio],
+            ['agenda', 'Agenda', CalendarDays, 0],
             ['perfil', 'Perfil', User, 0],
           ].map(([id, etiqueta, Icono, contador]) => {
-            const activa = activeTab === id;
+            const activa = seccion === id;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
+                onClick={() => irSeccion(id)}
                 aria-current={activa ? 'page' : undefined}
                 className={`vk-presion relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-2xl cursor-pointer ${activa ? 'text-blue-700' : 'text-slate-400 hover:text-slate-700'}`}
               >
-                <span className={`flex items-center justify-center w-14 h-8 rounded-full transition-all duration-300 ${activa ? 'bg-vk text-white shadow-md shadow-sky-500/30' : ''}`}>
+                <span className={`flex items-center justify-center w-12 h-8 rounded-full transition-all duration-300 ${activa ? 'bg-vk text-white shadow-md shadow-sky-500/30' : ''}`}>
                   <Icono className="w-[18px] h-[18px]" />
                 </span>
-                <span className={`text-[11px] ${activa ? 'font-extrabold' : 'font-semibold'}`}>{etiqueta}</span>
+                <span className={`text-[10.5px] sm:text-[11px] ${activa ? 'font-extrabold' : 'font-semibold'}`}>{etiqueta}</span>
                 {contador > 0 && (
                   <span className="absolute top-0.5 left-1/2 ml-2 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{contador}</span>
                 )}

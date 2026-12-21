@@ -399,7 +399,7 @@ const cantidadServiciosDe = (w) => (Number(w?.cantidadServicios) > 0 ? Number(w.
 
 const ORDEN_GRUPO = Object.fromEntries(GRUPOS_SERVICIO.map((g, i) => [g.id, i]));
 
-const Wallet = ({ pro = true, onVerPro, modalidad = '' } = {}) => {
+const Wallet = ({ pro = true, onVerPro, modalidad = '', onResumen } = {}) => {
   const vistaTab = 'manual';
 
   const [filtroTiempo, setFiltroTiempo] = useState('dia');
@@ -1451,6 +1451,36 @@ useEffect(() => {
   const fmtRanking = (n) => fmtDinero(n, ranking.moneda);
   const textoAlcance = alcanceRanking === 'mundo' ? 'mundial' : alcanceRanking === 'pais' ? (paisDe(barberData?.pais).id) : (barberData?.ciudad || 'tu ciudad');
   const rankingQuincenaActiva = ranking.filas;
+
+  // Resumen para la vista de Inicio del panel (hoy, quincena, domicilios, meta y puesto).
+  const onResumenRef = useRef(onResumen);
+  onResumenRef.current = onResumen;
+  const resumenInicio = useMemo(() => {
+    const pct = Number(porcentajeBarbero) || 0;
+    const gan = (it) => (it.ganancias !== undefined ? Number(it.ganancias) || 0 : ((Number(it.total) || 0) * pct) / 100);
+    const dia = (it) => String(it.fecha || '').split('T')[0];
+    const dd = (n) => String(n).padStart(2, '0');
+    const base = `${anioActual}-${dd(mesActual + 1)}-`;
+    const desde = base + dd(esPrimeraQuincenaActiva ? 1 : 16);
+    const hasta = base + dd(esPrimeraQuincenaActiva ? 15 : ultimoDiaMes);
+    const enQ = (it) => { const f = dia(it); return f >= desde && f <= hasta; };
+    const q = ingresosMesActual.filter(enQ);
+    const h = ingresosMesActual.filter((it) => dia(it) === hoyStr);
+    const domQ = (citasFinalizadas || []).filter(enQ);
+    const miId = barberData?.id || auth.currentUser?.uid;
+    const puesto = rankingQuincenaActiva.findIndex((f) => f.id === miId);
+    return {
+      listo: true,
+      hoy: { ganancia: h.reduce((a, it) => a + gan(it), 0), servicios: h.length },
+      quincena: { ganancia: q.reduce((a, it) => a + gan(it), 0), servicios: q.length, nombre: esPrimeraQuincenaActiva ? '1ra quincena' : '2da quincena' },
+      domicilios: { total: domQ.reduce((a, it) => a + parsearPrecioCita(it), 0), servicios: domQ.length },
+      meta: metaAuto?.listo ? { meta: metaAuto.meta, ganado: metaAuto.ganado, progreso: metaAuto.progreso, adelantado: metaAuto.adelantado } : null,
+      puesto: puesto >= 0 ? puesto + 1 : null,
+      alcance: textoAlcance,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ingresosMesActual, citasFinalizadas, porcentajeBarbero, hoyStr, anioActual, mesActual, esPrimeraQuincenaActiva, ultimoDiaMes, metaAuto, rankingQuincenaActiva, barberData?.id, textoAlcance]);
+  useEffect(() => { onResumenRef.current?.(resumenInicio); }, [resumenInicio]);
   const rankingListo = !ranking.cargando;
   const top4Barberos = useMemo(() => rankingQuincenaActiva.slice(0, 4), [rankingQuincenaActiva]);
 
