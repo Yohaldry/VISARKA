@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
-import { ChevronRight, Lock, MessageSquareText, Star, Store, UserRound, X } from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import { ChevronRight, Lock, ScanFace, MessageSquareText, Star, Store, UserRound, X } from 'lucide-react';
 import { db } from '../../components/firebase';
+import { escucharCalificacionesProfesional } from './calificacionesProfesional';
 
 // Calificaciones del profesional: cuántas de 5, 4, 3, 2 y 1 estrellas (con filtro) y la lista completa
 // con el nombre del cliente y su comentario. Si el cliente es suyo puede abrir su perfil;
@@ -18,6 +19,9 @@ const fechaCorta = (c) => {
 
 // Datos de la cita de cada calificación (para saber de quién es el cliente y su nombre completo).
 async function detalleDe(c) {
+  if (c.tipo === 'asesoria' || c.asesoriaId) {
+    return { nombre: String(c.clienteNombre || '').trim() || 'Cliente', asesoria: true, deEstablecimiento: false, servicio: c.servicio || 'Asesoría visagista' };
+  }
   const id = c.citaId || c.id;
   let cita = null;
   let domicilio = false;
@@ -59,9 +63,9 @@ export default function ModalCalificaciones({ uid, onCerrar, onVerCliente }) {
 
   useEffect(() => {
     if (!uid) return undefined;
-    return onSnapshot(query(collection(db, 'calificaciones'), where('barberoId', '==', uid)), (s) => {
-      setLista(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => Number(c.estrellas) >= 1).sort((a, b) => ms(b) - ms(a)));
-    }, () => setLista([]));
+    return escucharCalificacionesProfesional(uid, (todas) => {
+      setLista(todas.filter((c) => Number(c.estrellas) >= 1).sort((a, b) => ms(b) - ms(a)));
+    });
   }, [uid]);
 
   useEffect(() => {
@@ -167,7 +171,9 @@ export default function ModalCalificaciones({ uid, onCerrar, onVerCliente }) {
                   : <p className="mt-2 text-xs text-slate-400 italic">Sin comentario</p>}
                 <div className="mt-2.5 flex items-center justify-between gap-2">
                   {!d ? <span className="vk-esqueleto h-6 w-32 rounded-full" />
-                    : d.deEstablecimiento ? (
+                    : d.asesoria ? (
+                      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-violet-700 bg-violet-50 rounded-full px-2.5 py-1"><ScanFace size={13} /> Asesoría visagista</span>
+                    ) : d.deEstablecimiento ? (
                       <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-slate-500 bg-slate-100 rounded-full px-2.5 py-1 min-w-0">
                         <Store size={13} className="shrink-0" /> <span className="truncate">Cliente de {d.establecimiento || 'un establecimiento'}</span> <Lock size={11} className="shrink-0" />
                       </span>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
+import { escucharCalificacionesProfesional } from './calificacionesProfesional';
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
@@ -83,10 +84,10 @@ export default function PanelProfesionales() {
   const [clienteAbrir, setClienteAbrir] = useState(null);
   useEffect(() => {
     if (!notifUid) return undefined;
-    return onSnapshot(query(collection(db, 'calificaciones'), where('barberoId', '==', notifUid)), (snap) => {
-      const notas = snap.docs.map(d => Number(d.data().estrellas) || 0).filter(Boolean);
+    return escucharCalificacionesProfesional(notifUid, (todas) => {
+      const notas = todas.map(c => Number(c.estrellas) || 0).filter(Boolean);
       setCalificacionPerfil(notas.length ? { promedio: notas.reduce((a, b) => a + b, 0) / notas.length, total: notas.length } : null);
-    }, () => {});
+    });
   }, [notifUid]);
   // Solicitudes a domicilio pendientes (las reporta la agenda) para el contador de la barra inferior.
   const [pendientesDomicilio, setPendientesDomicilio] = useState(0);

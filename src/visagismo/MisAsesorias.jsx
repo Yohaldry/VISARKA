@@ -14,7 +14,7 @@ function Calificar({ a, onListo }) {
   const enviar = async () => {
     if (!estrellas) { setError('Elige de 1 a 5 estrellas.'); return; }
     setGuardando(true); setError('');
-    try { await calificarAsesoria(a.id, estrellas, comentario); onListo?.(); } catch (e) {
+    try { await calificarAsesoria(a.id, estrellas, comentario, a); onListo?.(); } catch (e) {
       console.error(e); setError('No se pudo guardar tu calificación.');
     } finally { setGuardando(false); }
   };
