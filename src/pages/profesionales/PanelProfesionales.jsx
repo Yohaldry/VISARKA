@@ -79,6 +79,8 @@ export default function PanelProfesionales() {
   const { lista: notificaciones, noLeidas, vistasHasta: notifVistasHasta, marcarVistas } = useNotificacionesProfesional(notifUid);
   const [notifResaltarDesde, setNotifResaltarDesde] = useState(0);
   const [calificacionPerfil, setCalificacionPerfil] = useState(null);
+  // Cliente a abrir en «Clientes» desde las calificaciones del Inicio.
+  const [clienteAbrir, setClienteAbrir] = useState(null);
   useEffect(() => {
     if (!notifUid) return undefined;
     return onSnapshot(query(collection(db, 'calificaciones'), where('barberoId', '==', notifUid)), (snap) => {
@@ -1778,7 +1780,7 @@ export default function PanelProfesionales() {
           </div>
         )}
 
-        {activeTab === 'clientes' && authUser?.uid && <ClientesProfesional uid={authUser.uid} />}
+        {activeTab === 'clientes' && authUser?.uid && <ClientesProfesional uid={authUser.uid} abrir={clienteAbrir} onAbierto={() => setClienteAbrir(null)} />}
 
         {activeTab === 'ranking' && <RankingProfesionales miId={authUser?.uid} />}
 
@@ -1794,6 +1796,7 @@ export default function PanelProfesionales() {
             pro={pro} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio}
             pendientesDomicilio={pendientesDomicilio} modalidad={barberData?.modalidadTrabajo || ''} jefe={jefe} embajador={embajador} miId={authUser?.uid}
             onIr={irSeccion} onEditarPerfil={() => irSeccion('perfil')} onVerPro={() => setVerPro(true)}
+            onVerCliente={(ref) => { setClienteAbrir(ref); irSeccion('clientes'); }}
             onCopiarLink={() => { navigator.clipboard?.writeText(linkReserva); setSuccessMsg('¡Tu link de reservas quedó copiado!'); setTimeout(() => setSuccessMsg(''), 3000); }}
           />
         )}

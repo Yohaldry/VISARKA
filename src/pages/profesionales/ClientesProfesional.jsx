@@ -53,7 +53,7 @@ function useDocsDelProfesional(coleccion, uid) {
   - quienes tienen servicios finalizados con él;
   - quienes él registró en Wallet con teléfono o correo ("Más info").
 */
-export default function ClientesProfesional({ uid }) {
+export default function ClientesProfesional({ uid, abrir = null, onAbierto }) {
   const citas = useDocsDelProfesional('citas', uid);
   const wallet = useDocsDelProfesional('wallet', uid);
   const [busqueda, setBusqueda] = useState('');
@@ -111,7 +111,7 @@ export default function ClientesProfesional({ uid }) {
       ['direccion', 'zona', 'torreApto', 'referencia'].forEach((k) => { if (x[k]) c[k] = x[k]; });
       if (x.parqueadero) c.parqueadero = x.parqueadero === 'si';
       else if (typeof x.parqueaderoMoto === 'boolean' && origen === 'cita') c.parqueadero = x.parqueaderoMoto;
-      c.visitas.push({ id: x.id, fecha: x.fecha || '', hora: x.hora || '', servicio: servicioTexto(x), origen });
+      c.visitas.push({ id: x.id, solicitudId: x.solicitudId || '', fecha: x.fecha || '', hora: x.hora || '', servicio: servicioTexto(x), origen });
       if ((x.fecha || '') > c.ultima) c.ultima = x.fecha || '';
       mapa.set(clave, c);
     };
@@ -132,6 +132,17 @@ export default function ClientesProfesional({ uid }) {
       .filter((c) => !c.eliminado || c.ultima > c.eliminadoEn.slice(0, 10))
       .sort((a, b) => b.ultima.localeCompare(a.ultima) || a.nombre.localeCompare(b.nombre));
   }, [citas, wallet, ajustes]);
+
+  // Abrir el perfil pedido desde las calificaciones del Inicio (por su cita o su solicitud a domicilio).
+  const [avisoAbrir, setAvisoAbrir] = useState('');
+  useEffect(() => {
+    if (!abrir || !clientes) return;
+    const c = clientes.find((x) => x.visitas.some((v) => v.origen === 'cita'
+      && ((abrir.citaId && v.id === abrir.citaId) || (abrir.solicitudId && (v.solicitudId === abrir.solicitudId || v.id === abrir.solicitudId)))));
+    if (c) { setPerfilCuenta(null); setAbierto(c); setAvisoAbrir(''); }
+    else setAvisoAbrir('No encontramos el perfil de este cliente: puede que no dejara teléfono ni correo, o que lo hayas eliminado de tu lista.');
+    onAbierto?.();
+  }, [abrir, clientes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fichas para que el link de reservas reconozca a estos clientes por su celular.
   useEffect(() => { if (uid && clientes?.length) sincronizarFichas(db, uid, 'profesional', clientes.filter((c) => !c.eliminado)); }, [uid, clientes]);
@@ -205,6 +216,13 @@ export default function ClientesProfesional({ uid }) {
           </div>
         </div>
       </section>
+
+      {avisoAbrir && (
+        <p className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 px-3.5 py-2.5 text-[13px] font-semibold text-amber-800 flex items-start gap-2">
+          <span className="flex-1">{avisoAbrir}</span>
+          <button type="button" onClick={() => setAvisoAbrir('')} aria-label="Cerrar aviso" className="shrink-0 cursor-pointer"><X size={15} /></button>
+        </p>
+      )}
 
       <label className="sticky top-[68px] z-20 flex items-center gap-2 bg-white ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-blue-500 rounded-2xl px-3.5 py-3 shadow-sm">
         <Search size={18} className="text-slate-400 shrink-0" />

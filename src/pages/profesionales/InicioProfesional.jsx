@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Wallet as IconoWallet, Bike, CalendarDays, Crown, Lock, Sparkles, Store, Star, MapPin, TrendingUp,
 } from 'lucide-react';
@@ -6,6 +6,7 @@ import { fmtDinero } from '../../components/ubicacion/moneda';
 import EtiquetaJefe from '../../equipo/EtiquetaJefe';
 import EtiquetaEmbajador from '../../equipo/EtiquetaEmbajador';
 import RankingInicio from './RankingInicio';
+import ModalCalificaciones from './ModalCalificaciones';
 
 /*
   Inicio del panel del profesional: un perfil tipo red social con lo más importante
@@ -40,20 +41,23 @@ const SECCIONES = {
 
 const iniciales = (n) => (n || 'P').split(' ').filter(Boolean).slice(0, 2).map((t) => t[0]).join('').toUpperCase();
 
-function Dato({ valor, etiqueta, cargando }) {
+function Dato({ valor, etiqueta, cargando, onClick }) {
+  const Caja = onClick ? 'button' : 'div';
   return (
-    <div className="flex-1 min-w-0 text-center px-1">
+    <Caja {...(onClick ? { type: 'button', onClick, 'aria-label': `Ver ${etiqueta}` } : {})}
+      className={`flex-1 min-w-0 text-center px-1 ${onClick ? 'vk-presion cursor-pointer rounded-xl hover:bg-amber-50 transition py-0.5' : ''}`}>
       {cargando ? <span className="vk-esqueleto block h-4 w-12 mx-auto rounded-md" /> : <p className="text-sm sm:text-base font-black text-slate-900 leading-tight truncate">{valor}</p>}
-      <p className="text-[9.5px] font-semibold text-slate-500 mt-0.5 truncate">{etiqueta}</p>
-    </div>
+      <p className={`text-[9.5px] font-semibold mt-0.5 truncate ${onClick ? 'text-amber-600 underline decoration-dotted underline-offset-2' : 'text-slate-500'}`}>{etiqueta}</p>
+    </Caja>
   );
 }
 
 export default function InicioProfesional({
   barbero, nombre, foto, ciudad, pro, diasPro, calificacion, resumen,
   pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId,
-  onIr, onEditarPerfil, onVerPro,
+  onIr, onEditarPerfil, onVerPro, onVerCliente,
 }) {
+  const [verCalificaciones, setVerCalificaciones] = useState(false);
   const cargando = !resumen?.listo;
   const moneda = (n) => fmtDinero(Math.round(n || 0));
   const vinculado = barbero?.establecimientoId && barbero?.estadoVinculacion === 'aceptado';
@@ -117,7 +121,7 @@ export default function InicioProfesional({
 
           {/* Cifras */}
           <div className="mt-2.5 flex items-stretch rounded-2xl bg-slate-50 ring-1 ring-slate-100 py-2 divide-x divide-slate-200">
-            <Dato valor={<span className="inline-flex items-center gap-1"><Star size={13} className="fill-amber-400 text-amber-400" />{calificacion ? calificacion.promedio.toFixed(1) : '—'}</span>}
+            <Dato onClick={() => setVerCalificaciones(true)} valor={<span className="inline-flex items-center gap-1"><Star size={13} className="fill-amber-400 text-amber-400" />{calificacion ? calificacion.promedio.toFixed(1) : '—'}</span>}
               etiqueta={calificacion ? `${calificacion.total} calificaci${calificacion.total === 1 ? 'ón' : 'ones'}` : 'Sin calificaciones'} />
             <Dato cargando={cargando} valor={cargando ? '' : servicios.toLocaleString('es-CO')} etiqueta="Servicios finalizados" />
             <Dato cargando={cargando} valor={cargando ? '' : (resumen.puesto ? `#${resumen.puesto}` : '—')} etiqueta={`Ranking ${resumen?.alcance || ''}`.trim()} />
@@ -165,6 +169,10 @@ export default function InicioProfesional({
           );
         })}
       </section>
+      {verCalificaciones && (
+        <ModalCalificaciones uid={miId} onCerrar={() => setVerCalificaciones(false)}
+          onVerCliente={(ref) => { setVerCalificaciones(false); onVerCliente?.(ref); }} />
+      )}
     </div>
   );
 }
