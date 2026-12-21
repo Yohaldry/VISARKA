@@ -660,7 +660,7 @@ export default function PanelProfesionales() {
             <div className="flex flex-col min-w-0">
               <span className="text-base font-black text-slate-900 leading-tight truncate">Hola, {nombre ? nombre.split(' ')[0] : 'Profesional'} 👋</span>
               {(jefe || embajador) && <span className="flex flex-wrap gap-1 my-0.5">{jefe && <EtiquetaJefe />}{embajador && <EtiquetaEmbajador />}</span>}
-              <span className="text-[11px] text-slate-500 font-semibold truncate"><span className="text-vk font-extrabold">VISARKA</span> · {ciudad} · {especialidad}</span>
+              <span className="text-[11px] text-slate-500 font-semibold truncate"><span className="text-vk font-extrabold">VISARKA</span> · {ciudad}</span>
             </div>
           )}
         </div>
