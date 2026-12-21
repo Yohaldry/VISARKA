@@ -9,7 +9,7 @@
 // Los archivos de /api que empiezan con «_» no son rutas.
 
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, initializeFirestore } from 'firebase-admin/firestore';
 
 export const SITIO = 'https://www.visarka.com';
 const VERSION = process.env.WHATSAPP_API_VERSION || 'v25.0';
@@ -24,9 +24,13 @@ export const PLANTILLAS = {
 
 export const whatsappListo = () => Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID && process.env.FIREBASE_SERVICE_ACCOUNT);
 
+// En Vercel la conexión gRPC de Firestore se queda colgada: se usa REST (preferRest).
+let firestore;
 export function db() {
+  if (firestore) return firestore;
   const app = getApps()[0] || initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
-  return getFirestore(app);
+  try { firestore = initializeFirestore(app, { preferRest: true }); } catch { firestore = getFirestore(app); }
+  return firestore;
 }
 
 // ---------- Países, teléfonos y horas ----------
