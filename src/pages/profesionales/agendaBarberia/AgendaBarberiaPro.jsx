@@ -77,7 +77,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
     const b = onSnapshot(query(collection(db, 'calendarioprofesionales'), where('barberoId', '==', uid)), (s) => setSlots(s.docs.map((d) => ({ id: d.id, ...d.data() }))), fallo);
     const c = onSnapshot(query(collection(db, 'servicios'), where('barberoId', '==', uid)), (s) => setPropios(s.docs.map((d) => {
       const x = d.data();
-      return { id: d.id, ...x, nombre: x.nombre || x.servicio || 'Servicio', precio: numero(x.precio ?? x.precioNum ?? x.precioText), duracion: duracionServicio(x) };
+      return { id: d.id, ...x, interno: x.duracion === 'interno', nombre: x.nombre || x.servicio || 'Servicio', precio: numero(x.precio ?? x.precioNum ?? x.precioText), duracion: duracionServicio(x) };
     })), fallo);
     return () => { a(); b(); c(); };
   }, [uid]);
@@ -87,6 +87,8 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
   }, []);
   useEffect(() => { localStorage.setItem(LLAVE_VISTA, vista); }, [vista]);
 
+  // A domicilio solo se ofrecen los servicios externos (los internos son del trabajo en el local).
+  const externos = useMemo(() => propios.filter((x) => !x.interno), [propios]);
   const mostrarAviso = useCallback((texto, deshacer) => {
     clearTimeout(avisoTimer.current);
     setAviso({ texto, deshacer });
@@ -498,12 +500,12 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
         </Ventana>
       )}
 
-      {detalle && <DetalleEvento key={detalle.id} ev={eventos.find((x) => x.id === detalle.id) || detalle} est={est} servicios={propios} onCerrar={() => setDetalle(null)} onAviso={mostrarAviso} onDomicilios={onDomicilios ? () => { setDetalle(null); onDomicilios(); } : undefined} />}
+      {detalle && <DetalleEvento key={detalle.id} ev={eventos.find((x) => x.id === detalle.id) || detalle} est={est} servicios={(eventos.find((x) => x.id === detalle.id) || detalle).tipo === 'domicilio' ? externos : propios} onCerrar={() => setDetalle(null)} onAviso={mostrarAviso} onDomicilios={onDomicilios ? () => { setDetalle(null); onDomicilios(); } : undefined} />}
       {bloqueo && (
         <ModalBloqueo uid={uid} est={est} bloqueo={bloqueo.nuevo ? null : bloqueo} inicial={bloqueo.nuevo ? bloqueo : null} onCerrar={() => setBloqueo(null)} onAviso={mostrarAviso} />
       )}
       {elegirTipo && <ElegirTipoCita est={est} pro={pro} enTurno={enTurno(elegirTipo.fecha, elegirTipo.ini)} onElegir={elegirNueva} onCerrar={() => setElegirTipo(null)} />}
-      {nueva && (nueva.deBarberia ? est : true) && <ModalNuevaCita uid={uid} est={nueva.deBarberia ? est : null} barbero={barbero} servicios={propios} inicial={nueva} onCerrar={() => setNueva(null)} onAviso={mostrarAviso} />}
+      {nueva && (nueva.deBarberia ? est : true) && <ModalNuevaCita uid={uid} est={nueva.deBarberia ? est : null} barbero={barbero} servicios={externos} inicial={nueva} onCerrar={() => setNueva(null)} onAviso={mostrarAviso} />}
       {horasDom && <ModalHorasDomicilio uid={uid} est={est} inicial={horasDom} slots={slots} onCerrar={() => setHorasDom(null)} onAviso={mostrarAviso} />}
       {verSlot && (
         <Ventana titulo="🛵 Libre para domicilio" subtitulo={`${diaCorto(verSlot.fecha)} ${deISO(verSlot.fecha).getDate()} · ${horaCorta(verSlot.ini, true)} – ${horaCorta(verSlot.fin, true)}`} onCerrar={() => setVerSlot(null)}

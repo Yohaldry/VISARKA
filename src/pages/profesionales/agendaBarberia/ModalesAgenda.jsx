@@ -291,7 +291,7 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
       servicios={servicios} carro={{ ...carro, cambiar }} nombreProfesional={nombreYo}
       notas={f.notas} onNotas={(v) => set('notas', v)}
       precio={precio} duracion={duracion} onPrecio={(v) => set('precio', v)} onDuracion={(v) => set('duracion', v)}
-      avisoServicios={personal ? 'Aún no tienes servicios creados.' : 'El establecimiento aún no tiene servicios creados.'}
+      avisoServicios={personal ? 'Aún no tienes servicios externos creados. Créalos en Servicios → Servicios Externos.' : 'El establecimiento aún no tiene servicios creados.'}
       error={error} guardando={guardando} onGuardar={guardar} onCerrar={onCerrar}
     />
   );
