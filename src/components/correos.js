@@ -5,10 +5,10 @@
 
 import { LOGO_VISARKA } from '../clientes/cuentaCliente';
 
-const SERVICIO = 'service_z91pc3e';
-const CLAVE_PUBLICA = 'JkBxr3kN07cKntGLN';
+const SERVICIO = 'service_3othf3p';
+const CLAVE_PUBLICA = 'xX5ve_ObrxOh1KC7byH9Z';
 // ID de la plantilla general en EmailJS (Email Templates → la plantilla → Settings → Template ID).
-export const PLANTILLA_GENERAL = 'template_visarka';
+export const PLANTILLA_GENERAL = 'template_lhfg6m8';
 const SITIO = 'https://visarka.com';
 
 const esCorreo = (c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c || '').trim());
