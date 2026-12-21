@@ -1,8 +1,8 @@
 import { numeroWhatsApp } from '../../../components/ubicacion/moneda';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc } from 'firebase/firestore';
 import { addDoc, deleteDoc, setDoc, updateDoc } from '../../../components/escrituraLocal';
-import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock, Phone, MessageCircle, MapPin } from 'lucide-react';
+import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock, Phone, MessageCircle, MapPin, UserRound, UserCheck, Bike, Store } from 'lucide-react';
 import { db } from '../../../components/firebase';
 import {
   ESTADOS, deISO, hhmm, hora12, hoyISO, minutosDe, pesos, precioDe, sumarDias, turnoBarbero,
@@ -18,6 +18,8 @@ import { horaEnTurnoBarberia } from '../../../barberias/vinculaciones';
 import { HORAS } from '../agenda/agendaUtils';
 import { avisarCita, eventoDeEstado } from '../../../components/correosCitas';
 import { hayCupo, LIMITES_GRATIS } from '../../../barberias/membresia';
+import { buscarFichaCliente, guardarFichaCliente } from '../../../clientes/fichasReserva';
+import PerfilClienteAgenda from './PerfilClienteAgenda';
 
 export const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none transition';
 const ahora = () => new Date().toISOString();
@@ -98,14 +100,37 @@ const resumenServicios = (servicios, elegidos) => {
 };
 
 // ---------- Nueva cita (queda a nombre de la barbería) ----------
+// Elegir para quién es la cita nueva cuando el profesional está vinculado a un establecimiento.
+export function ElegirTipoCita({ est, enTurno, pro, onElegir, onCerrar }) {
+  const op = (id, Icono, titulo, texto, clase) => (
+    <button type="button" onClick={() => onElegir(id)}
+      className={`vk-presion w-full text-left rounded-3xl p-4 flex items-center gap-3.5 ring-1 cursor-pointer transition hover:shadow-md ${clase}`}>
+      <span className="w-12 h-12 rounded-2xl bg-white/80 grid place-items-center shrink-0 shadow-sm"><Icono size={22} /></span>
+      <span className="min-w-0">
+        <span className="block text-[15px] font-black">{titulo}</span>
+        <span className="block text-xs font-semibold opacity-80 mt-0.5">{texto}</span>
+      </span>
+    </button>
+  );
+  return (
+    <Ventana titulo="¿Para quién es la cita?" subtitulo="Elige dónde vas a atender a este cliente" onCerrar={onCerrar}>
+      <div className="space-y-2.5 pt-1">
+        {op('barberia', Store, `Para ${est?.nombre || 'el establecimiento'}`, enTurno ? 'En el local, con los servicios y clientes del establecimiento' : 'Fuera de tu horario en el local, pero puedes agendarla', 'bg-violet-50 ring-violet-200 text-violet-900')}
+        {op('domicilio', Bike, 'Cliente propio a domicilio', pro ? 'Tu cliente, en su dirección, con tus servicios' : 'Requiere VISARKA Pro', 'bg-orange-50 ring-orange-200 text-orange-900')}
+      </div>
+    </Ventana>
+  );
+}
+
 export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios = [], onCerrar, onAviso }) {
-  // Sin barbería: la cita y el cliente son del barbero, con sus propios servicios.
+  // Sin establecimiento: cita a domicilio con un cliente propio, con sus propios servicios.
   const personal = !est;
   const servicios = personal ? propios : (Array.isArray(est.servicios) ? est.servicios : []);
-  const [f, setF] = useState({ fecha: inicial.fecha, hora: hhmm(inicial.ini ?? 540), telefono: '', nombre: '', apellido: '', email: '', notas: '', precio: '', duracion: '30' });
+  const [f, setF] = useState({ fecha: inicial.fecha, hora: hhmm(inicial.ini ?? 540), telefono: '', nombre: '', apellido: '', email: '', notas: '', precio: '', duracion: '30', direccion: '', zona: '', torreApto: '', referencia: '' });
   const carro = useCarrito(servicios);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [encontrado, setEncontrado] = useState(null); // null | 'buscando' | { nombre, direcciones } | 'nuevo'
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const cambiar = (s, d) => {
     const n = carro.cambiar(s, d);
@@ -116,13 +141,36 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
   const tel = telLocal(f.telefono);
   const sinDatos = !tel.length && !f.email.trim();
 
+  // Reconoce al cliente por su celular: en tu base (domicilio) o en la del establecimiento.
+  useEffect(() => {
+    if (tel.length !== 10) { setEncontrado(null); return undefined; }
+    let vivo = true;
+    setEncontrado('buscando');
+    buscarFichaCliente(db, personal ? { negocioId: uid, campo: 'barberoId', telefono: tel } : { negocioId: est.id, campo: 'establecimientoId', telefono: tel })
+      .then((r) => {
+        if (!vivo) return;
+        if (!r) { setEncontrado('nuevo'); return; }
+        const dir = personal ? (r.direcciones || [])[0] : null;
+        setF((x) => ({
+          ...x,
+          nombre: x.nombre || r.nombre || '', apellido: x.apellido || r.apellido || '',
+          ...(personal ? { email: x.email || r.email || '' } : {}),
+          ...(dir && !x.direccion ? { direccion: dir.direccion || '', zona: dir.zona || '', torreApto: dir.torreApto || '', referencia: dir.referencia || '' } : {}),
+        }));
+        setEncontrado({ nombre: `${r.nombre || ''} ${r.apellido || ''}`.trim(), direcciones: personal ? r.direcciones || [] : [] });
+      })
+      .catch(() => vivo && setEncontrado('nuevo'));
+    return () => { vivo = false; };
+  }, [tel]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const guardar = async () => {
     setError('');
     if (!f.fecha || !f.hora) return setError('Elige la fecha y la hora.');
     if (tel.length && tel.length < 10) return setError('El celular debe tener 10 dígitos (o déjalo vacío).');
     if (f.email.trim() && !correoValido(f.email)) return setError('El correo no es válido (o déjalo vacío).');
     if (!sinDatos && !f.nombre.trim()) return setError('Escribe el nombre del cliente.');
-    if (!personal && !sinDatos && !tel.length) return setError('Para guardar al cliente en la barbería escribe su celular, o deja celular y correo vacíos para una cita sin datos.');
+    if (personal && !f.direccion.trim()) return setError('Escribe la dirección del domicilio.');
+    if (!personal && !sinDatos && !tel.length) return setError('Para guardar al cliente en el establecimiento escribe su celular, o deja celular y correo vacíos para una cita sin datos.');
     if (!carro.carrito.length) return setError('Elige al menos un servicio.');
     const nombreCliente = `${f.nombre.trim()} ${f.apellido.trim()}`.trim();
     const comunes = {
@@ -134,16 +182,27 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
     setGuardando(true);
     try {
       if (personal) {
+        const domicilio = { direccion: f.direccion.trim(), zona: f.zona.trim(), torreApto: f.torreApto.trim(), referencia: f.referencia.trim() };
         const nueva = {
           origen: 'profesional', creadaPor: 'barbero', establecimientoId: '',
+          tipo: 'domicilio', esDomicilio: true, tipoReserva: 'agenda_profesional',
           barberoId: uid, profesionalId: uid, barberoName: barbero?.nombre || 'Barbero',
-          ...(sinDatos ? citaSinDatos(nombreCliente) : { clienteNombre: nombreCliente }),
-          clienteTelefono: tel, clienteEmail: f.email.trim().toLowerCase(),
+          profesionalNombre: [barbero?.nombre, barbero?.apellido].filter(Boolean).join(' '),
+          ...(sinDatos ? citaSinDatos(nombreCliente) : { clienteNombre: nombreCliente, nombreCliente }),
+          clienteTelefono: tel, telefono: tel, clienteEmail: f.email.trim().toLowerCase(),
+          ...domicilio,
           ...comunes,
         };
         const ref = await addDoc(collection(db, 'citas'), nueva);
         avisarCita({ ...nueva, id: ref.id }, 'nueva');
-        onAviso('Cita agendada');
+        // Ficha para reconocerlo la próxima vez (también en tu link de reservas).
+        if (tel.length === 10) {
+          guardarFichaCliente(db, {
+            negocioId: uid, tipo: 'profesional', telefono: tel, nombre: f.nombre.trim(), apellido: f.apellido.trim(), email: f.email.trim(),
+            direccion: domicilio, direccionesPrevias: encontrado?.direcciones || [],
+          }).catch(() => {});
+        }
+        onAviso('Cita a domicilio agendada');
         onCerrar();
         return;
       }
@@ -162,7 +221,7 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
       const refEst = await addDoc(collection(db, 'citas'), nuevaEst);
       // El correo del cliente no se guarda en la cita (el barbero no ve contactos), pero sí se le avisa.
       avisarCita({ ...nuevaEst, id: refEst.id, clienteEmail: sinDatos ? '' : f.email.trim() }, 'nueva', { negocio: est });
-      onAviso('Cita agendada para la barbería');
+      onAviso(`Cita agendada para ${est.nombre || 'el establecimiento'}`);
       onCerrar();
     } catch (e) {
       console.error(e);
@@ -173,34 +232,66 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
   const nombreYo = String(barbero?.nombre || 'Tú').split(' ')[0];
   const cliente = (
     <div className="space-y-2.5">
-      <Etiqueta texto="Celular (opcional)"><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16))} placeholder="300 123 4567" className={claseCampo} /></Etiqueta>
+      <Etiqueta texto={personal ? 'Celular' : 'Celular (opcional)'}>
+        <div className="relative">
+          <input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16))} placeholder="300 123 4567" className={`${claseCampo} pr-10`} />
+          {encontrado === 'buscando' && <Loader2 size={16} className="animate-spin text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />}
+        </div>
+      </Etiqueta>
+      {encontrado && typeof encontrado === 'object' && (
+        <p className="vk-aparecer flex items-center gap-2 rounded-xl bg-emerald-50 ring-1 ring-emerald-200 px-3 py-2 text-[12.5px] font-bold text-emerald-800">
+          <UserCheck size={16} className="shrink-0" /> {personal ? 'Cliente tuyo encontrado' : `Cliente de ${est.nombre || 'el establecimiento'} encontrado`}{encontrado.nombre ? `: ${encontrado.nombre}` : ''}
+        </p>
+      )}
+      {encontrado === 'nuevo' && <p className="vk-aparecer flex items-center gap-2 rounded-xl bg-sky-50 ring-1 ring-sky-200 px-3 py-2 text-[12.5px] font-bold text-sky-800"><UserRound size={16} className="shrink-0" /> Cliente nuevo: escribe sus datos y queda guardado.</p>}
       <div className="grid grid-cols-2 gap-2.5">
         <Etiqueta texto={sinDatos ? 'Nombre (opcional)' : 'Nombre'}><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseCampo} /></Etiqueta>
         <Etiqueta texto="Apellido (opcional)"><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseCampo} /></Etiqueta>
       </div>
       <Etiqueta texto="Correo (opcional)"><input type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="cliente@correo.com" className={claseCampo} /></Etiqueta>
+      {personal && (
+        <div className="rounded-2xl bg-orange-50/70 ring-1 ring-orange-200 p-3 space-y-2.5">
+          <p className="text-xs font-black text-orange-900 flex items-center gap-1.5"><MapPin size={14} /> Dirección del domicilio</p>
+          {encontrado && typeof encontrado === 'object' && encontrado.direcciones.length > 1 && (
+            <div className="flex flex-wrap gap-1.5">
+              {encontrado.direcciones.map((d, i) => (
+                <button key={i} type="button" onClick={() => setF((x) => ({ ...x, direccion: d.direccion || '', zona: d.zona || '', torreApto: d.torreApto || '', referencia: d.referencia || '' }))}
+                  className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold cursor-pointer ring-1 ${f.direccion === d.direccion ? 'bg-orange-500 text-white ring-orange-500' : 'bg-white text-orange-800 ring-orange-200'}`}>{d.direccion}</button>
+              ))}
+            </div>
+          )}
+          <Etiqueta texto="Dirección"><input value={f.direccion} onChange={(e) => set('direccion', e.target.value)} placeholder="Calle 123 # 45-67" className={claseCampo} /></Etiqueta>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Etiqueta texto="Barrio (opcional)"><input value={f.zona} onChange={(e) => set('zona', e.target.value)} className={claseCampo} /></Etiqueta>
+            <Etiqueta texto="Torre / apto (opcional)"><input value={f.torreApto} onChange={(e) => set('torreApto', e.target.value)} className={claseCampo} /></Etiqueta>
+          </div>
+          <Etiqueta texto="Referencia (opcional)"><input value={f.referencia} onChange={(e) => set('referencia', e.target.value)} placeholder="Portería, casa esquinera…" className={claseCampo} /></Etiqueta>
+        </div>
+      )}
       {sinDatos && <p className="vk-aparecer text-[11px] font-semibold text-slate-500 bg-slate-50 ring-1 ring-slate-200 rounded-xl px-3 py-2">Sin celular ni correo, la cita queda como «Cita sin datos».</p>}
     </div>
   );
   const profesional = (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 flex-wrap">
       <span className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-gradient-to-r from-indigo-600 to-sky-500 text-white shadow-md shadow-indigo-500/25">
         <span className="w-7 h-7 rounded-full bg-white/25 flex items-center justify-center text-[11px] font-black">{nombreYo.charAt(0).toUpperCase()}</span>
         <span className="text-sm font-bold">{nombreYo}</span>
       </span>
-      <span className="text-xs font-semibold text-slate-500">{personal ? 'Cliente tuyo · queda en tu lista' : `Para ${est.nombre || 'la barbería'}`}</span>
+      {personal
+        ? <span className="text-xs font-extrabold text-orange-700 bg-orange-50 ring-1 ring-orange-200 rounded-full px-2.5 py-1">🛵 A domicilio · cliente tuyo</span>
+        : <span className="text-xs font-extrabold text-violet-700 bg-violet-50 ring-1 ring-violet-200 rounded-full px-2.5 py-1">💈 Para {est.nombre || 'el establecimiento'}</span>}
     </div>
   );
 
   return (
     <HojaCita
-      titulo="Nueva cita" capa="z-[9999]"
+      titulo={personal ? 'Nueva cita a domicilio' : 'Nueva cita'} capa="z-[9999]"
       fecha={f.fecha} hora={f.hora} onFecha={(v) => set('fecha', v)} onHora={(v) => set('hora', v)}
       profesional={profesional} cliente={cliente}
       servicios={servicios} carro={{ ...carro, cambiar }} nombreProfesional={nombreYo}
       notas={f.notas} onNotas={(v) => set('notas', v)}
       precio={precio} duracion={duracion} onPrecio={(v) => set('precio', v)} onDuracion={(v) => set('duracion', v)}
-      avisoServicios={personal ? 'Aún no tienes servicios creados.' : 'La barbería aún no tiene servicios creados.'}
+      avisoServicios={personal ? 'Aún no tienes servicios creados.' : 'El establecimiento aún no tiene servicios creados.'}
       error={error} guardando={guardando} onGuardar={guardar} onCerrar={onCerrar}
     />
   );
@@ -348,7 +439,9 @@ export function DetalleEvento({ ev, est, servicios: propios = [], onCerrar, onAv
     guardar({ servicios: r.lista, servicio: r.lista.map((s) => s.nombre).join(', '), precio: r.precio, precioTotal: r.precio, duracion: r.duracion, duracionTotal: r.duracion, duracionManual: false }, 'Servicios actualizados');
   };
 
-  const aviso = ev.tipo === 'domicilio'
+  const domicilioPropio = ev.tipo === 'domicilio' && !c.solicitudId && c.origen === 'profesional';
+  const [verPerfil, setVerPerfil] = useState(false);
+  const aviso = domicilioPropio ? '' : ev.tipo === 'domicilio'
     ? 'Servicio a domicilio: sus etapas (en camino, llegué, finalizar) se manejan en Domicilios.'
     : ev.tipo === 'personal' && !editable ? (['pendiente', 'confirmada'].includes(ev.estado) ? 'Reserva en línea: gestiónala desde Domicilios › Citas.' : `${ESTADOS[ev.estado]?.texto || 'Cerrada'}.`)
       : deBarberia && !editable ? `${ESTADOS[ev.estado]?.texto || 'Cerrada'}: solo la barbería puede modificarla.` : '';
@@ -374,7 +467,8 @@ export function DetalleEvento({ ev, est, servicios: propios = [], onCerrar, onAv
       { Icono: Clock, titulo: 'Duración', texto: `${ev.dur} min` },
     ],
   };
-  const abiertaPropia = ev.tipo === 'personal' && editable;
+  const abiertaPropia = (ev.tipo === 'personal' || domicilioPropio) && editable;
+  const conPerfil = !c.sinDatos && !String(cliente.nombre).startsWith('Cita sin datos');
 
   return (
     <FichaCita
@@ -400,6 +494,18 @@ export function DetalleEvento({ ev, est, servicios: propios = [], onCerrar, onAv
         <button type="button" onClick={() => { onCerrar(); onDomicilios(); }} className="vk-presion w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold cursor-pointer">🛵 Gestionar en Domicilios</button>
       ) : null}
     >
+      {conPerfil && (
+        <button type="button" onClick={() => setVerPerfil(true)}
+          className="vk-presion w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-500 text-white px-4 py-3 flex items-center gap-3 shadow-md shadow-indigo-500/20 cursor-pointer">
+          <span className="w-9 h-9 rounded-xl bg-white/20 grid place-items-center shrink-0"><UserRound size={18} /></span>
+          <span className="flex-1 text-left">
+            <span className="block text-sm font-black">Ver perfil del cliente</span>
+            <span className="block text-[11px] font-semibold text-sky-100">{deBarberia ? 'Historial de servicios (datos protegidos)' : 'Todos sus datos e historial de servicios'}</span>
+          </span>
+          <span className="text-lg">›</span>
+        </button>
+      )}
+      {verPerfil && <PerfilClienteAgenda cita={c} uid={ev.cita.barberoId || ev.cita.profesionalId} est={deBarberia ? est : null} onCerrar={() => setVerPerfil(false)} />}
       {aviso && <p className="text-xs font-semibold text-slate-600 bg-white ring-1 ring-slate-200/70 rounded-2xl px-3 py-2">{aviso}</p>}
       {cambiandoServicios && (
         <div className="rounded-3xl bg-white ring-1 ring-slate-200/70 p-3 space-y-2">
