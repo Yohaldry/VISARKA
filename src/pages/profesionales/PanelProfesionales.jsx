@@ -1347,8 +1347,8 @@ export default function PanelProfesionales() {
                     };
 
                     try {
-                      await addDoc(collection(db, 'citas'), nuevaCitaDoc);
-                      avisarCita({ ...nuevaCitaDoc, profesionalId: authUser.uid, establecimientoId: estVinculadoId || '' }, 'nueva');
+                      const refCita = await addDoc(collection(db, 'citas'), nuevaCitaDoc);
+                      avisarCita({ ...nuevaCitaDoc, id: refCita.id, profesionalId: authUser.uid, establecimientoId: estVinculadoId || '' }, 'nueva');
                       setSuccessMsg('¡Cita creada correctamente!');
                       setModalNuevaCitaAbierto(false);
                       setDatosNuevaCita({ 

@@ -458,8 +458,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       minutosLlegada: minutos,
       aceptadaEn: momento.toISOString()
     };
-    await addDoc(collection(db, 'citas'), nuevaCita);
-    avisarCita(nuevaCita, 'nueva');
+    const ref = await addDoc(collection(db, 'citas'), nuevaCita);
+    avisarCita({ ...nuevaCita, id: ref.id }, 'nueva');
     return { hora, gane: true };
   };
 

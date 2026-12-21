@@ -380,7 +380,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         creadoEn: serverTimestamp(),
       };
       const ref = await addDoc(collection(db, 'citas'), cita);
-      avisarCita(cita, montoPagar > 0 ? 'pendiente' : 'nueva', { negocio: est });
+      avisarCita({ ...cita, id: ref.id }, montoPagar > 0 ? 'pendiente' : 'nueva', { negocio: est });
       if (cliente.tipo === 'nuevo' || cliente.tipo === 'ficha') {
         guardarFichaCliente(db, { negocioId: estId, tipo: 'establecimiento', telefono: cita.clienteTelefono, nombre: datos.nombre, apellido: datos.apellido, email: datos.email }).catch((e) => console.warn('ficha', e));
       }

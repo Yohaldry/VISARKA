@@ -141,8 +141,8 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
           clienteTelefono: tel, clienteEmail: f.email.trim().toLowerCase(),
           ...comunes,
         };
-        await addDoc(collection(db, 'citas'), nueva);
-        avisarCita(nueva, 'nueva');
+        const ref = await addDoc(collection(db, 'citas'), nueva);
+        avisarCita({ ...nueva, id: ref.id }, 'nueva');
         onAviso('Cita agendada');
         onCerrar();
         return;
@@ -159,9 +159,9 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
         ...(sinDatos ? citaSinDatos(nombreCliente) : datosClienteEnCita({ ...cliente, id })), clienteTelefono: '', telefono: '', clienteEmail: '', correo: '',
         ...comunes,
       };
-      await addDoc(collection(db, 'citas'), nuevaEst);
+      const refEst = await addDoc(collection(db, 'citas'), nuevaEst);
       // El correo del cliente no se guarda en la cita (el barbero no ve contactos), pero sí se le avisa.
-      avisarCita({ ...nuevaEst, clienteEmail: sinDatos ? '' : f.email.trim() }, 'nueva', { negocio: est });
+      avisarCita({ ...nuevaEst, id: refEst.id, clienteEmail: sinDatos ? '' : f.email.trim() }, 'nueva', { negocio: est });
       onAviso('Cita agendada para la barbería');
       onCerrar();
     } catch (e) {

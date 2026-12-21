@@ -157,8 +157,21 @@ export async function notificarCita(cita, evento, { negocio = null, motivo = '',
   }
 }
 
+// WhatsApp (bot de VISARKA): el servidor lee la cita real y decide qué mensajes enviar.
+const EVENTOS_WHATSAPP = ['nueva', 'pendiente', 'confirmada', 'finalizada'];
+export function avisarWhatsApp(citaId, evento) {
+  if (!citaId || !EVENTOS_WHATSAPP.includes(evento) || typeof fetch !== 'function') return;
+  fetch('/api/notificar', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ citaId, evento }), keepalive: true,
+  }).catch(() => { /* WhatsApp es un extra: si falla, la cita sigue igual */ });
+}
+
 // Sin esperar: para llamar justo después de guardar.
-export const avisarCita = (cita, evento, opciones) => { notificarCita(cita, evento, opciones); };
+export const avisarCita = (cita, evento, opciones) => {
+  notificarCita(cita, evento, opciones);
+  if (!cita?.esBloqueo) avisarWhatsApp(cita?.id, evento);
+};
 
 // Evento de correo según el cambio de estado guardado.
 export const eventoDeEstado = (antes, cambios = {}) => {

@@ -597,6 +597,7 @@ export function Evento({ ev, rIni, compacto, unDia, tenue, flotante, onPointerDo
             {marco.pill}{!compacto && domicilio && unDia && ' Domicilio'}
             {marca && ev.tipo !== 'registro' && <span title={marca[1]} className={`w-2 h-2 rounded-full ${marca[0]}`} />}
             {c.confirmoCliente && ['pendiente', 'confirmada'].includes(ev.estado) && <span title="El cliente confirmó" className="w-3 h-3 rounded-full bg-emerald-500 text-white text-[8px] flex items-center justify-center">✓</span>}
+            {c.clienteNoAsistira && !c.confirmoCliente && ['pendiente', 'confirmada'].includes(ev.estado) && <span title="El cliente avisó que no asistirá" className="w-3 h-3 rounded-full bg-rose-500 text-white text-[8px] flex items-center justify-center">✕</span>}
           </span>
         )}
         {!flotante && etiquetaEstado && alto >= 30 && (

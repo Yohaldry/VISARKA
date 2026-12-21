@@ -313,7 +313,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
       updateDoc(doc(db, 'calendarioprofesionales', `${barberoId}_${fecha}_${hora.replace(/\s+/g, '_')}`), {
         ocupado: true, clienteNombre: cita.clienteNombre, clienteEmail: cita.clienteEmail, clienteTelefono: cita.clienteTelefono,
       }).catch(() => { /* el horario puede no tener documento propio */ });
-      avisarCita(cita, 'nueva', { negocio: prof || null });
+      avisarCita({ ...cita, id: ref.id }, 'nueva', { negocio: prof || null });
       setCitaCreada({ id: ref.id, ...cita });
       setPaso('exito');
     } catch (err) {
