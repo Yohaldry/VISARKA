@@ -16,7 +16,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { appAdmin, escribir, leer, marcaServidor } from './_firestoreRest.js';
 
-const ORIGENES = /^https:\/\/(www\.)?visarka\.com$|^https:\/\/[a-z0-9-]+\.vercel\.app$|^http:\/\/localhost(:\d+)?$/;
+const ORIGENES = /^https:\/\/(www\.)?visarka\.com$|^https:\/\/[a-z0-9-]+\.vercel\.app$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const SITIO = 'https://www.visarka.com';
 const ID_OK = /^[A-Za-z0-9_-]{6,60}$/;
 
@@ -25,6 +25,15 @@ function clave() {
   return createHash('sha256').update(`visarka-calificar:${cuenta.private_key}`).digest();
 }
 const firmar = (id) => createHmac('sha256', clave()).update(String(id)).digest('base64url').slice(0, 24);
+// Enlace válido: firma del servidor (t) o clave privada que guardó quien finalizó la cita (k).
+async function enlaceValido(id, t, k) {
+  if (firmaValida(id, t)) return true;
+  if (!ID_OK.test(String(id || '')) || typeof k !== 'string' || !/^[A-Za-z0-9_-]{24,64}$/.test(k)) return false;
+  const doc = await leer(`tokensCalificar/${id}`);
+  if (!doc || typeof doc.token !== 'string' || doc.token.length !== k.length) return false;
+  return timingSafeEqual(Buffer.from(doc.token), Buffer.from(k));
+}
+
 function firmaValida(id, t) {
   if (!ID_OK.test(String(id || '')) || typeof t !== 'string' || t.length !== 24) return false;
   const a = Buffer.from(firmar(id));
@@ -78,10 +87,15 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
   try {
+    if (req.method === 'GET' && req.query?.diag === '1') {
+      // Diagnóstico sin datos: confirma que el servidor puede leer la base.
+      const t0 = Date.now();
+      try { await leer('tokensCalificar/diagnostico'); return res.status(200).json({ ok: true, ms: Date.now() - t0 }); } catch (e) { return res.status(200).json({ ok: false, ms: Date.now() - t0, codigo: e?.code || e?.name || 'error' }); }
+    }
     if (req.method === 'GET') {
       const id = String(req.query?.id || '');
-      if (!firmaValida(id, String(req.query?.t || ''))) return res.status(403).json({ error: 'Enlace no válido' });
-      const cita = await leerCita(id, false);
+      if (!(await enlaceValido(id, String(req.query?.t || ''), String(req.query?.k || '')))) return res.status(403).json({ error: 'Enlace no válido' });
+      const cita = await leerCita(id, true);
       if (!cita || !finalizada(cita)) return res.status(404).json({ error: 'Servicio no encontrado' });
       const profId = cita.barberoId || cita.profesionalId || '';
       const [prof, est, cal, calEst] = await Promise.all([
@@ -123,7 +137,7 @@ export default async function handler(req, res) {
 
     if (body.accion === 'calificar') {
       const id = String(body.id || '');
-      if (!firmaValida(id, String(body.t || ''))) return res.status(403).json({ error: 'Enlace no válido' });
+      if (!(await enlaceValido(id, String(body.t || ''), String(body.k || '')))) return res.status(403).json({ error: 'Enlace no válido' });
       const estrellas = nota(body.estrellas);
       const estrellasEst = nota(body.estrellasEst);
       if (!estrellas && !estrellasEst) return res.status(400).json({ error: 'Elige de 1 a 5 estrellas' });

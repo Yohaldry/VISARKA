@@ -535,6 +535,23 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Clave privada del enlace «Calificar» del correo: la guarda quien atendió la cita
+    // (profesional o establecimiento) y solo la lee el servidor.
+    match /tokensCalificar/{citaId} {
+      allow read: if false;
+      allow create, update: if request.auth != null
+        && exists(/databases/$(database)/documents/citas/$(citaId))
+        && request.auth.uid in [
+          get(/databases/$(database)/documents/citas/$(citaId)).data.get('barberoId', ''),
+          get(/databases/$(database)/documents/citas/$(citaId)).data.get('profesionalId', ''),
+          get(/databases/$(database)/documents/citas/$(citaId)).data.get('establecimientoId', '')
+        ]
+        && request.resource.data.keys().hasOnly(['token', 'creadoEn'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() >= 24 && request.resource.data.token.size() <= 64;
+      allow delete: if false;
+    }
+
     // Asesorías visagistas: las crea el profesional que las realiza; las ve él y el
     // cliente (por el correo de su sesión o por el celular de su perfil). El cliente
     // solo puede calificarla una vez; el profesional edita lo demás.

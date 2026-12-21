@@ -4,7 +4,9 @@
 // Establecimiento → el lugar, su dirección y un botón «Cómo llegar».
 // Nunca lanza error ni frena la acción del usuario.
 
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+
+const SITIO_CALIFICAR = 'https://www.visarka.com';
 import { auth, db } from './firebase';
 import { enviarCorreo } from './correos';
 
@@ -102,9 +104,22 @@ function textoNegocio(evento, dom, cita) {
 
 // Enlace firmado para calificar desde el correo sin iniciar sesión (lo da el servidor
 // solo a quien finalizó la cita). Si no se puede, el botón lleva al panel del cliente.
+// Enlace directo a la vista de calificar. Primero con una clave privada que guarda quien
+// finalizó (no depende del servidor en ese momento); si no se puede, con la firma del servidor.
 async function enlaceCalificar(citaId) {
   const usuario = auth.currentUser;
-  if (!citaId || !usuario || typeof fetch !== 'function') return '';
+  if (!citaId || !usuario) return '';
+  try {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const k = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const guardado = setDoc(doc(db, 'tokensCalificar', citaId), { token: k, creadoEn: new Date().toISOString() });
+    await Promise.race([guardado, new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), 6000))]);
+    return `${SITIO_CALIFICAR}/calificar/${citaId}?k=${k}`;
+  } catch (e) {
+    console.warn('clave de calificación', e?.code || e?.message);
+  }
+  if (typeof fetch !== 'function') return '';
   for (let i = 0; i < 3; i += 1) {
     try {
       const r = await fetch('/api/calificar', {
