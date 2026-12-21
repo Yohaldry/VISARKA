@@ -32,6 +32,7 @@ import CalendarioProfesionales from './Calendarioprofesionales';
 import ClientesProfesional from './ClientesProfesional';
 import RankingProfesionales from './RankingProfesionales';
 import EditarPerfil from './perfil/EditarPerfil';
+import ModalidadObligatoria, { modalidadValida } from './ModalidadTrabajo';
 const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
 import FotoObligatoria from '../../components/FotoObligatoria';
@@ -86,6 +87,14 @@ export default function PanelProfesionales() {
   const [subAgenda, setSubAgendaEstado] = useState(() => (sessionStorage.getItem('vk-agenda-sub') === 'domicilios' ? 'domicilios' : 'calendario'));
   const setPestanaFin = useCallback((p) => { setPestanaFinEstado(p); sessionStorage.setItem('vk-wallet-pestana', p); }, []);
   const setSubAgenda = useCallback((p) => { setSubAgendaEstado(p); sessionStorage.setItem('vk-agenda-sub', p); }, []);
+  // Pestaña inicial según cómo trabaja: a domicilio abre Agenda › Domicilios; si no, Finanzas.
+  const modalidadAplicada = useRef('');
+  const aplicarModalidad = useCallback((m) => {
+    if (!modalidadValida(m) || modalidadAplicada.current === m) return;
+    modalidadAplicada.current = m;
+    setActiveTab('facturacion');
+    if (m === 'domicilio') { setPestanaFin('agenda'); setSubAgenda('domicilios'); } else setPestanaFin('finanzas');
+  }, [setPestanaFin, setSubAgenda]);
   const irAAgenda = useCallback(() => { setActiveTab('facturacion'); setPestanaFin('agenda'); setSubAgenda('domicilios'); }, [setPestanaFin, setSubAgenda]);
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
@@ -157,6 +166,7 @@ export default function PanelProfesionales() {
   const [formServicio, setFormServicio] = useState({ nombre: '', descripcion: '', precio: '', duracion: '45 min', categoria: 'servicio' });
 
   const [barberData, setBarberData] = useState(null);
+  useEffect(() => { aplicarModalidad(barberData?.modalidadTrabajo); }, [barberData?.modalidadTrabajo, aplicarModalidad]);
   fijarMoneda(monedaDePais(barberData?.pais));
   fijarPais(barberData?.pais);
   // VISARKA Pro: sin él solo se usan Finanzas y los servicios internos.
@@ -176,6 +186,7 @@ export default function PanelProfesionales() {
   const [pais, setPais] = useState('Colombia');
   const [estadoGeo, setEstadoGeo] = useState('');
   const [especialidad, setEspecialidad] = useState('Fade & Visagismo');
+  const [modalidadTrabajo, setModalidadTrabajo] = useState('');
   const [citasFirestore, setCitasFirestore] = useState([]);
   const citasPropiasPop = useMemo(() => citasFirestore.filter((c) => !c.esBloqueo && !c.establecimientoId && c.origen !== 'barberia'), [citasFirestore]);
   useGuardarPopularidad(db, authUser?.uid, citasPropiasPop);
@@ -297,6 +308,7 @@ export default function PanelProfesionales() {
           if (docSnap.exists()) {
             const d = docSnap.data();
             setBarberData({ id: docSnap.id, ...d });
+            setModalidadTrabajo(d.modalidadTrabajo || '');
             setNombre(d.nombre || 'Profesional'); 
             setCiudad(d.ciudad || 'Bogotá D.C.');
             setPais(d.pais || 'Colombia');
@@ -593,6 +605,7 @@ export default function PanelProfesionales() {
         </div>
       )}
       {barberData?.id && !perfilCargando && barberData.foto && faltaUbicacion(barberData) && <UbicacionObligatoria db={db} coleccion="profesionales" id={barberData.id} tipo="profesional" />}
+      {barberData?.id && !perfilCargando && barberData.foto && !faltaUbicacion(barberData) && !modalidadValida(barberData.modalidadTrabajo) && <ModalidadObligatoria db={db} id={barberData.id} onGuardada={(m) => { setModalidadTrabajo(m); setBarberData((b) => ({ ...b, modalidadTrabajo: m })); }} />}
       {barberData?.id && !perfilCargando && !barberData.foto && <FotoObligatoria db={db} coleccion="profesionales" id={barberData.id} onGuardada={(f) => setFoto(f)} />}
       <header className="fixed top-0 left-0 right-0 w-full bg-white/90 backdrop-blur-md border-b border-slate-200/70 px-3 sm:px-5 py-2.5 flex items-center justify-between z-40">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -1747,7 +1760,7 @@ export default function PanelProfesionales() {
         {activeTab === 'facturacion' && (
           authUser ? (
             <WalletConAgenda uid={authUser.uid} barbero={barberData} pro={pro} onPro={setModalPro} onVerPro={() => setVerPro(true)} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio}>
-              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={pro} onVerPro={() => setVerPro(true)}/>
+              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={pro} onVerPro={() => setVerPro(true)} modalidad={barberData?.modalidadTrabajo || ''}/>
             </WalletConAgenda>
           ) : (
             <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab}/>
@@ -1953,8 +1966,8 @@ export default function PanelProfesionales() {
 
             <EditarPerfil
               abierto={isModalOpen}
-              valores={{ nombre, descripcion, foto, telefono, correoPerfil, zonasTrabajo, experiencia, ciudad, pais, estado: estadoGeo, especialidad, porcentaje }}
-              cambiar={(campo, valor) => campo === 'ubicacion' ? (setPais(valor.pais), setEstadoGeo(valor.estado || ''), setCiudad(valor.ciudad || '')) : ({ nombre: setNombre, descripcion: setDescripcion, telefono: setTelefono, zonasTrabajo: setZonasTrabajo, experiencia: setExperiencia, ciudad: setCiudad, especialidad: setEspecialidad, porcentaje: setPorcentaje })[campo]?.(valor)}
+              valores={{ nombre, descripcion, foto, telefono, correoPerfil, zonasTrabajo, experiencia, ciudad, pais, estado: estadoGeo, especialidad, porcentaje, modalidadTrabajo }}
+              cambiar={(campo, valor) => campo === 'ubicacion' ? (setPais(valor.pais), setEstadoGeo(valor.estado || ''), setCiudad(valor.ciudad || '')) : ({ nombre: setNombre, descripcion: setDescripcion, telefono: setTelefono, zonasTrabajo: setZonasTrabajo, experiencia: setExperiencia, ciudad: setCiudad, especialidad: setEspecialidad, porcentaje: setPorcentaje, modalidadTrabajo: setModalidadTrabajo })[campo]?.(valor)}
               onFoto={handleFileChange}
               guardando={loading}
               onCerrar={() => setIsModalOpen(false)}
@@ -1976,6 +1989,7 @@ export default function PanelProfesionales() {
                     estado: estadoGeo || '',
                     moneda: monedaDePais(pais),
                     especialidad: especialidad ?? '',
+                    ...(modalidadValida(modalidadTrabajo) ? { modalidadTrabajo } : {}),
                     porcentaje: porcentaje !== '' && porcentaje !== undefined ? Number(porcentaje) : 0
                   });
                   setSuccessMsg('¡Perfil actualizado con éxito!');

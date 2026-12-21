@@ -399,11 +399,14 @@ const cantidadServiciosDe = (w) => (Number(w?.cantidadServicios) > 0 ? Number(w.
 
 const ORDEN_GRUPO = Object.fromEntries(GRUPOS_SERVICIO.map((g, i) => [g.id, i]));
 
-const Wallet = ({ pro = true, onVerPro } = {}) => {
+const Wallet = ({ pro = true, onVerPro, modalidad = '' } = {}) => {
   const vistaTab = 'manual';
 
   const [filtroTiempo, setFiltroTiempo] = useState('dia');
-  const [modoMontoGrafico, setModoMontoGrafico] = useState('manual');
+  // Métricas que se ven primero: domicilios si trabaja a domicilio; si no, el establecimiento.
+  const modoInicial = modalidad === 'domicilio' ? 'domicilios' : 'manual';
+  const [modoMontoGrafico, setModoMontoGrafico] = useState(modoInicial);
+  useEffect(() => { setModoMontoGrafico(modoInicial); }, [modoInicial]);
   
   const obtenerFechaLocal = () => {
     const d = new Date();
@@ -1636,7 +1639,7 @@ useEffect(() => {
           key={mesData.mesId}
           mesData={mesData}
           setQuincenaActivaModal={(modalData) => {
-            setModoMontoGrafico('manual');
+            setModoMontoGrafico(modoInicial);
             setQuincenaActivaModal(modalData);
           }}
           anioActual={anioActual}

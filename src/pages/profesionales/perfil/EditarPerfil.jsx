@@ -3,6 +3,7 @@ import { X, Camera, Loader2, Save, User, Phone, Mail, Award, Scissors, Percent, 
 import MapaLocalidades from './MapaLocalidades';
 import { trabajaEnBogota } from '../../../components/perfilCompleto';
 import SelectorUbicacion from '../../../components/ubicacion/SelectorUbicacion';
+import { SelectorModalidad } from '../ModalidadTrabajo';
 
 const claseInput = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 focus:bg-white rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400';
 
@@ -73,6 +74,10 @@ export default function EditarPerfil({ abierto, valores, cambiar, onFoto, onGuar
             <Campo icono={FileText} etiqueta="Sobre ti" ayuda="Cuéntales tu estilo y experiencia.">
               <textarea rows={3} value={v.descripcion} onChange={set('descripcion')} placeholder="Especialista en degradados y perfilado de barba…" className={`${claseInput} resize-none`} />
             </Campo>
+          </Seccion>
+
+          <Seccion titulo="Cómo trabajas" subtitulo="Define qué ves primero al entrar a tu panel.">
+            <SelectorModalidad compacto valor={v.modalidadTrabajo} onCambiar={(m) => cambiar('modalidadTrabajo', m)} />
           </Seccion>
 
           <Seccion titulo="Dónde trabajas" subtitulo="Tus cuentas se llevan en la moneda de tu país.">
