@@ -122,7 +122,19 @@ export function ElegirTipoCita({ est, enTurno, pro, onElegir, onCerrar }) {
   );
 }
 
-export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios = [], onCerrar, onAviso }) {
+// Busca al cliente entre las citas y registros que la agenda ya tiene en memoria (sin esperar la red).
+function buscarConocido(conocidos, tel) {
+  const hits = conocidos.filter((c) => c.telefono === tel).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  if (!hits.length) return null;
+  const conNombre = hits.find((c) => c.nombre) || {};
+  const [n1, ...resto] = String(conNombre.nombre || '').trim().split(/\s+/);
+  const vistas = new Set();
+  const direcciones = hits.filter((c) => c.direccion && !vistas.has(c.direccion.toLowerCase()) && vistas.add(c.direccion.toLowerCase()))
+    .map((c) => ({ direccion: c.direccion, zona: c.zona || '', torreApto: c.torreApto || '', referencia: c.referencia || '' })).slice(0, 3);
+  return { nombre: conNombre.apellido ? conNombre.nombre : n1 || '', apellido: conNombre.apellido || resto.join(' '), email: (hits.find((c) => c.email) || {}).email || '', direcciones };
+}
+
+export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios = [], conocidos = [], onCerrar, onAviso }) {
   // Sin establecimiento: cita a domicilio con un cliente propio, con sus propios servicios.
   const personal = !est;
   const servicios = personal ? propios : (Array.isArray(est.servicios) ? est.servicios : []);
@@ -145,21 +157,32 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
   useEffect(() => {
     if (tel.length !== 10) { setEncontrado(null); return undefined; }
     let vivo = true;
-    setEncontrado('buscando');
-    buscarFichaCliente(db, personal ? { negocioId: uid, campo: 'barberoId', telefono: tel } : { negocioId: est.id, campo: 'establecimientoId', telefono: tel })
-      .then((r) => {
-        if (!vivo) return;
-        if (!r) { setEncontrado('nuevo'); return; }
-        const dir = personal ? (r.direcciones || [])[0] : null;
-        setF((x) => ({
-          ...x,
-          nombre: x.nombre || r.nombre || '', apellido: x.apellido || r.apellido || '',
-          ...(personal ? { email: x.email || r.email || '' } : {}),
-          ...(dir && !x.direccion ? { direccion: dir.direccion || '', zona: dir.zona || '', torreApto: dir.torreApto || '', referencia: dir.referencia || '' } : {}),
-        }));
-        setEncontrado({ nombre: `${r.nombre || ''} ${r.apellido || ''}`.trim(), direcciones: personal ? r.direcciones || [] : [] });
-      })
-      .catch(() => vivo && setEncontrado('nuevo'));
+    const aplicar = (r, final) => {
+      if (!vivo) return;
+      if (!r) { if (final) setEncontrado((e) => (e && typeof e === 'object' ? e : 'nuevo')); return; }
+      const dir = personal ? (r.direcciones || [])[0] : null;
+      setF((x) => ({
+        ...x,
+        nombre: x.nombre || r.nombre || '', apellido: x.apellido || r.apellido || '',
+        ...(personal ? { email: x.email || r.email || '' } : {}),
+        ...(dir && !x.direccion ? { direccion: dir.direccion || '', zona: dir.zona || '', torreApto: dir.torreApto || '', referencia: dir.referencia || '' } : {}),
+      }));
+      setEncontrado((e) => {
+        const prev = e && typeof e === 'object' ? e : null;
+        const dirs = personal ? [...(prev?.direcciones || []), ...(r.direcciones || [])].filter((d, i, a) => d?.direccion && a.findIndex((y) => y.direccion === d.direccion) === i).slice(0, 3) : [];
+        return { nombre: prev?.nombre || `${r.nombre || ''} ${r.apellido || ''}`.trim(), direcciones: dirs };
+      });
+    };
+    // 1) Al instante: lo que la agenda ya tiene cargado (tus citas y registros).
+    const local = personal ? buscarConocido(conocidos, tel) : null;
+    setEncontrado(local ? null : 'buscando');
+    aplicar(local, false);
+    // 2) En segundo plano y con tope de tiempo: la ficha guardada y citas anteriores.
+    const tope = new Promise((ok) => setTimeout(() => ok(null), 2500));
+    Promise.race([
+      buscarFichaCliente(db, personal ? { negocioId: uid, campo: 'barberoId', telefono: tel } : { negocioId: est.id, campo: 'establecimientoId', telefono: tel }).catch(() => null),
+      tope,
+    ]).then((r) => aplicar(r, true));
     return () => { vivo = false; };
   }, [tel]); // eslint-disable-line react-hooks/exhaustive-deps
 

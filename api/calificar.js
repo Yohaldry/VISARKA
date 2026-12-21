@@ -42,11 +42,11 @@ const esperar = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 // La cita puede tardar un instante en verse finalizada justo después de guardarla.
 async function leerCita(id, exigirFinal) {
-  for (let i = 0; i < 3; i += 1) {
+  // Reintenta: la cita recién creada o finalizada puede tardar un momento en llegar al servidor.
+  for (let i = 0; i < 4; i += 1) {
     const c = await leer(`citas/${id}`);
-    if (!c) return null;
-    if (!exigirFinal || finalizada(c)) return c;
-    await esperar(900);
+    if (c && (!exigirFinal || finalizada(c))) return c;
+    if (i < 3) await esperar(1200);
   }
   return null;
 }
@@ -114,8 +114,9 @@ export default async function handler(req, res) {
       if (!ID_OK.test(citaId) || !token) return res.status(400).json({ error: 'Datos no válidos' });
       let uid;
       try { uid = (await getAuth(appAdmin()).verifyIdToken(token)).uid; } catch { return res.status(401).json({ error: 'Sesión no válida' }); }
-      const cita = await leerCita(citaId, true);
-      if (!cita) return res.status(404).json({ error: 'La cita no está finalizada' });
+      // El enlace se firma aunque la finalización aún no haya llegado; al abrirlo se exige que esté finalizada.
+      const cita = await leerCita(citaId, false);
+      if (!cita) return res.status(404).json({ error: 'Cita no encontrada' });
       if (!(await puedePedirEnlace(uid, cita))) return res.status(403).json({ error: 'Sin permiso' });
       return res.status(200).json({ url: `${SITIO}/calificar/${citaId}?t=${firmar(citaId)}` });
     }

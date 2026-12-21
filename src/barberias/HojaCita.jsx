@@ -156,6 +156,19 @@ export default function HojaCita({
 
   const pie = (
     <footer className="shrink-0 border-t border-slate-100 bg-white/95 backdrop-blur px-4 sm:px-5 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] space-y-2.5">
+      {!ancho && carrito.length > 0 && (
+        <div aria-label="Servicios elegidos" className="-mx-4 px-4 flex gap-2 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none]">
+          {carrito.map((x) => (
+            <span key={x.nombre} className="vk-pop shrink-0 inline-flex items-center gap-1.5 rounded-full pl-3 pr-1 py-1 text-xs font-extrabold text-slate-800 ring-1"
+              style={{ background: `${x.color}1f`, boxShadow: `inset 0 0 0 1px ${x.color}55` }}>
+              <span className="max-w-[9.5rem] truncate">{x.nombre}</span>
+              {x.cantidad > 1 && <span style={{ color: x.color }}>×{x.cantidad}</span>}
+              <button type="button" onClick={() => cambiar(x, -1)} aria-label={`Quitar ${x.nombre}`}
+                className="w-6 h-6 rounded-full bg-white/90 text-slate-500 flex items-center justify-center cursor-pointer"><X size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-bold text-slate-500">Total</p>
