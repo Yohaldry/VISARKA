@@ -72,6 +72,7 @@ async function borrarProfesional(id, resumen) {
   const propia = (d) => !d.establecimientoId;
   rutas.push(...await rutasDe('calendarioprofesionales', 'barberoId', id, propia));
   rutas.push(...await rutasDe('listaEspera', 'barberoId', id, propia));
+  rutas.push(...await rutasDe('listaEspera', 'profesionalId', id));
   for (const campo of ['barberoId', 'profesionalId']) rutas.push(...await rutasDe('citas', campo, id, propia));
   // Registros manuales: los propios se borran; los hechos para un establecimiento se quedan.
   for (const campo of ['barberId', 'barberoId', 'profesionalId']) rutas.push(...await rutasDe('wallet', campo, id, propia));

@@ -332,14 +332,26 @@ service cloud.firestore {
         && resource.data.get('estado', '') in ['pendiente', 'confirmada'];
     }
 
-    // Lista de espera: cualquiera se anota desde el enlace de reservas; solo el dueño la gestiona.
+    // Lista de espera: cualquiera se anota desde un enlace de reservas (de un establecimiento o de un
+    // profesional independiente); solo el dueño la ve y la gestiona.
+    function esperaValida(d) {
+      return d.get('estado', '') == 'esperando'
+        && ((d.get('establecimientoId', '') is string && d.get('establecimientoId', '') != '')
+            || (d.get('profesionalId', '') is string && d.get('profesionalId', '') != ''))
+        && d.clienteNombre is string && d.clienteNombre.size() <= 80
+        && d.telefono is string && d.telefono.size() <= 20
+        && d.get('email', '') is string && d.get('email', '').size() <= 120
+        && d.get('franjas', []) is list && d.get('franjas', []).size() <= 4
+        && d.get('horas', []) is list && d.get('horas', []).size() <= 16
+        && d.keys().hasOnly(['establecimientoId', 'profesionalId', 'clienteNombre', 'telefono', 'email', 'servicio', 'barberoId', 'fecha', 'franja', 'franjas', 'horas', 'notas', 'origen', 'estado', 'creadoEn']);
+    }
+    function duenoEspera(d) {
+      return esAdmin() || duenoDe(d.get('establecimientoId', ''))
+        || (conSesion() && d.get('profesionalId', '') != '' && request.auth.uid == d.get('profesionalId', ''));
+    }
     match /listaEspera/{id} {
-      allow create: if request.resource.data.get('estado', '') == 'esperando'
-        && request.resource.data.establecimientoId is string && request.resource.data.establecimientoId != ''
-        && request.resource.data.clienteNombre is string && request.resource.data.clienteNombre.size() <= 80
-        && request.resource.data.telefono is string && request.resource.data.telefono.size() <= 20
-        && request.resource.data.keys().hasOnly(['establecimientoId', 'clienteNombre', 'telefono', 'servicio', 'barberoId', 'fecha', 'franja', 'notas', 'origen', 'estado', 'creadoEn']);
-      allow read, update, delete: if esAdmin() || duenoDe(resource.data.get('establecimientoId', ''));
+      allow create: if esperaValida(request.resource.data);
+      allow read, update, delete: if duenoEspera(resource.data);
     }
 
     // Comprobantes de pago de una reserva (aparte de la cita, que es pública). Solo se crea para una cita

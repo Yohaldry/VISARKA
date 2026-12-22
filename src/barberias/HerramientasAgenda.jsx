@@ -5,8 +5,8 @@ import { db } from '../components/firebase';
 import { CalendarPlus, Check, CheckCircle2, MessageCircle, Sparkles, Trash2, UserPlus } from 'lucide-react';
 import { Boton, Campo, Modal, Vacio, claseInput } from './ui';
 import { enlaceWhatsApp, porConfirmar, telefonoDeCita, textoHuecoLibre, textoRecordatorio } from './agendaPro';
-import { FRANJAS, agregarAEspera, huecoPara, marcarEspera, quitarEspera, textoFranja } from './listaEspera';
-import { fechaLarga, hoyISO, nombreBarbero, servicioDe, sumarDias } from './utilBarberia';
+import ListaEsperaNegocio from '../components/espera/ListaEsperaNegocio';
+import { fechaLarga, hhmm, hoyISO, minutosDe, nombreBarbero, servicioDe, sumarDias } from './utilBarberia';
 
 const ahora = () => new Date().toISOString();
 
@@ -56,76 +56,18 @@ export function ModalRecordatorios({ citas, clientes, establecimiento, onCerrar,
 }
 
 export function ModalListaEspera({ uid, lista, citas, activos, establecimiento, onCerrar, onNueva, onAviso }) {
-  const [nuevo, setNuevo] = useState(null);
-  const [guardando, setGuardando] = useState(false);
-  const negocio = establecimiento?.nombre || '';
-  const set = (k, v) => setNuevo((x) => ({ ...x, [k]: v }));
-
-  const guardar = async () => {
-    if (!nuevo.clienteNombre.trim() || nuevo.telefono.replace(/\D/g, '').length < 7) { onAviso?.('Escribe el nombre y un teléfono válido'); return; }
-    setGuardando(true);
-    try { await agregarAEspera({ ...nuevo, establecimientoId: uid, origen: 'barberia' }); setNuevo(null); onAviso?.('Cliente anotado en la lista de espera'); }
-    catch { onAviso?.('No se pudo guardar. Revisa tu conexión.'); }
-    setGuardando(false);
-  };
-  const agendar = (x) => {
-    marcarEspera(x.id, { estado: 'agendado' }).catch(() => {});
-    onNueva?.({ fecha: x.fecha || hoyISO(), barberoId: x.barberoId || undefined });
+  const asignar = (x, hora) => {
+    const min = minutosDe(hora);
+    onNueva?.({
+      fecha: x._huecoFecha || x.fecha || hoyISO(), barberoId: x.barberoId || undefined, ...(min != null ? { hora: hhmm(min) } : {}),
+      telefono: x.telefono || '', nombre: x.clienteNombre || '', email: x.email || '', notas: x.servicio || '', esperaId: x.id,
+    });
     onCerrar();
   };
-
   return (
-    <Modal titulo="Lista de espera" subtitulo="Clientes que quieren un espacio si se libera uno." onCerrar={onCerrar}
-      pie={nuevo ? (
-        <div className="flex gap-2"><Boton variante="suave" onClick={() => setNuevo(null)} className="flex-1">Cancelar</Boton><Boton onClick={guardar} disabled={guardando} className="flex-1">{guardando ? 'Guardando…' : 'Anotar'}</Boton></div>
-      ) : <Boton onClick={() => setNuevo({ clienteNombre: '', telefono: '', servicio: '', barberoId: '', fecha: hoyISO(), franja: 'cualquiera', notas: '' })} className="w-full"><UserPlus size={16} /> Anotar cliente</Boton>}>
-      {nuevo ? (
-        <div className="space-y-3">
-          <Campo etiqueta="Nombre"><input value={nuevo.clienteNombre} onChange={(e) => set('clienteNombre', e.target.value.slice(0, 80))} className={claseInput} /></Campo>
-          <Campo etiqueta="Teléfono (WhatsApp)"><input inputMode="tel" value={nuevo.telefono} onChange={(e) => set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16))} className={claseInput} /></Campo>
-          <Campo etiqueta="Servicio"><input value={nuevo.servicio} onChange={(e) => set('servicio', e.target.value.slice(0, 80))} placeholder="Corte, barba…" className={claseInput} /></Campo>
-          <div className="grid grid-cols-2 gap-3">
-            <Campo etiqueta="Día"><input type="date" min={hoyISO()} value={nuevo.fecha} onChange={(e) => set('fecha', e.target.value)} className={claseInput} /></Campo>
-            <Campo etiqueta="Barbero">
-              <select value={nuevo.barberoId} onChange={(e) => set('barberoId', e.target.value)} className={claseInput}>
-                <option value="">Cualquiera</option>
-                {activos.map((b) => <option key={b.id} value={b.id}>{nombreBarbero(b)}</option>)}
-              </select>
-            </Campo>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {FRANJAS.map(([id, t]) => <button key={id} type="button" onClick={() => set('franja', id)} className={`vk-presion text-xs font-extrabold rounded-full px-3 py-1.5 cursor-pointer ${nuevo.franja === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>{t}</button>)}
-          </div>
-        </div>
-      ) : !lista.length ? (
-        <Vacio Icono={UserPlus} titulo="Nadie en espera" texto="Anota aquí a los clientes que no encontraron espacio. También pueden anotarse desde tu enlace de reservas." />
-      ) : (
-        <ul className="space-y-2">
-          {lista.map((x) => {
-            const hueco = huecoPara(x, citas);
-            const b = activos.find((y) => y.id === x.barberoId);
-            const wa = enlaceWhatsApp(x.telefono, textoHuecoLibre(x, negocio), establecimiento?.pais);
-            return (
-              <li key={x.id} className={`rounded-2xl ring-1 p-3 ${hueco ? 'ring-emerald-300 bg-emerald-50/60' : 'ring-slate-200'}`}>
-                <div className="flex items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-extrabold text-slate-900 truncate">{x.clienteNombre}</p>
-                    <p className="text-xs text-slate-500">{x.fecha ? fechaLarga(x.fecha) : 'Cualquier día'} · {textoFranja(x.franja)}{b ? ` · ${nombreBarbero(b)}` : ''}</p>
-                    {x.servicio && <p className="text-xs text-slate-500 truncate">{x.servicio}</p>}
-                    {x.origen === 'enlace' && <p className="text-[10px] font-extrabold text-sky-700 mt-0.5">Se anotó desde el enlace</p>}
-                    {hueco && <p className="mt-1 text-[11px] font-extrabold text-emerald-700 flex items-center gap-1"><Sparkles size={12} /> Se liberó un espacio a las {hueco.hora}</p>}
-                  </div>
-                  <button type="button" onClick={() => quitarEspera(x.id).catch(() => onAviso?.('No se pudo quitar'))} aria-label="Quitar de la lista" className="vk-presion w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0 cursor-pointer"><Trash2 size={14} /></button>
-                </div>
-                <div className="flex gap-2 mt-2">
-                  {wa && <a href={wa} target="_blank" rel="noreferrer" onClick={() => marcarEspera(x.id, { avisadoEn: ahora() }).catch(() => {})} className="vk-presion flex-1 text-xs font-extrabold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 rounded-full h-9 flex items-center justify-center gap-1"><MessageCircle size={14} /> Avisar</a>}
-                  <button type="button" onClick={() => agendar(x)} className="vk-presion flex-1 text-xs font-extrabold bg-slate-900 text-white rounded-full h-9 flex items-center justify-center gap-1 cursor-pointer"><CalendarPlus size={14} /> Agendar</button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+    <Modal titulo="Lista de espera" subtitulo="Clientes que no encontraron hora. Llámalos y asígnales una." onCerrar={onCerrar}>
+      <ListaEsperaNegocio duenio={{ establecimientoId: uid }} lista={lista} citas={citas} negocio={{ nombre: establecimiento?.nombre, pais: establecimiento?.pais }}
+        profesionales={activos} onAsignar={asignar} onAviso={onAviso} />
     </Modal>
   );
 }

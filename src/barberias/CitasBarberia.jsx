@@ -1,4 +1,5 @@
 import { Contacto, useOcultarContacto } from '../equipo/privacidad';
+import { marcarEspera } from './listaEspera';
 import { numeroWhatsApp } from '../components/ubicacion/moneda';
 import React, { useMemo, useState } from 'react';
 import { avisarCita, eventoDeEstado } from '../components/correosCitas';
@@ -98,7 +99,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, citas = [], 
     }
     return {
       barberoId: inicial?.barberoId || equipo[0]?.id || '', fecha: inicial?.fecha, hora: inicial?.hora || '09:00',
-      clienteId: inicial?.clienteId || '', telefono: '', nombre: '', apellido: '', email: '', notas: '',
+      clienteId: inicial?.clienteId || '', telefono: inicial?.telefono || '', ...separarNombre(inicial?.nombre || ''), email: inicial?.email || '', notas: inicial?.notas || '',
       // Al volver a agendar llegan los mismos servicios: el total y la duración salen de ellos.
       ...(() => {
         const items = inicial?.servicios ? carritoDeCita({ servicios: inicial.servicios }, servicios) : [];
@@ -184,6 +185,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, citas = [], 
         if (creadas === 0) avisarCita({ ...datos, id: refNueva.id, fecha, fechaStr: fecha, estado: 'confirmada', clienteEmail: cliente?.email || '' }, 'nueva', { negocio: establecimiento });
         creadas += 1;
       }
+      if (creadas && inicial?.esperaId) marcarEspera(inicial.esperaId, { estado: 'agendado' }).catch(() => {});
       onListo?.(creadas > 1
         ? `${creadas} citas agendadas${saltadas.length ? ` · ${saltadas.length} fecha${saltadas.length > 1 ? 's' : ''} sin espacio: ${saltadas.map((x) => fechaLarga(x)).join(', ')}` : ''}`
         : 'Cita agendada');

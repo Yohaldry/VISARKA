@@ -20,6 +20,7 @@ import { avisarCita, eventoDeEstado } from '../../../components/correosCitas';
 import { hayCupo, LIMITES_GRATIS } from '../../../barberias/membresia';
 import { buscarFichaCliente, guardarFichaCliente } from '../../../clientes/fichasReserva';
 import PerfilClienteAgenda from './PerfilClienteAgenda';
+import { marcarEspera } from '../../../barberias/listaEspera';
 import { buscarClientePorTelefono } from '../../../clientes/cuentaCliente';
 
 export const claseCampo = 'w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:bg-white rounded-xl px-3 py-2.5 text-[16px] text-slate-900 outline-none transition';
@@ -139,7 +140,11 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
   // Sin establecimiento: cita a domicilio con un cliente propio, con sus propios servicios.
   const personal = !est;
   const servicios = personal ? propios : (Array.isArray(est.servicios) ? est.servicios : []);
-  const [f, setF] = useState({ fecha: inicial.fecha, hora: hhmm(inicial.ini ?? 540), telefono: '', nombre: '', apellido: '', email: '', notas: '', precio: '', duracion: '30', direccion: '', zona: '', torreApto: '', referencia: '' });
+  const [f, setF] = useState(() => {
+    const [nom, ...ape] = String(inicial.nombre || '').trim().split(/\s+/);
+    const t = String(inicial.telefono || '').replace(/\D/g, '');
+    return { fecha: inicial.fecha, hora: hhmm(inicial.ini ?? 540), telefono: t.length === 12 && t.startsWith('57') ? t.slice(2) : t, nombre: nom || '', apellido: ape.join(' '), email: inicial.email || '', notas: inicial.notas || '', precio: '', duracion: '30', direccion: '', zona: '', torreApto: '', referencia: '' };
+  });
   const carro = useCarrito(servicios);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -231,6 +236,7 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
             direccion: domicilio, direccionesPrevias: encontrado?.direcciones || [],
           }).catch(() => {});
         }
+        if (inicial.esperaId) marcarEspera(inicial.esperaId, { estado: 'agendado' }).catch(() => {});
         onAviso('Cita a domicilio agendada');
         onCerrar();
         return;
@@ -599,7 +605,7 @@ export function ModalHorasDomicilio({ uid, est, inicial, slots = [], onCerrar, o
         for (const h of horas) {
           if (horaEnTurnoBarberia(est, uid, f, h) && est) continue;
           if (slots.some((x) => x.fecha === f && x.hora === h)) continue;
-          await setDoc(doc(db, 'calendarioprofesionales', idHora(uid, f, h)), { barberoId: uid, fecha: f, hora: h, ocupado: false }, { merge: true });
+          await setDoc(doc(db, 'calendarioprofesionales', idHora(uid, f, h)), { barberoId: uid, fecha: f, hora: h, ocupado: false, creadoEn: new Date().toISOString() }, { merge: true });
           nuevas += 1;
         }
       }
