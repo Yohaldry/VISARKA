@@ -43,7 +43,7 @@ export default function AdministradorasBarberia({ duenoUid, sedes, sedeActiva, o
                       <p className="text-[12px] font-bold text-blue-700 flex items-center gap-1 mt-0.5"><Building2 size={12} /> {sedeDe(c.establecimientoId) ? nombreSede(sedeDe(c.establecimientoId), duenoUid) : c.sedeNombre || 'Sede'}</p>
                       <div className="flex flex-wrap gap-1 mt-2">
                         <span className="text-[10px] font-bold bg-slate-100 text-slate-600 rounded-full px-2 py-0.5">Resumen</span>
-                        {(c.permisos || []).map((p) => (p === 'inventario' ? 'caja' : p)).map((p) => <span key={p} className="text-[10px] font-bold bg-blue-50 text-blue-700 rounded-full px-2 py-0.5">{PERMISOS_ADMIN.find((x) => x.id === p)?.texto || p}</span>)}
+                        {[...new Set((c.permisos || []).map((p) => (p === 'inventario' || p === 'finanzas' ? 'caja' : p)))].map((p) => <span key={p} className="text-[10px] font-bold bg-blue-50 text-blue-700 rounded-full px-2 py-0.5">{PERMISOS_ADMIN.find((x) => x.id === p)?.texto || p}</span>)}
                       </div>
                     </div>
                   </div>
@@ -160,7 +160,7 @@ function ModalNueva({ duenoUid, sedes, sedeActiva, onCerrar, onAviso }) {
 }
 
 function ModalPermisos({ cuenta, onCerrar, onAviso }) {
-  const [permisos, setPermisos] = useState((cuenta.permisos || []).map((p) => (p === 'inventario' ? 'caja' : p)));
+  const [permisos, setPermisos] = useState([...new Set((cuenta.permisos || []).map((p) => (p === 'inventario' || p === 'finanzas' ? 'caja' : p)))]);
   const [guardando, setGuardando] = useState(false);
   return (
     <Modal titulo="Permisos" subtitulo={cuenta.nombre} onCerrar={onCerrar}

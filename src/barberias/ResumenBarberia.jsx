@@ -30,11 +30,11 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
   const puede = (sec) => !permisos || permisos.includes(sec);
   const califEst = useCalificacionEstablecimiento(db, uid);
   const tiles = [
-    puede('finanzas') && { t: 'Producido hoy', v: pesos(fin.bruto), d: `Utilidad ${pesos(fin.bruto - fin.comisiones)}`, I: Wallet, c: 'from-blue-600 to-sky-500', ir: 'finanzas', fuerte: true },
+    puede('caja') && { t: 'Producido hoy', v: pesos(fin.bruto), d: `Utilidad ${pesos(fin.bruto - fin.comisiones)}`, I: Wallet, c: 'from-blue-600 to-sky-500', ir: 'finanzas', fuerte: true },
     { t: 'Citas hoy', v: activas.length, d: `${proximas.length} por atender`, I: CalendarCheck, c: 'bg-blue-50 text-blue-600', ir: 'agenda' },
-    { t: 'Finalizadas', v: fin.finalizadas, d: puede('finanzas') ? `Ticket ${pesos(fin.ticket)}` : 'Hoy', I: CheckCircle2, c: 'bg-emerald-50 text-emerald-600', ir: 'agenda' },
+    { t: 'Finalizadas', v: fin.finalizadas, d: puede('caja') ? `Ticket ${pesos(fin.ticket)}` : 'Hoy', I: CheckCircle2, c: 'bg-emerald-50 text-emerald-600', ir: 'agenda' },
     { t: 'Canceladas', v: fin.canceladas, d: `${fin.inasistencias} no asistieron`, I: XCircle, c: 'bg-rose-50 text-rose-600', ir: 'agenda' },
-    puede('finanzas') && { t: 'Comisiones', v: pesos(fin.comisiones), d: 'A pagar hoy', I: TrendingUp, c: 'bg-violet-50 text-violet-600', ir: 'finanzas' },
+    puede('caja') && { t: 'Comisiones', v: pesos(fin.comisiones), d: 'A pagar hoy', I: TrendingUp, c: 'bg-violet-50 text-violet-600', ir: 'finanzas' },
   ].filter(Boolean);
 
   return (
@@ -48,7 +48,7 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
       </div>
 
       {/* 1. Ranking de profesionales (por defecto, el equipo) */}
-      <RankingResumen establecimiento={establecimiento} equipo={equipo} ocultarMontos={!puede('finanzas')} />
+      <RankingResumen establecimiento={establecimiento} equipo={equipo} ocultarMontos={!puede('caja')} />
 
       {/* Calificación del establecimiento (la dejan los clientes desde el correo) */}
       {califEst && (
@@ -107,7 +107,7 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
         </div>
       )}
 
-      {puede('finanzas') && <MetaEstablecimiento citas={citas} registros={registros} equipo={equipo} hoy={hoy} />}
+      {puede('caja') && <MetaEstablecimiento citas={citas} registros={registros} equipo={equipo} hoy={hoy} />}
 
       {!permisos && <EnlaceReservas compacto uid={uid} establecimiento={establecimiento} activos={activos} ir={ir} />}
 

@@ -67,7 +67,7 @@ function descargarCSV(nombre, filas) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export default function FinanzasBarberia({ uid, establecimiento, activos: activosHoy, exBarberos = [], citas, registros, gastos, onAviso }) {
+export default function FinanzasBarberia({ uid, establecimiento, activos: activosHoy, exBarberos = [], citas, registros, gastos, onAviso, embebido = false }) {
   const activos = useMemo(() => [...activosHoy, ...exBarberos], [activosHoy, exBarberos]);
   const [periodo, setPeriodo] = useState('quincena');
   const [desde, setDesde] = useState(sumarDias(hoyISO(), -6));
@@ -103,10 +103,21 @@ export default function FinanzasBarberia({ uid, establecimiento, activos: activo
 
   return (
     <div className="space-y-4">
-      <Encabezado titulo="Finanzas" texto={rango[0] === rango[1] ? fechaCorta(rango[0]) : `${fechaCorta(rango[0])} – ${fechaCorta(rango[1])}`}>
-        <Boton variante="borde" onClick={exportar}><Download size={16} /> Exportar</Boton>
-        <Boton onClick={() => setModalGasto({})}><Plus size={16} /> Registrar gasto</Boton>
-      </Encabezado>
+      {embebido ? (
+        // Dentro de Caja y finanzas: el título ya está arriba, solo van las acciones.
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-bold text-slate-500">Facturación del equipo · {rango[0] === rango[1] ? fechaCorta(rango[0]) : `${fechaCorta(rango[0])} – ${fechaCorta(rango[1])}`}</p>
+          <div className="flex gap-2">
+            <Boton variante="borde" className="!px-3 !py-2 text-xs" onClick={exportar}><Download size={15} /> Exportar</Boton>
+            <Boton className="!px-3 !py-2 text-xs" onClick={() => setModalGasto({})}><Plus size={15} /> Registrar gasto</Boton>
+          </div>
+        </div>
+      ) : (
+        <Encabezado titulo="Finanzas" texto={rango[0] === rango[1] ? fechaCorta(rango[0]) : `${fechaCorta(rango[0])} – ${fechaCorta(rango[1])}`}>
+          <Boton variante="borde" onClick={exportar}><Download size={16} /> Exportar</Boton>
+          <Boton onClick={() => setModalGasto({})}><Plus size={16} /> Registrar gasto</Boton>
+        </Encabezado>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex bg-white ring-1 ring-slate-200/80 rounded-full p-1 shadow-sm overflow-x-auto scrollbar-none max-w-full">
