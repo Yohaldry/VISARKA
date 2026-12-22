@@ -1,14 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowDownRight, ArrowUpRight, Check, Volume2 } from 'lucide-react';
 import Capa from './Capa';
 import { alarma } from './alarma';
 import { C, MARCOS, POR_ID, colorLado, lado, n2 } from './formato';
 
 // Alerta a pantalla completa cuando nace una entrada. `prueba` sirve para revisar sonido y diseño sin una señal real.
-export default function AlertaEntrada({ pos, marco, precio, vigente, tam, sonido, girada, prueba, onCerrar, onVer }) {
+export default function AlertaEntrada({ pos, marco, precio, vigente, tam, sonido, tono, girada, prueba, onCerrar, onVer }) {
   const [abierta] = useState(() => Date.now()); const [ahora, setAhora] = useState(abierta); const { dir } = pos;
   useEffect(() => { const r = setInterval(() => setAhora(Date.now()), 500); return () => clearInterval(r); }, []);
-  useEffect(() => { if (!sonido) return undefined; return alarma(dir, `${prueba ? 'Prueba de alerta. ' : 'Atención. '}Entrada de ${lado(dir).toLowerCase()} en oro, a ${Math.round(pos.entrada)}.`); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [muda, setMuda] = useState(false); const son = useRef(null);
+  useEffect(() => { if (!sonido) return undefined; const a = alarma(dir, `${prueba ? 'Prueba de alerta. ' : 'Atención. '}Entrada de ${lado(dir).toLowerCase()} en oro, a ${Math.round(pos.entrada)}.`, tono, (ok) => setMuda(!ok)); son.current = a; return a.parar; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const vence = prueba ? abierta + marco * 2000 : (pos.tSenal + marco * 3) * 1000; const quedan = Math.max(0, Math.round((vence - ahora) / 1000)); const parte = Math.min(1, quedan / (marco * 2));
   const sirve = prueba || (vigente && quedan > 0); const col = sirve ? colorLado(dir) : C.gris; const Flecha = dir > 0 ? ArrowUpRight : ArrowDownRight; const e = POR_ID[pos.id];
   const filas = [['Objetivo', pos.tp, C.verde, `${n2(Math.abs(pos.tp - pos.entrada))} a favor`], ['Entrada', pos.entrada, '#f1f5f9', prueba ? 'ejemplo' : `ahora ${n2(precio)}`], ['Stop', pos.sl, C.rojo, `${n2(Math.abs(pos.sl - pos.entrada))} en contra`]]; if (dir < 0) filas.reverse();
@@ -32,6 +33,7 @@ export default function AlertaEntrada({ pos, marco, precio, vigente, tam, sonido
             <p className="mt-3 text-[13px] text-slate-300 leading-snug">{tam.alcanza ? <>Tamaño para tu riesgo: <b className="text-white">{n2(tam.lotes)} lotes</b>.</> : <><b style={{ color: C.ambar }}>Ojo:</b> con 0,01 lotes arriesgas ${n2(tam.perdidaMinima)}, el {n2(tam.pctMinimo, 1)} % de tu capital.</>}</p>
             <div className="mt-3 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full transition-[width] duration-500" style={{ width: `${parte * 100}%`, background: col }} /></div>
             <p className="mt-1.5 text-xs text-slate-400">{sirve ? `Vigente ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, '0')} más, si el precio no se aleja` : 'La entrada ya pasó. No la persigas.'}</p>
+            {muda && <button type="button" onClick={() => son.current?.reintentar()} className="mt-4 w-full h-[52px] rounded-2xl bg-amber-400 text-slate-950 text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer"><Volume2 size={19} /> Sonido bloqueado: toca para oírlo</button>}
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" onClick={onVer} className="h-[52px] rounded-2xl bg-[#1a2947] text-white text-sm font-black cursor-pointer">Ver gráfico</button>
               <button type="button" onClick={onCerrar} autoFocus className="h-[52px] rounded-2xl text-slate-950 text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer" style={{ background: col }}><Check size={18} /> Entendido</button>
