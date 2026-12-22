@@ -14,11 +14,11 @@ import EntradasOro, { DetalleOp } from './EntradasOro';
 import './oro.css';
 
 const CLAVE = 'visarka_mesa_oro';
-const INICIAL = { marco: 300, capital: 100, riesgo: 1, spread: 0.3, activas: ESTRATEGIAS.map((e) => e.id), todoElDia: true, freno: false, sonido: true, tono: 'sirena', objetivo: 2 };
+const INICIAL = { marco: 300, capital: 100, riesgo: 1, spread: 0.3, activas: ESTRATEGIAS.map((e) => e.id), todoElDia: true, freno: false, sonido: true, tono: 'suave', objetivo: 2 };
 function leerAjustes() {
   try {
     const g = JSON.parse(localStorage.getItem(CLAVE) || '{}'); const a = { ...INICIAL, ...g };
-    return { marco: MARCOS.some(([m]) => m === a.marco) ? a.marco : 300, capital: a.capital > 0 ? a.capital : 100, riesgo: a.riesgo > 0 && a.riesgo <= 2 ? a.riesgo : 1, spread: a.spread >= 0 ? a.spread : 0.3, activas: Array.isArray(a.activas) ? a.activas.filter((x) => POR_ID[x]) : INICIAL.activas, todoElDia: a.todoElDia !== false, freno: a.freno === true, sonido: a.sonido !== false, tono: TONOS.some(([t]) => t === a.tono) ? a.tono : 'sirena', objetivo: [1, 2, 3].includes(a.objetivo) ? a.objetivo : 2 };
+    return { marco: MARCOS.some(([m]) => m === a.marco) ? a.marco : 300, capital: a.capital > 0 ? a.capital : 100, riesgo: a.riesgo > 0 && a.riesgo <= 2 ? a.riesgo : 1, spread: a.spread >= 0 ? a.spread : 0.3, activas: Array.isArray(a.activas) ? a.activas.filter((x) => POR_ID[x]) : INICIAL.activas, todoElDia: a.todoElDia !== false, freno: a.freno === true, sonido: a.sonido !== false, tono: TONOS.some(([t]) => t === a.tono) ? a.tono : 'suave', objetivo: [1, 2, 3].includes(a.objetivo) ? a.objetivo : 2 };
   } catch { return INICIAL; }
 }
 const PESTANAS = [['mesa', 'Mesa'], ['entradas', 'Entradas'], ['resultados', 'Resultados'], ['ajustes', 'Ajustes']];
