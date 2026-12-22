@@ -1,4 +1,5 @@
 import { numeroWhatsApp } from '../components/ubicacion/moneda';
+import AvisoCorreoReserva from '../components/AvisoCorreoReserva';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -416,6 +417,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
           <span className="relative mx-auto w-14 h-14 rounded-full bg-white/20 ring-1 ring-white/30 flex items-center justify-center"><PartyPopper size={26} /></span>
           <h2 className="relative text-2xl sm:text-3xl font-black mt-3 leading-tight">¡Felicitaciones{primerNombre ? `, ${primerNombre}` : ''}!</h2>
           <p className="relative text-sm text-sky-100 mt-1 max-w-sm mx-auto">Tu reserva en <b className="text-white">{est.nombre}</b> quedó hecha con éxito. Puedes verla en tu perfil de VISARKA.</p>
+          <AvisoCorreoReserva email={citaCreada.clienteEmail || citaCreada.correo || citaCreada.email} />
           {citaCreada.pago?.estado === 'pendiente' && !citaCreada.comprobanteFallo && <span className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/25 ring-1 ring-emerald-200/50 px-3 py-1 text-xs font-extrabold"><Check size={14} strokeWidth={3} /> Comprobante enviado</span>}
         </div>
         <div className="px-5 pb-6 -mt-12 relative">

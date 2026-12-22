@@ -19,6 +19,7 @@ const AdminGuard = lazy(() => import('./pages/admin/AdminGuard.jsx'));
 const Catalogo = lazy(() => import('./components/Catalogo'));
 const PanelCliente = lazy(() => import('./pages/clientes/PanelCliente.jsx'));
 const CalificarServicio = lazy(() => import('./acceso/CalificarServicio.jsx'));
+const ConfirmarCita = lazy(() => import('./acceso/ConfirmarCita.jsx'));
 const ElegirAcceso = lazy(() => import('./acceso/ElegirAcceso.jsx'));
 const AccesoRol = lazy(() => import('./acceso/AccesoRol.jsx'));
 const PaginaVacantes = lazy(() => import('./vacantes/PaginaVacantes.jsx'));
@@ -71,6 +72,7 @@ export default function App() {
             <Route path="/acceso/:tipo" element={<AccesoRol />} />
             <Route path="/cuenta/accion" element={<AccionCuenta />} />
             <Route path="/calificar/:id" element={<CalificarServicio />} />
+            <Route path="/confirmar/:id" element={<ConfirmarCita />} />
             <Route path="/administradora" element={<AccesoAdministradora />} />
 
             {/* Ruta para el Panel de Profesionales */}

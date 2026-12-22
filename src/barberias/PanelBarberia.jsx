@@ -137,7 +137,21 @@ export function PanelSedeAdmin({ establecimientoId, duenoUid, onVolver, acciones
   );
 }
 
-function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = null, restringido = null }) {
+// Si la cuenta está inhabilitada (por el admin o en pausa por inactividad) solo se lee su perfil:
+// el resto del panel (agenda, clientes, caja…) no hace ninguna consulta hasta que se reactive.
+function PanelSede(props) {
+  const { uid, admin = null } = props;
+  const [perfil, setPerfil] = useState(undefined);
+  useEffect(() => {
+    if (admin || !uid) return undefined;
+    return onSnapshot(doc(dbPanel, 'establecimientos', uid), (s) => setPerfil(s.exists() ? { id: s.id, ...s.data() } : null), () => setPerfil(null));
+  }, [uid, admin]);
+  if (!admin && perfil === undefined) return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
+  if (!admin && perfil?.inhabilitado) return <CuentaInhabilitada tipo="barbería" motivo={perfil.motivoInhabilitado} coleccion="establecimientos" id={uid} porInactividad={!!perfil.inhabilitadoPorInactividad} />;
+  return <PanelSedeActiva {...props} />;
+}
+
+function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = null, restringido = null }) {
   const esPrincipal = uid === duenoUid;
   const datos = useDatosBarberia(uid);
   const { jefe, embajador } = useRolEquipo(admin || restringido ? null : duenoUid);

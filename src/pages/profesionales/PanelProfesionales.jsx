@@ -339,6 +339,8 @@ export default function PanelProfesionales() {
     let unsubServicios = () => {};
     let unsubCitas = () => {};
     let unsubBloqueos = () => {};
+    let controlEscuchas = null;
+    let perfilListo = null;
 
     const unsubAuth = onAuthStateChanged(auth, async (userAuth) => {
       if (userAuth) {
@@ -349,6 +351,8 @@ export default function PanelProfesionales() {
         unsubFirestoreStatus = onSnapshot(doc(db, 'profesionales', currentUserId), async (docSnap) => {
           if (docSnap.exists()) {
             const d = docSnap.data();
+            perfilListo = !d.inhabilitado;
+            if (controlEscuchas) controlEscuchas(perfilListo);
             setBarberData({ id: docSnap.id, ...d });
             setModalidadTrabajo(d.modalidadTrabajo || '');
             setNombre(d.nombre || 'Profesional'); 
@@ -395,6 +399,13 @@ export default function PanelProfesionales() {
           setPerfilCargando(false);
         });
 
+        // 2-4. Servicios, citas y bloqueos: solo mientras la cuenta esté habilitada
+        // (una cuenta inhabilitada no hace ninguna consulta además de su perfil).
+        let escuchando = false;
+        const detenerEscuchas = () => { unsubServicios(); unsubCitas(); unsubBloqueos(); escuchando = false; };
+        const iniciarEscuchas = () => {
+        if (escuchando) return;
+        escuchando = true;
         // 2. Escuchar servicios del barbero
         const qServicios = query(collection(db, 'servicios'), where('barberoId', '==', currentUserId));
         unsubServicios = onSnapshot(qServicios, (servSnap) => {
@@ -471,6 +482,9 @@ export default function PanelProfesionales() {
 
           actualizarEstadoGlobal();
         });
+        };
+        controlEscuchas = (habilitada) => (habilitada ? iniciarEscuchas() : detenerEscuchas());
+        if (perfilListo !== null) controlEscuchas(perfilListo);
 
       } else { 
         setAuthUser(null); 

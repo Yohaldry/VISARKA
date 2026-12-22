@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import AvisoCorreoReserva from '../components/AvisoCorreoReserva';
 import { useNavigate } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where, addDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import {
@@ -340,6 +341,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
           <span className="relative mx-auto w-14 h-14 rounded-full bg-white/20 ring-1 ring-white/30 flex items-center justify-center"><PartyPopper size={26} /></span>
           <h2 className="relative text-2xl sm:text-3xl font-black mt-3 leading-tight">¡Felicitaciones{cliente?.tipo === 'nuevo' ? `, ${datos.nombre.split(' ')[0]}` : cliente?.info?.nombre ? `, ${cliente.info.nombre.split(' ')[0]}` : ''}!</h2>
           <p className="relative text-sm text-sky-100 mt-1 max-w-sm mx-auto">Gracias por solicitar los servicios de <b className="text-white">VISARKA</b>. Tu cita quedó agendada.</p>
+          <AvisoCorreoReserva email={citaCreada.clienteEmail || citaCreada.correo || citaCreada.email} />
         </div>
         <div className="px-5 pb-6 -mt-12 relative">
           <div className="bg-white rounded-3xl ring-1 ring-slate-200 shadow-lg p-4 text-center">

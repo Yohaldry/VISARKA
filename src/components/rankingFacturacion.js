@@ -51,8 +51,9 @@ export function unificarBarberos({ profesionales = [], citas = [], wallet = [] }
 export function calcularRanking({ profesionales = [], citas = [], wallet = [] }, rango = rangoUltimosDias()) {
   const u = unificarBarberos({ profesionales, citas, wallet });
   const r = calcularFinanzas({ citas: u.citas, registros: u.registros, gastos: [], equipo: profesionales, rango });
+  // Las cuentas inhabilitadas (por el admin o en pausa por inactividad) no entran al ranking.
   const filas = r.barberos
-    .filter((b) => b.bruto > 0)
+    .filter((b) => b.bruto > 0 && !b.barbero.inhabilitado)
     .map((b) => ({
       id: b.barbero.id,
       perfil: b.barbero,

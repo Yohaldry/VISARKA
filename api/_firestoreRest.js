@@ -90,3 +90,34 @@ export async function escribir(operaciones) {
   if (r.status === 409 || /ALREADY_EXISTS|FAILED_PRECONDITION/.test(t)) return { conflicto: true };
   throw Object.assign(new Error(`firestore ${r.status}: ${t.slice(0, 160)}`), { code: r.status });
 }
+
+// Documentos de una colección cuyo campo es igual a un valor (máximo `limite`). Devuelve [{ ruta, datos }].
+export async function consultar(coleccion, campo, valor, limite = 500) {
+  const r = await pedir(`${raiz()}:runQuery`, {
+    method: 'POST',
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coleccion }], where: { fieldFilter: { field: { fieldPath: campo }, op: 'EQUAL', value: aValor(valor) } }, limit: limite } }),
+  });
+  if (!r.ok) throw Object.assign(new Error(`firestore ${r.status}`), { code: r.status });
+  const prefijo = `projects/${proyecto()}/databases/(default)/documents/`;
+  return (await r.json()).filter((x) => x.document).map((x) => ({ ruta: x.document.name.slice(prefijo.length), datos: deCampos(x.document.fields) }));
+}
+
+// Documentos de una subcolección (por ejemplo profesionales/{id}/hojaVida). Devuelve rutas.
+export async function listar(rutaColeccion) {
+  const r = await pedir(`${raiz()}/${rutaColeccion}?pageSize=300&mask.fieldPaths=__name__`);
+  if (r.status === 404) return [];
+  if (!r.ok) throw Object.assign(new Error(`firestore ${r.status}`), { code: r.status });
+  const prefijo = `projects/${proyecto()}/databases/(default)/documents/`;
+  return ((await r.json()).documents || []).map((d) => d.name.slice(prefijo.length));
+}
+
+// Borra documentos por ruta, en tandas de 400 (límite de una escritura atómica: 500).
+export async function borrarRutas(rutas) {
+  const unicas = [...new Set(rutas)];
+  for (let i = 0; i < unicas.length; i += 400) {
+    const writes = unicas.slice(i, i + 400).map((ruta) => ({ delete: nombre(ruta) }));
+    const r = await pedir(`${raiz()}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+    if (!r.ok) throw Object.assign(new Error(`firestore ${r.status}: ${(await r.text()).slice(0, 160)}`), { code: r.status });
+  }
+  return unicas.length;
+}

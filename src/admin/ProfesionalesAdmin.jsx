@@ -3,7 +3,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../components/firebase';
 import SelectorUbicacion from '../components/ubicacion/SelectorUbicacion';
 import { paisDe } from '../components/ubicacion/moneda';
-import { Pencil, Loader2, ChevronLeft, ChevronRight, Search, Mail, Phone, MapPin, Percent, Link2, Store, CalendarDays, ShieldCheck, ShieldOff, Bike, Scissors, BookOpen, Activity, Moon } from 'lucide-react';
+import { Pencil, Loader2, ChevronLeft, ChevronRight, Search, Mail, Phone, MapPin, Percent, Link2, Store, CalendarDays, ShieldCheck, ShieldOff, Bike, Scissors, BookOpen, Activity, Moon, Trash2 } from 'lucide-react';
 import { AvatarBarbero, Boton, Modal, Vacio, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
 import { diasDeBarbero, facturacion, fechaRegistro, haceDias, nombreDe, normalizar, quincenaAnterior, quincenaDe, quincenaSiguiente, ultimasQuincenas } from './datosAdmin';
@@ -12,7 +12,7 @@ import { proActivo } from '../barberias/membresia';
 import CartaPreciosAdmin from './CartaPreciosAdmin';
 
 // Ficha completa de un profesional: datos de su cuenta, quincena actual y quincenas pasadas.
-export function FichaProfesional({ prof, datos, actividad, onCerrar, onAviso, onVerEst }) {
+export function FichaProfesional({ prof, datos, actividad, onCerrar, onAviso, onVerEst, onEliminar }) {
   const [q, setQ] = useState(quincenaDe);
   const [habilitacion, setHabilitacion] = useState(false);
   const [ubicacion, setUbicacion] = useState(false);
@@ -47,6 +47,7 @@ export function FichaProfesional({ prof, datos, actividad, onCerrar, onAviso, on
           {barberia && onVerEst && <button type="button" onClick={() => onVerEst(barberia)} className="vk-presion flex-1 inline-flex items-center justify-center gap-1.5 font-extrabold text-sm px-4 py-3 rounded-xl bg-blue-50 text-blue-700 cursor-pointer"><Store size={16} /> Ver su establecimiento</button>}
           <a href={`/reservar/${prof.id}`} target="_blank" rel="noreferrer" className="vk-presion flex-1 inline-flex items-center justify-center gap-1.5 font-extrabold text-sm px-4 py-3 rounded-xl bg-slate-100 text-slate-700"><Link2 size={16} /> Ver su link de reservas</a>
           <Boton variante={actualProf.inhabilitado ? 'exito' : 'peligro'} onClick={() => setHabilitacion(true)} className="flex-1 py-3">{actualProf.inhabilitado ? <><ShieldCheck size={16} /> Habilitar cuenta</> : <><ShieldOff size={16} /> Inhabilitar cuenta</>}</Boton>
+          {onEliminar && <Boton variante="peligro" onClick={() => onEliminar(actualProf)} className="py-3 !bg-rose-600 !text-white" aria-label="Eliminar cuenta"><Trash2 size={16} /> <span className="sm:hidden">Eliminar cuenta</span></Boton>}
         </div>
       )}>
       <div className="space-y-5">

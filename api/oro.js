@@ -90,7 +90,10 @@ async function administrador(req) {
   const t = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''); if (!t) return false;
   const u = await getAuth(appAdmin()).verifyIdToken(t).catch(() => null); if (!u) return false;
   const huella = createHash('sha256').update(String(u.email || '').trim().toLowerCase()).digest('hex');
-  return HUELLAS_ADMIN.includes(huella) || Boolean(await leer(`admins/${u.uid}`));
+  if (HUELLAS_ADMIN.includes(huella) || await leer(`admins/${u.uid}`)) return true;
+  // La Mesa de Oro vive en la Oficina Socios: los jefes de operación activos también la usan.
+  const jefe = await leer(`jefesOperacion/${u.uid}`).catch(() => null);
+  return Boolean(jefe && jefe.activo !== false);
 }
 // Lo que puede ver la página: nunca el token ni el chat.
 const publico = (d) => ({

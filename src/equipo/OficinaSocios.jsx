@@ -1,8 +1,8 @@
 // Oficina Socios: tablero del jefe de operaciones para la primera meta de VISARKA
 // (1000 usuarios entre todos los países): crecimiento, ritmo y proyección.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { Activity, CalendarClock, CheckCircle2, Flag, Gift, Globe2, Loader2, Rocket, Scissors, ShieldCheck, Store, Target, TrendingUp, Users } from 'lucide-react';
+import { Activity, CandlestickChart, CalendarClock, CheckCircle2, Flag, Gift, Globe2, Loader2, Rocket, Scissors, ShieldCheck, Store, Target, TrendingUp, Users } from 'lucide-react';
 import { auth, db } from '../components/firebase';
 import { paisDe } from '../components/ubicacion/moneda';
 import { COL_EMBAJADORES, META_USUARIOS } from './equipoVisarka';
@@ -38,7 +38,37 @@ function useCol(nombre) {
   return lista;
 }
 
+const MesaOro = lazy(() => import('../admin/oro/MesaOro'));
+
+// Dos pestañas: la meta de usuarios y la Mesa de Oro.
 export default function OficinaSocios() {
+  const [pestana, setPestana] = useState(() => (new URLSearchParams(window.location.search).get('oficina') === 'oro' ? 'oro' : 'meta'));
+  const cambiar = (p) => {
+    setPestana(p);
+    const url = new URL(window.location.href);
+    if (p === 'oro') url.searchParams.set('oficina', 'oro'); else url.searchParams.delete('oficina');
+    window.history.replaceState(null, '', url);
+  };
+  return (
+    <div className="space-y-4">
+      <div role="tablist" aria-label="Oficina Socios" className="inline-flex p-1 rounded-2xl bg-slate-100 ring-1 ring-slate-200/70">
+        {[['meta', 'Meta 1', Target], ['oro', 'Mesa de Oro', CandlestickChart]].map(([id, txt, Icono]) => (
+          <button key={id} type="button" role="tab" aria-selected={pestana === id} onClick={() => cambiar(id)}
+            className={`vk-presion h-9 px-3.5 rounded-xl text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${pestana === id ? (id === 'oro' ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 shadow' : 'bg-white text-slate-900 shadow') : 'text-slate-500'}`}>
+            <Icono size={15} /> {txt}
+          </button>
+        ))}
+      </div>
+      <div key={pestana} className="vk-aparecer">
+        {pestana === 'oro'
+          ? <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><MesaOro /></Suspense>
+          : <MetaSocios />}
+      </div>
+    </div>
+  );
+}
+
+function MetaSocios() {
   const profesionales = useCol('profesionales');
   const establecimientos = useCol('establecimientos');
   const clientes = useCol('clientes');

@@ -1,6 +1,6 @@
-name: Recordatorios de WhatsApp
+name: Recordatorios de citas (correo y WhatsApp)
 
-# Cada 15 minutos le pide a VISARKA que envíe los recordatorios de las citas
+# Cada 15 minutos le pide a VISARKA que envíe los recordatorios (correo para confirmar asistencia y WhatsApp) de las citas
 # que empiezan en las próximas 12 horas. Necesita el secreto CRON_SECRET del repositorio
 # (el mismo valor que la variable CRON_SECRET de Vercel).
 on:

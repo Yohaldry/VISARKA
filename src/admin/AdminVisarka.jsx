@@ -1,12 +1,14 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff, BadgeCheck, CandlestickChart } from 'lucide-react';
+import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff, BadgeCheck, Wallet, Server, Building2, Trash2 } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { actividadCuentas, cuentasParaDepurar, depurarCuenta, useDatosAdmin } from './datosAdmin';
 import ResumenAdmin from './ResumenAdmin';
 import ProfesionalesAdmin, { FichaProfesional } from './ProfesionalesAdmin';
 import EstablecimientosAdmin from './BarberiasAdmin';
-import ClientesAdmin from './ClientesAdmin';
+import ClientesAdmin, { FichaCliente } from './ClientesAdmin';
+import { DetalleCuenta, ModalEliminarCuenta } from './CuentaAdmin';
+import { serviciosPorAtender, useServiciosVisarka } from './visarka/datosVisarka';
 import MarketplaceAdmin from './MarketplaceAdmin';
 import MembresiasAdmin from './MembresiasAdmin';
 import ReferidosAdmin from './ReferidosAdmin';
@@ -16,7 +18,9 @@ import { useRetirosAdmin } from '../referidos/referidos';
 
 const PanelAdminMx = lazy(() => import('../mensajeria/PanelAdminMx.jsx'));
 const PanelSedeAdmin = lazy(() => import('../barberias/PanelBarberia').then((m) => ({ default: m.PanelSedeAdmin })));
-const MesaOro = lazy(() => import('./oro/MesaOro'));
+const OficinaSocios = lazy(() => import('../equipo/OficinaSocios'));
+const FinanzasVisarka = lazy(() => import('./visarka/FinanzasVisarka'));
+const ServiciosVisarka = lazy(() => import('./visarka/ServiciosVisarka'));
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
 const SECCIONES = [
@@ -24,11 +28,13 @@ const SECCIONES = [
   { id: 'profesionales', txt: 'Profesionales', Icono: Scissors },
   { id: 'establecimientos', txt: 'Establecimientos', corto: 'Locales', Icono: Store },
   { id: 'clientes', txt: 'Clientes', Icono: Users },
+  { id: 'finanzas', txt: 'Finanzas VISARKA', corto: 'Finanzas', Icono: Wallet },
+  { id: 'servicios', txt: 'Servicios', Icono: Server },
   { id: 'membresias', txt: 'Membresías', Icono: Crown },
   { id: 'referidos', txt: 'Referidos', Icono: Gift },
   { id: 'equipo', txt: 'Equipo VISARKA', corto: 'Equipo', Icono: BadgeCheck },
   { id: 'marketplace', txt: 'Marketplace', Icono: ShoppingBag },
-  { id: 'oro', txt: 'Mesa de Oro', corto: 'Oro', Icono: CandlestickChart },
+  { id: 'socios', txt: 'Oficina Socios', corto: 'Socios', Icono: Building2 },
 ];
 // En el teléfono solo cuatro accesos abajo; el resto está en «Más».
 const EN_BARRA = ['resumen', 'profesionales', 'establecimientos', 'clientes'];
@@ -40,7 +46,7 @@ const escribir = (cambios) => {
   window.history.replaceState(null, '', url);
 };
 const seccionInicial = () => {
-  const s = leer('s') === 'barberias' ? 'establecimientos' : leer('s');
+  const s = leer('s') === 'barberias' ? 'establecimientos' : leer('s') === 'oro' ? 'socios' : leer('s');
   return SECCIONES.some((x) => x.id === s) ? s : 'resumen';
 };
 
@@ -55,10 +61,15 @@ export default function AdminVisarka({ usuario }) {
   const [habilitarEst, setHabilitarEst] = useState(null);
   const [mas, setMas] = useState(false);
   const [aviso, setAviso] = useState('');
-  // La Mesa de Oro no usa los datos de VISARKA: si se entra directo a ella no se descargan.
-  const [conDatos, setConDatos] = useState(() => area !== 'belleza' || seccion !== 'oro');
-  if (!conDatos && (area !== 'belleza' || seccion !== 'oro')) setConDatos(true);
+  const [detalle, setDetalle] = useState(null); // { tipo, item }
+  const [cliente, setCliente] = useState(null);
+  const [eliminar, setEliminar] = useState(null); // { tipo, item }
+  // La Oficina Socios lee sus propios datos: si se entra directo a ella no se descarga todo lo del admin.
+  const [conDatos, setConDatos] = useState(() => area !== 'belleza' || seccion !== 'socios');
+  if (!conDatos && (area !== 'belleza' || seccion !== 'socios')) setConDatos(true);
   const datos = useDatosAdmin(conDatos);
+  const servicios = useServiciosVisarka(area === 'belleza');
+  const porAtender = serviciosPorAtender(servicios || []);
   const retiros = useRetirosAdmin(conDatos);
   const actividad = useMemo(() => (datos.cargando ? null : actividadCuentas(datos)), [datos]);
   const [depuradas, setDepuradas] = useState([]);
@@ -112,10 +123,16 @@ export default function AdminVisarka({ usuario }) {
         <PanelSedeAdmin key={verEst.id} establecimientoId={verEst.id} duenoUid={verEst.duenoId || verEst.id}
           onVolver={() => { setVerEst(null); window.scrollTo({ top: 0 }); }}
           acciones={() => (
-            <button type="button" onClick={() => setHabilitarEst(actualEst)} className={`vk-presion h-8 px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer ${actualEst.inhabilitado ? 'bg-emerald-600 text-white' : 'bg-white/90 text-rose-700'}`}>
-              {actualEst.inhabilitado ? <ShieldCheck size={14} /> : <ShieldOff size={14} />} {actualEst.inhabilitado ? 'Habilitar' : 'Inhabilitar'}
-            </button>
+            <span className="inline-flex gap-1.5">
+              <button type="button" onClick={() => setHabilitarEst(actualEst)} className={`vk-presion h-8 px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer ${actualEst.inhabilitado ? 'bg-emerald-600 text-white' : 'bg-white/90 text-rose-700'}`}>
+                {actualEst.inhabilitado ? <ShieldCheck size={14} /> : <ShieldOff size={14} />} {actualEst.inhabilitado ? 'Habilitar' : 'Inhabilitar'}
+              </button>
+              <button type="button" onClick={() => setEliminar({ tipo: 'establecimiento', item: actualEst })} aria-label="Eliminar establecimiento" className="vk-presion h-8 px-2.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer bg-rose-600 text-white">
+                <Trash2 size={14} /> <span className="hidden sm:inline">Eliminar</span>
+              </button>
+            </span>
           )} />
+        {eliminar && <ModalEliminarCuenta tipo={eliminar.tipo} item={eliminar.item} onAviso={mostrarAviso} onCerrar={(hecho) => { setEliminar(null); if (hecho) setVerEst(null); }} />}
         {habilitarEst && <ModalHabilitacion coleccion="establecimientos" item={habilitarEst} nombre={habilitarEst.nombre || 'Establecimiento'} onCerrar={() => setHabilitarEst(null)} onAviso={mostrarAviso} />}
         {aviso && <div role="status" className="fixed z-[130] left-1/2 -translate-x-1/2 bottom-24 lg:bottom-8 bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl">{aviso}</div>}
       </Suspense>
@@ -126,7 +143,7 @@ export default function AdminVisarka({ usuario }) {
   const permisosFaltan = Object.keys(datos.errores).length > 0;
   const pagosPorAprobar = (datos.pagosMembresia || []).filter((p) => p.estado === 'pendiente').length;
   const retirosPendientes = (retiros || []).filter((r) => r.estado === 'pendiente').length;
-  const burbuja = (id) => (id === 'membresias' ? pagosPorAprobar : id === 'referidos' ? retirosPendientes : 0);
+  const burbuja = (id) => (id === 'membresias' ? pagosPorAprobar : id === 'referidos' ? retirosPendientes : id === 'servicios' ? porAtender.length : 0);
   const burbujaMas = SECCIONES.filter((s) => !EN_BARRA.includes(s.id)).reduce((n, s) => n + burbuja(s.id), 0);
   const props = { datos, actividad, onAviso: mostrarAviso };
 
@@ -169,21 +186,24 @@ export default function AdminVisarka({ usuario }) {
       </header>
 
       <main className="px-3 sm:px-6 lg:px-8 py-4 lg:py-5 pb-28 lg:pb-10 max-w-7xl">
-        {permisosFaltan && seccion !== 'oro' && (
+        {permisosFaltan && seccion !== 'socios' && (
           <p role="alert" className="mb-4 flex items-start gap-2 text-sm text-amber-900 bg-amber-50 ring-1 ring-amber-200 rounded-2xl px-3 py-2.5">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" /> Algunos datos no se pudieron leer ({Object.keys(datos.errores).join(', ')}). Publica las reglas de Firestore más recientes.
           </p>
         )}
-        {seccion === 'oro' ? (
-          <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><MesaOro /></Suspense>
+        {seccion === 'socios' ? (
+          <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><OficinaSocios /></Suspense>
+        ) : seccion === 'servicios' ? (
+          <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><ServiciosVisarka servicios={servicios} usuario={usuario} onAviso={mostrarAviso} /></Suspense>
         ) : datos.cargando || !actividad ? (
           <div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="grid grid-cols-3 gap-2">{[0, 1, 2].map((i) => <div key={i} className="vk-esqueleto h-20 rounded-2xl" />)}</div><div className="vk-esqueleto h-72 rounded-3xl" /></div>
         ) : (
           <div key={seccion} className="vk-aparecer">
-            {seccion === 'resumen' && <ResumenAdmin {...props} ir={ir} onFicha={setFicha} onVerEst={setVerEst} depuradas={depuradas} pagosPorAprobar={pagosPorAprobar} retirosPendientes={retirosPendientes} />}
+            {seccion === 'resumen' && <ResumenAdmin {...props} ir={ir} onFicha={setFicha} onVerEst={setVerEst} onDetalle={(tipo, item) => setDetalle({ tipo, item })} onCliente={setCliente} depuradas={depuradas} pagosPorAprobar={pagosPorAprobar} retirosPendientes={retirosPendientes} serviciosPorAtender={porAtender} />}
+            {seccion === 'finanzas' && <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><FinanzasVisarka datos={datos} onAviso={mostrarAviso} /></Suspense>}
             {seccion === 'profesionales' && <ProfesionalesAdmin key={filtroProf} {...props} filtroInicial={filtroProf} onFicha={setFicha} />}
             {seccion === 'establecimientos' && <EstablecimientosAdmin {...props} onVerEst={setVerEst} />}
-            {seccion === 'clientes' && <ClientesAdmin {...props} />}
+            {seccion === 'clientes' && <ClientesAdmin {...props} onCliente={setCliente} />}
             {seccion === 'marketplace' && <MarketplaceAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'membresias' && <MembresiasAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'referidos' && <ReferidosAdmin datos={datos} onAviso={mostrarAviso} />}
@@ -230,7 +250,11 @@ export default function AdminVisarka({ usuario }) {
         </div>
       )}
 
-      {ficha && <FichaProfesional prof={ficha} datos={datos} actividad={actividad} onCerrar={() => setFicha(null)} onAviso={mostrarAviso} onVerEst={(e) => { setFicha(null); setVerEst(e); }} />}
+      {ficha && <FichaProfesional prof={ficha} datos={datos} actividad={actividad} onCerrar={() => setFicha(null)} onAviso={mostrarAviso} onVerEst={(e) => { setFicha(null); setVerEst(e); }} onEliminar={(p) => { setFicha(null); setEliminar({ tipo: 'profesional', item: p }); }} />}
+      {detalle && !datos.cargando && <DetalleCuenta tipo={detalle.tipo} item={detalle.item} datos={datos} onAviso={mostrarAviso} onCerrar={() => setDetalle(null)}
+        onAbrir={(x) => { setDetalle(null); if (detalle.tipo === 'profesional') setFicha(x); else setVerEst(x); }} />}
+      {cliente && !datos.cargando && <FichaCliente cliente={cliente} datos={datos} onCerrar={() => setCliente(null)} onNegocio={(tipo, item) => { setCliente(null); setDetalle({ tipo, item }); }} />}
+      {eliminar && <ModalEliminarCuenta tipo={eliminar.tipo} item={eliminar.item} onAviso={mostrarAviso} onCerrar={() => setEliminar(null)} />}
       {aviso && <div role="status" className="fixed z-[100] left-1/2 -translate-x-1/2 bottom-24 lg:bottom-8 bg-slate-900 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center">{aviso}</div>}
     </div>
   );
