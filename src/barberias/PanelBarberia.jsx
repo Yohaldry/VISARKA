@@ -14,7 +14,7 @@ import { useMarcarActividad } from '../components/actividad';
 import { contarVinculados } from '../components/perfilCompleto';
 import InterruptorTema, { useTemaPanel } from '../components/InterruptorTema';
 import { ArrowLeft, Eye, Bike,
-  Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
+  Building2, ChevronDown, LayoutDashboard, CalendarDays, Users, Contact, Wallet, Scissors, Package, ShoppingBag, Settings, LogOut, MoreHorizontal, Landmark, Plus, Loader2, X, Crown, Lock, Briefcase, Gift,
   ShieldCheck, UserCog,
 } from 'lucide-react';
 import { accesoCliente } from '../clientes/pasarRol';
@@ -49,7 +49,7 @@ const AjustesBarberia = lazy(() => import('./AjustesBarberia'));
 const DomiciliosBarberia = lazy(() => import('./DomiciliosBarberia'));
 const SucursalesBarberia = lazy(() => import('./SucursalesBarberia'));
 const Servicios = lazy(() => import('../pages/profesionales/establecimientos/Servicios'));
-const Existencia = lazy(() => import('./existencia/Existencia'));
+const Caja = lazy(() => import('./caja/Caja'));
 const OficinaSocios = lazy(() => import('../equipo/OficinaSocios'));
 const AdministradorasBarberia = lazy(() => import('../equipo/AdministradorasBarberia'));
 
@@ -64,7 +64,7 @@ const SECCIONES = [
   { id: 'vacantes', texto: 'Vacantes', Icono: Briefcase },
   { id: 'finanzas', texto: 'Finanzas', Icono: Wallet },
   { id: 'servicios', texto: 'Servicios', Icono: Scissors },
-  { id: 'inventario', texto: 'Existencia', Icono: Package },
+  { id: 'caja', texto: 'Caja', Icono: Landmark },
   { id: 'marketplace', texto: 'Marketplace', Icono: ShoppingBag },
   { id: 'sucursales', texto: 'Sucursales', Icono: Building2 },
   { id: 'ajustes', texto: 'Ajustes', Icono: Settings },
@@ -76,8 +76,12 @@ const SECCIONES = [
 const SECCION_SOCIOS = { id: 'socios', texto: 'Oficina Socios', Icono: ShieldCheck };
 const EN_BARRA = ['resumen', 'agenda', 'equipo', 'finanzas'];
 
+// Permisos de la administradora; «inventario» (Existencia) se volvió «caja».
+const permisosDe = (r) => (r?.permisos || []).map((p) => (p === 'inventario' ? 'caja' : p));
+
 const leerSeccion = () => {
   const s = new URLSearchParams(window.location.search).get('s');
+  if (s === 'inventario') return 'caja'; // Existencia ahora vive dentro de Caja
   return SECCIONES.some((x) => x.id === s) || s === 'socios' ? s : 'resumen';
 };
 
@@ -138,7 +142,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
   const { jefe, embajador } = useRolEquipo(admin || restringido ? null : duenoUid);
   // La administradora solo ve el Resumen y las secciones que el dueño le habilitó.
   const secciones = restringido
-    ? SECCIONES.filter((x) => x.id === 'resumen' || (restringido.permisos || []).includes(x.id))
+    ? SECCIONES.filter((x) => x.id === 'resumen' || permisosDe(restringido).includes(x.id))
     : jefe ? [...SECCIONES, SECCION_SOCIOS] : SECCIONES;
   const ajeno = Boolean(admin || restringido);
   const citasPropias = useMemo(() => (datos.citas || []).filter((c) => c.establecimientoId === uid), [datos.citas, uid]);
@@ -255,7 +259,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
 
   const contenido = (
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
-      {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} permisos={restringido ? restringido.permisos || [] : null} />}
+      {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} permisos={restringido ? permisosDe(restringido) : null} />}
       {seccion === 'agenda' && <AgendaBarberia {...props} clientes={clientes} onCita={abrirCita} onNueva={abrirNueva} />}
       {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} limite={gratis ? LIMITES_GRATIS.clientes : null} />}
       {seccion === 'domicilios' && <DomiciliosBarberia {...props} />}
@@ -263,7 +267,7 @@ function PanelSede({ sesion, uid, duenoUid, sucursales, onCambiarSede, admin = n
       {seccion === 'vacantes' && <VacantesBarberia {...props} />}
       {seccion === 'finanzas' && <FinanzasBarberia {...props} />}
       {seccion === 'servicios' && <div className="space-y-4"><Encabezado titulo="Servicios" texto="Precios y duración de lo que ofreces; se usan al agendar y en tu enlace de reservas." /><Servicios authUser={{ uid }} limite={gratis ? LIMITES_GRATIS.servicios : null} onLimite={avisarLimite} /></div>}
-      {seccion === 'inventario' && <Existencia uid={uid} establecimiento={establecimiento} onAviso={mostrarAviso} />}
+      {seccion === 'caja' && <Caja {...props} onAviso={mostrarAviso} />}
       {seccion === 'marketplace' && <MarketplaceBarberia {...props} />}
       {seccion === 'ajustes' && <AjustesBarberia {...props} onSalir={salir} />}
       {seccion === 'referidos' && <div className="space-y-4 max-w-2xl"><Encabezado titulo="Referidos" texto="Invita establecimientos y profesionales: ganas el 10 % de cada membresía que paguen." /><BilleteraReferidos uid={duenoUid} nombre={establecimiento?.nombre || ''} correo={establecimiento?.email || ''} /></div>}

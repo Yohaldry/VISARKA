@@ -97,8 +97,8 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
               <ChevronRight size={16} className="text-amber-500" />
             </button>
           )}
-          {bajoStock.length > 0 && puede('inventario') && (
-            <button type="button" onClick={() => ir('inventario')} className="vk-presion bg-rose-50 ring-1 ring-rose-200 rounded-2xl px-3 py-2.5 flex items-center gap-2.5 text-left cursor-pointer">
+          {bajoStock.length > 0 && puede('caja') && (
+            <button type="button" onClick={() => ir('caja')} className="vk-presion bg-rose-50 ring-1 ring-rose-200 rounded-2xl px-3 py-2.5 flex items-center gap-2.5 text-left cursor-pointer">
               <Package size={16} className="text-rose-600 shrink-0" />
               <span className="text-[13px] text-rose-900 flex-1"><b>{bajoStock.length}</b> producto(s) con stock bajo</span>
               <ChevronRight size={16} className="text-rose-500" />

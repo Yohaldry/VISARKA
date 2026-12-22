@@ -52,7 +52,7 @@ function useExistencia(uid, establecimiento) {
   return { productos, movimientos, conteos, pedidos };
 }
 
-export default function Existencia({ uid, establecimiento, onAviso }) {
+export default function Existencia({ uid, establecimiento, onAviso, embebido = false, cuentas = [], onCompra }) {
   const datos = useExistencia(uid, establecimiento);
   const { productos, movimientos, pedidos } = datos;
   const [pestana, setPestana] = useState('productos');
@@ -80,10 +80,17 @@ export default function Existencia({ uid, establecimiento, onAviso }) {
 
   return (
     <div className="space-y-4">
-      <Encabezado titulo="Existencia" texto="Todos tus productos: stock, compras, ventas, cortesías e inventario.">
-        <Boton variante="borde" onClick={() => setModal({ tipo: 'movimiento', mov: 'compra' })} disabled={!lista.length}><Truck size={15} /> Registrar compra</Boton>
-        <Boton onClick={() => setModal({ tipo: 'producto' })}><Plus size={16} /> Nuevo producto</Boton>
-      </Encabezado>
+      {embebido ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Boton variante="borde" onClick={() => (onCompra ? onCompra() : setModal({ tipo: 'movimiento', mov: 'compra' }))}><Truck size={15} /> Registrar compra</Boton>
+          <Boton onClick={() => setModal({ tipo: 'producto' })}><Plus size={16} /> Nuevo producto</Boton>
+        </div>
+      ) : (
+        <Encabezado titulo="Existencia" texto="Todos tus productos: stock, compras, ventas, cortesías e inventario.">
+          <Boton variante="borde" onClick={() => (onCompra ? onCompra() : setModal({ tipo: 'movimiento', mov: 'compra' }))} disabled={!lista.length && !onCompra}><Truck size={15} /> Registrar compra</Boton>
+          <Boton onClick={() => setModal({ tipo: 'producto' })}><Plus size={16} /> Nuevo producto</Boton>
+        </Encabezado>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <Kpi titulo="Productos" valor={productos ? lista.length : '…'} detalle={`${resumen.unidades.toLocaleString('es-CO')} unidades`} Icono={Package} destacado />
@@ -126,7 +133,7 @@ export default function Existencia({ uid, establecimiento, onAviso }) {
       </div>
 
       {modal?.tipo === 'producto' && <ModalProducto uid={uid} producto={modal.producto} onCerrar={() => setModal(null)} onAviso={onAviso} />}
-      {modal?.tipo === 'movimiento' && <ModalMovimiento uid={uid} productos={lista} inicial={modal.mov} producto={modal.producto} onCerrar={() => setModal(null)} onAviso={onAviso} />}
+      {modal?.tipo === 'movimiento' && <ModalMovimiento uid={uid} productos={lista} cuentas={cuentas} inicial={modal.mov} producto={modal.producto} onCerrar={() => setModal(null)} onAviso={onAviso} />}
       {modal?.tipo === 'marketplace' && <ModalMarketplace est={est} producto={modal.producto} onCerrar={() => setModal(null)} onAviso={onAviso} />}
       {modal?.tipo === 'eliminar' && (
         <Modal titulo="Eliminar producto" subtitulo={modal.producto.nombre} onCerrar={() => setModal(null)}
@@ -308,8 +315,9 @@ const TIPOS_MANUALES = [
   { id: 'venta', texto: 'Venta', ayuda: 'Vendido en el local', Icono: Receipt, color: 'from-violet-500 to-fuchsia-500' },
 ];
 
-function ModalMovimiento({ uid, productos, inicial = 'cargo', producto, onCerrar, onAviso }) {
+function ModalMovimiento({ uid, productos, cuentas = [], inicial = 'cargo', producto, onCerrar, onAviso }) {
   const [tipo, setTipo] = useState(inicial);
+  const [cuenta, setCuenta] = useState(cuentas[0] || '');
   const [lineas, setLineas] = useState(() => (producto ? [{ id: producto.id, cantidad: 1, costo: producto.costo || '', precio: producto.precio || '' }] : []));
   const [buscar, setBuscar] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -335,7 +343,7 @@ function ModalMovimiento({ uid, productos, inicial = 'cargo', producto, onCerrar
       await registrarMovimientos(dbPanel, uid, tipo, validas.map((l) => ({
         producto: porId.get(l.id), cantidad: l.cantidad,
         costo: tipo === 'compra' ? num(l.costo) : undefined, precio: tipo === 'venta' ? num(l.precio) : undefined,
-      })), { motivo, proveedor: tipo === 'compra' ? proveedor : '' });
+      })), { motivo, proveedor: tipo === 'compra' ? proveedor : '', cuenta: (tipo === 'compra' || tipo === 'venta') ? cuenta : '' });
       onAviso?.({ compra: 'Compra registrada: el stock subió', cargo: 'Cargo registrado', descargo: 'Descargo registrado', venta: 'Venta registrada' }[tipo]);
       onCerrar();
     } catch (e) { console.error(e); setError('No se pudo guardar. Intenta de nuevo.'); } finally { setOcupado(false); }
@@ -407,6 +415,11 @@ function ModalMovimiento({ uid, productos, inicial = 'cargo', producto, onCerrar
         )}
 
         {tipo === 'compra' && <Campo etiqueta="Proveedor"><input value={proveedor} onChange={(e) => setProveedor(e.target.value)} className={claseInput} /></Campo>}
+        {(tipo === 'compra' || tipo === 'venta') && cuentas.length > 0 && (
+          <Campo etiqueta={tipo === 'compra' ? 'Pagado con (sale de esta cuenta de la Caja)' : 'Cobrado en (entra a esta cuenta de la Caja)'}>
+            <select value={cuenta} onChange={(e) => setCuenta(e.target.value)} className={claseInput}>{cuentas.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          </Campo>
+        )}
         <Campo etiqueta={tipo === 'descargo' ? 'Motivo del descargo' : 'Nota (opcional)'}>
           <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={tipo === 'descargo' ? 'Ej: producto dañado' : tipo === 'compra' ? 'Ej: factura 1234' : ''} className={claseInput} />
         </Campo>
