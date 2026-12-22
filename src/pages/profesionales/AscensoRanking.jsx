@@ -1,7 +1,7 @@
 // Ascenso en el ranking: detecta cuándo el profesional sube de puesto y lo muestra con una animación.
 // El último puesto visto y el último ascenso quedan en su perfil, así se ven en cualquier dispositivo
 // y el profesional puede repetir la animación cuando quiera.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, animate } from 'framer-motion';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -15,10 +15,18 @@ const MAX_RIVALES = 3;
 
 const persona = (f) => (f ? { id: f.id, nombre: f.nombre || 'Profesional', foto: f.foto || '' } : null);
 
-// Compara el puesto actual con el guardado y, si subió, devuelve el ascenso para mostrarlo.
+// Último puesto visto en este equipo: se guarda al instante, aunque guardar en el perfil falle
+// (sin conexión, cuota de la base agotada, perfil que no se refresca). Sin esto, cada vez que el
+// ranking se recalcula el ascenso se vuelve a detectar y la animación sale una y otra vez.
+const claveLocal = (uid) => `vk-ranking-puestos-${uid}`;
+const leerLocal = (uid) => { try { return JSON.parse(localStorage.getItem(claveLocal(uid)) || 'null') || null; } catch { return null; } };
+const guardarLocal = (uid, p) => { try { localStorage.setItem(claveLocal(uid), JSON.stringify(p)); } catch { /* almacenamiento lleno o bloqueado */ } };
+
+// Compara el puesto actual con el guardado y, si subió, devuelve el ascenso para mostrarlo una sola vez.
 export function useAscensoRanking({ uid, perfil, rankingTodo }) {
   const [mostrar, setMostrar] = useState(null);
-  const escribiendo = useRef(false);
+  const conocidos = useRef(null); // últimos puestos conocidos (memoria + este equipo + perfil)
+  const ultimoEscrito = useRef('');
   const listo = !rankingTodo?.cargando && Boolean(perfil) && Boolean(uid);
 
   const puestos = useMemo(() => {
@@ -33,8 +41,9 @@ export function useAscensoRanking({ uid, perfil, rankingTodo }) {
   }, [listo, rankingTodo, perfil, uid]);
 
   useEffect(() => {
-    if (!puestos || escribiendo.current) return;
-    const guardados = perfil.rankingPuestos || {};
+    if (!puestos) return;
+    if (!conocidos.current) conocidos.current = { ...(perfil.rankingPuestos || {}), ...(leerLocal(uid) || {}) };
+    const guardados = conocidos.current;
     const nuevos = { ...guardados };
     let ascenso = null;
     let cambio = false;
@@ -61,21 +70,23 @@ export function useAscensoRanking({ uid, perfil, rankingTodo }) {
       }
     });
     if (!cambio) return;
-    escribiendo.current = true;
-    const datos = { rankingPuestos: nuevos };
-    if (ascenso) datos.rankingAscenso = ascenso;
-    updateDoc(doc(db, 'profesionales', uid), datos)
-      .catch((e) => console.error('Ranking: no se pudo guardar el puesto', e))
-      .finally(() => { escribiendo.current = false; });
-    if (ascenso) setMostrar(ascenso);
+    // Se marca como visto antes de mostrarlo: no vuelve a salir aunque el perfil no se actualice.
+    conocidos.current = nuevos;
+    guardarLocal(uid, nuevos);
+    const firma = JSON.stringify(nuevos);
+    if (ultimoEscrito.current !== firma) {
+      ultimoEscrito.current = firma;
+      const datos = { rankingPuestos: nuevos };
+      if (ascenso) datos.rankingAscenso = ascenso;
+      updateDoc(doc(db, 'profesionales', uid), datos).catch((e) => console.error('Ranking: no se pudo guardar el puesto', e));
+    }
+    if (ascenso) setMostrar((actual) => actual || ascenso);
   }, [puestos]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return {
-    ascenso: mostrar,
-    ultimo: perfil?.rankingAscenso || null,
-    ver: (a) => setMostrar(a || perfil?.rankingAscenso || null),
-    cerrar: () => setMostrar(null),
-  };
+  const ultimo = perfil?.rankingAscenso || null;
+  const ver = useCallback((a) => setMostrar(a || ultimo), [ultimo]);
+  const cerrar = useCallback(() => setMostrar(null), []);
+  return { ascenso: mostrar, ultimo, ver, cerrar };
 }
 
 // Chip para repetir el último ascenso.
@@ -146,13 +157,16 @@ const ESPACIO = 10;
 // Animación: el profesional parte de su puesto, ve a quién tiene arriba y lo sobrepasa.
 export function AnimacionAscenso({ datos, onCerrar }) {
   const [fase, setFase] = useState(0); // 0 = punto de partida · 1 = sube · 2 = celebración
+  // El cierre se guarda en una ref: si el panel se vuelve a pintar, la animación no se reinicia.
+  const cerrarRef = useRef(onCerrar);
+  cerrarRef.current = onCerrar;
   useEffect(() => {
     const t1 = setTimeout(() => setFase(1), 1700);
     const t2 = setTimeout(() => setFase(2), 3300);
-    const esc = (e) => { if (e.key === 'Escape') onCerrar(); };
+    const esc = (e) => { if (e.key === 'Escape') cerrarRef.current(); };
     window.addEventListener('keydown', esc);
     return () => { clearTimeout(t1); clearTimeout(t2); window.removeEventListener('keydown', esc); };
-  }, [onCerrar]);
+  }, []);
 
   const rivales = (datos.rivales || []).filter(Boolean);
   const k = rivales.length;
