@@ -14,6 +14,7 @@ import { choca, duracionDeSeleccion, huecosLibres, ocupadosDelDia } from './agen
 import { horaCorta } from './agendaBarberia/utilAgenda';
 import { cantidadServicios, minutosDe } from '../../barberias/utilBarberia';
 import { moneda, fmtDinero, useTasaBs, paisDe, useTasasUSD, dineroCorto } from '../../components/ubicacion/moneda';
+import { metricasDe } from '../../components/niveles/niveles';
 import { HojaRegistroPro, HojaProducido, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
 import { useAscensoRanking, AnimacionAscenso, ChipUltimoAscenso } from './AscensoRanking';
 import { AnimatePresence } from 'framer-motion';
@@ -462,6 +463,7 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
   const [servicios, setServicios] = useState([]);
   const [historialIngresos, setHistorialIngresos] = useState([]);
   const [serviciosTotales, setServiciosTotales] = useState(null);
+  const [metricasNivel, setMetricasNivel] = useState(null);
   const [citasEstablecimiento, setCitasEstablecimiento] = useState([]);
   const [listaEgresos, setListaEgresos] = useState([]);
   const [listaPropinas, setListaPropinas] = useState([]);
@@ -816,6 +818,13 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
       walletDocsRef.current.filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined && !abierto(item.estado)).reduce((a, it) => a + cantidadServicios(it), 0)
       + citasDocsRef.current.filter(item => !item.esBloqueo && esBarberoActual(item, uid) && esEstadoDomicilioFinalizado(String(item.estado || '').toLowerCase().trim())).reduce((a, it) => a + cantidadServicios(it), 0)
     );
+
+    // Métricas para el nivel VISARKA (todo el historial de la cuenta).
+    setMetricasNivel(metricasDe({
+      tipo: 'profesional',
+      citas: citasDocsRef.current.filter(item => esBarberoActual(item, uid)),
+      registros: walletDocsRef.current.filter(item => esBarberoActual(item, uid) && item.cliente && item.total !== undefined),
+    }));
 
     if (mesesCargadosRef.current.size > 0) {
       const cacheNuevo = {};
@@ -1487,10 +1496,12 @@ useEffect(() => {
       meta: metaAuto?.listo ? { meta: metaAuto.meta, ganado: metaAuto.ganado, progreso: metaAuto.progreso, adelantado: metaAuto.adelantado } : null,
       puesto: puesto >= 0 ? puesto + 1 : null,
       serviciosTotales,
+      nivel: metricasNivel,
+      moneda: paisDe(barberData?.pais).moneda || 'COP',
       alcance: textoAlcance,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ingresosMesActual, citasFinalizadas, porcentajeBarbero, hoyStr, anioActual, mesActual, esPrimeraQuincenaActiva, ultimoDiaMes, metaAuto, rankingQuincenaActiva, barberData?.id, textoAlcance, serviciosTotales]);
+  }, [ingresosMesActual, citasFinalizadas, porcentajeBarbero, hoyStr, anioActual, mesActual, esPrimeraQuincenaActiva, ultimoDiaMes, metaAuto, rankingQuincenaActiva, barberData?.id, textoAlcance, serviciosTotales, metricasNivel, barberData?.pais]);
   useEffect(() => { onResumenRef.current?.(resumenInicio); }, [resumenInicio]);
   const rankingListo = !ranking.cargando;
   const top4Barberos = useMemo(() => rankingQuincenaActiva.slice(0, 4), [rankingQuincenaActiva]);

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { InsigniaNivel, InsigniaVerificado } from '../../../components/niveles/Niveles';
 import { useNavigate } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where, addDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import {
@@ -466,7 +467,7 @@ export default function AgendarInmediato() {
                         <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white" />
                       </span>
                       <span className="flex-1 min-w-0">
-                        <span className="block font-extrabold text-slate-900 truncate">{nombre}</span>
+                        <span className="flex items-center gap-1 font-extrabold text-slate-900 min-w-0"><span className="truncate">{nombre}</span>{p.verificado && <InsigniaVerificado tam={11} />}{p.nivel?.n > 0 && <InsigniaNivel nivel={p.nivel.n} className="shrink-0" />}</span>
                         <span className="block text-xs text-slate-500 truncate">{p.especialidad || 'Profesional VISARKA'}</span>
                         <span className="flex items-center gap-2 mt-1">
                           <Estrellas calif={calificaciones[p.id]} />

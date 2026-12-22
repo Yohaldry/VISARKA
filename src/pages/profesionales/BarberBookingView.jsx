@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { InsigniaNivel, InsigniaVerificado } from '../../components/niveles/Niveles';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { Star, MapPin, X, ArrowLeft } from 'lucide-react';
@@ -93,7 +94,8 @@ export default function BarberBookingView() {
               ) : (
                 <>
                   <p className="text-xs font-bold text-sky-100 uppercase tracking-wider">{prof.especialidad || 'Profesional VISARKA'}</p>
-                  <h1 className="text-2xl sm:text-3xl font-black leading-tight">{nombreProf}</h1>
+                  <h1 className="text-2xl sm:text-3xl font-black leading-tight flex items-center gap-2 flex-wrap"><span>{nombreProf}</span>{prof.verificado && <InsigniaVerificado tam={18} />}</h1>
+                  {prof.nivel?.n > 0 && <InsigniaNivel nivel={prof.nivel.n} tam="md" className="mt-1.5" />}
                   <div className="flex flex-wrap items-center gap-2 mt-2">
                     <button type="button" onClick={() => rating && setVerResenas(true)} className="flex items-center gap-1 bg-white/15 ring-1 ring-white/25 px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer">
                       <Star size={13} className="fill-amber-300 text-amber-300" />

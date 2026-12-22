@@ -1,4 +1,5 @@
 import { rutaBarberia } from '../barberias/enlaceBarberia';
+import { InsigniaNivel, InsigniaVerificado } from '../components/niveles/Niveles';
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { contarVinculados, perfilBarberiaCompleto } from '../components/perfilCompleto';
@@ -287,7 +288,7 @@ function Fila({ e, grande, onFoco }) {
           {e.foto ? <img src={e.foto} alt="" className="w-full h-full object-cover" /> : <Store size={20} />}
         </span>
         <span className="min-w-0 flex-1 pr-8">
-          <span className="block font-black text-slate-900 truncate">{e.nombre}</span>
+          <span className="flex items-center gap-1 font-black text-slate-900 min-w-0"><span className="truncate">{e.nombre}</span>{e.verificado && <InsigniaVerificado tam={11} />}{e.nivel?.n > 0 && <InsigniaNivel nivel={e.nivel.n} className="shrink-0" />}</span>
           <span className="block text-[10.5px] font-black uppercase tracking-wider text-violet-600">{categoriaDe(e).emoji} {categoriaDe(e).nombre}</span>
           <span className="block text-xs text-slate-500 truncate">{[e.direccion, e.ciudad].filter(Boolean).join(', ')}</span>
           <span className="mt-1 flex flex-wrap items-center gap-1.5">

@@ -103,7 +103,7 @@ service cloud.firestore {
     }
     // Código de embajador con el que se registró la cuenta (activa 1 año gratis).
     function camposEmbajador() {
-      return ['embajadorCodigo', 'embajadorId', 'embajadorDescuento'];
+      return ['embajadorCodigo', 'embajadorId', 'embajadorDescuento', 'verificado', 'verificadoEn'];
     }
     // Al crear el perfil, el código y el descuento deben coincidir con un código activo.
     function embajadorValido() {

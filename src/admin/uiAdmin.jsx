@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { ChevronRight, Loader2, ShieldCheck, ShieldOff } from 'lucide-react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '../components/firebase';
+import { BadgeCheck, ChevronRight, Loader2, ShieldCheck, ShieldOff } from 'lucide-react';
 import { Boton, Campo, Modal, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
 import { cambiarHabilitacion, haceDias, quincenaAnterior, quincenaDe } from './datosAdmin';
@@ -140,5 +142,35 @@ export function FilaCuenta({ fila, anterior, avatar, nombre, sub, etiquetas = []
         </button>
       </li>
     </>
+  );
+}
+
+// Interruptor «Cuenta verificada»: solo el admin puede ponerlo o quitarlo.
+export function InterruptorVerificado({ coleccion, item, onAviso }) {
+  const [guardando, setGuardando] = useState(false);
+  const activo = Boolean(item?.verificado);
+  const cambiar = async () => {
+    setGuardando(true);
+    try {
+      await updateDoc(doc(db, coleccion, item.id), { verificado: !activo, verificadoEn: !activo ? new Date().toISOString() : null });
+      onAviso?.(!activo ? 'Cuenta verificada ✓' : 'Se quitó la verificación');
+    } catch (e) {
+      console.error(e);
+      onAviso?.('No se pudo cambiar la verificación');
+    }
+    setGuardando(false);
+  };
+  return (
+    <button type="button" role="switch" aria-checked={activo} onClick={cambiar} disabled={guardando}
+      className={`vk-presion w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left ring-1 transition cursor-pointer disabled:opacity-60 ${activo ? 'bg-gradient-to-r from-sky-50 to-blue-50 ring-sky-200' : 'bg-white ring-slate-200'}`}>
+      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${activo ? 'bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-md shadow-blue-500/30' : 'bg-slate-100 text-slate-400'}`}><BadgeCheck size={18} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-black text-slate-900">Cuenta verificada</span>
+        <span className="block text-[11px] text-slate-500">{activo ? 'Muestra el check azul en su perfil y en las búsquedas.' : 'Actívalo para mostrar el check azul de VISARKA.'}</span>
+      </span>
+      <span className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${activo ? 'bg-blue-600' : 'bg-slate-300'}`}>
+        {guardando ? <Loader2 size={14} className="absolute inset-0 m-auto animate-spin text-white" /> : <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${activo ? 'left-[22px]' : 'left-0.5'}`} />}
+      </span>
+    </button>
   );
 }

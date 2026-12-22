@@ -633,3 +633,24 @@ input[type="time"]::-webkit-date-and-time-value {
   .rp-fundido, .rp-entra, .rp-pop, .rp-onda, .rp-sube, .rp-chispa { animation-duration: 1ms; }
   .rp-trazo { animation: none; stroke-dashoffset: 0; }
 }
+
+/* ───── Niveles VISARKA ───── */
+@keyframes vk-nivel-brillo { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(260%) skewX(-20deg); } }
+@keyframes vk-nivel-giro { to { transform: rotate(360deg); } }
+@keyframes vk-nivel-flota { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-3px) rotate(4deg); } }
+@keyframes vk-nivel-cinta { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes vk-nivel-pop { 0% { transform: scale(0.3) rotate(-25deg); opacity: 0; } 60% { transform: scale(1.12) rotate(6deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes vk-nivel-aurora { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes vk-nivel-chispa { 0% { transform: translate(0, 0) scale(0); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; } }
+.vk-nivel-brillo { animation: vk-nivel-brillo 3.2s ease-in-out infinite; }
+.vk-nivel-giro { animation: vk-nivel-giro 6s linear infinite; }
+.vk-nivel-flota { animation: vk-nivel-flota 3s ease-in-out infinite; }
+.vk-nivel-cinta { animation: vk-nivel-cinta 22s linear infinite; }
+.vk-nivel-cinta:hover { animation-play-state: paused; }
+.vk-nivel-pop { animation: vk-nivel-pop 0.8s cubic-bezier(.2,.9,.3,1.3) both; }
+.vk-nivel-aurora { background-size: 220% 220%; animation: vk-nivel-aurora 7s ease-in-out infinite; }
+.vk-nivel-chispa { animation: vk-nivel-chispa 1.1s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .vk-nivel-brillo, .vk-nivel-giro, .vk-nivel-flota, .vk-nivel-cinta, .vk-nivel-aurora, .vk-nivel-chispa { animation: none; }
+  .vk-nivel-pop { animation-duration: 0.01s; }
+}

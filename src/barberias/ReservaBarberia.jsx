@@ -1,4 +1,5 @@
 import { numeroWhatsApp } from '../components/ubicacion/moneda';
+import { InsigniaNivel, InsigniaVerificado } from '../components/niveles/Niveles';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
@@ -98,7 +99,8 @@ export default function ReservaBarberia() {
               ) : (
                 <>
                   <p className="text-xs font-bold text-sky-100 uppercase tracking-wider">{categoriaDe(est).nombre}</p>
-                  <h1 className="text-2xl sm:text-3xl font-black leading-tight break-words">{est.nombre}</h1>
+                  <h1 className="text-2xl sm:text-3xl font-black leading-tight break-words flex items-center gap-2 flex-wrap"><span>{est.nombre}</span>{est.verificado && <InsigniaVerificado tam={18} />}</h1>
+                  {est.nivel?.n > 0 && <InsigniaNivel nivel={est.nivel.n} tam="md" className="mt-1.5" />}
                   <div className="flex flex-wrap items-center gap-2 mt-2">
                     <span className="flex items-center gap-1 bg-white/15 ring-1 ring-white/25 px-2.5 py-1 rounded-full text-xs font-bold"><MapPin size={13} /> {[est.barrio, est.ciudad].filter(Boolean).join(', ') || est.ciudad}</span>
                     {califEst && (

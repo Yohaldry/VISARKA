@@ -7,6 +7,7 @@ import EtiquetaJefe from '../../equipo/EtiquetaJefe';
 import EtiquetaEmbajador from '../../equipo/EtiquetaEmbajador';
 import RankingInicio from './RankingInicio';
 import ModalCalificaciones from './ModalCalificaciones';
+import { BannerNivel, InsigniaNivel, InsigniaVerificado } from '../../components/niveles/Niveles';
 
 /*
   Inicio del panel del profesional: un perfil tipo red social con lo más importante
@@ -54,7 +55,7 @@ function Dato({ valor, etiqueta, cargando, onClick }) {
 
 export default function InicioProfesional({
   barbero, nombre, foto, ciudad, pro, diasPro, calificacion, resumen,
-  pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId, miEstablecimiento = null,
+  pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId, miEstablecimiento = null, estadoNivel = null,
   onIr, onEditarPerfil, onVerPro, onVerCliente,
 }) {
   const [verCalificaciones, setVerCalificaciones] = useState(false);
@@ -100,8 +101,10 @@ export default function InicioProfesional({
             <div className="min-w-0 flex-1 pb-0.5">
               <h1 className="text-[15px] font-black text-slate-900 leading-tight flex items-center gap-1 min-w-0">
                 <span className="truncate">{nombre || 'Profesional'}</span>
+                {barbero?.verificado && <InsigniaVerificado tam={12} />}
                 {pro && <span className="w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0" title="Profesional Pro"><Sparkles size={9} /></span>}
               </h1>
+              {estadoNivel?.calc?.nivel.n > 0 && <InsigniaNivel nivel={estadoNivel.calc.nivel.n} className="mt-0.5" />}
               <div className="mt-0.5 flex items-center gap-1 flex-wrap text-[11px] font-semibold text-slate-500">
                 {ciudad && <span className="inline-flex items-center gap-0.5"><MapPin size={11} /> {ciudad}</span>}
                 {vinculado && (
@@ -140,6 +143,9 @@ export default function InicioProfesional({
           )}
         </div>
       </section>
+
+      {/* Nivel VISARKA */}
+      <BannerNivel calc={estadoNivel?.calc} tipo="profesional" moneda={resumen?.moneda || 'COP'} tasas={estadoNivel?.tasas} cargando={cargando || !estadoNivel?.calc} />
 
       {miEstablecimiento && (
         <a href="/panelestablecimientos" className="vk-presion vk-aparecer relative overflow-hidden flex items-center gap-3 rounded-3xl bg-gradient-to-br from-blue-900 via-blue-700 to-sky-500 text-white p-3.5 shadow-lg shadow-sky-500/20">

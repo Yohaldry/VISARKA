@@ -21,6 +21,9 @@ import { accesoCliente } from '../clientes/pasarRol';
 import ConfirmarSalida from '../clientes/ConfirmarSalida';
 import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
 import ResumenBarberia from './ResumenBarberia';
+import { paisDe } from '../components/ubicacion/moneda';
+import { CapaNivel, InsigniaNivel, InsigniaVerificado, useNivel } from '../components/niveles/Niveles';
+import { metricasDe } from '../components/niveles/niveles';
 import AgendaBarberia from './AgendaBarberia';
 import { DetalleCita, ModalCita } from './CitasBarberia';
 import { hoyISO } from './utilBarberia';
@@ -161,6 +164,11 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
     : jefe ? [...SECCIONES, SECCION_SOCIOS] : SECCIONES;
   const ajeno = Boolean(admin || restringido);
   const citasPropias = useMemo(() => (datos.citas || []).filter((c) => c.establecimientoId === uid), [datos.citas, uid]);
+  // Nivel VISARKA del establecimiento (solo el dueño lo guarda).
+  const ajenoNivel = Boolean(admin || restringido);
+  const monedaEst = paisDe(datos?.establecimiento?.pais).moneda || 'COP';
+  const metricasNivel = useMemo(() => (datos?.establecimiento ? metricasDe({ tipo: 'establecimiento', citas: citasPropias, registros: datos.registros || [] }) : null), [datos?.establecimiento, citasPropias, datos.registros]);
+  const estadoNivel = useNivel({ tipo: 'establecimiento', id: ajenoNivel ? null : uid, perfil: datos?.establecimiento, metricas: metricasNivel, moneda: monedaEst, coleccion: 'establecimientos' });
   useGuardarPopularidad(dbPanel, admin ? null : uid, citasPropias);
   useMarcarActividad(dbPanel, 'establecimientos', ajeno ? null : datos?.establecimiento);
   const clientes = useClientesBarberia(uid);
@@ -278,7 +286,7 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
 
   const contenido = (
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
-      {seccion === 'resumen' && <ResumenBarberia {...props} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} permisos={restringido ? permisosDe(restringido) : null} />}
+      {seccion === 'resumen' && <ResumenBarberia {...props} estadoNivel={estadoNivel} moneda={monedaEst} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} permisos={restringido ? permisosDe(restringido) : null} />}
       {seccion === 'agenda' && <AgendaBarberia {...props} clientes={clientes} onCita={abrirCita} onNueva={abrirNueva} />}
       {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} limite={gratis ? LIMITES_GRATIS.clientes : null} />}
       {seccion === 'domicilios' && <DomiciliosBarberia {...props} />}
@@ -300,6 +308,7 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
     <PrivacidadContext.Provider value={{ ocultarContacto: Boolean(restringido) }}>
     <div className={`min-h-dvh bg-slate-100/70 text-slate-800 ${angosta ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}`}>
       {!admin && <EstadoConexion db={dbPanel} />}
+      {!ajeno && <CapaNivel estado={estadoNivel} tipo="establecimiento" moneda={monedaEst} />}
       <ConfirmarSalida abierto={confirmarSalida} onCancelar={() => setConfirmarSalida(false)} texto="Para volver a tu panel de establecimiento tendrás que iniciar sesión otra vez." />
       {!ajeno && !tieneCategoria(establecimiento) && <ElegirCategoria id={uid} nombre={establecimiento.nombre} />}
       {!ajeno && !establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}
@@ -310,7 +319,8 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
         <div className={`${angosta ? 'px-3.5 justify-center' : 'px-5'} pt-6 pb-5 flex items-center gap-3`}>
           <span className="w-11 h-11 rounded-2xl bg-white p-1.5 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className={`min-w-0 ${angosta ? 'hidden' : ''}`}>
-            <p className="font-black truncate">{establecimiento.nombre || 'Mi barbería'}</p>
+            <p className="font-black truncate flex items-center gap-1"><span className="truncate">{establecimiento.nombre || 'Mi barbería'}</span>{establecimiento.verificado && <InsigniaVerificado tam={11} />}</p>
+            {estadoNivel?.calc?.nivel.n > 0 && <InsigniaNivel nivel={estadoNivel.calc.nivel.n} className="mt-1" />}
             {(jefe || embajador) && <span className="flex flex-wrap gap-1 mt-1">{jefe && <EtiquetaJefe />}{embajador && <EtiquetaEmbajador />}</span>}
             {restringido && <EtiquetaAdministradora nombre={restringido.nombre} className="mt-1" />}
             {todasSedes.length > 1 ? (
@@ -350,7 +360,7 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
         <div className="px-4 h-14 flex items-center gap-3">
           <span className="w-9 h-9 rounded-xl bg-vk-suave ring-1 ring-sky-200 p-1 shrink-0"><img src={LOGO} alt="" className="w-full h-full object-contain" /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-black text-slate-900 truncate flex items-center gap-1.5"><span className="truncate">{establecimiento.nombre || 'Mi barbería'}</span>{jefe && <EtiquetaJefe className="shrink-0 !text-[8.5px] !px-1.5" />}{embajador && <EtiquetaEmbajador className="shrink-0 !text-[8.5px] !px-1.5" />}{restringido && <EtiquetaAdministradora className="shrink-0" />}</p>
+            <p className="text-sm font-black text-slate-900 truncate flex items-center gap-1.5"><span className="truncate">{establecimiento.nombre || 'Mi barbería'}</span>{establecimiento.verificado && <InsigniaVerificado tam={11} />}{jefe && <EtiquetaJefe className="shrink-0 !text-[8.5px] !px-1.5" />}{embajador && <EtiquetaEmbajador className="shrink-0 !text-[8.5px] !px-1.5" />}{restringido && <EtiquetaAdministradora className="shrink-0" />}</p>
             {todasSedes.length > 1 ? (
               <label className="relative flex items-center gap-1 text-[11px] font-extrabold text-blue-700">
                 <Building2 size={12} className="shrink-0" />

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { InsigniaNivel, InsigniaVerificado } from '../../../components/niveles/Niveles';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Star, MapPin, CalendarDays, ChevronRight, SlidersHorizontal, Search, X } from 'lucide-react';
@@ -161,7 +162,7 @@ export default function CitasAnticipacion() {
                     <div className="flex items-center gap-3">
                       <span className="w-16 h-16 rounded-2xl overflow-hidden bg-vk text-white text-lg font-black flex items-center justify-center shrink-0">{foto ? <img src={foto} alt="" className="w-full h-full object-cover" loading="lazy" /> : iniciales(nombre)}</span>
                       <div className="flex-1 min-w-0">
-                        <p className="font-extrabold text-slate-900 truncate">{nombre}</p>
+                        <p className="font-extrabold text-slate-900 flex items-center gap-1 min-w-0"><span className="truncate">{nombre}</span>{p.verificado && <InsigniaVerificado tam={11} />}{p.nivel?.n > 0 && <InsigniaNivel nivel={p.nivel.n} className="shrink-0" />}</p>
                         <p className="text-xs text-slate-500 truncate">{p.especialidad || 'Profesional VISARKA'}</p>
                         <p className="flex items-center gap-2 mt-1">
                           {calif ? <span className="flex items-center gap-0.5 text-xs font-bold text-slate-700"><Star size={12} className="fill-amber-400 text-amber-400" /> {calif.promedio.toFixed(1)} <span className="text-slate-400 font-semibold">({calif.total})</span></span> : <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">Nuevo</span>}

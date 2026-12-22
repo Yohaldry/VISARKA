@@ -6,6 +6,7 @@ import {
   Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck, Home, Wallet as IconoWallet, XCircle
 } from 'lucide-react';
 import InicioProfesional from './InicioProfesional';
+import { CapaNivel, useNivel } from '../../components/niveles/Niveles';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente } from '../../clientes/pasarRol';
 import ConfirmarSalida from '../../clientes/ConfirmarSalida';
@@ -630,6 +631,8 @@ export default function PanelProfesionales() {
   };
 
   const linkReserva = `${window.location.origin}/reservar/${authUser?.uid}`;
+  // Nivel VISARKA: se calcula con todo el historial y se guarda en el perfil.
+  const estadoNivel = useNivel({ tipo: 'profesional', id: authUser?.uid, perfil: barberData, metricas: resumenInicio?.nivel || null, moneda: resumenInicio?.moneda || 'COP', coleccion: 'profesionales' });
 
   if (barberData?.inhabilitado) return <CuentaInhabilitada tipo="cuenta" motivo={barberData.motivoInhabilitado} coleccion="profesionales" id={barberData.id} porInactividad={!!barberData.inhabilitadoPorInactividad} />;
 
@@ -1822,6 +1825,7 @@ export default function PanelProfesionales() {
 
         {activeTab === 'ranking' && <RankingProfesionales miId={authUser?.uid} />}
 
+        <CapaNivel estado={estadoNivel} tipo="profesional" moneda={resumenInicio?.moneda || 'COP'} />
         {activeTab === 'socios' && jefe && <OficinaSocios />}
 
         {activeTab === 'comunidad' && (
@@ -1833,6 +1837,7 @@ export default function PanelProfesionales() {
             barbero={barberData} nombre={nombre} foto={foto} ciudad={ciudad} especialidad={especialidad}
             pro={pro} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio} miEstablecimiento={miEstablecimiento}
             pendientesDomicilio={pendientesDomicilio} modalidad={barberData?.modalidadTrabajo || ''} jefe={jefe} embajador={embajador} miId={authUser?.uid}
+            estadoNivel={estadoNivel}
             onIr={irSeccion} onEditarPerfil={() => irSeccion('perfil')} onVerPro={() => setVerPro(true)}
             onVerCliente={(ref) => { setClienteAbrir(ref); irSeccion('clientes'); }}
             onCopiarLink={() => { navigator.clipboard?.writeText(linkReserva); setSuccessMsg('¡Tu link de reservas quedó copiado!'); setTimeout(() => setSuccessMsg(''), 3000); }}

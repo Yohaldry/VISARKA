@@ -4,7 +4,8 @@ import { AlertTriangle, Ban, Bike, CalendarCheck2, CalendarX2, CheckCircle2, Che
 import { AvatarBarbero, Boton, Modal, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
 import { fechaRegistro, nombreDe } from './datosAdmin';
-import { EstadoCuenta } from './uiAdmin';
+import { EstadoCuenta, InterruptorVerificado } from './uiAdmin';
+import { InsigniaNivel } from '../components/niveles/Niveles';
 import { cuandoFue, movimientosDe } from './movimientosAdmin';
 import { eliminarCuentaAdmin } from './visarka/datosVisarka';
 
@@ -74,8 +75,10 @@ export function DetalleCuenta({ tipo, item, datos, onCerrar, onAviso, onAbrir })
           <div className="min-w-0 space-y-1">
             <EstadoCuenta inhabilitado={actual.inhabilitado} />
             {actual.inhabilitado && actual.motivoInhabilitado && <p className="text-xs text-rose-700">{actual.motivoInhabilitado}</p>}
+            {actual.nivel?.n > 0 && <InsigniaNivel nivel={actual.nivel.n} tam="md" />}
           </div>
         </div>
+        <InterruptorVerificado coleccion={tipo === 'profesional' ? 'profesionales' : 'establecimientos'} item={actual} onAviso={onAviso} />
         <ul className="grid sm:grid-cols-2 gap-1.5">
           {filas.map(([Icono, v], i) => <li key={i} className="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 rounded-xl px-2.5 py-2 min-w-0"><Icono size={13} className="text-slate-400 shrink-0" /><span className="truncate">{v}</span></li>)}
         </ul>
