@@ -20,6 +20,7 @@ import {
 } from './cuentaCliente';
 import { iniciales } from './profesionalesInfo';
 import { avisarCita } from '../components/correosCitas';
+import { AvisoListaEspera, FormListaEspera } from '../components/espera/ListaEsperaCliente';
 import { buscarFichaCliente, guardarFichaCliente, direccionCorta } from './fichasReserva';
 
 /*
@@ -89,6 +90,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
   const [tic, setTic] = useState(0);
   useEffect(() => { const t = setInterval(() => setTic((n) => n + 1), 60000); return () => clearInterval(t); }, []);
   const [citaCreada, setCitaCreada] = useState(null);
+  const [espera, setEspera] = useState(false); // formulario de lista de espera
   const [acceso, setAcceso] = useState(false);
   const raiz = useRef(null);
 
@@ -175,6 +177,16 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
 
   const perfilSesion = sesion?.usuario && sesion?.perfil ? sesion.perfil : null;
   const telefonoMostrado = telefono || (perfilSesion?.telefono || '');
+  // Lista de espera (si no encuentra hora o el profesional aún no abre días).
+  const formEspera = (conDia) => (
+    <FormListaEspera negocio={{ tipo: 'profesional', id: barberoId, nombre: nombreProf }} fecha={conDia ? fecha : ''}
+      inicial={{
+        nombre: ['nuevo', 'ficha'].includes(cliente?.tipo) ? nombreCompleto(datos) : cliente?.tipo === 'sesion' ? nombreCompleto(perfilSesion || {}) : (cliente?.info?.nombre || ''),
+        telefono: normalizarTelefono(telefonoMostrado),
+        email: datos.email || (cliente?.tipo === 'sesion' ? perfilSesion?.email : '') || (String(cliente?.info?.acceso || '').includes('@') ? cliente.info.acceso : ''),
+      }}
+      onCerrar={() => setEspera(false)} />
+  );
 
   const ir = (p) => { setError(''); setMostrarErrores(false); setPaso(p); };
 
@@ -456,6 +468,8 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
                 <span className="mx-auto w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center"><CalendarDays size={24} /></span>
                 <p className="font-black text-slate-900 mt-3">Sin días disponibles por ahora</p>
                 <p className="text-sm text-slate-500 mt-1">{nombreProf.split(' ')[0] || 'El profesional'} aún no abre agenda. Vuelve pronto.</p>
+                {!espera && <div className="mt-4 text-left"><AvisoListaEspera sinHoras onAbrir={() => setEspera(true)} /></div>}
+                {espera && <div className="text-left">{formEspera(false)}</div>}
               </div>
             ) : (
               <>
@@ -523,6 +537,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
               <div className="text-center py-8">
                 <p className="font-black text-slate-900">Ya no quedan horas libres este día</p>
                 <button type="button" onClick={() => ir('dia')} className="vk-presion mt-3 text-sm font-extrabold text-blue-700 bg-blue-50 rounded-full px-4 py-2 cursor-pointer">Elegir otro día</button>
+                {!espera && <div className="mt-4 text-left"><AvisoListaEspera sinHoras onAbrir={() => setEspera(true)} /></div>}
               </div>
             ) : (
               <div className="space-y-4">
@@ -542,8 +557,10 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
                     </div>
                   </div>
                 ))}
+                {!espera && <AvisoListaEspera onAbrir={() => setEspera(true)} />}
               </div>
             )}
+            {espera && formEspera(true)}
           </div>
         )}
 

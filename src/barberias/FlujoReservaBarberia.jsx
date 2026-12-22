@@ -22,7 +22,7 @@ import { lineasMetodo, metodoDe, metodosDelNegocio } from './metodosPago';
 import { guardarComprobante } from './pagosCita';
 import { avisarCita } from '../components/correosCitas';
 import { comprimirFoto } from '../clientes/solicitudesRol';
-import { FRANJAS, agregarAEspera } from './listaEspera';
+import { AvisoListaEspera, FormListaEspera } from '../components/espera/ListaEsperaCliente';
 import { fijarMoneda, fijarPais } from '../components/ubicacion/moneda';
 import { monedaBarberia } from '../components/precios';
 
@@ -625,10 +625,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             ) : horas.length === 0 ? (
               <div className="text-center py-8">
                 <p className="font-black text-slate-900">Ya no quedan horas libres este día</p>
-                <div className="mt-3 flex flex-wrap justify-center gap-2">
-                  <button type="button" onClick={() => ir('dia')} className="vk-presion text-sm font-extrabold text-blue-700 bg-blue-50 rounded-full px-4 py-2 cursor-pointer">Elegir otro día</button>
-                  <button type="button" onClick={() => setEspera({ nombre: '', telefono: '', franja: 'cualquiera', listo: false })} className="vk-presion text-sm font-extrabold text-white bg-vk rounded-full px-4 py-2 cursor-pointer">Avísame si se libera</button>
-                </div>
+                <button type="button" onClick={() => ir('dia')} className="vk-presion mt-3 text-sm font-extrabold text-blue-700 bg-blue-50 rounded-full px-4 py-2 cursor-pointer">Elegir otro día</button>
+                {!espera && <div className="mt-4 text-left"><AvisoListaEspera sinHoras onAbrir={() => setEspera(true)} /></div>}
               </div>
             ) : (
               <div className="space-y-4">
@@ -648,10 +646,17 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
                     </div>
                   </div>
                 ))}
-                <button type="button" onClick={() => setEspera({ nombre: '', telefono: '', franja: 'cualquiera', listo: false })} className="vk-presion w-full text-xs font-extrabold text-blue-700 bg-blue-50 rounded-2xl px-4 py-2.5 cursor-pointer">¿Ninguna hora te sirve? Avísame si se libera otra</button>
+                {!espera && <AvisoListaEspera onAbrir={() => setEspera(true)} />}
               </div>
             )}
-            {espera && <FormListaEspera est={est} estId={estId} fecha={fecha} barberoId={barberoId === CUALQUIERA ? '' : barberoId} valor={espera} onCambiar={setEspera} />}
+            {espera && (
+              <FormListaEspera negocio={{ tipo: 'establecimiento', id: estId, nombre: est.nombre }} fecha={fecha} barberoId={barberoId === CUALQUIERA ? '' : barberoId}
+                inicial={{
+                  nombre: ['nuevo', 'ficha'].includes(cliente?.tipo) ? [datos.nombre, datos.apellido].filter(Boolean).join(' ') : cliente?.tipo === 'sesion' ? nombreCompleto(cliente.info) : (cliente?.info?.nombre || ''),
+                  telefono: normalizarTelefono(telefonoMostrado), email: datos.email || cliente?.info?.email || (String(cliente?.info?.acceso || '').includes('@') ? cliente.info.acceso : ''),
+                }}
+                onCerrar={() => setEspera(null)} />
+            )}
           </div>
         )}
 
@@ -759,52 +764,6 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
 }
 
 // «Avísame si se libera»: el cliente queda en la lista de espera de la barbería para ese día.
-function FormListaEspera({ est, estId, fecha, barberoId, valor, onCambiar }) {
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState('');
-  const set = (k, v) => onCambiar({ ...valor, [k]: v });
-  const enviar = async () => {
-    const tel = normalizarTelefono(valor.telefono);
-    if (!valor.nombre.trim()) return setError('Escribe tu nombre.');
-    if (tel.replace(/\D/g, '').length < 10) return setError('Escribe tu celular de 10 dígitos para avisarte por WhatsApp.');
-    setEnviando(true); setError('');
-    try {
-      await agregarAEspera({ establecimientoId: estId, clienteNombre: valor.nombre, telefono: tel, fecha, barberoId, franja: valor.franja, origen: 'enlace' }, db);
-      onCambiar({ ...valor, listo: true });
-    } catch (e) {
-      console.error(e);
-      setError('No se pudo guardar. Intenta de nuevo.');
-    } finally { setEnviando(false); }
-  };
-  if (valor.listo) {
-    return (
-      <div className="vk-aparecer mt-4 rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 p-4 text-center">
-        <p className="font-black text-emerald-900">¡Listo! Estás en la lista de espera</p>
-        <p className="text-xs text-emerald-800 mt-1">Si se libera un espacio el {fechaLarga(fecha)}, {est.nombre} te escribe por WhatsApp.</p>
-      </div>
-    );
-  }
-  const campo = 'w-full bg-white ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-xl px-3 py-2.5 text-[16px] font-bold text-slate-900 outline-none';
-  return (
-    <div className="vk-aparecer mt-4 rounded-2xl bg-vk-suave ring-1 ring-sky-200 p-4 space-y-2.5">
-      <p className="font-black text-slate-900">Lista de espera · {mayus(fechaCorta(fecha))}</p>
-      <p className="text-xs text-slate-600">Si alguien cancela, te avisamos por WhatsApp para que tomes el espacio.</p>
-      <input value={valor.nombre} onChange={(e) => set('nombre', e.target.value)} placeholder="Tu nombre" aria-label="Tu nombre" className={campo} />
-      <input value={valor.telefono} onChange={(e) => set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16))} inputMode="tel" placeholder="Celular (WhatsApp)" aria-label="Celular" className={campo} />
-      <div className="flex flex-wrap gap-1.5">
-        {FRANJAS.map(([id, t]) => (
-          <button key={id} type="button" onClick={() => set('franja', id)} className={`vk-presion px-3 py-1.5 rounded-full text-xs font-extrabold ring-1 cursor-pointer ${valor.franja === id ? 'bg-vk text-white ring-transparent' : 'bg-white text-slate-700 ring-slate-200'}`}>{t}</button>
-        ))}
-      </div>
-      {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
-      <div className="flex gap-2">
-        <button type="button" onClick={() => onCambiar(null)} className="vk-presion flex-1 rounded-xl bg-white ring-1 ring-slate-200 py-2.5 text-sm font-bold text-slate-600 cursor-pointer">Cancelar</button>
-        <button type="button" onClick={enviar} disabled={enviando} className="vk-presion flex-[2] rounded-xl bg-vk text-white py-2.5 text-sm font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">{enviando && <Loader2 size={15} className="animate-spin" />} Anotarme</button>
-      </div>
-    </div>
-  );
-}
-
 // Pago de la reserva: en el establecimiento, o en línea (anticipo o total) con comprobante.
 function SeccionPago({ est, total, anticipo, obligatorio, porcentaje, metodos, modo, onModo, metodoSel, onMetodo, comprobante, onComprobante, copiado, onCopiar }) {
   const [cargandoFoto, setCargandoFoto] = useState(false);

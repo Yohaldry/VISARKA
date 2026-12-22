@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { deleteDoc, setDoc, updateDoc } from '../../../components/escrituraLocal';
 import {
-  Bike, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Columns3, Lock, Plus, Rows3, Square, Trash2, Loader2,
+  Bike, CalendarDays, Hourglass, ChevronDown, ChevronLeft, ChevronRight, Columns3, Lock, Plus, Rows3, Square, Trash2, Loader2,
 } from 'lucide-react';
 import { db } from '../../../components/firebase';
 import { deISO, hoyISO, hora12, minutosDe, pad, pesos, sumarDias, turnoBarbero } from '../../../barberias/utilBarberia';
@@ -12,6 +12,9 @@ import {
   COLOR_EVENTO, PPM, PX_HORA, VISTAS, aEvento, segmentosDe, ajustar, diaCorto, diasVisibles, enCarriles, horaCorta, tituloRango,
 } from './utilAgenda';
 import { DetalleEvento, ElegirTipoCita, ModalBloqueo, ModalHorasDomicilio, ModalNuevaCita, Ventana } from './ModalesAgenda';
+import ListaEsperaNegocio from '../../../components/espera/ListaEsperaNegocio';
+import { huecoPara, useListaEspera } from '../../../barberias/listaEspera';
+import { minutosDe as minutosDeHora } from '../../../barberias/utilBarberia';
 
 const ICONO_VISTA = { dia: Square, tres: Columns3, semana: Rows3 };
 const LLAVE_VISTA = 'vk-agenda-barberia-vista';
@@ -50,6 +53,8 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
   const [bloqueo, setBloqueo] = useState(null);
   const [nueva, setNueva] = useState(null);
   const [elegirTipo, setElegirTipo] = useState(null);
+  const [verEspera, setVerEspera] = useState(false);
+  const espera = useListaEspera(uid, 'profesionalId');
   const [aviso, setAviso] = useState(null);
   const [arrastre, setArrastre] = useState(null);
   const scrollRef = useRef(null);
@@ -328,7 +333,7 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
     if (slotBloqueado(fecha, ini)) { mostrarAviso('Esa hora es de tu horario en la barbería.'); return; }
     if (slots.some((x) => x.fecha === fecha && x.hora === h)) { mostrarAviso('Esa hora ya está publicada.'); return; }
     try {
-      await setDoc(doc(db, 'calendarioprofesionales', `${uid}_${fecha}_${h.replace(/\s+/g, '_')}`), { barberoId: uid, fecha, hora: h, ocupado: false }, { merge: true });
+      await setDoc(doc(db, 'calendarioprofesionales', `${uid}_${fecha}_${h.replace(/\s+/g, '_')}`), { barberoId: uid, fecha, hora: h, ocupado: false, creadoEn: new Date().toISOString() }, { merge: true });
       mostrarAviso(`🛵 Libre para domicilio: ${diaCorto(fecha)} ${horaCorta(Math.floor(ini / 60) * 60, true)}`);
     } catch (e) { console.error(e); mostrarAviso('No se pudo publicar la hora.'); }
   };
@@ -366,6 +371,25 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
         </span>
         <span className="text-xs font-extrabold text-indigo-700 shrink-0">Gestionar ›</span>
       </button>
+      {(() => {
+        const conHueco = espera.filter((x) => huecoPara(x, citas || [], slots)).length;
+        return (
+          <button type="button" onClick={() => setVerEspera(true)}
+            className={`vk-presion w-full flex items-center gap-2.5 rounded-2xl px-3 py-2 text-left cursor-pointer ring-1 ${conHueco ? 'bg-emerald-50 ring-emerald-300' : espera.length ? 'bg-orange-50 ring-orange-200' : 'bg-white ring-slate-200'}`}>
+            <span className={`relative w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${espera.length ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
+              <Hourglass size={16} />
+              {espera.length > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">{espera.length}</span>}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-extrabold text-slate-800 truncate">Lista de espera</span>
+              <span className={`block text-[11px] truncate ${conHueco ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
+                {conHueco ? `${conHueco} ${conHueco === 1 ? 'cliente tiene' : 'clientes tienen'} un espacio libre que le sirve` : espera.length ? `${espera.length} ${espera.length === 1 ? 'cliente espera' : 'clientes esperan'} una hora` : 'Nadie esperando'}
+              </span>
+            </span>
+            <span className="text-xs font-extrabold text-orange-700 shrink-0">Ver ›</span>
+          </button>
+        );
+      })()}
       <div className="flex gap-1.5 overflow-x-auto px-0.5 pb-0.5 text-[10px] font-extrabold whitespace-nowrap [scrollbar-width:none]">
         {est && <span className="rounded-full px-2 py-1 bg-violet-100 text-violet-800">💈 {est.nombre || 'Barbería'}</span>}
         <span className="rounded-full px-2 py-1 bg-indigo-100 text-indigo-800">👤 Tus clientes</span>
@@ -516,6 +540,19 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
       )}
       {elegirTipo && <ElegirTipoCita est={est} pro={pro} enTurno={enTurno(elegirTipo.fecha, elegirTipo.ini)} onElegir={elegirNueva} onCerrar={() => setElegirTipo(null)} />}
       {nueva && (nueva.deBarberia ? est : true) && <ModalNuevaCita uid={uid} est={nueva.deBarberia ? est : null} barbero={barbero} servicios={externos} conocidos={conocidos} inicial={nueva} onCerrar={() => setNueva(null)} onAviso={mostrarAviso} />}
+      {verEspera && (
+        <Ventana titulo="Lista de espera" subtitulo="Clientes que no encontraron hora en tu enlace. Llámalos y asígnales una." onCerrar={() => setVerEspera(false)}>
+          <ListaEsperaNegocio duenio={{ profesionalId: uid }} lista={espera} citas={citas || []} slots={slots}
+            negocio={{ nombre: [barbero?.nombre, barbero?.apellido].filter(Boolean).join(' '), pais: barbero?.pais }} onAviso={mostrarAviso}
+            onAsignar={(x, hora) => {
+              setVerEspera(false);
+              if (!pro) { onPro?.('Agendar tus propios clientes a domicilio'); return; }
+              const min = minutosDeHora(hora);
+              const dia = x._huecoFecha || x.fecha;
+              setNueva({ fecha: dia && dia >= hoy ? dia : hoy, ini: min ?? ajustar(Math.max(ahoraMin, 540), 15), deBarberia: false, telefono: x.telefono, nombre: x.clienteNombre, email: x.email, notas: x.servicio, esperaId: x.id });
+            }} />
+        </Ventana>
+      )}
       {horasDom && <ModalHorasDomicilio uid={uid} est={est} inicial={horasDom} slots={slots} onCerrar={() => setHorasDom(null)} onAviso={mostrarAviso} />}
       {verSlot && (
         <Ventana titulo="🛵 Libre para domicilio" subtitulo={`${diaCorto(verSlot.fecha)} ${deISO(verSlot.fecha).getDate()} · ${horaCorta(verSlot.ini, true)} – ${horaCorta(verSlot.fin, true)}`} onCerrar={() => setVerSlot(null)}

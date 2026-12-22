@@ -220,3 +220,38 @@ export const eventoDeEstado = (antes, cambios = {}) => {
   if ((cambios.fecha && cambios.fecha !== antes?.fecha) || (cambios.hora && cambios.hora !== antes?.hora)) return 'reprogramada';
   return '';
 };
+
+// Lista de espera: correo al negocio (nuevo cliente esperando) y, si dejó correo, confirmación al cliente.
+const HORA_TXT = (h) => { const [a, b] = String(h).split(':').map(Number); return `${((a + 11) % 12) + 1}${b ? `:${String(b).padStart(2, '0')}` : ''} ${a >= 12 ? 'p. m.' : 'a. m.'}`; };
+const FRANJA_TXT = { manana: 'Mañana', tarde: 'Tarde', noche: 'Noche', cualquiera: 'Cualquier hora' };
+export async function avisarEspera(entrada) {
+  try {
+    const n = await negocioDe({ establecimientoId: entrada.establecimientoId || '', profesionalId: entrada.profesionalId || '' });
+    const franjas = (entrada.franjas || []).filter((f) => f !== 'cualquiera').map((f) => FRANJA_TXT[f] || f).join(', ');
+    const horas = (entrada.horas || []).map(HORA_TXT).join(', ');
+    const detalles = [
+      ['Cliente', entrada.clienteNombre], ['Celular', entrada.telefono], ['Correo', entrada.email],
+      ['Día', entrada.fecha ? fechaBonita(entrada.fecha) : 'Cualquier día'], ['Momento', franjas], ['Horas que le sirven', horas], ['Notas', entrada.servicio],
+    ];
+    const tareas = [];
+    if (n?.email) {
+      tareas.push(enviarCorreo({
+        para: n.email, nombre: n.nombre, etiqueta: 'Lista de espera', color: '#ea580c',
+        asunto: `${entrada.clienteNombre} se anotó en tu lista de espera`, titulo: 'Nuevo cliente en tu lista de espera',
+        mensaje: 'No encontró una hora que le sirviera. Llámalo para acordar una hora y asígnasela desde tu lista de espera en la agenda.',
+        detalles, boton: { texto: 'Ver mi lista de espera', url: `${SITIO_CALIFICAR}${n.panel}` },
+      }));
+    }
+    if (esCorreo(entrada.email)) {
+      tareas.push(enviarCorreo({
+        para: entrada.email, nombre: entrada.clienteNombre, etiqueta: 'Lista de espera', color: '#ea580c',
+        asunto: `Estás en la lista de espera de ${n?.nombre || 'VISARKA'}`, titulo: 'Quedaste en la lista de espera',
+        mensaje: `${n?.nombre || 'El negocio'} ya sabe qué horas te sirven. Te contactará para acordar tu cita.`,
+        detalles: detalles.filter(([k]) => ['Día', 'Momento', 'Horas que le sirven'].includes(k)),
+      }));
+    }
+    await Promise.allSettled(tareas);
+  } catch (e) {
+    console.warn('Correo de lista de espera', e);
+  }
+}
