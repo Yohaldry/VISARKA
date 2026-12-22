@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff, BadgeCheck } from 'lucide-react';
+import { LayoutDashboard, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff, BadgeCheck, CandlestickChart } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { actividadCuentas, cuentasParaDepurar, depurarCuenta, useDatosAdmin } from './datosAdmin';
 import ResumenAdmin from './ResumenAdmin';
@@ -16,6 +16,7 @@ import { useRetirosAdmin } from '../referidos/referidos';
 
 const PanelAdminMx = lazy(() => import('../mensajeria/PanelAdminMx.jsx'));
 const PanelSedeAdmin = lazy(() => import('../barberias/PanelBarberia').then((m) => ({ default: m.PanelSedeAdmin })));
+const MesaOro = lazy(() => import('./oro/MesaOro'));
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
 const SECCIONES = [
@@ -27,6 +28,7 @@ const SECCIONES = [
   { id: 'referidos', txt: 'Referidos', Icono: Gift },
   { id: 'equipo', txt: 'Equipo VISARKA', corto: 'Equipo', Icono: BadgeCheck },
   { id: 'marketplace', txt: 'Marketplace', Icono: ShoppingBag },
+  { id: 'oro', txt: 'Mesa de Oro', corto: 'Oro', Icono: CandlestickChart },
 ];
 // En el teléfono solo cuatro accesos abajo; el resto está en «Más».
 const EN_BARRA = ['resumen', 'profesionales', 'establecimientos', 'clientes'];
@@ -164,12 +166,14 @@ export default function AdminVisarka({ usuario }) {
       </header>
 
       <main className="px-3 sm:px-6 lg:px-8 py-4 lg:py-5 pb-28 lg:pb-10 max-w-7xl">
-        {permisosFaltan && (
+        {permisosFaltan && seccion !== 'oro' && (
           <p role="alert" className="mb-4 flex items-start gap-2 text-sm text-amber-900 bg-amber-50 ring-1 ring-amber-200 rounded-2xl px-3 py-2.5">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" /> Algunos datos no se pudieron leer ({Object.keys(datos.errores).join(', ')}). Publica las reglas de Firestore más recientes.
           </p>
         )}
-        {datos.cargando || !actividad ? (
+        {seccion === 'oro' ? (
+          <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><MesaOro /></Suspense>
+        ) : datos.cargando || !actividad ? (
           <div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="grid grid-cols-3 gap-2">{[0, 1, 2].map((i) => <div key={i} className="vk-esqueleto h-20 rounded-2xl" />)}</div><div className="vk-esqueleto h-72 rounded-3xl" /></div>
         ) : (
           <div key={seccion} className="vk-aparecer">
