@@ -420,6 +420,19 @@ service cloud.firestore {
         && request.resource.data.establecimientoId == resource.data.establecimientoId;
       allow delete: if esAdmin() || duenoDe(resource.data.establecimientoId);
     }
+    // Caja del establecimiento: compras, traslados, entradas, retiros, préstamos, asignaciones de cobros y cierres.
+    match /cajaMovimientos/{id} {
+      allow read: if esAdmin() || duenoDe(resource.data.establecimientoId);
+      allow create: if (esAdmin() || duenoDe(request.resource.data.establecimientoId))
+        && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId));
+      allow update: if (esAdmin() || duenoDe(resource.data.establecimientoId))
+        && request.resource.data.establecimientoId == resource.data.establecimientoId;
+      allow delete: if esAdmin() || soloDuenoDe(resource.data.establecimientoId);
+    }
+    // Configuración de la caja (cuentas, bolsillos, fecha de apertura): un documento por sede.
+    match /cajaConfig/{estId} {
+      allow read, write: if esAdmin() || duenoDe(estId);
+    }
     match /movimientosExistencia/{id} {
       allow read: if esAdmin() || duenoDe(resource.data.establecimientoId);
       allow create: if esAdmin() || duenoDe(request.resource.data.establecimientoId);

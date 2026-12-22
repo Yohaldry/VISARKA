@@ -15,7 +15,7 @@ export const PERMISOS_ADMIN = [
   { id: 'domicilios', texto: 'Domicilios', ayuda: 'Solicitudes a domicilio' },
   { id: 'equipo', texto: 'Equipo', ayuda: 'Turnos y profesionales' },
   { id: 'servicios', texto: 'Servicios', ayuda: 'Precios y duración' },
-  { id: 'inventario', texto: 'Existencia', ayuda: 'Productos, ventas y stock' },
+  { id: 'caja', texto: 'Caja y existencia', ayuda: 'Dinero, compras, gastos, productos y stock' },
   { id: 'finanzas', texto: 'Finanzas', ayuda: 'Caja, comisiones y gastos' },
   { id: 'marketplace', texto: 'Marketplace', ayuda: 'Productos publicados' },
 ];

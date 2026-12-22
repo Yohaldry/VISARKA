@@ -97,6 +97,7 @@ function agregarMovimiento(lote, db, estId, p, cantidad, tipo, extra = {}) {
     costoUnit: extra.costo ?? (Number(p.costo) || 0), precioUnit: extra.precio ?? (Number(p.precio) || 0),
     total: Math.abs(cantidad) * (extra.precio ?? extra.costo ?? 0),
     motivo: String(extra.motivo || '').slice(0, 160), ref: extra.ref || '', proveedor: String(extra.proveedor || '').slice(0, 80),
+    ...(extra.cuenta ? { cuenta: String(extra.cuenta).slice(0, 60) } : {}),
     creadoEn: ahora(),
   });
   return despues;

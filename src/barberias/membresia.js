@@ -28,7 +28,7 @@ export const PLANES = {
   total: {
     id: 'total', nombre: 'Total', usd: 25,
     lema: 'Todo VISARKA para tu negocio',
-    incluye: ['Todo lo del plan Agenda', 'Finanzas y facturación del equipo', 'Existencia: stock, inventario y ventas de productos', 'Vender en el Marketplace VISARKA', 'Todas las herramientas nuevas'],
+    incluye: ['Todo lo del plan Agenda', 'Finanzas y facturación del equipo', 'Caja: cuentas, compras, gastos, cierres y rentabilidad por servicio', 'Existencia: stock, inventario y ventas de productos', 'Vender en el Marketplace VISARKA', 'Todas las herramientas nuevas'],
   },
 };
 // Membresía del barbero independiente (sus campos membresia* en profesionales).
@@ -40,7 +40,7 @@ export const PLAN_PRO = {
 PLANES.pro = PLAN_PRO;
 const NIVEL = { gratis: 0, agenda: 1, total: 2 };
 // Plan mínimo de cada sección del panel (las que no están aquí se usan en el plan Gratis).
-export const PLAN_SECCION = { finanzas: 'total', inventario: 'total', marketplace: 'total' };
+export const PLAN_SECCION = { finanzas: 'total', inventario: 'total', caja: 'total', marketplace: 'total' };
 export const SECCIONES_LIBRES = ['membresia'];
 export const DIAS_PRUEBA = 14;
 export const LIMITES_GRATIS = { citasDia: 10, barberos: 2, servicios: 15, clientes: 50 };
