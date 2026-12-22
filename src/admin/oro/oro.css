@@ -1,0 +1,24 @@
+.oro { overflow-x:clip; --verde:#2dd4a7; --rojo:#fb5a72; --ambar:#fbbf24; --azul:#38bdf8; background:#050b18; color:#e2e8f0; font-variant-numeric:tabular-nums; }
+.oro-caja { background:#0a1326; border:1px solid rgba(148,163,184,.13); border-radius:18px; }
+.oro-mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+.oro-rueda { position:relative; width:min(100%,430px); aspect-ratio:1; margin:0 auto; }
+.oro-gira { position:absolute; inset:0; animation:oro-gira 90s linear infinite; }
+.oro-gira.inversa { animation-duration:70s; animation-direction:reverse; }
+/* Cada nodo gira al revés que su órbita para que el texto siempre quede derecho. */
+.oro-nodo { position:absolute; width:0; height:0; }
+.oro-nodo > * { position:absolute; animation:oro-recto 90s linear infinite; }
+.oro-gira.inversa .oro-nodo > * { animation-duration:70s; animation-direction:reverse; }
+.oro-pulso { animation:oro-pulso 1.5s ease-out infinite; }
+.oro-rayo { stroke-dasharray:3 6; animation:oro-rayo .5s linear infinite; }
+.oro-latido { animation:oro-latido 1.1s ease-in-out infinite; }
+.oro-entra { animation:oro-entra .35s ease-out both; }
+@keyframes oro-gira { to { transform:rotate(360deg); } }
+@keyframes oro-recto { from { transform:translate(-50%,-50%) rotate(0); } to { transform:translate(-50%,-50%) rotate(-360deg); } }
+@keyframes oro-pulso { from { box-shadow:0 0 0 0 var(--c); } to { box-shadow:0 0 0 14px transparent; } }
+@keyframes oro-rayo { to { stroke-dashoffset:-9; } }
+@keyframes oro-latido { 50% { transform:scale(1.025); filter:brightness(1.15); } }
+@keyframes oro-entra { from { opacity:0; transform:translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .oro-gira,.oro-pulso,.oro-rayo,.oro-latido,.oro-entra { animation:none; }
+  .oro-nodo > * { animation:none; transform:translate(-50%,-50%); }
+}
