@@ -8,6 +8,7 @@ import Capa, { useVertical } from './Capa';
 import GraficoOro from './GraficoOro';
 import RuedaOro, { colorAgente, textoAgente } from './RuedaOro';
 import AlertaEntrada from './AlertaEntrada';
+import AvisosTelefono from './AvisosTelefono';
 import EntradasOro, { DetalleOp } from './EntradasOro';
 import './oro.css';
 
@@ -182,7 +183,8 @@ export default function MesaOro() {
         </div>
       </div>
 
-      <div className={`${en('ajustes')} lg:mt-3`}><div className="grid gap-2 lg:gap-3 lg:grid-cols-2">
+      <div className={`${en('ajustes')} lg:mt-3`}><div className="grid gap-2 lg:gap-3 lg:grid-cols-3">
+        <div className="oro-caja p-3 lg:p-4"><AvisosTelefono ajustes={aj} /></div>
         <div className="oro-caja p-3 lg:p-4">
           <Titulo>Tu riesgo</Titulo>
           <div className="grid grid-cols-2 gap-3">
@@ -201,7 +203,7 @@ export default function MesaOro() {
           <Interruptor titulo="Buscar entradas todo el día" texto="Apagado, solo busca de 2:00 a. m. a 3:00 p. m. de Bogotá, cuando hay más movimiento." activo={aj.todoElDia} onCambiar={(todoElDia) => cambiar({ todoElDia })} />
           <Interruptor titulo="Freno diario" texto={`Deja de dar entradas tras ${REGLAS.perdidasSeguidas} pérdidas seguidas o ${REGLAS.maxDia} operaciones en el día.`} activo={aj.freno} onCambiar={(freno) => cambiar({ freno })} />
           <button type="button" onClick={probar} className="w-full h-12 rounded-2xl bg-amber-400 text-slate-950 text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer"><Bell size={17} /> Probar la alerta</button>
-          <p className="text-[11px] text-slate-500 leading-snug">Deja esta página abierta y la pantalla encendida: si bloqueas el teléfono o cambias de aplicación, no puede avisarte.</p>
+          <p className="text-[11px] text-slate-500 leading-snug">Esta alerta suena solo con la página abierta y la pantalla encendida. Con el teléfono bloqueado, usa los avisos por Telegram.</p>
         </div>
       </div></div>
       <p className="px-2 pt-3 text-[11px] text-slate-500 leading-snug">Herramienta de análisis: no envía órdenes ni es asesoría financiera. Precio de Deriv; puede variar frente a tu MetaTrader. El agente de noticias solo evita las horas habituales de datos de EE. UU.; revisa el calendario económico. Prueba primero en demo.</p>
