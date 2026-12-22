@@ -22,3 +22,18 @@
   .oro-gira,.oro-pulso,.oro-rayo,.oro-latido,.oro-entra { animation:none; }
   .oro-nodo > * { animation:none; transform:translate(-50%,-50%); }
 }
+.oro-sinbarra { scrollbar-width:none; } .oro-sinbarra::-webkit-scrollbar { display:none; }
+.oro-capa { animation:oro-aparece .2s ease-out; overscroll-behavior:contain; }
+.oro-alerta { animation:oro-salta .5s cubic-bezier(.2,1.5,.4,1) both; }
+.oro-fila { animation:oro-desliza .4s ease-out both; }
+.oro-onda { position:absolute; inset:0; border-radius:999px; border:3px solid var(--c); animation:oro-onda 1.8s ease-out infinite; }
+.oro-destello { position:absolute; inset:0; background:radial-gradient(circle at 50% 28%, var(--c), transparent 62%); opacity:.22; animation:oro-destello 1.3s ease-in-out infinite; }
+.oro-sube { animation:oro-sube .6s ease-out; } .oro-baja { animation:oro-baja .6s ease-out; }
+@keyframes oro-aparece { from { opacity:0; } }
+@keyframes oro-salta { from { opacity:0; transform:scale(.82) translateY(24px); } }
+@keyframes oro-desliza { from { opacity:0; transform:translateX(-26px); } }
+@keyframes oro-onda { from { transform:scale(1); opacity:.8; } to { transform:scale(2.1); opacity:0; } }
+@keyframes oro-destello { 50% { opacity:.42; } }
+@keyframes oro-sube { from { text-shadow:0 0 22px var(--verde); } }
+@keyframes oro-baja { from { text-shadow:0 0 22px var(--rojo); } }
+@media (prefers-reduced-motion: reduce) { .oro-capa,.oro-alerta,.oro-fila,.oro-onda,.oro-destello,.oro-sube,.oro-baja { animation:none; } }
