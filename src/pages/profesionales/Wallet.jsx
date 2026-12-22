@@ -15,6 +15,7 @@ import { horaCorta } from './agendaBarberia/utilAgenda';
 import { cantidadServicios, minutosDe } from '../../barberias/utilBarberia';
 import { moneda, fmtDinero, useTasaBs, paisDe, useTasasUSD, dineroCorto } from '../../components/ubicacion/moneda';
 import { metricasDe } from '../../components/niveles/niveles';
+import { contarClientes, contarDomiciliosFinalizados, contarRegistros } from '../../components/verificacion/requisitos';
 import { HojaRegistroPro, HojaProducido, TarjetaMovimiento, DetalleMovimiento } from './RegistroPro';
 import { useAscensoRanking, AnimacionAscenso, ChipUltimoAscenso } from './AscensoRanking';
 import { AnimatePresence } from 'framer-motion';
@@ -464,6 +465,7 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
   const [historialIngresos, setHistorialIngresos] = useState([]);
   const [serviciosTotales, setServiciosTotales] = useState(null);
   const [metricasNivel, setMetricasNivel] = useState(null);
+  const [datosVerif, setDatosVerif] = useState(null);
   const [citasEstablecimiento, setCitasEstablecimiento] = useState([]);
   const [listaEgresos, setListaEgresos] = useState([]);
   const [listaPropinas, setListaPropinas] = useState([]);
@@ -819,6 +821,12 @@ const [abiertoAgregarProducto, setAbiertoAgregarProducto] = useState(false);
       + citasDocsRef.current.filter(item => !item.esBloqueo && esBarberoActual(item, uid) && esEstadoDomicilioFinalizado(String(item.estado || '').toLowerCase().trim())).reduce((a, it) => a + cantidadServicios(it), 0)
     );
 
+    // Datos para el check azul (registros, domicilios finalizados y clientes distintos).
+    {
+      const misRegistros = walletDocsRef.current.filter(item => esBarberoActual(item, uid));
+      const misCitas = citasDocsRef.current.filter(item => esBarberoActual(item, uid));
+      setDatosVerif({ registros: contarRegistros(misRegistros), domicilios: contarDomiciliosFinalizados(misCitas), clientes: contarClientes(misRegistros, misCitas) });
+    }
     // Métricas para el nivel VISARKA (todo el historial de la cuenta).
     setMetricasNivel(metricasDe({
       tipo: 'profesional',
@@ -1497,11 +1505,12 @@ useEffect(() => {
       puesto: puesto >= 0 ? puesto + 1 : null,
       serviciosTotales,
       nivel: metricasNivel,
+      verif: datosVerif,
       moneda: paisDe(barberData?.pais).moneda || 'COP',
       alcance: textoAlcance,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ingresosMesActual, citasFinalizadas, porcentajeBarbero, hoyStr, anioActual, mesActual, esPrimeraQuincenaActiva, ultimoDiaMes, metaAuto, rankingQuincenaActiva, barberData?.id, textoAlcance, serviciosTotales, metricasNivel, barberData?.pais]);
+  }, [ingresosMesActual, citasFinalizadas, porcentajeBarbero, hoyStr, anioActual, mesActual, esPrimeraQuincenaActiva, ultimoDiaMes, metaAuto, rankingQuincenaActiva, barberData?.id, textoAlcance, serviciosTotales, metricasNivel, datosVerif, barberData?.pais]);
   useEffect(() => { onResumenRef.current?.(resumenInicio); }, [resumenInicio]);
   const rankingListo = !ranking.cargando;
   const top4Barberos = useMemo(() => rankingQuincenaActiva.slice(0, 4), [rankingQuincenaActiva]);

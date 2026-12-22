@@ -99,11 +99,16 @@ service cloud.firestore {
     }
     // Además, la barbería no puede cambiar el inicio de su prueba ni quién la refirió.
     function camposProtegidosBarberia() {
-      return camposMembresia().concat(camposEmbajador()).concat(['membresiaReferidos', 'refPremiado', 'ref', 'aprobadoEn', 'createdAt', 'duenoId']);
+      return camposMembresia().concat(camposEmbajador()).concat(camposVerificacion()).concat(['membresiaReferidos', 'refPremiado', 'ref', 'aprobadoEn', 'createdAt', 'duenoId']);
     }
     // Código de embajador con el que se registró la cuenta (activa 1 año gratis).
     function camposEmbajador() {
-      return ['embajadorCodigo', 'embajadorId', 'embajadorDescuento', 'verificado', 'verificadoEn'];
+      return ['embajadorCodigo', 'embajadorId', 'embajadorDescuento'];
+    }
+    // Check azul y verificaciones: solo el administrador (o el servidor). Al establecimiento
+    // también se lo pone un jefe de operaciones después de visitarlo.
+    function camposVerificacion() {
+      return ['verificado', 'verificadoEn', 'verificadoAuto', 'verificadoPor', 'correoVerificado', 'correoVerificadoEn', 'telefonoVerificado'];
     }
     // Al crear el perfil, el código y el descuento deben coincidir con un código activo.
     function embajadorValido() {
@@ -170,7 +175,7 @@ service cloud.firestore {
     // sin membresía, sin habilitación ni vinculación, y con la fecha de alta del servidor.
     function altaPropia(id, extra) {
       return conSesion() && request.auth.uid == id && embajadorValido()
-        && !request.resource.data.keys().hasAny(camposMembresia().concat(extra)
+        && !request.resource.data.keys().hasAny(camposMembresia().concat(extra).concat(camposVerificacion())
              .concat(['inhabilitado', 'motivoInhabilitado', 'inhabilitadoEn', 'membresiaReferidos', 'refPremiado']))
         && request.resource.data.get('aprobadoEn', request.time) == request.time;
     }
@@ -184,7 +189,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if esAdmin() || altaPropia(id, ['establecimientoId', 'estadoVinculacion']);
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia().concat(camposEmbajador())))
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposMembresia().concat(camposEmbajador()).concat(camposVerificacion())))
         || (conSesion() && request.auth.uid == id && reactivacionPropia())
         || (cambioAnioGratis('pro') && (activaEquipo() || canjePropio(conSesion() && request.auth.uid == id)));
       allow delete: if esAdmin();
@@ -202,8 +207,20 @@ service cloud.firestore {
       allow update: if esAdmin() || (conSesion() && sinTocarHabilitacion()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosBarberia()))
         || (duenoDe(id) && reactivacionPropia())
-        || (cambioAnioGratis('total') && (activaEquipo() || canjePropio(soloDuenoDe(id))));
+        || (cambioAnioGratis('total') && (activaEquipo() || canjePropio(soloDuenoDe(id))))
+        // Check azul del establecimiento: lo pone o lo quita un jefe de operaciones tras la visita.
+        || (esJefe() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificado', 'verificadoEn', 'verificadoPor']));
       allow delete: if esAdmin();
+    }
+    // Solicitudes de visita para el check azul del establecimiento (una por establecimiento).
+    match /visitasVerificacion/{estId} {
+      allow read: if esAdmin() || esJefe() || duenoDe(estId);
+      allow create: if duenoDe(estId) && request.resource.data.establecimientoId == estId
+        && request.resource.data.estado == 'pendiente';
+      allow update: if esAdmin() || esJefe()
+        || (duenoDe(estId) && resource.data.estado in ['pendiente', 'rechazada']
+            && request.resource.data.estado == 'pendiente' && request.resource.data.establecimientoId == estId);
+      allow delete: if esAdmin() || (duenoDe(estId) && resource.data.estado == 'pendiente');
     }
     // Nombre corto del link de reservas de cada barbería (visarka.com/barberia/<slug>).
     // Uno por barbería y para siempre: así el QR impreso nunca deja de funcionar.

@@ -39,20 +39,21 @@ function useCol(nombre) {
 }
 
 const MesaOro = lazy(() => import('../admin/oro/MesaOro'));
+const VisitasJefe = lazy(() => import('./VisitasJefe'));
 
-// Dos pestañas: la meta de usuarios y la Mesa de Oro.
+// Pestañas: la meta de usuarios, las visitas de verificación y la Mesa de Oro.
 export default function OficinaSocios() {
-  const [pestana, setPestana] = useState(() => (new URLSearchParams(window.location.search).get('oficina') === 'oro' ? 'oro' : 'meta'));
+  const [pestana, setPestana] = useState(() => { const o = new URLSearchParams(window.location.search).get('oficina'); return ['oro', 'visitas'].includes(o) ? o : 'meta'; });
   const cambiar = (p) => {
     setPestana(p);
     const url = new URL(window.location.href);
-    if (p === 'oro') url.searchParams.set('oficina', 'oro'); else url.searchParams.delete('oficina');
+    if (p !== 'meta') url.searchParams.set('oficina', p); else url.searchParams.delete('oficina');
     window.history.replaceState(null, '', url);
   };
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Oficina Socios" className="inline-flex p-1 rounded-2xl bg-slate-100 ring-1 ring-slate-200/70">
-        {[['meta', 'Meta 1', Target], ['oro', 'Mesa de Oro', CandlestickChart]].map(([id, txt, Icono]) => (
+      <div role="tablist" aria-label="Oficina Socios" className="inline-flex max-w-full overflow-x-auto p-1 rounded-2xl bg-slate-100 ring-1 ring-slate-200/70">
+        {[['meta', 'Meta 1', Target], ['visitas', 'Visitas', ShieldCheck], ['oro', 'Mesa de Oro', CandlestickChart]].map(([id, txt, Icono]) => (
           <button key={id} type="button" role="tab" aria-selected={pestana === id} onClick={() => cambiar(id)}
             className={`vk-presion h-9 px-3.5 rounded-xl text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${pestana === id ? (id === 'oro' ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 shadow' : 'bg-white text-slate-900 shadow') : 'text-slate-500'}`}>
             <Icono size={15} /> {txt}
@@ -60,9 +61,9 @@ export default function OficinaSocios() {
         ))}
       </div>
       <div key={pestana} className="vk-aparecer">
-        {pestana === 'oro'
-          ? <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><MesaOro /></Suspense>
-          : <MetaSocios />}
+        {pestana === 'oro' && <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><MesaOro /></Suspense>}
+        {pestana === 'visitas' && <Suspense fallback={<div className="vk-esqueleto h-64 rounded-3xl" />}><VisitasJefe /></Suspense>}
+        {pestana === 'meta' && <MetaSocios />}
       </div>
     </div>
   );

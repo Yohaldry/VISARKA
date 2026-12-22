@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../components/firebase';
-import { BadgeCheck, ChevronRight, Loader2, ShieldCheck, ShieldOff } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Loader2, MailCheck, ShieldCheck, ShieldOff } from 'lucide-react';
+import { marcarCorreoVerificado } from './visarka/datosVisarka';
 import { Boton, Campo, Modal, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
 import { cambiarHabilitacion, haceDias, quincenaAnterior, quincenaDe } from './datosAdmin';
@@ -172,5 +173,30 @@ export function InterruptorVerificado({ coleccion, item, onAviso }) {
         {guardando ? <Loader2 size={14} className="absolute inset-0 m-auto animate-spin text-white" /> : <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${activo ? 'left-[22px]' : 'left-0.5'}`} />}
       </span>
     </button>
+  );
+}
+
+// Dar por verificado el correo de la cuenta, aunque la persona no haya abierto el enlace.
+export function BotonCorreoVerificado({ tipo, item, onAviso }) {
+  const [guardando, setGuardando] = useState(false);
+  const [hecho, setHecho] = useState(Boolean(item?.correoVerificado));
+  const marcar = async () => {
+    setGuardando(true);
+    try { await marcarCorreoVerificado(tipo, item.id); setHecho(true); onAviso?.('Correo marcado como verificado ✓'); } catch (e) { onAviso?.(e.message || 'No se pudo marcar el correo'); }
+    setGuardando(false);
+  };
+  return (
+    <div className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 ring-1 ${hecho ? 'bg-emerald-50 ring-emerald-200' : 'bg-white ring-slate-200'}`}>
+      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${hecho ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}><MailCheck size={18} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-black text-slate-900">Correo verificado</span>
+        <span className="block text-[11px] text-slate-500">{hecho ? 'Marcado por el administrador.' : 'Quítale el aviso de verificar correo aunque no haya abierto el enlace.'}</span>
+      </span>
+      {hecho ? <span className="text-[11px] font-black text-emerald-700 shrink-0">Listo</span> : (
+        <button type="button" onClick={marcar} disabled={guardando} className="vk-presion shrink-0 h-9 px-3 rounded-xl bg-slate-900 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60">
+          {guardando ? <Loader2 size={14} className="animate-spin" /> : <MailCheck size={14} />} Marcar
+        </button>
+      )}
+    </div>
   );
 }

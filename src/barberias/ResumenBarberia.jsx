@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { BannerNivel } from '../components/niveles/Niveles';
+import VisitaVerificacion from '../components/verificacion/VisitaVerificacion';
 import {
   Star, Target, CalendarCheck, CheckCircle2, Scissors, Clock, Wallet, XCircle, TrendingUp, ChevronRight, Plus, AlertTriangle, Package,
 } from 'lucide-react';
@@ -17,7 +18,7 @@ import { fmtDinero } from '../components/ubicacion/moneda';
 import { db } from '../components/firebase';
 import { useCalificacionEstablecimiento } from './calificacionEstablecimiento';
 
-export default function ResumenBarberia({ uid, establecimiento, equipo, activos, citas, registros, gastos, onCita, onNueva, ir, permisos = null, estadoNivel = null, moneda = 'COP' }) {
+export default function ResumenBarberia({ uid, establecimiento, equipo, activos, citas, registros, gastos, onCita, onNueva, ir, permisos = null, estadoNivel = null, moneda = 'COP', onAviso }) {
   const hoy = hoyISO();
   const delDia = useMemo(() => citasDelDia(citas, hoy), [citas, hoy]);
   const fin = useMemo(() => calcularFinanzas({ citas, registros, gastos, equipo: activos, rango: [hoy, hoy] }), [citas, registros, gastos, activos, hoy]);
@@ -53,6 +54,9 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
 
       {/* Nivel VISARKA del establecimiento */}
       <BannerNivel calc={estadoNivel?.calc} tipo="establecimiento" moneda={moneda} tasas={estadoNivel?.tasas} cargando={!estadoNivel?.calc} ocultarDinero={!puede('caja')} />
+
+      {/* Check azul: visita de un jefe de operaciones */}
+      {puede('ajustes') && <VisitaVerificacion establecimiento={establecimiento} onAviso={onAviso} />}
 
       {/* Calificación del establecimiento (la dejan los clientes desde el correo) */}
       {califEst && (

@@ -1,11 +1,12 @@
 // Acciones del administrador de VISARKA (requieren la sesión del administrador):
 //   POST { accion: 'estado' }                       → estado en vivo de los servicios que usa VISARKA.
 //   POST { accion: 'eliminar', tipo, id }           → borra por completo una cuenta (ver _eliminarCuenta.js).
+//   POST { accion: 'correoVerificado', tipo, id }   → da por verificado el correo de la cuenta.
 // Nunca devuelve claves ni tokens: solo si cada servicio responde.
 
 import { createHash } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
-import { appAdmin, leer } from './_firestoreRest.js';
+import { appAdmin, escribir, leer } from './_firestoreRest.js';
 import { eliminarCuenta } from './_eliminarCuenta.js';
 
 const HUELLAS_ADMIN = ['858faed40e7fea13dff88e10372d9c6a14a9729751285278cd6cdfa2c9c4bc17'];
@@ -72,6 +73,24 @@ export default async function handler(req, res) {
     const claves = Object.keys(REVISIONES);
     const r = await Promise.all(claves.map((k) => revisar(REVISIONES[k])));
     return res.status(200).json({ revisadoEn: new Date().toISOString(), servicios: Object.fromEntries(claves.map((k, i) => [k, r[i]])) });
+  }
+  if (body.accion === 'correoVerificado') {
+    const id = String(body.id || '');
+    const col = { profesional: 'profesionales', establecimiento: 'establecimientos' }[body.tipo];
+    if (!/^[A-Za-z0-9_-]{6,128}$/.test(id) || !col) return res.status(400).json({ error: 'Datos no válidos' });
+    try {
+      const datos = await leer(`${col}/${id}`);
+      if (!datos) return res.status(404).json({ error: 'La cuenta no existe' });
+      // Una sucursal usa la cuenta de su dueño.
+      const uid = col === 'establecimientos' && datos.duenoId ? datos.duenoId : id;
+      await getAuth(appAdmin()).updateUser(uid, { emailVerified: true });
+      await escribir([{ actualizar: `${col}/${id}`, datos: { correoVerificado: true, correoVerificadoEn: new Date().toISOString() } }]);
+      return res.status(200).json({ ok: true });
+    } catch (e) {
+      if (e?.code === 'auth/user-not-found') return res.status(404).json({ error: 'Esa cuenta no tiene acceso creado' });
+      console.error('correoVerificado', e?.message || e);
+      return res.status(500).json({ error: 'No se pudo marcar el correo' });
+    }
   }
   if (body.accion === 'eliminar') {
     const id = String(body.id || '');

@@ -7,7 +7,7 @@ import { Pencil, Loader2, ChevronLeft, ChevronRight, Search, Mail, Phone, MapPin
 import { AvatarBarbero, Boton, Modal, Vacio, claseInput } from '../barberias/ui';
 import { pesos } from '../barberias/utilBarberia';
 import { diasDeBarbero, facturacion, fechaRegistro, haceDias, nombreDe, normalizar, quincenaAnterior, quincenaDe, quincenaSiguiente, ultimasQuincenas } from './datosAdmin';
-import { InterruptorVerificado, BarrasDias, EstadoCuenta, Filtros, FilaCuenta, ModalHabilitacion, ordenarPorMovimiento, PERIODOS_LISTA, rangoAdmin } from './uiAdmin';
+import { BotonCorreoVerificado, InterruptorVerificado, BarrasDias, EstadoCuenta, Filtros, FilaCuenta, ModalHabilitacion, ordenarPorMovimiento, PERIODOS_LISTA, rangoAdmin } from './uiAdmin';
 import { proActivo } from '../barberias/membresia';
 import CartaPreciosAdmin from './CartaPreciosAdmin';
 
@@ -60,6 +60,7 @@ export function FichaProfesional({ prof, datos, actividad, onCerrar, onAviso, on
           </div>
         </div>
         <InterruptorVerificado coleccion="profesionales" item={actualProf} onAviso={onAviso} />
+        <BotonCorreoVerificado tipo="profesional" item={actualProf} onAviso={onAviso} />
 
         <section aria-label="Datos de la cuenta" className="grid sm:grid-cols-2 gap-2">
           {filas.map(([I, k, v, editar]) => (

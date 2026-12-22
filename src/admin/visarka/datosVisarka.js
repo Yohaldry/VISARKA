@@ -163,3 +163,13 @@ export async function eliminarCuentaAdmin(usuario, tipo, id) {
   if (!r.ok) throw new Error(d.error || `El servidor respondió ${r.status}`);
   return d;
 }
+
+// Da por verificado el correo de una cuenta (servidor: Firebase Authentication + su ficha).
+export async function marcarCorreoVerificado(tipo, id) {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('Vuelve a iniciar sesión');
+  const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ accion: 'correoVerificado', tipo, id }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `El servidor respondió ${r.status}`);
+  return d;
+}

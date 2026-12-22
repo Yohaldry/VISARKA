@@ -8,6 +8,7 @@ import EtiquetaEmbajador from '../../equipo/EtiquetaEmbajador';
 import RankingInicio from './RankingInicio';
 import ModalCalificaciones from './ModalCalificaciones';
 import { BannerNivel, InsigniaNivel, InsigniaVerificado } from '../../components/niveles/Niveles';
+import CheckAzulPro from '../../components/verificacion/CheckAzulPro';
 
 /*
   Inicio del panel del profesional: un perfil tipo red social con lo más importante
@@ -55,7 +56,7 @@ function Dato({ valor, etiqueta, cargando, onClick }) {
 
 export default function InicioProfesional({
   barbero, nombre, foto, ciudad, pro, diasPro, calificacion, resumen,
-  pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId, miEstablecimiento = null, estadoNivel = null,
+  pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId, miEstablecimiento = null, estadoNivel = null, onAviso,
   onIr, onEditarPerfil, onVerPro, onVerCliente,
 }) {
   const [verCalificaciones, setVerCalificaciones] = useState(false);
@@ -93,16 +94,15 @@ export default function InicioProfesional({
               <Crown size={12} /> {pro ? `Pro · ${diasPro} día${diasPro === 1 ? '' : 's'}` : 'Activar Pro'}
             </button>
           </div>
-          <div className="mt-1.5 flex items-end gap-3">
+          <div className="mt-1.5 flex items-start gap-3">
             <button type="button" onClick={onEditarPerfil} aria-label="Ver mi perfil"
               className="vk-presion w-16 h-16 rounded-2xl overflow-hidden ring-[3px] ring-white shadow-lg bg-vk text-white text-lg font-black flex items-center justify-center shrink-0 cursor-pointer">
               {foto ? <img src={foto} alt={nombre} className="w-full h-full object-cover" /> : iniciales(nombre)}
             </button>
-            <div className="min-w-0 flex-1 pb-0.5">
-              <h1 className="text-[15px] font-black text-slate-900 leading-tight flex items-center gap-1 min-w-0">
-                <span className="truncate">{nombre || 'Profesional'}</span>
-                {barbero?.verificado && <InsigniaVerificado tam={12} />}
-                {pro && <span className="w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0" title="Profesional Pro"><Sparkles size={9} /></span>}
+            <div className="min-w-0 flex-1 self-start pt-[1.4rem]">
+              <h1 className="text-[15px] font-black text-slate-900 leading-tight min-w-0 break-words line-clamp-2">
+                {nombre || 'Profesional'}
+                {barbero?.verificado && <InsigniaVerificado tam={12} className="ml-1 align-[-3px]" />}
               </h1>
               {estadoNivel?.calc?.nivel.n > 0 && <InsigniaNivel nivel={estadoNivel.calc.nivel.n} className="mt-0.5" />}
               <div className="mt-0.5 flex items-center gap-1 flex-wrap text-[11px] font-semibold text-slate-500">
@@ -143,6 +143,9 @@ export default function InicioProfesional({
           )}
         </div>
       </section>
+
+      {/* Check azul: requisitos para verificar la cuenta */}
+      <CheckAzulPro uid={miId} perfil={barbero} verif={resumen?.verif} onIr={(x) => (x === 'facturacion' ? onIr('finanzas') : onIr(x))} onEditarPerfil={onEditarPerfil} onAviso={onAviso} />
 
       {/* Nivel VISARKA */}
       <BannerNivel calc={estadoNivel?.calc} tipo="profesional" moneda={resumen?.moneda || 'COP'} tasas={estadoNivel?.tasas} cargando={cargando || !estadoNivel?.calc} />

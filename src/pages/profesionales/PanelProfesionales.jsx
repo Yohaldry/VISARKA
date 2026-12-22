@@ -3,10 +3,13 @@ import { escucharCalificacionesProfesional } from './calificacionesProfesional';
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck, Home, Wallet as IconoWallet, XCircle
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck, Home, Wallet as IconoWallet, XCircle,
+  Landmark,
 } from 'lucide-react';
 import InicioProfesional from './InicioProfesional';
 import { CapaNivel, useNivel } from '../../components/niveles/Niveles';
+import MetodosPagoPro from '../../components/verificacion/MetodosPagoPro';
+import { metodoDe } from '../../barberias/metodosPago';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente } from '../../clientes/pasarRol';
 import ConfirmarSalida from '../../clientes/ConfirmarSalida';
@@ -75,6 +78,7 @@ export default function PanelProfesionales() {
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
   const [activeTab, setActiveTab] = useState('inicio');
   const [resumenInicio, setResumenInicio] = useState(null);
+  const [metodosPro, setMetodosPro] = useState(false);
   const { jefe, embajador } = useRolEquipo(authUser?.uid);
   const [notifUid, setNotifUid] = useState(() => auth.currentUser?.uid || '');
   useEffect(() => onAuthStateChanged(auth, (u) => setNotifUid(u?.uid || '')), []);
@@ -1838,6 +1842,7 @@ export default function PanelProfesionales() {
             pro={pro} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio} miEstablecimiento={miEstablecimiento}
             pendientesDomicilio={pendientesDomicilio} modalidad={barberData?.modalidadTrabajo || ''} jefe={jefe} embajador={embajador} miId={authUser?.uid}
             estadoNivel={estadoNivel}
+            onAviso={(m) => { setSuccessMsg(m); setTimeout(() => setSuccessMsg(''), 3500); }}
             onIr={irSeccion} onEditarPerfil={() => irSeccion('perfil')} onVerPro={() => setVerPro(true)}
             onVerCliente={(ref) => { setClienteAbrir(ref); irSeccion('clientes'); }}
             onCopiarLink={() => { navigator.clipboard?.writeText(linkReserva); setSuccessMsg('¡Tu link de reservas quedó copiado!'); setTimeout(() => setSuccessMsg(''), 3000); }}
@@ -1971,6 +1976,22 @@ export default function PanelProfesionales() {
                 ))}
               </div>
             </section>
+
+            {barberData && (() => {
+              const metodos = (barberData.metodosPago || []).filter((m) => m?.tipo && String(m.dato || '').trim());
+              return (
+                <section className={`rounded-3xl p-4 ring-1 ${metodos.length ? 'bg-white ring-slate-200/80 shadow-sm' : 'bg-amber-50 ring-amber-200'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5"><Landmark className="w-4 h-4 text-blue-600" /> Métodos de pago</h3>
+                    <button type="button" onClick={() => setMetodosPro(true)} className="text-xs font-bold text-blue-700 cursor-pointer">{metodos.length ? 'Editar' : 'Agregar'}</button>
+                  </div>
+                  {metodos.length
+                    ? <div className="flex flex-wrap gap-1.5 mt-2.5">{metodos.map((m, i) => <span key={i} className="bg-slate-50 ring-1 ring-slate-200 text-slate-700 px-3 py-1 rounded-full font-bold text-xs">{metodoDe(barberData.pais, m.tipo)?.nombre || m.tipo} · {String(m.dato).slice(-4).padStart(String(m.dato).length > 4 ? 8 : 0, '•')}</span>)}</div>
+                    : <p className="text-sm text-amber-800 font-semibold mt-1">Agrega dónde te pagan tus clientes. Es un requisito del check azul.</p>}
+                </section>
+              );
+            })()}
+            {metodosPro && authUser?.uid && <MetodosPagoPro uid={authUser.uid} perfil={barberData || {}} onCerrar={() => setMetodosPro(false)} onAviso={(m) => { setSuccessMsg(m); setTimeout(() => setSuccessMsg(''), 3000); }} />}
 
             <section className={`rounded-3xl p-4 ring-1 ${!zonasTrabajo || zonasTrabajo.length === 0 ? 'bg-rose-50 ring-rose-200' : 'bg-white ring-slate-200/80 shadow-sm'}`}>
               <div className="flex items-center justify-between gap-2">
