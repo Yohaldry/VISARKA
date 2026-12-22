@@ -2,7 +2,7 @@
 // por el canal de multimedia. El navegador exige un toque previo en la página; `audioListo` dice si ya se cumplió.
 import { useSyncExternalStore } from 'react';
 
-export const TONOS = [['sirena', 'Sirena'], ['campana', 'Campana'], ['alarma', 'Alarma']];
+export const TONOS = [['suave', 'Suave'], ['cristal', 'Cristal'], ['fuerte', 'Fuerte']];
 const HZ = 32000; const cache = new Map();
 
 function wav(muestras) {
@@ -11,19 +11,20 @@ function wav(muestras) {
   b.setUint32(24, HZ, true); b.setUint32(28, HZ * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); txt(36, 'data'); b.setUint32(40, muestras.length * 2, true);
   muestras.forEach((v, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true)); return new Blob([b.buffer], { type: 'audio/wav' });
 }
-// Entre 800 y 3.500 Hz es donde más rinde el parlante de un teléfono. Compra sube, venta baja.
+// Notas con entrada gradual y cola larga; después queda silencio hasta la siguiente repetición. Compra sube, venta baja.
+// `Fuerte` es para quien necesite oírla desde lejos.
 export function muestrasDe(tono, dir) {
-  const dura = { sirena: 2.4, campana: 2.6, alarma: 2 }[tono]; const s = new Float32Array(Math.round(HZ * dura)); let fase = 0;
-  const golpe = (t0, f, largo, decae, parciales) => { const a = Math.round(t0 * HZ); const n = Math.min(s.length - a, Math.round(largo * HZ)); for (let i = 0; i < n; i++) { const t = i / HZ; const env = Math.min(1, t / 0.004) * Math.exp(-t * decae) * Math.min(1, (largo - t) / 0.02); let v = 0; for (const [m, g, d] of parciales) v += g * Math.sin(2 * Math.PI * f * m * t) * Math.exp(-t * d); s[a + i] += v * env; } };
-  if (tono === 'sirena') {
-    for (let i = 0; i < HZ * 2.1; i++) { const t = i / HZ; const q = (t % 0.7) / 0.7; const x = dir > 0 ? q : 1 - q; fase += (2 * Math.PI * (950 + 1250 * x)) / HZ; const borde = Math.min(1, (t % 0.7) / 0.01, (0.7 - (t % 0.7)) / 0.03); s[i] = (Math.sin(fase) + 0.45 * Math.sin(2 * fase) + 0.3 * Math.sin(3 * fase)) * borde; }
-  } else if (tono === 'campana') {
-    const notas = [1047, 1319, 1568, 2093]; if (dir < 0) notas.reverse();
-    [0, 1.05].forEach((d) => notas.forEach((f, i) => golpe(d + i * 0.17, f, i === 3 ? 0.62 : 0.42, 3.2, [[1, 1, 0], [2, 0.55, 2], [2.76, 0.4, 5], [4.1, 0.2, 9]])));
-  } else {
-    [0, 0.8].forEach((d) => [0, 1, 2, 3].forEach((i) => golpe(d + i * 0.14, (dir > 0 ? [1760, 1760, 2217, 2637] : [2637, 2217, 1760, 1760])[i], 0.1, 0, [[1, 1, 0], [2, 0.5, 0], [3, 0.35, 0]])));
-  }
-  let max = 0; for (const v of s) max = Math.max(max, Math.abs(v)); for (let i = 0; i < s.length; i++) s[i] = Math.tanh((s[i] / max) * 2.6) / Math.tanh(2.6) * 0.97; return s;
+  const T = {
+    suave: { dura: 4, notas: [523, 659, 784], paso: 0.24, largo: 1.5, ataque: 0.02, decae: 3, pico: 0.42, parciales: [[1, 1, 0], [2, 0.22, 3], [4, 0.06, 9]] },
+    cristal: { dura: 4, notas: [1047, 1319, 1568], paso: 0.2, largo: 1.6, ataque: 0.01, decae: 3.2, pico: 0.36, parciales: [[1, 1, 0], [2, 0.18, 4], [2.76, 0.1, 8]] },
+    fuerte: { dura: 3, notas: [1047, 1319, 1568, 2093], paso: 0.17, largo: 0.8, ataque: 0.005, decae: 3.2, pico: 0.9, parciales: [[1, 1, 0], [2, 0.55, 2], [2.76, 0.4, 5]] },
+  }[tono];
+  const s = new Float32Array(Math.round(HZ * T.dura)); const notas = dir > 0 ? T.notas : [...T.notas].reverse();
+  notas.forEach((f, k) => {
+    const a = Math.round(k * T.paso * HZ); const n = Math.min(s.length - a, Math.round(T.largo * HZ));
+    for (let i = 0; i < n; i++) { const t = i / HZ; let v = 0; for (const [m, g, d] of T.parciales) v += g * Math.sin(2 * Math.PI * f * m * t) * Math.exp(-t * d); s[a + i] += v * Math.min(1, t / T.ataque) * Math.exp(-t * T.decae) * Math.min(1, (T.largo - t) / 0.08); }
+  });
+  let max = 0; for (const v of s) max = Math.max(max, Math.abs(v)); for (let i = 0; i < s.length; i++) s[i] = (s[i] / max) * T.pico; return s;
 }
 const fuente = (tono, dir) => { const k = `${tono}${dir}`; if (!cache.has(k)) cache.set(k, URL.createObjectURL(tono === 'silencio' ? wav(new Float32Array(3200)) : wav(muestrasDe(tono, dir)))); return cache.get(k); };
 
@@ -41,17 +42,17 @@ async function tocar(url, loop) {
 export function prepararAudio() { if (listo || sonando || (el && !el.paused)) return; sesion('ambient'); tocar(fuente('silencio', 0), false); }
 export async function muestra(tono) { if (sonando) return; sesion('playback'); await tocar(fuente(tono, 1), false); }
 
-// Suena en bucle hasta que se detiene (máximo 60 s). Tras unos segundos hace una pausa para decir la entrada en voz alta.
+// Suena en bucle hasta que se detiene (máximo 40 s). Tras unos segundos hace una pausa para decir la entrada en voz alta.
 export function alarma(dir, frase, tono, alCambiar) {
   const id = ++sonando; let viva = true; const relojes = []; const url = fuente(tono, dir); const luego = (f, ms) => relojes.push(setTimeout(() => viva && f(), ms));
   const arrancar = async () => { sesion('playback'); const ok = await tocar(url, true); if (viva) alCambiar?.(ok); return ok; };
-  const vibrar = () => { try { navigator.vibrate?.([400, 120, 400, 120, 700]); } catch { /* sin vibración */ } };
-  arrancar(); vibrar(); const pulso = setInterval(vibrar, 2600);
+  const vibrar = () => { try { navigator.vibrate?.([200, 100, 200]); } catch { /* sin vibración */ } };
+  arrancar(); vibrar(); const pulso = setInterval(vibrar, 8000);
   luego(() => {
     if (!('speechSynthesis' in window) || el?.paused) return; let volvio = false; const volver = () => { if (volvio || !viva) return; volvio = true; arrancar(); };
     try { const u = new SpeechSynthesisUtterance(frase); u.lang = 'es-MX'; u.volume = 1; u.onend = volver; u.onerror = volver; el.pause(); window.speechSynthesis.speak(u); luego(volver, 7000); } catch { volver(); }
-  }, 5000);
+  }, 3600);
   const parar = () => { if (!viva) return; viva = false; relojes.forEach(clearTimeout); clearInterval(pulso); if (id === sonando) { el?.pause(); sonando = 0; sesion('auto'); } try { window.speechSynthesis?.cancel(); navigator.vibrate?.(0); } catch { /* nada */ } };
-  luego(parar, 60000);
+  luego(parar, 40000);
   return { parar, reintentar: arrancar };
 }
