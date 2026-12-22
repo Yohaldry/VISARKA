@@ -1,6 +1,6 @@
 // Caja del establecimiento: cada peso que entra y sale, unido a la existencia.
-// Pestañas: Arqueo · Ingresos · Rentabilidad · Compras · Gastos · Movimientos · Cierres · Existencia.
-import React, { useMemo, useState } from 'react';
+// Pestañas: Arqueo · Ingresos · Rentabilidad · Compras · Gastos · Movimientos · Cierres · Finanzas · Existencia.
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   Landmark, PieChart, TrendingUp, Gem, ShoppingCart, Receipt, ArrowLeftRight, Lock, Package, Plus, Settings2, Download, Banknote, CreditCard,
   Smartphone, Wallet, PiggyBank, HandCoins, AlertTriangle, CheckCircle2, Truck, Ban, PackageCheck, Pencil, Trash2, Scissors, Sparkles, ChevronRight,
@@ -9,6 +9,7 @@ import {
 import { Boton, Kpi, Modal, Vacio } from '../ui';
 import { fechaCorta, hoyISO, pesos, rangoPeriodo, sumarDias } from '../utilBarberia';
 import Existencia from '../existencia/Existencia';
+const FinanzasBarberia = lazy(() => import('../FinanzasBarberia'));
 import {
   SIN_CUENTA, TIPOS_AJUSTE, calcularArqueo, calcularRentabilidad, construirEntradas, construirSalidas, flujoMensual, libroDeCaja, norm, num,
 } from './finanzasCaja';
@@ -25,8 +26,11 @@ const PESTANAS = [
   { id: 'gastos', texto: 'Gastos', Icono: Receipt },
   { id: 'movimientos', texto: 'Movimientos', Icono: ArrowLeftRight },
   { id: 'cierres', texto: 'Cierres', Icono: Lock },
+  { id: 'finanzas', texto: 'Finanzas', Icono: Calculator },
   { id: 'existencia', texto: 'Existencia', Icono: Package },
 ];
+// Pestañas que sirven aunque la caja todavía no se haya abierto.
+const SIN_ABRIR = ['finanzas', 'existencia'];
 
 const PERIODOS = [['hoy', 'Hoy'], ['semana', 'Semana'], ['quincena', 'Quincena'], ['mes', 'Mes'], ['anterior', 'Mes anterior'], ['anio', 'Año'], ['todo', 'Todo']];
 function rangoDe(periodo) {
@@ -466,6 +470,8 @@ export default function Caja({ uid, establecimiento, activos = [], exBarberos = 
   const caja = useCaja(uid, establecimiento);
   const { config, compras, ajustes, cierres, asignaciones, movimientos, pedidos, productos } = caja;
   const [pestana, setPestana] = useState(pestanaInicial);
+  // Sin abrir la caja solo hay Finanzas y Existencia.
+  const pestanaVista = config.abierta || SIN_ABRIR.includes(pestana) ? pestana : 'finanzas';
   const [periodo, setPeriodo] = useState('mes');
   const [filtroIngresos, setFiltroIngresos] = useState('');
   const [modal, setModal] = useState(null);
@@ -516,8 +522,8 @@ export default function Caja({ uid, establecimiento, activos = [], exBarberos = 
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-[1.75rem] font-black text-slate-900 tracking-tight">Caja</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Cada peso de tu establecimiento: servicios, productos, compras, gastos y existencia.</p>
+          <h1 className="text-2xl sm:text-[1.75rem] font-black text-slate-900 tracking-tight">Caja y finanzas</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Cada peso de tu establecimiento: servicios, comisiones, productos, compras, gastos y existencia.</p>
         </div>
         {config.abierta && (
           <div className="flex flex-wrap gap-2 shrink-0">
@@ -589,8 +595,8 @@ export default function Caja({ uid, establecimiento, activos = [], exBarberos = 
 
       <div className="-mx-1 px-1 overflow-x-auto [scrollbar-width:none]">
         <div role="tablist" className="inline-flex gap-1 p-1 rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-sm min-w-full sm:min-w-0">
-          {PESTANAS.filter((p) => config.abierta || p.id === 'existencia').map(({ id, texto, Icono }) => {
-            const activa = pestana === id || (!config.abierta && id === 'existencia');
+          {PESTANAS.filter((p) => config.abierta || SIN_ABRIR.includes(p.id)).map(({ id, texto, Icono }) => {
+            const activa = pestanaVista === id;
             return (
               <button key={id} type="button" role="tab" aria-selected={activa} onClick={() => setPestana(id)}
                 className={`vk-presion relative shrink-0 flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all duration-300 ${activa ? 'bg-vk text-white shadow-md shadow-sky-500/25' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'}`}>
@@ -602,8 +608,12 @@ export default function Caja({ uid, establecimiento, activos = [], exBarberos = 
         </div>
       </div>
 
-      <div key={config.abierta ? pestana : 'existencia'} className="vk-aparecer">
-        {(!config.abierta || pestana === 'existencia') ? (
+      <div key={pestanaVista} className="vk-aparecer">
+        {pestanaVista === 'finanzas' ? (
+          <Suspense fallback={<div className="flex justify-center py-16"><Loader2 className="animate-spin text-blue-600" /></div>}>
+            <FinanzasBarberia uid={uid} establecimiento={establecimiento} activos={activos} exBarberos={exBarberos} citas={citas} registros={registros} gastos={gastos} onAviso={onAviso} embebido />
+          </Suspense>
+        ) : pestanaVista === 'existencia' ? (
           <Existencia uid={uid} establecimiento={establecimiento} onAviso={onAviso} embebido cuentas={config.cuentas} onCompra={config.abierta ? () => setModal({ tipo: 'compra' }) : undefined} />
         ) : pestana === 'arqueo' ? (
           <PestanaArqueo arqueo={arqueo} rent={rent} flujo={flujo} onIr={ir} onAjuste={(t) => setModal({ tipo: 'ajuste', inicial: t })}
