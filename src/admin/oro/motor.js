@@ -113,7 +113,7 @@ function barrido(x, i, d) {
   const txt = ['Nivel de liquidez cercano', 'El precio lo barre y no continúa', 'Cambio de estructura (MSS)', 'Retroceso con vela a favor', 'Espacio de 1:2 hasta el siguiente nivel'];
   const niveles = v.pisos(i, 5).map((p) => ({ p: p.p, desde: p.en, i: p.i }));
   const ayer = v.pisoAyer(i); if (ayer != null) niveles.push({ p: ayer, desde: 0, i: -1 });
-  let nivel; let sl; let clave;
+  let nivel; let sl; let clave; let zona;
   if (niveles.some((n) => Math.abs(v.C(i) - n.p) < 4 * atr)) ch[0] = true;
   for (let j = i - 1; j >= i - 15 && !ch[1]; j--) for (const n of niveles) {
     if (n.desde >= j || !(v.L(j) < n.p && v.C(j) > n.p)) continue;
@@ -121,16 +121,17 @@ function barrido(x, i, d) {
     ch[0] = true; ch[1] = true; nivel = n.p; clave = `b${j}`;
     const ext = minL(v, j, i); const ref = v.techosMen(j, 1)[0];
     if (!ref || v.C(i) < n.p) break;
+    if (ref.p > ext) zona = [ext + 0.3 * (ref.p - ext), ref.p - 0.38 * (ref.p - ext) + 0.8 * atr]; // aún debe romper la estructura y retroceder
     let m = 0; for (let q = j + 1; q <= i && !m; q++) if (v.C(q) > ref.p) m = q;
     if (!m) break;
     ch[2] = true; sl = ext - 0.15 * atr;
-    const pico = maxH(v, m, i);
+    const pico = maxH(v, m, i); zona = [ext + 0.3 * (pico - ext), pico - 0.38 * (pico - ext) + 0.8 * atr];
     ch[3] = i > m && v.L(i) <= pico - 0.38 * (pico - ext) && v.C(i) > v.O(i);
     const r = v.C(i) - sl; const op = v.techos(i, 6).map((p) => p.p).filter((p) => p > v.C(i) + 0.3 * atr);
     ch[4] = ch[3] && (!op.length || Math.max(...op) >= v.C(i) + 2 * r);
     break;
   }
-  return { txt, ch, sl, nivel, clave };
+  return { txt, ch, sl, nivel, clave, zona };
 }
 
 function fibo(x, i, d) {
@@ -147,7 +148,7 @@ function fibo(x, i, d) {
   ch[3] = ch[2] && rechazo(v, i) && Math.min(v.L(i), v.L(i - 1)) <= f(0.45);
   const sl = Math.min(fondo, f(0.786)) - 0.1 * atr;
   ch[4] = ch[3] && v.C(i) + 2 * (v.C(i) - sl) <= f(-0.272);
-  return { txt, ch, sl, nivel: f(0.5), nivel2: f(0.618), clave: `f${b.i}` };
+  return { txt, ch, sl, nivel: f(0.5), nivel2: f(0.618), clave: `f${b.i}`, zona: ch[0] && ch[1] && !roto ? [f(0.65), f(0.45) + 0.3 * atr] : null };
 }
 
 function retest(x, i, d) {
@@ -158,12 +159,12 @@ function retest(x, i, d) {
   if (nivel == null) return { txt, ch };
   ch[0] = true; let j = 0;
   for (let q = Math.max(toque.en, i - 20); q < i; q++) if (v.C(q) > nivel + 0.1 * atr && v.C(q - 1) <= nivel) j = q;
-  if (!j) return { txt, ch, nivel };
+  if (!j) return { txt, ch, nivel, zona: v.C(i) <= nivel || v.C(i - 1) <= nivel ? [nivel + 0.2 * atr, nivel + 1.5 * atr] : null };
   ch[1] = true; let dentro = false;
   for (let q = j + 1; q <= i; q++) if (v.C(q) < nivel - 0.1 * atr) dentro = true;
   ch[2] = !dentro && Math.min(v.L(i), i - 1 > j ? v.L(i - 1) : Infinity) <= nivel + 0.3 * atr;
   ch[3] = ch[2] && v.C(i) > nivel && rechazo(v, i);
-  return { txt, ch, sl: Math.min(nivel, minL(v, j + 1, i)) - 0.3 * atr, nivel, clave: `r${j}` };
+  return { txt, ch, sl: Math.min(nivel, minL(v, j + 1, i)) - 0.3 * atr, nivel, clave: `r${j}`, zona: dentro ? null : [nivel + 0.2 * atr, nivel + 1.5 * atr] };
 }
 
 function falsa(x, i, d) {
@@ -172,11 +173,12 @@ function falsa(x, i, d) {
   ch[0] = x.sesgo[i] === 0;
   const piso = minL(v, i - 60, i - 4); const techo = maxH(v, i - 60, i - 4); let j = 0;
   for (let q = i - 1; q >= i - 3 && !j; q--) if (v.L(q) < piso) j = q;
-  if (!j) return { txt, ch, nivel: piso };
+  const zona = ch[0] && techo - piso > 3 * atr ? [piso, piso + 1.1 * atr] : null;
+  if (!j) return { txt, ch, nivel: piso, zona };
   ch[1] = true; ch[2] = v.C(i) > piso; ch[3] = v.C(i) > piso + 0.2 * atr && v.C(i) > v.O(i);
   const sl = minL(v, j, i) - 0.15 * atr;
   ch[4] = ch[3] && v.C(i) + 2 * (v.C(i) - sl) <= techo;
-  return { txt, ch, sl, nivel: piso, clave: `x${j}` };
+  return { txt, ch, sl, nivel: piso, clave: `x${j}`, zona };
 }
 const DETECTORES = { barrido, fibo, retest, falsa };
 export const INICIO = 120;
@@ -185,7 +187,7 @@ function evaluar(x, i, id, d) {
   const r = DETECTORES[id](x, i, d); const listo = r.ch.every(Boolean); let sl = r.sl == null ? null : r.sl * d;
   const c = x.velas[i].c;
   if (sl != null && Math.abs(c - sl) < REGLAS.stopMinAtr * x.atr[i]) sl = c - d * REGLAS.stopMinAtr * x.atr[i];
-  return { id, dir: d, listo, sl, nivel: r.nivel == null ? null : r.nivel * d, nivel2: r.nivel2 == null ? null : r.nivel2 * d, clave: `${id}${d}${r.clave}`, checks: r.txt.map((txt, q) => ({ txt, ok: r.ch[q] })), hechas: r.ch.filter(Boolean).length };
+  return { id, dir: d, listo, sl, nivel: r.nivel == null ? null : r.nivel * d, nivel2: r.nivel2 == null ? null : r.nivel2 * d, clave: `${id}${d}${r.clave}`, zona: r.zona ? [r.zona[0] * d, r.zona[1] * d].sort((p, q) => p - q) : null, checks: r.txt.map((txt, q) => ({ txt, ok: r.ch[q] })), hechas: r.ch.filter(Boolean).length };
 }
 // Las 4 estrategias en la vela i; de cada una, la dirección que va más adelantada.
 export const estrategiasEn = (x, i) => ESTRATEGIAS.map(({ id }) => {
@@ -193,6 +195,23 @@ export const estrategiasEn = (x, i) => ESTRATEGIAS.map(({ id }) => {
   if (a.listo !== b.listo) return a.listo ? a : b;
   return b.hechas > a.hechas || (b.hechas === a.hechas && x.sesgo[i] < 0) ? b : a;
 });
+
+// Zonas donde nacería la próxima alerta si el precio llega y confirma: a lo sumo una de compra y una de venta.
+// Solo se proponen si lo que no depende del precio (tendencia, rango, nivel) ya se cumple. Es una condición, no un pronóstico.
+export const ZONA_MAX = 5; // en rangos medios de vela (ATR)
+export function zonasEn(x, i, { activas = ESTRATEGIAS.map((e) => e.id), usadas = null } = {}) {
+  const c = x.velas[i].c; const atr = x.atr[i];
+  return [1, -1].map((d) => {
+    const l = [];
+    for (const { id } of ESTRATEGIAS) {
+      if (!activas.includes(id)) continue; const e = evaluar(x, i, id, d);
+      if (!e.zona || e.listo || (usadas && usadas.has(e.clave))) continue;
+      const lejos = c > e.zona[1] ? c - e.zona[1] : c < e.zona[0] ? e.zona[0] - c : 0; if (lejos > ZONA_MAX * atr) continue;
+      const avance = e.hechas / e.checks.length; l.push({ id, dir: d, lo: e.zona[0], hi: e.zona[1], hechas: e.hechas, de: e.checks.length, falta: e.checks.find((q) => !q.ok)?.txt || '', orden: avance - (0.12 * lejos) / atr });
+    }
+    return l.sort((a, b) => b.orden - a.orden)[0] || null;
+  }).filter(Boolean);
+}
 
 // Los 10 agentes. Seis opinan sobre la dirección (1 compra, -1 venta, 0 neutral) y cuatro son filtros (ok).
 const num = (n, d = 2) => n.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -277,7 +296,7 @@ export function simular(x, senales, { spread = 0.3, activas = ESTRATEGIAS.map((e
       hoy++; registro.push({ tipo: 'entrada', t: v.t, ...pos });
     }
   }
-  return { ops, registro, pos, saldo, capital, caida, bloqueo, hoy, seguidas, parado: freno && (hoy >= REGLAS.maxDia || seguidas >= REGLAS.perdidasSeguidas) };
+  return { ops, registro, usadas, pos, saldo, capital, caida, bloqueo, hoy, seguidas, parado: freno && (hoy >= REGLAS.maxDia || seguidas >= REGLAS.perdidasSeguidas) };
 }
 
 // Resumen honesto: además del promedio por operación (en R), su margen de error al 95%.

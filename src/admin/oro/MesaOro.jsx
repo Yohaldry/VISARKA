@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Bell, BellOff, Check, Loader2, Maximize2, RefreshCw, Volume2, X } from 'lucide-react';
-import { ESTRATEGIAS, REGLAS, agentesEn, buscarSenales, consenso, estadisticas, estrategiasEn, preparar, simular, tamano } from './motor';
+import { ESTRATEGIAS, REGLAS, agentesEn, buscarSenales, consenso, estadisticas, estrategiasEn, preparar, simular, tamano, zonasEn } from './motor';
 import { useOro } from './useOro';
 import { C, LOGO, MARCOS, POR_ID, fecha, lado, n2, signo } from './formato';
 import { TONOS, muestra, prepararAudio, useAudioListo } from './alarma';
@@ -136,8 +136,10 @@ export default function MesaOro() {
   const distancia = plan ? plan.r : 1.5 * x.atr[i]; const tam = tamano({ ...aj, distancia });
   const nivel = !plan && foco?.nivel ? { p: foco.nivel, color: POR_ID[foco.id].color, nombre: POR_ID[foco.id].nombre } : null;
   const visible = nivel && Math.abs(nivel.p - p) < 8 * x.atr[i] ? nivel : null;
+  // Dónde nacería la próxima alerta. Con una operación abierta, el freno puesto o sin precio en vivo no habrá alerta, así que no se dibuja.
+  const zonas = !plan && !sim.parado && estado === 'vivo' ? zonasEn(x, i, { activas: aj.activas, usadas: sim.usadas }) : null;
   const favor = foco ? Math.round(consenso(agentes, foco.dir) * 6) : 0;
-  const grafico = { analisis: x, formando, ops: sim.ops, pos: plan, nivel: visible, granularidad: aj.marco, onOp: setDetalle };
+  const grafico = { analisis: x, formando, ops: sim.ops, pos: plan, nivel: visible, zonas, granularidad: aj.marco, onOp: setDetalle };
   const en = (id) => (pestana === id ? '' : 'hidden lg:block');
   const probar = () => { const d = Math.max(3, 1.5 * x.atr[i]); setAlerta({ prueba: true, marco: aj.marco, clave: `prueba${Date.now()}`, pos: { id: 'retest', dir: 1, entrada: p, sl: p - d, tp: p + 2 * d, r: d, tSenal: 0 } }); };
   const niveles = plan && <dl className="grid grid-cols-3 gap-2 text-center">{[['Entrada', plan.entrada, '#e2e8f0'], ['Stop', plan.sl, C.rojo], ['Objetivo', plan.tp, C.verde]].map(([t, q, c]) => <div key={t} className="rounded-xl bg-[#050b18] py-2"><dt className="text-[11px] font-bold text-slate-400">{t}</dt><dd className="oro-mono text-sm font-black" style={{ color: c }}>{n2(q)}</dd></div>)}</dl>;
@@ -163,6 +165,15 @@ export default function MesaOro() {
             <div className="flex items-center gap-2 px-3 pt-2.5"><p className="text-[11px] text-slate-400 mr-auto"><span style={{ color: '#67e8f9' }}>media 9</span> · <span style={{ color: '#818cf8' }}>media 21</span> · hora de Bogotá</p>
               <button type="button" onClick={() => setPanorama(true)} className="h-9 px-3 rounded-xl bg-[#16233f] text-xs font-black text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"><Maximize2 size={14} /> Panorama</button></div>
             <GraficoOro {...grafico} className="h-[52dvh] min-h-[330px] lg:h-[470px]" />
+            {zonas && <div className="px-3 pb-3 pt-1 space-y-1.5">
+              {zonas.map((z) => { const col = z.dir > 0 ? C.verde : C.rojo; const falta = p > z.hi ? p - z.hi : p < z.lo ? z.lo - p : 0; return (
+                <div key={z.dir} className="flex items-center gap-3 rounded-xl bg-[#050b18] px-3 py-2.5" style={{ borderLeft: `4px solid ${col}` }}>
+                  <div className="flex-1 min-w-0"><p className="text-[13px] font-black" style={{ color: col }}>Posible {lado(z.dir).toLowerCase()} · <span className="oro-mono">{n2(z.lo)} – {n2(z.hi)}</span></p>
+                    <p className="text-[11px] text-slate-400 leading-snug mt-0.5">{POR_ID[z.id].nombre}, {z.hechas} de {z.de}. Falta: {z.falta.toLowerCase()}.</p></div>
+                  <p className="shrink-0 text-right text-[11px] font-bold text-slate-300">{falta ? <>a <span className="oro-mono text-[13px]">${n2(falta)}</span></> : 'Precio en zona'}</p>
+                </div>); })}
+              <p className="text-[11px] text-slate-500 leading-snug">{zonas.length ? 'Zona aproximada donde nacería la alerta. No entres por la línea: muchas no llegan a confirmarse.' : 'Ahora no hay ninguna zona de entrada cercana.'}</p>
+            </div>}
           </div>
         </div>
         <div className="grid gap-2 lg:gap-3 lg:grid-cols-2">
