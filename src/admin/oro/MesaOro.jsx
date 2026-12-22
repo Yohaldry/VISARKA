@@ -9,15 +9,16 @@ import GraficoOro from './GraficoOro';
 import RuedaOro, { colorAgente, textoAgente } from './RuedaOro';
 import AlertaEntrada from './AlertaEntrada';
 import AvisosTelefono from './AvisosTelefono';
+import ComparadorOro from './ComparadorOro';
 import EntradasOro, { DetalleOp } from './EntradasOro';
 import './oro.css';
 
 const CLAVE = 'visarka_mesa_oro';
-const INICIAL = { marco: 300, capital: 100, riesgo: 1, spread: 0.3, activas: ESTRATEGIAS.map((e) => e.id), todoElDia: true, freno: false, sonido: true };
+const INICIAL = { marco: 300, capital: 100, riesgo: 1, spread: 0.3, activas: ESTRATEGIAS.map((e) => e.id), todoElDia: true, freno: false, sonido: true, objetivo: 2 };
 function leerAjustes() {
   try {
     const g = JSON.parse(localStorage.getItem(CLAVE) || '{}'); const a = { ...INICIAL, ...g };
-    return { marco: MARCOS.some(([m]) => m === a.marco) ? a.marco : 300, capital: a.capital > 0 ? a.capital : 100, riesgo: a.riesgo > 0 && a.riesgo <= 2 ? a.riesgo : 1, spread: a.spread >= 0 ? a.spread : 0.3, activas: Array.isArray(a.activas) ? a.activas.filter((x) => POR_ID[x]) : INICIAL.activas, todoElDia: a.todoElDia !== false, freno: a.freno === true, sonido: a.sonido !== false };
+    return { marco: MARCOS.some(([m]) => m === a.marco) ? a.marco : 300, capital: a.capital > 0 ? a.capital : 100, riesgo: a.riesgo > 0 && a.riesgo <= 2 ? a.riesgo : 1, spread: a.spread >= 0 ? a.spread : 0.3, activas: Array.isArray(a.activas) ? a.activas.filter((x) => POR_ID[x]) : INICIAL.activas, todoElDia: a.todoElDia !== false, freno: a.freno === true, sonido: a.sonido !== false, objetivo: [1, 2, 3].includes(a.objetivo) ? a.objetivo : 2 };
   } catch { return INICIAL; }
 }
 const PESTANAS = [['mesa', 'Mesa'], ['entradas', 'Entradas'], ['resultados', 'Resultados'], ['ajustes', 'Ajustes']];
@@ -86,7 +87,7 @@ export default function MesaOro() {
   }, [aj.sonido]);
 
   const base = useMemo(() => { if (cerradas.length < 300) return null; const x = preparar(cerradas); return { x, senales: buscarSenales(x) }; }, [cerradas]);
-  const opc = useMemo(() => ({ spread: aj.spread, activas: aj.activas, riesgo: aj.riesgo, capital: aj.capital, todoElDia: aj.todoElDia, freno: aj.freno }), [aj.spread, aj.activas, aj.riesgo, aj.capital, aj.todoElDia, aj.freno]);
+  const opc = useMemo(() => ({ spread: aj.spread, activas: aj.activas, riesgo: aj.riesgo, capital: aj.capital, todoElDia: aj.todoElDia, freno: aj.freno, objetivo: aj.objetivo }), [aj.spread, aj.activas, aj.riesgo, aj.capital, aj.todoElDia, aj.freno, aj.objetivo]);
   const sim = useMemo(() => base && simular(base.x, base.senales, opc), [base, opc]);
   const solas = useMemo(() => base && Object.fromEntries(ESTRATEGIAS.map((e) => [e.id, simular(base.x, base.senales, { ...opc, activas: [e.id] }).ops])), [base, opc]);
   const i = base ? base.x.velas.length - 1 : 0;
@@ -172,7 +173,7 @@ export default function MesaOro() {
         <div className={`${en('entradas')} oro-caja p-3 lg:p-4 lg:max-h-[640px] lg:overflow-y-auto`}><Titulo>Entradas anteriores</Titulo><EntradasOro sim={sim} onOp={setDetalle} /></div>
         <div className={`${en('resultados')} oro-caja p-3 lg:p-4`}>
           <Titulo extra={<span className="text-[11px] text-slate-400">{fecha(x.velas[0].t)} – {fecha(x.velas[i].t)}</span>}>¿Qué tan bien habría funcionado?</Titulo>
-          <p className="text-sm text-slate-300 leading-relaxed">Todas las activas juntas: <b className="text-white">{st.n} operaciones</b>, {n2(st.acierto * 100, 0)} % ganadas, <b style={{ color: st.total >= 0 ? C.verde : C.rojo }}>{signo(st.total, 1)}R</b> en total. Con objetivo 1:{REGLAS.objetivoR} y el spread, hace falta ganar algo más del 33 % para no perder.</p>
+          <p className="text-sm text-slate-300 leading-relaxed">Todas las activas juntas: <b className="text-white">{st.n} operaciones</b>, {n2(st.acierto * 100, 0)} % ganadas, <b style={{ color: st.total >= 0 ? C.verde : C.rojo }}>{signo(st.total, 1)}R</b> en total. Con objetivo 1:{aj.objetivo} y el spread, hace falta ganar algo más del {Math.round(100 / (1 + aj.objetivo))} % para no perder.</p>
           <ul className="mt-3 grid sm:grid-cols-2 gap-2">
             {ESTRATEGIAS.map((e) => { const s = estadisticas(solas[e.id]); const [t, c] = JUICIO[s.juicio]; return (
               <li key={e.id} className="rounded-2xl bg-[#050b18] p-3"><div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ background: e.color }} /><b className="text-[13px] text-slate-100">{e.nombre}</b></div>
@@ -180,6 +181,7 @@ export default function MesaOro() {
                 <p className="mt-2 text-xs text-slate-300 oro-mono">{s.n} op · {n2(s.acierto * 100, 0)} % · {signo(s.media)}R{s.n > 1 ? ` ± ${n2(s.margen)}` : ''}</p><p className="mt-0.5 text-xs font-bold" style={{ color: c }}>{t}</p></li>); })}
           </ul>
           <p className="mt-3 text-[11px] text-slate-500 leading-snug">R es lo que arriesgas en una operación: +2R es ganar el doble del riesgo. El ± es el margen de error: si la cifra puede ser cero o negativa, la estrategia no ha demostrado ventaja. Lo pasado no garantiza lo que viene.</p>
+          <ComparadorOro spread={aj.spread} onUsar={(f) => { setDetalle(null); cambiar({ marco: f.marco, activas: [f.id], todoElDia: f.todoElDia, objetivo: f.objetivo }); setPestana('mesa'); window.scrollTo({ top: 0 }); }} />
         </div>
       </div>
 
@@ -202,6 +204,7 @@ export default function MesaOro() {
           <Titulo>Funcionamiento</Titulo>
           <Interruptor titulo="Buscar entradas todo el día" texto="Apagado, solo busca de 2:00 a. m. a 3:00 p. m. de Bogotá, cuando hay más movimiento." activo={aj.todoElDia} onCambiar={(todoElDia) => cambiar({ todoElDia })} />
           <Interruptor titulo="Freno diario" texto={`Deja de dar entradas tras ${REGLAS.perdidasSeguidas} pérdidas seguidas o ${REGLAS.maxDia} operaciones en el día.`} activo={aj.freno} onCambiar={(freno) => cambiar({ freno })} />
+          <div className="flex items-center gap-2 rounded-2xl bg-[#050b18] p-3"><span className="flex-1"><b className="block text-[13px] text-slate-100">Objetivo</b><span className="block text-[11px] text-slate-500 leading-snug mt-0.5">Ganancia buscada por cada parte arriesgada.</span></span>{[1, 2, 3].map((o) => <button key={o} type="button" aria-pressed={aj.objetivo === o} onClick={() => cambiar({ objetivo: o })} className={`h-10 px-3 rounded-xl text-xs font-black cursor-pointer ${aj.objetivo === o ? 'bg-sky-400 text-slate-950' : 'bg-[#13203c] text-slate-400'}`}>1:{o}</button>)}</div>
           <button type="button" onClick={probar} className="w-full h-12 rounded-2xl bg-amber-400 text-slate-950 text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer"><Bell size={17} /> Probar la alerta</button>
           <p className="text-[11px] text-slate-500 leading-snug">Esta alerta suena solo con la página abierta y la pantalla encendida. Con el teléfono bloqueado, usa los avisos por Telegram.</p>
         </div>

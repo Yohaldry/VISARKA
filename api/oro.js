@@ -41,7 +41,7 @@ const numeroEn = (v, a, b, def) => (Number.isFinite(Number(v)) && Number(v) >= a
 function limpiarAjustes(a = {}) {
   return {
     marco: MARCOS[a.marco] ? Number(a.marco) : 300, capital: numeroEn(a.capital, 10, 1e6, 100), riesgo: numeroEn(a.riesgo, 0.1, 2, 1), spread: numeroEn(a.spread, 0, 10, 0.3),
-    activas: Array.isArray(a.activas) ? a.activas.filter((x) => NOMBRE[x]) : Object.keys(NOMBRE), todoElDia: a.todoElDia !== false, freno: a.freno === true,
+    activas: Array.isArray(a.activas) ? a.activas.filter((x) => NOMBRE[x]) : Object.keys(NOMBRE), todoElDia: a.todoElDia !== false, freno: a.freno === true, objetivo: [1, 2, 3].includes(Number(a.objetivo)) ? Number(a.objetivo) : 2,
   };
 }
 
