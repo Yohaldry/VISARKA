@@ -14,8 +14,8 @@ import {
 import { abrirPerfilRol } from '../clientes/solicitudesRol';
 import { cerrarTodo, continuarConCuentaCliente } from '../clientes/pasarRol';
 import ElegirPais from '../components/ubicacion/ElegirPais';
-import { correoBienvenida } from '../components/correos';
 import { validarCodigoEmbajador, normalizarCodigo } from '../equipo/equipoVisarka';
+import { correoBienvenida } from '../components/correos';
 import './acceso.css';
 
 const COLECCION = { establecimiento: 'establecimientos', barbero: 'profesionales' };

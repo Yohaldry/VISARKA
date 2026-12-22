@@ -101,3 +101,5 @@ GitHub → repositorio → Settings → Secrets and variables → Actions → Ne
 
 Con el número de prueba solo llegan mensajes a los números agregados como destinatarios. Para todos los
 clientes: agrega tu número real en WhatsApp Manager, verifica el negocio y cambia `WHATSAPP_PHONE_ID`.
+
+_Variables configuradas en Vercel: 21/12/2026._

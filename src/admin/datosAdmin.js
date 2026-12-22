@@ -9,15 +9,17 @@ import { unificarBarberos } from '../components/rankingFacturacion';
 const COLECCIONES = ['profesionales', 'establecimientos', 'wallet', 'citas', 'clientes', 'marketplace', 'pagosMembresia', 'vinculaciones'];
 
 // Escucha en tiempo real todas las colecciones que el administrador controla.
-export function useDatosAdmin() {
+// Con activo=false no lee nada: cada apertura cuesta una lectura por documento.
+export function useDatosAdmin(activo = true) {
   const [datos, setDatos] = useState(() => Object.fromEntries(COLECCIONES.map((c) => [c, null])));
   const [errores, setErrores] = useState({});
   useEffect(() => {
+    if (!activo) return undefined;
     const subs = COLECCIONES.map((c) => onSnapshot(collection(db, c),
       (s) => setDatos((d) => ({ ...d, [c]: s.docs.map((x) => ({ id: x.id, ...x.data() })) })),
       (e) => { console.error(c, e); setErrores((x) => ({ ...x, [c]: e.code || 'error' })); setDatos((d) => ({ ...d, [c]: [] })); }));
     return () => subs.forEach((u) => u());
-  }, []);
+  }, [activo]);
   const cargando = COLECCIONES.some((c) => datos[c] === null);
   return { ...datos, cargando, errores };
 }
