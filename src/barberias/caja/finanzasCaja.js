@@ -102,16 +102,15 @@ export function mapaSugerido(cuentas = []) {
 /** Configuración completa con valores por defecto. */
 export function configCompleta(cfg = {}, est = {}, nombreMetodo) {
   const cuentas = (Array.isArray(cfg.cuentas) && cfg.cuentas.length ? cfg.cuentas : cuentasSugeridas(est, nombreMetodo)).map(norm);
-  const bolsillos = Array.isArray(cfg.bolsillos) && cfg.bolsillos.length ? cfg.bolsillos : BOLSILLOS_INICIALES;
+  // Los bolsillos por porcentaje ya no se usan en los establecimientos: cada negocio maneja su reparto.
+  const bolsillos = [];
   return {
     abierta: Boolean(cfg.inicio),
     inicio: cfg.inicio || '',
     cuentas,
     mapaMetodos: { ...mapaSugerido(cuentas), ...(cfg.mapaMetodos || {}) },
     bolsillos,
-    historialBolsillos: Array.isArray(cfg.historialBolsillos) && cfg.historialBolsillos.length
-      ? [...cfg.historialBolsillos].sort((a, b) => String(a.desde).localeCompare(String(b.desde)))
-      : [{ desde: '0000-00-00', bolsillos }],
+    historialBolsillos: [{ desde: '0000-00-00', bolsillos }],
     insumosServicio: cfg.insumosServicio || {},
   };
 }

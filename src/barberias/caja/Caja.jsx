@@ -101,7 +101,7 @@ function PestanaArqueo({ arqueo, rent, flujo, onPagar, onIr, onAjuste }) {
         </button>
       )}
 
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid gap-4">
         <Tarjeta titulo="Cuentas" Icono={Landmark} accion={<Boton variante="borde" className="!px-3 !py-1.5 text-xs" onClick={() => onAjuste('traslado')}><ArrowLeftRight size={13} /> Trasladar</Boton>}>
           <div className="space-y-1">
             {arqueo.cuentas.map((c) => {
@@ -119,24 +119,6 @@ function PestanaArqueo({ arqueo, rent, flujo, onPagar, onIr, onAjuste }) {
           <div className="mt-2 pt-3 border-t border-slate-100 flex items-center justify-between px-3"><span className="text-sm font-extrabold text-slate-500">Total real</span><span className="text-lg font-black text-slate-900 tabular-nums">{pesos(arqueo.saldo)}</span></div>
         </Tarjeta>
 
-        <Tarjeta titulo="Bolsillos" Icono={PiggyBank} accion={<Boton variante="borde" className="!px-3 !py-1.5 text-xs" onClick={() => onAjuste('bolsillo')}><ArrowLeftRight size={13} /> Mover</Boton>}>
-          <div className="space-y-3">
-            {arqueo.bolsillos.map((b, i) => {
-              const tope = Math.max(b.asignado + Math.max(0, b.movido), 1);
-              const pct = Math.max(0, Math.min(100, (b.disponible / tope) * 100));
-              return (
-                <div key={b.nombre} className="vk-aparecer" style={{ animationDelay: `${i * 50}ms` }}>
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <p className="font-extrabold text-slate-800 truncate flex items-center gap-1.5">{b.compras && <Package size={13} className="text-emerald-600" />}{b.nombre} <span className="text-[11px] font-bold text-slate-400">{b.porcentaje}%</span></p>
-                    <p className={`font-black tabular-nums ${b.disponible < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{pesos(b.disponible)}</p>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 mt-1 overflow-hidden"><div className={`h-full rounded-full transition-all duration-700 ${b.disponible < 0 ? 'bg-rose-400' : 'bg-vk'}`} style={{ width: `${b.disponible < 0 ? 100 : pct}%` }} /></div>
-                  <p className="text-[10px] text-slate-400 mt-0.5 tabular-nums">Apartado {pesos(b.asignado)}{b.movido ? ` · movido ${pesos(b.movido)}` : ''} · usado {pesos(b.usado)}</p>
-                </div>
-              );
-            })}
-          </div>
-        </Tarjeta>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
@@ -558,7 +540,6 @@ export default function Caja({ uid, establecimiento, activos = [], exBarberos = 
               </div>
               <div className="flex gap-2 sm:gap-3">
                 <div className="bg-white/10 ring-1 ring-white/15 rounded-2xl px-3 py-2"><p className="text-[10px] font-extrabold uppercase text-sky-200">Comisiones por pagar</p><p className="font-black tabular-nums">{pesos(arqueo.comisionesPorPagar)}</p></div>
-                <div className="bg-white/10 ring-1 ring-white/15 rounded-2xl px-3 py-2"><p className="text-[10px] font-extrabold uppercase text-sky-200">En bolsillos</p><p className="font-black tabular-nums">{pesos(arqueo.enBolsillos)}</p></div>
                 <div className={`rounded-2xl px-3 py-2 ring-1 ${arqueo.libre < 0 ? 'bg-rose-500/30 ring-rose-300/40' : 'bg-emerald-400/20 ring-emerald-200/30'}`}><p className="text-[10px] font-extrabold uppercase text-sky-200">Libre para usar</p><p className="font-black tabular-nums">{pesos(arqueo.libre)}</p></div>
               </div>
             </div>

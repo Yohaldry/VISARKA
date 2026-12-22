@@ -37,108 +37,31 @@ export function SelectorCuenta({ cuentas, valor, onCambiar, etiqueta = 'Cuenta',
   );
 }
 
-function SelectorBolsillo({ bolsillos, valor, onCambiar, etiqueta = 'Sale del bolsillo' }) {
-  return (
-    <Campo etiqueta={etiqueta} ayuda="Así sabes para qué se usó el dinero apartado.">
-      <select value={valor} onChange={(e) => onCambiar(e.target.value)} className={claseInput}>
-        <option value="">Dinero libre (sin bolsillo)</option>
-        {bolsillos.map((b) => <option key={b.nombre} value={norm(b.nombre)}>{norm(b.nombre)}{b.disponible != null ? ` · ${pesos(b.disponible)}` : ''}</option>)}
-      </select>
-    </Campo>
-  );
-}
-
-/* ─────────── Editor de bolsillos (porcentajes) ─────────── */
-function EditorBolsillos({ lista, onCambiar }) {
-  const total = lista.reduce((s, b) => s + num(b.porcentaje), 0);
-  const cambiar = (i, k, v) => onCambiar(lista.map((b, n) => (n === i ? { ...b, [k]: v } : k === 'compras' && v ? { ...b, compras: false } : b)));
-  return (
-    <div className="space-y-2">
-      {lista.map((b, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <input value={b.nombre} onChange={(e) => cambiar(i, 'nombre', e.target.value.toUpperCase())} aria-label="Nombre del bolsillo" className={`${claseInput} flex-1 min-w-0`} />
-          <div className="relative w-20 shrink-0">
-            <input inputMode="numeric" value={b.porcentaje} onChange={(e) => cambiar(i, 'porcentaje', soloNum(e.target.value))} aria-label="Porcentaje" className={`${claseInput} pr-6 text-right`} />
-            <span className="absolute right-2.5 top-2.5 text-sm text-slate-400">%</span>
-          </div>
-          <button type="button" title="Las compras de productos salen de este bolsillo" onClick={() => cambiar(i, 'compras', !b.compras)}
-            className={`vk-presion w-9 h-9 shrink-0 rounded-xl flex items-center justify-center cursor-pointer ${b.compras ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400'}`} aria-label="Bolsillo de compras"><Package size={15} /></button>
-          <button type="button" onClick={() => onCambiar(lista.filter((_, n) => n !== i))} aria-label="Quitar bolsillo" className="vk-presion w-9 h-9 shrink-0 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"><Trash2 size={15} /></button>
-        </div>
-      ))}
-      <div className="flex items-center justify-between gap-2">
-        <Boton variante="borde" onClick={() => onCambiar([...lista, { nombre: 'NUEVO BOLSILLO', porcentaje: 0 }])}><Plus size={15} /> Bolsillo</Boton>
-        <span className={`text-sm font-black tabular-nums ${total === 100 ? 'text-emerald-600' : 'text-rose-600'}`}>Total {total}%</span>
-      </div>
-      <p className="text-[11px] text-slate-500">De cada venta se reparte lo que le queda al establecimiento (servicio menos comisión, o el producto). El ícono <Package size={11} className="inline" /> marca el bolsillo del que salen las compras.</p>
-    </div>
-  );
-}
-
-function EditorCuentas({ cuentas, onCambiar }) {
-  const [nueva, setNueva] = useState('');
-  const agregar = () => { const n = norm(nueva); if (n && !cuentas.includes(n) && n !== SIN_CUENTA) onCambiar([...cuentas, n]); setNueva(''); };
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5">
-        {cuentas.map((c) => (
-          <span key={c} className="inline-flex items-center gap-1 bg-slate-100 rounded-full pl-3 pr-1 py-1 text-xs font-extrabold text-slate-700">
-            {c}
-            <button type="button" onClick={() => cuentas.length > 1 && onCambiar(cuentas.filter((x) => x !== c))} aria-label={`Quitar ${c}`} className="w-5 h-5 rounded-full hover:bg-white flex items-center justify-center cursor-pointer"><Trash2 size={11} /></button>
-          </span>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <input value={nueva} onChange={(e) => setNueva(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), agregar())} placeholder="Ej: Daviplata, Caja menor, Bancolombia" className={`${claseInput} flex-1`} />
-        <Boton variante="borde" onClick={agregar}><Plus size={15} /></Boton>
-      </div>
-    </div>
-  );
-}
-
-function EditorMapa({ cuentas, mapa, onCambiar }) {
-  return (
-    <div className="grid sm:grid-cols-2 gap-2">
-      {METODOS_CITA.map((m) => (
-        <Campo key={m.id} etiqueta={m.texto}>
-          <select value={mapa[m.id] || SIN_CUENTA} onChange={(e) => onCambiar({ ...mapa, [m.id]: e.target.value })} className={claseInput}>
-            <option value={SIN_CUENTA}>Preguntar (sin asignar)</option>
-            {cuentas.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </Campo>
-      ))}
-    </div>
-  );
-}
-
 /* ─────────── Abrir la caja (primera vez) ─────────── */
 export function ModalAbrirCaja({ uid, config, onCerrar, onAviso }) {
   const [paso, setPaso] = useState(0);
   const [inicio, setInicio] = useState(hoyISO());
   const [cuentas, setCuentas] = useState(config.cuentas);
   const [mapa, setMapa] = useState(config.mapaMetodos);
-  const [bolsillos, setBolsillos] = useState(config.bolsillos.length ? config.bolsillos : BOLSILLOS_INICIALES);
   const [saldos, setSaldos] = useState({});
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
-  const total = bolsillos.reduce((s, b) => s + num(b.porcentaje), 0);
-  const pasos = ['Cuentas', 'Saldos de hoy', 'Bolsillos'];
+  const pasos = ['Cuentas', 'Saldos de hoy'];
   const siguiente = async () => {
     setError('');
     if (paso === 0 && !cuentas.length) return setError('Agrega al menos una cuenta.');
-    if (paso < 2) return setPaso(paso + 1);
-    if (total !== 100) return setError('Los bolsillos deben sumar 100 %.');
+    if (paso < 1) return setPaso(paso + 1);
     setOcupado(true);
     try {
-      await abrirCaja(uid, { inicio, cuentas, mapaMetodos: mapa, bolsillos: bolsillos.map((b) => ({ ...b, nombre: norm(b.nombre), porcentaje: num(b.porcentaje) })), saldos });
+      await abrirCaja(uid, { inicio, cuentas, mapaMetodos: mapa, bolsillos: [], saldos });
       onAviso?.('Caja abierta: desde hoy cada peso queda registrado');
       onCerrar();
     } catch (e) { console.error(e); setError('No se pudo abrir la caja. Intenta de nuevo.'); setOcupado(false); }
     return undefined;
   };
   return (
-    <Modal titulo="Abre la caja de tu establecimiento" subtitulo={`Paso ${paso + 1} de 3 · ${pasos[paso]}`} ancho="sm:max-w-xl" onCerrar={onCerrar}
-      pie={<Pie onCerrar={paso ? () => setPaso(paso - 1) : onCerrar} onGuardar={siguiente} ocupado={ocupado} texto={paso < 2 ? 'Siguiente' : 'Abrir caja'} />}>
+    <Modal titulo="Abre la caja de tu establecimiento" subtitulo={`Paso ${paso + 1} de 2 · ${pasos[paso]}`} ancho="sm:max-w-xl" onCerrar={onCerrar}
+      pie={<Pie onCerrar={paso ? () => setPaso(paso - 1) : onCerrar} onGuardar={siguiente} ocupado={ocupado} texto={paso < 1 ? 'Siguiente' : 'Abrir caja'} />}>
       <div className="space-y-4">
         <div className="flex gap-1.5">{pasos.map((p, i) => <span key={p} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= paso ? 'bg-vk' : 'bg-slate-200'}`} />)}</div>
         {paso === 0 && (
@@ -169,12 +92,6 @@ export function ModalAbrirCaja({ uid, config, onCerrar, onAviso }) {
             <p className="text-right text-sm font-black text-slate-900 tabular-nums">Total {pesos(Object.values(saldos).reduce((s, v) => s + num(v), 0))}</p>
           </div>
         )}
-        {paso === 2 && (
-          <div key="p2" className="vk-aparecer space-y-3">
-            <p className="text-sm text-slate-600">Aparta automáticamente el dinero de cada venta, como los bolsillos de un banco. Puedes cambiarlos cuando quieras.</p>
-            <EditorBolsillos lista={bolsillos} onCambiar={setBolsillos} />
-          </div>
-        )}
         <MensajeError texto={error} />
       </div>
     </Modal>
@@ -185,32 +102,24 @@ export function ModalAbrirCaja({ uid, config, onCerrar, onAviso }) {
 export function ModalConfigCaja({ uid, config, onCerrar, onAviso }) {
   const [cuentas, setCuentas] = useState(config.cuentas);
   const [mapa, setMapa] = useState(config.mapaMetodos);
-  const [bolsillos, setBolsillos] = useState(config.bolsillos.map((b) => ({ nombre: b.nombre, porcentaje: b.porcentaje, compras: Boolean(b.compras) })));
   const [inicio, setInicio] = useState(config.inicio);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const guardar = async () => {
-    const total = bolsillos.reduce((s, b) => s + num(b.porcentaje), 0);
-    if (total !== 100) return setError('Los bolsillos deben sumar 100 %.');
     if (!cuentas.length) return setError('Deja al menos una cuenta.');
     setOcupado(true);
-    const limpios = bolsillos.map((b) => ({ nombre: norm(b.nombre), porcentaje: num(b.porcentaje), compras: Boolean(b.compras) }));
-    const cambio = JSON.stringify(limpios) !== JSON.stringify(config.bolsillos.map((b) => ({ nombre: norm(b.nombre), porcentaje: num(b.porcentaje), compras: Boolean(b.compras) })));
-    // Los porcentajes nuevos rigen desde hoy: las ventas anteriores conservan su reparto.
-    const historial = cambio ? [...config.historialBolsillos.filter((h) => h.desde < hoyISO()), { desde: hoyISO(), bolsillos: limpios }] : config.historialBolsillos;
     try {
-      await guardarConfig(uid, { cuentas, mapaMetodos: mapa, bolsillos: limpios, historialBolsillos: historial, inicio });
+      await guardarConfig(uid, { cuentas, mapaMetodos: mapa, bolsillos: [], historialBolsillos: [], inicio });
       onAviso?.('Configuración de la caja guardada');
       onCerrar();
     } catch (e) { console.error(e); setError('No se pudo guardar.'); setOcupado(false); }
     return undefined;
   };
   return (
-    <Modal titulo="Configurar caja" subtitulo="Cuentas, métodos de cobro y bolsillos" ancho="sm:max-w-xl" onCerrar={onCerrar} pie={<Pie onCerrar={onCerrar} onGuardar={guardar} ocupado={ocupado} />}>
+    <Modal titulo="Configurar caja" subtitulo="Cuentas y métodos de cobro" ancho="sm:max-w-xl" onCerrar={onCerrar} pie={<Pie onCerrar={onCerrar} onGuardar={guardar} ocupado={ocupado} />}>
       <div className="space-y-5">
         <Campo etiqueta="Cuentas" grupo><EditorCuentas cuentas={cuentas} onCambiar={setCuentas} /></Campo>
         <div><p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Cobros de citas: a qué cuenta entra cada método</p><EditorMapa cuentas={cuentas} mapa={mapa} onCambiar={setMapa} /></div>
-        <div><p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Bolsillos</p><EditorBolsillos lista={bolsillos} onCambiar={setBolsillos} /></div>
         <Campo etiqueta="Fecha de apertura de la caja" ayuda="Los saldos se calculan desde este día."><input type="date" value={inicio} max={hoyISO()} onChange={(e) => setInicio(e.target.value)} className={claseInput} /></Campo>
         <MensajeError texto={error} />
       </div>
@@ -257,7 +166,6 @@ export function ModalGasto({ uid, config, bolsillos, gasto, profesional, onCerra
           <Campo etiqueta="Fecha"><input type="date" value={f.fecha} onChange={(e) => set('fecha', e.target.value)} className={claseInput} /></Campo>
         </div>
         <SelectorCuenta cuentas={config.cuentas} valor={f.cuenta} onCambiar={(v) => set('cuenta', v)} etiqueta="Pagado con" />
-        {!pago && <SelectorBolsillo bolsillos={bolsillos} valor={f.bolsillo} onCambiar={(v) => set('bolsillo', v)} />}
         <MensajeError texto={error} />
       </div>
     </Modal>
@@ -346,7 +254,6 @@ export function ModalCompra({ uid, config, bolsillos, productos, compra, onCerra
         )}
         <div className="grid sm:grid-cols-2 gap-3">
           <SelectorCuenta cuentas={config.cuentas} valor={f.cuenta} onCambiar={(v) => set('cuenta', v)} etiqueta="Pagado con" />
-          <SelectorBolsillo bolsillos={bolsillos} valor={f.bolsillo} onCambiar={(v) => set('bolsillo', v)} />
         </div>
         <Campo etiqueta="Nota (opcional)"><input value={f.nota} onChange={(e) => set('nota', e.target.value)} className={claseInput} /></Campo>
         {!compra && (
@@ -369,7 +276,6 @@ export const TIPOS_FORM_AJUSTE = [
   { id: 'retiro', texto: 'Retiro', ayuda: 'El dueño saca dinero', Icono: ArrowUpCircle, color: 'from-orange-500 to-amber-500' },
   { id: 'prestamo', texto: 'Préstamo', ayuda: 'Dinero prestado que pagarás', Icono: HandCoins, color: 'from-violet-500 to-fuchsia-500' },
   { id: 'pago_prestamo', texto: 'Pagar préstamo', ayuda: 'Abono a un préstamo', Icono: Banknote, color: 'from-rose-500 to-pink-500' },
-  { id: 'bolsillo', texto: 'Bolsillos', ayuda: 'Mover entre bolsillos', Icono: PiggyBank, color: 'from-cyan-500 to-sky-600' },
 ];
 
 export function ModalAjuste({ uid, config, bolsillos, prestamos = [], tipoInicial = 'traslado', onCerrar, onAviso }) {
@@ -396,7 +302,7 @@ export function ModalAjuste({ uid, config, bolsillos, prestamos = [], tipoInicia
   };
   const opcionesBolsillo = [{ k: LIBRE, t: 'Dinero libre' }, ...bolsillos.map((b) => ({ k: norm(b.nombre), t: `${norm(b.nombre)} · ${pesos(b.disponible || 0)}` }))];
   return (
-    <Modal titulo="Movimiento de dinero" subtitulo="Traslados, entradas, retiros, préstamos y bolsillos" ancho="sm:max-w-xl" onCerrar={onCerrar} pie={<Pie onCerrar={onCerrar} onGuardar={guardar} ocupado={ocupado} />}>
+    <Modal titulo="Movimiento de dinero" subtitulo="Traslados, entradas, retiros y préstamos" ancho="sm:max-w-xl" onCerrar={onCerrar} pie={<Pie onCerrar={onCerrar} onGuardar={guardar} ocupado={ocupado} />}>
       <div className="space-y-3.5">
         <div className="grid grid-cols-3 gap-2">
           {TIPOS_FORM_AJUSTE.map(({ id, texto, ayuda, Icono, color }) => (
