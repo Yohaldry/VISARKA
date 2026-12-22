@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 const SERVIDORES = ['wss://api.derivws.com/trading/v1/options/ws/public', 'wss://api-core.deriv.com/options/v1/ws/public'];
 const SIMBOLO = 'frxXAUUSD';
 const META = 12000;
-const PAGINAS = 6;
+const PAGINAS = 14;
 const SIN_PRECIO = 90000;
 
 const aVela = (c) => ({ t: Number(c.epoch), o: Number(c.open), h: Number(c.high), l: Number(c.low), c: Number(c.close) });
@@ -120,8 +120,11 @@ export function useOro(granularidad) {
       if (quieto) setEstado((s) => (s === 'vivo' || s === 'quieto' ? segunEdad() : s));
       if (quieto && Date.now() - ultimoTick * 1000 > 180000 && Math.floor(Date.now() / 5000) % 36 === 0) reiniciar.current();
     }, 5000);
+    // El teléfono congela la página al bloquear la pantalla o cambiar de app: al volver se reconecta enseguida.
+    const alVolver = () => { if (document.visibilityState === 'visible' && cargado && Date.now() - ultimoTick * 1000 > 12000) reiniciar.current(); };
+    document.addEventListener('visibilitychange', alVolver);
     conectar();
-    return () => { vivo = false; clearInterval(vigia); relojes.forEach(clearTimeout); const s = ws; ws = null; try { s?.close(); } catch { /* ya cerrado */ } };
+    return () => { vivo = false; clearInterval(vigia); document.removeEventListener('visibilitychange', alVolver); relojes.forEach(clearTimeout); const s = ws; ws = null; try { s?.close(); } catch { /* ya cerrado */ } };
   }, [granularidad]);
 
   return { estado, progreso, cerradas, formando, tick, reconectar: () => reiniciar.current() };
