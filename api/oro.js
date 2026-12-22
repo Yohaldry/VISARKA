@@ -16,7 +16,15 @@ const SITIO = 'https://www.visarka.com/admin?s=oro';
 const HUELLAS_ADMIN = ['858faed40e7fea13dff88e10372d9c6a14a9729751285278cd6cdfa2c9c4bc17'];
 const MARCOS = { 60: 'M1', 300: 'M5', 900: 'M15' };
 const NOMBRE = Object.fromEntries(ESTRATEGIAS.map((e) => [e.id, e.nombre]));
-const guardar = (datos) => escribir([{ combinar: DOC, datos }]);
+// Copia en memoria: si Firestore agota su cuota del día, el vigilante sigue trabajando mientras el servidor esté activo.
+let memoria = null;
+const guardar = (datos) => { memoria = { ...memoria, ...datos }; return escribir([{ combinar: DOC, datos }]); };
+async function documento() {
+  try { memoria = await leer(DOC); return memoria; }
+  catch (e) { if (memoria?.clave) return memoria; throw e; }
+}
+const CUOTA = 'La base de datos de VISARKA agotó su cuota gratuita de hoy. Se renueva hacia las 3:00 a. m. de Bogotá, o al activar el plan Blaze en Firebase.';
+const explicar = (e) => (e?.code === 429 ? CUOTA : String(e?.message || 'No se pudo completar').slice(0, 200));
 const n2 = (n, d = 2) => Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
 const hora = (t) => new Date(t * 1000).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
 
@@ -97,14 +105,14 @@ export default async function handler(req, res) {
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return res.status(503).json({ error: 'No configurado' });
 
   if (req.method === 'GET') {
-    const d = await leer(DOC).catch(() => null);
+    const d = await documento().catch(() => null);
     if (!d?.clave || !igual(req.query?.clave || '', d.clave)) return res.status(401).json({ error: 'No autorizado' });
     // Señal de que el programador está llamando (a lo sumo un registro cada 5 minutos).
     if (!d.llamadaEn || Date.now() - new Date(d.llamadaEn).getTime() > 300000) await guardar({ llamadaEn: new Date() }).catch(() => {});
     if (!d.encendida || !d.chatId || !d.token) return res.status(200).json({ estado: 'apagado' });
     try { return res.status(200).json(await revisar(d)); }
     catch (e) {
-      const error = String(e?.message || 'error').slice(0, 200); const fallos = (d.fallos || 0) + 1; console.error('oro:', error);
+      const error = explicar(e); const fallos = (d.fallos || 0) + 1; console.error('oro:', error);
       await guardar({ fallos, error, errorEn: new Date() }).catch(() => {});
       if (fallos === 10) await mandar(d, '⚠️ El vigilante del oro lleva 10 intentos sin poder analizar el mercado. Mientras tanto no habrá avisos. Lo sigue intentando.').catch(() => {});
       return res.status(200).json({ estado: 'fallo', error }); // 200 para que el programador externo no desactive la tarea
@@ -112,10 +120,11 @@ export default async function handler(req, res) {
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
-  if (!(await administrador(req).catch(() => false))) return res.status(401).json({ error: 'Solo el administrador puede cambiar esto' });
+  let permiso; try { permiso = await administrador(req); } catch (e) { return res.status(503).json({ error: explicar(e) }); }
+  if (!permiso) return res.status(401).json({ error: 'Solo el administrador puede cambiar esto' });
   let body; try { body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {}); } catch { return res.status(400).json({ error: 'Datos no válidos' }); }
   try {
-    const d = (await leer(DOC)) || {}; const cambios = {};
+    const d = (await documento()) || {}; const cambios = {};
     if (body.accion === 'token') {
       const token = String(body.token || '').trim(); if (!/^\d{6,12}:[\w-]{30,60}$/.test(token)) return res.status(400).json({ error: 'Ese token no parece válido. Cópialo completo desde BotFather.' });
       const yo = await telegram(token, 'getMe'); await telegram(token, 'deleteWebhook').catch(() => {});
@@ -136,5 +145,5 @@ export default async function handler(req, res) {
     else if (body.accion !== 'estado') return res.status(400).json({ error: 'Acción no válida' });
     if (Object.keys(cambios).length) await guardar(cambios);
     return res.status(200).json(publico({ ...d, ...cambios }));
-  } catch (e) { console.error('oro:', e?.message); return res.status(502).json({ error: String(e?.message || 'No se pudo completar').slice(0, 200) }); }
+  } catch (e) { console.error('oro:', e?.message); return res.status(502).json({ error: explicar(e) }); }
 }

@@ -131,10 +131,10 @@ export async function registrarComision(pago) {
   return { ...padrino, usd };
 }
 
-export function useRetirosAdmin() {
+export function useRetirosAdmin(activo = true) {
   const [lista, setLista] = useState(null);
-  useEffect(() => onSnapshot(collection(db, COL_RETIROS),
-    (s) => setLista(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (aFecha(y.creadoEn) || 0) - (aFecha(x.creadoEn) || 0))), () => setLista([])), []);
+  useEffect(() => (!activo ? undefined : onSnapshot(collection(db, COL_RETIROS),
+    (s) => setLista(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (aFecha(y.creadoEn) || 0) - (aFecha(x.creadoEn) || 0))), () => setLista([]))), [activo]);
   return lista;
 }
 export function useComisionesAdmin() {

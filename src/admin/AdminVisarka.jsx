@@ -55,8 +55,11 @@ export default function AdminVisarka({ usuario }) {
   const [habilitarEst, setHabilitarEst] = useState(null);
   const [mas, setMas] = useState(false);
   const [aviso, setAviso] = useState('');
-  const datos = useDatosAdmin();
-  const retiros = useRetirosAdmin();
+  // La Mesa de Oro no usa los datos de VISARKA: si se entra directo a ella no se descargan.
+  const [conDatos, setConDatos] = useState(() => area !== 'belleza' || seccion !== 'oro');
+  if (!conDatos && (area !== 'belleza' || seccion !== 'oro')) setConDatos(true);
+  const datos = useDatosAdmin(conDatos);
+  const retiros = useRetirosAdmin(conDatos);
   const actividad = useMemo(() => (datos.cargando ? null : actividadCuentas(datos)), [datos]);
   const [depuradas, setDepuradas] = useState([]);
 
