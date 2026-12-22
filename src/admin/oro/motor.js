@@ -238,7 +238,7 @@ export function buscarSenales(x) {
 
 // Opera las señales vela por vela: entra en la apertura siguiente, una posición a la vez, descuenta el spread
 // y, si en una misma vela se tocan stop y objetivo, cuenta como pérdida.
-export function simular(x, senales, { spread = 0.3, activas = ESTRATEGIAS.map((e) => e.id), capital = 100, riesgo = 1, todoElDia = true, freno = false } = {}) {
+export function simular(x, senales, { spread = 0.3, activas = ESTRATEGIAS.map((e) => e.id), capital = 100, riesgo = 1, todoElDia = true, freno = false, objetivo = REGLAS.objetivoR } = {}) {
   const { velas } = x; const ops = []; const registro = []; const usadas = new Set();
   let saldo = capital; let pos = null; let dia = null; let hoy = 0; let seguidas = 0; let q = 0; let pico = capital; let caida = 0;
   const nuevoDia = (t) => { const d = diaBogota(t); if (d !== dia) { dia = d; hoy = 0; seguidas = 0; } };
@@ -273,7 +273,7 @@ export function simular(x, senales, { spread = 0.3, activas = ESTRATEGIAS.map((e
       if (!motivo && freno && seguidas >= REGLAS.perdidasSeguidas) motivo = `${REGLAS.perdidasSeguidas} pérdidas seguidas hoy`;
       usadas.add(s.clave);
       if (motivo) { bloqueo = { ...s, motivo }; registro.push({ tipo: 'bloqueo', t: v.t, id: s.id, dir: s.dir, motivo }); continue; }
-      pos = { id: s.id, dir: s.dir, desde: i + 1, tEntra: i + 1 < n ? velas[i + 1].t : null, tSenal: v.t, entrada, sl: s.sl, r, tp: entrada + s.dir * REGLAS.objetivoR * r, nivel: s.nivel, consenso: consenso(ag, s.dir), checks: s.checks };
+      pos = { id: s.id, dir: s.dir, desde: i + 1, tEntra: i + 1 < n ? velas[i + 1].t : null, tSenal: v.t, entrada, sl: s.sl, r, tp: entrada + s.dir * objetivo * r, nivel: s.nivel, consenso: consenso(ag, s.dir), checks: s.checks };
       hoy++; registro.push({ tipo: 'entrada', t: v.t, ...pos });
     }
   }

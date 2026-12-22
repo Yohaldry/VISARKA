@@ -25,7 +25,7 @@ export default function AvisosTelefono({ ajustes }) {
   useEffect(() => { const ver = () => document.visibilityState === 'visible' && llamar('estado').then(setE).catch((x) => setE((a) => a || { fallo: x.message })); ver(); const r = setInterval(ver, 60000); return () => clearInterval(r); }, []);
 
   // Capital, spread, estrategias… se copian al vigilante cuando cambian aquí. La temporalidad del aviso se elige aparte.
-  const { capital, riesgo, spread, activas, todoElDia, freno } = ajustes; const texto = JSON.stringify({ capital, riesgo, spread, activas, todoElDia, freno }); const previo = useRef(texto); const listo = Boolean(e?.bot);
+  const { capital, riesgo, spread, activas, todoElDia, freno, objetivo } = ajustes; const texto = JSON.stringify({ capital, riesgo, spread, activas, todoElDia, freno, objetivo }); const previo = useRef(texto); const listo = Boolean(e?.bot);
   useEffect(() => { if (!listo || previo.current === texto) return undefined; const r = setTimeout(() => { llamar('ajustes', { ajustes: JSON.parse(texto) }).then(() => { previo.current = texto; }).catch(() => setMsg({ txt: 'Tus ajustes no se copiaron al vigilante. Revisa la conexión y cámbialos de nuevo.' })); }, 1200); return () => clearTimeout(r); }, [texto, listo]);
 
   const llama = e?.llamada && Date.now() - e.llamada < 12 * 60000; const todo = e?.conectado && llama;
