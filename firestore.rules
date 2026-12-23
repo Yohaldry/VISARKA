@@ -241,6 +241,18 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId));
       allow update, delete: if esAdmin();
     }
+    // Certificados para el check azul: el profesional los sube «pendiente» y solo el admin los aprueba.
+    match /certificadosVerif/{certId} {
+      allow read: if esAdmin() || (conSesion() && resource.data.profesionalId == request.auth.uid);
+      allow create: if conSesion() && request.resource.data.profesionalId == request.auth.uid
+        && exists(/databases/$(database)/documents/profesionales/$(request.auth.uid))
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.keys().hasOnly(['profesionalId', 'profesionalNombre', 'nombre', 'tipo', 'archivo', 'estado', 'creadoEn'])
+        && request.resource.data.tipo in ['pdf', 'imagen']
+        && request.resource.data.archivo is string && request.resource.data.archivo.size() < 1000000;
+      allow update: if esAdmin();
+      allow delete: if esAdmin() || (conSesion() && resource.data.profesionalId == request.auth.uid && resource.data.estado != 'aprobado');
+    }
     // Hoja de vida del profesional (certificados, fotos de trabajos, habilidades):
     // pública para que las barberías la vean al revisar una postulación.
     match /profesionales/{id}/hojaVida/{doc} {

@@ -15,6 +15,7 @@ import ReferidosAdmin from './ReferidosAdmin';
 import EquipoAdmin from './EquipoAdmin';
 import { ModalHabilitacion } from './uiAdmin';
 import { useRetirosAdmin } from '../referidos/referidos';
+import { useCertificadosPendientes } from '../components/verificacion/certificados';
 
 const PanelAdminMx = lazy(() => import('../mensajeria/PanelAdminMx.jsx'));
 const PanelSedeAdmin = lazy(() => import('../barberias/PanelBarberia').then((m) => ({ default: m.PanelSedeAdmin })));
@@ -141,9 +142,10 @@ export default function AdminVisarka({ usuario }) {
 
   const actual = SECCIONES.find((s) => s.id === seccion);
   const permisosFaltan = Object.keys(datos.errores).length > 0;
+  const certPendientes = useCertificadosPendientes();
   const pagosPorAprobar = (datos.pagosMembresia || []).filter((p) => p.estado === 'pendiente').length;
   const retirosPendientes = (retiros || []).filter((r) => r.estado === 'pendiente').length;
-  const burbuja = (id) => (id === 'membresias' ? pagosPorAprobar : id === 'referidos' ? retirosPendientes : id === 'servicios' ? porAtender.length : 0);
+  const burbuja = (id) => (id === 'profesionales' ? certPendientes.length : id === 'membresias' ? pagosPorAprobar : id === 'referidos' ? retirosPendientes : id === 'servicios' ? porAtender.length : 0);
   const burbujaMas = SECCIONES.filter((s) => !EN_BARRA.includes(s.id)).reduce((n, s) => n + burbuja(s.id), 0);
   const props = { datos, actividad, onAviso: mostrarAviso };
 

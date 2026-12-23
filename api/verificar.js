@@ -93,11 +93,12 @@ async function sello(req, res) {
     const perfil = await leer(`profesionales/${uid}`);
     if (!perfil) return res.status(404).json({ error: 'No eres profesional' });
     if (perfil.verificado) return res.status(200).json({ ok: true, verificado: true });
-    const [wallet, citas, refP, refE] = await Promise.all([
+    const [wallet, citas, refP, refE, certs] = await Promise.all([
       Promise.all(['barberId', 'barberoId'].map((c) => consultar('wallet', c, uid, 1000))).then(unicos),
       Promise.all(['barberoId', 'barberId'].map((c) => consultar('citas', c, uid, 1000))).then(unicos),
       Promise.all([consultar('profesionales', 'ref', uid, 5), usuario.email ? consultar('profesionales', 'ref', usuario.email, 5) : []]).then(unicos),
       Promise.all([consultar('establecimientos', 'ref', uid, 5), usuario.email ? consultar('establecimientos', 'ref', usuario.email, 5) : []]).then(unicos),
+      consultar('certificadosVerif', 'profesionalId', uid, 20),
     ]);
     const requisitos = requisitosPro({
       correo: usuario.emailVerified || perfil.correoVerificado === true,
@@ -107,6 +108,7 @@ async function sello(req, res) {
       domicilios: contarDomiciliosFinalizados(citas),
       clientes: contarClientes(wallet, citas),
       referidos: refP.length + refE.length,
+      certificados: { aprobados: certs.filter((c) => c.datos?.estado === 'aprobado').length },
     });
     const faltan = requisitos.filter((r) => !r.ok).map((r) => r.id);
     if (faltan.length) return res.status(200).json({ ok: false, faltan });

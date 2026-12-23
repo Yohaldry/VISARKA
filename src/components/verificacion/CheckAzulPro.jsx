@@ -6,6 +6,8 @@ import { auth, db } from '../firebase';
 import { requisitosPro } from './requisitos';
 import VerificarCelular from './VerificarCelular';
 import MetodosPagoPro from './MetodosPagoPro';
+import CertificadosPro from './CertificadosPro';
+import { resumenCert, useMisCertificados } from './certificados';
 
 // ¿Cuántas cuentas (profesionales o establecimientos) se registraron con su link de referido?
 function useReferidos(uid, email) {
@@ -22,12 +24,14 @@ function useReferidos(uid, email) {
 }
 
 /*
-  Tarjeta «Tu check azul» del profesional: muestra los 8 requisitos y, cuando se cumplen todos,
+  Tarjeta «Tu check azul» del profesional: muestra los 9 requisitos y, cuando se cumplen todos,
   pide al servidor que revise y ponga el check (el servidor vuelve a comprobar cada requisito).
 */
 export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil, onAviso }) {
   const usuario = auth.currentUser;
   const referidos = useReferidos(uid, usuario?.email);
+  const certs = useMisCertificados(uid);
+  const [certAbierto, setCertAbierto] = useState(false);
   const [, refrescar] = useState(0);
   const [abierto, setAbierto] = useState(false);
   const [celular, setCelular] = useState(false);
@@ -43,7 +47,8 @@ export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil,
     domicilios: verif?.domicilios || 0,
     clientes: verif?.clientes || 0,
     referidos: referidos || 0,
-  }), [usuario?.emailVerified, usuario?.phoneNumber, perfil, verif, referidos]);
+    certificados: resumenCert(certs || []),
+  }), [usuario?.emailVerified, usuario?.phoneNumber, perfil, verif, referidos, certs]);
   const hechos = lista.filter((r) => r.ok).length;
   const completo = hechos === lista.length;
 
@@ -58,7 +63,7 @@ export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil,
       .finally(() => setRevisando(false));
   }, [completo, perfil?.verificado, usuario, onAviso]);
 
-  if (!perfil || perfil.verificado || !verif || referidos === null) return null;
+  if (!perfil || perfil.verificado || !verif || referidos === null || certs === null) return null;
 
   const accion = {
     celular: () => setCelular(true),
@@ -68,6 +73,7 @@ export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil,
     perfil: () => onEditarPerfil?.(),
     clientes: () => onIr?.('clientes'),
     referidos: () => onIr?.('comunidad'),
+    certificado: () => setCertAbierto(true),
   };
 
   return (
@@ -91,7 +97,7 @@ export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil,
         <ul className="relative px-2.5 pb-2.5 space-y-1.5">
           {lista.map((r) => (
             <li key={r.id}>
-              <button type="button" disabled={r.ok || !accion[r.id]} onClick={accion[r.id]}
+              <button type="button" disabled={(r.ok && r.id !== 'certificado') || !accion[r.id]} onClick={accion[r.id]}
                 className={`w-full flex items-center gap-2.5 rounded-2xl px-3 py-2 text-left ${r.ok ? 'bg-white/15' : 'bg-white text-slate-900 vk-presion cursor-pointer'}`}>
                 <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${r.ok ? 'bg-emerald-400 text-white' : 'bg-slate-100 text-slate-400'}`}>{r.ok ? <Check size={15} strokeWidth={3} /> : <Lock size={13} />}</span>
                 <span className="min-w-0 flex-1">
@@ -105,6 +111,7 @@ export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil,
         </ul>
       )}
       {celular && createPortal(<VerificarCelular telefono={perfil.telefono} pais={perfil.pais} onCerrar={() => setCelular(false)} onListo={() => { setCelular(false); refrescar((x) => x + 1); onAviso?.('Celular verificado ✓'); }} />, document.body)}
+      {certAbierto && createPortal(<CertificadosPro uid={uid} perfil={perfil} onCerrar={() => setCertAbierto(false)} onAviso={onAviso} />, document.body)}
       {pagos && createPortal(<MetodosPagoPro uid={uid} perfil={perfil} onCerrar={() => setPagos(false)} onAviso={onAviso} />, document.body)}
     </section>
   );

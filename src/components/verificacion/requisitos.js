@@ -39,7 +39,7 @@ export function contarClientes(wallet = [], citas = []) {
 
 export const MINIMOS = { registros: 10, domicilios: 2, clientes: 2, referidos: 1 };
 
-// d: { correo, celular, perfil, registros, domicilios, clientes, referidos }
+// d: { correo, celular, perfil, registros, domicilios, clientes, referidos, certificados: { aprobados, pendientes } }
 export function requisitosPro(d = {}) {
   const p = d.perfil || {};
   const faltan = faltantesPerfil(p);
@@ -55,6 +55,12 @@ export function requisitosPro(d = {}) {
     { id: 'foto', titulo: 'Foto de perfil', ok: lleno(p.foto), detalle: lleno(p.foto) ? 'Listo' : 'Sube una foto donde se vea tu cara' },
     { id: 'perfil', titulo: 'Perfil completo', ok: faltan.length === 0, detalle: faltan.length ? `Falta: ${faltan.join(', ')}` : 'Listo' },
     { id: 'clientes', titulo: `${MINIMOS.clientes} clientes en tu lista`, ok: (d.clientes || 0) >= MINIMOS.clientes, detalle: `${Math.min(d.clientes || 0, MINIMOS.clientes)}/${MINIMOS.clientes} clientes` },
+    (() => {
+      const c = d.certificados || {};
+      const ok = (c.aprobados || 0) >= 1;
+      return { id: 'certificado', titulo: 'Certificado aprobado por VISARKA', ok,
+        detalle: ok ? `${c.aprobados} aprobado${c.aprobados === 1 ? '' : 's'}` : c.pendientes ? 'En revisión por VISARKA' : 'Sube un certificado en PDF o foto' };
+    })(),
     { id: 'referidos', titulo: 'Referir a un profesional o establecimiento', ok: (d.referidos || 0) >= MINIMOS.referidos, detalle: (d.referidos || 0) >= 1 ? `${d.referidos} referido${d.referidos === 1 ? '' : 's'}` : 'Comparte tu link de referido' },
   ];
 }

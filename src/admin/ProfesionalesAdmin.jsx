@@ -9,6 +9,7 @@ import { pesos } from '../barberias/utilBarberia';
 import { diasDeBarbero, facturacion, fechaRegistro, haceDias, nombreDe, normalizar, quincenaAnterior, quincenaDe, quincenaSiguiente, ultimasQuincenas } from './datosAdmin';
 import { BotonCorreoVerificado, InterruptorVerificado, BarrasDias, EstadoCuenta, Filtros, FilaCuenta, ModalHabilitacion, ordenarPorMovimiento, PERIODOS_LISTA, rangoAdmin } from './uiAdmin';
 import { proActivo } from '../barberias/membresia';
+import CertificadosAdmin from './CertificadosAdmin';
 import CartaPreciosAdmin from './CartaPreciosAdmin';
 
 // Ficha completa de un profesional: datos de su cuenta, quincena actual y quincenas pasadas.
@@ -166,6 +167,7 @@ export default function ProfesionalesAdmin({ datos, actividad, filtroInicial = '
 
   return (
     <div className="space-y-3">
+      <CertificadosAdmin onAviso={onAviso} />
       <div className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900">Profesionales</h1>
