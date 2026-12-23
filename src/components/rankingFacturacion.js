@@ -5,6 +5,8 @@
 // Las citas pendientes, canceladas o en curso no cuentan.
 import { useEffect, useMemo, useState } from 'react';
 import { collection, getDoc, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { calcularNivel } from './niveles/niveles';
+import { monedaDePais } from './ubicacion/moneda';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from './firebase';
 import { calcularFinanzas, isoFecha } from '../barberias/utilBarberia';
@@ -48,6 +50,17 @@ export function unificarBarberos({ profesionales = [], citas = [], wallet = [] }
 }
 
 // Filas por barbero ordenadas de mayor a menor facturación.
+// El nivel guardado solo se actualiza cuando el profesional abre su panel. Para que el ranking
+// nunca muestre un nivel por debajo de lo que él mismo ve (servicios y facturación del periodo),
+// toma el mayor entre el guardado y el que alcanzan esos números.
+function conNivelMinimo(perfil, servicios, facturado) {
+  if (!perfil || String(perfil.id || '').startsWith('nombre:')) return perfil;
+  const moneda = perfil.moneda || monedaDePais(perfil.pais) || 'COP';
+  const calc = calcularNivel({ finalizadas: servicios, facturado }, 'profesional', moneda);
+  if ((perfil.nivel?.n ?? -1) >= calc.nivel.n) return perfil;
+  return { ...perfil, nivel: { n: calc.nivel.n, id: calc.nivel.id, nombre: calc.nivel.nombre, puntos: calc.puntos } };
+}
+
 export function calcularRanking({ profesionales = [], citas = [], wallet = [] }, rango = rangoUltimosDias()) {
   const u = unificarBarberos({ profesionales, citas, wallet });
   const r = calcularFinanzas({ citas: u.citas, registros: u.registros, gastos: [], equipo: profesionales, rango });
@@ -65,6 +78,7 @@ export function calcularRanking({ profesionales = [], citas = [], wallet = [] },
       ganancia: b.comision,
       ticket: b.servicios ? Math.round(b.bruto / b.servicios) : 0,
     }))
+    .map((f) => ({ ...f, perfil: conNivelMinimo(f.perfil, f.servicios, f.facturado) }))
     .sort((a, b) => b.facturado - a.facturado || b.servicios - a.servicios);
   const total = filas.reduce((a, f) => a + f.facturado, 0);
   filas.forEach((f) => { f.participacion = total ? Math.round((f.facturado / total) * 1000) / 10 : 0; });
