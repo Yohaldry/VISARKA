@@ -233,12 +233,13 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
       {successMsg && <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex gap-2 items-center shadow-xs"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />{successMsg}</div>}
       {errorMsg && <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[10px] flex gap-2 items-center shadow-xs"><AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />{errorMsg}</div>}
 
+      <CombosEditor userId={userId} servicios={servicios} combos={combos} onCambio={setCombos} />
+
       {/* Cabecera de la Sección */}
       <div className="bg-white border border-blue-200/80 rounded-xl p-3 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-600">Paso 1 · Servicios</p>
-          <h3 className="text-base font-black text-blue-950 leading-tight">Tus servicios uno por uno</h3>
-          <p className="text-xs text-slate-500 mt-0.5 max-w-md">Crea cada servicio con su precio, su tiempo y su color. Después, en el paso 2, puedes juntarlos en combos con descuento.</p>
+                    <h3 className="text-base font-black text-blue-950 leading-tight">Tus servicios uno por uno</h3>
+          <p className="text-xs text-slate-500 mt-0.5 max-w-md">Crea cada servicio con su precio, su tiempo y su color. Luego puedes juntarlos en un combo con descuento (arriba).</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -363,8 +364,6 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
           </div>
         )}
       </div>
-
-      <CombosEditor userId={userId} servicios={servicios} combos={combos} onCambio={setCombos} />
 
       {/* MODAL: GUARDAR / EDITAR SERVICIO */}
       {modalAbierto && (

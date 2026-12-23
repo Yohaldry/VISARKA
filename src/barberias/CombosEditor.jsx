@@ -70,51 +70,44 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
   const eliminar = async () => { await guardarLista(combos.filter((x) => x.id !== borrar.id)); setBorrar(null); };
 
   return (
-    <section className="relative overflow-hidden rounded-2xl p-3 sm:p-4 text-white shadow-lg shadow-fuchsia-500/20"
-      style={{ background: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 35%, #db2777 75%, #f59e0b 120%)' }}>
-      <span className="vk-flotar pointer-events-none absolute -right-10 -top-12 w-44 h-44 rounded-full bg-white/15 blur-2xl" />
-      <div className="relative flex flex-wrap items-center justify-between gap-2">
+    <section className="relative overflow-hidden rounded-xl p-2.5 sm:p-3 text-white shadow-md shadow-fuchsia-500/15"
+      style={{ background: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 40%, #db2777 90%, #f59e0b 130%)' }}>
+      <span className="vk-flotar pointer-events-none absolute -right-8 -top-10 w-28 h-28 rounded-full bg-white/15 blur-2xl" />
+      <div className="relative flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/75 flex items-center gap-1"><Package size={12} /> Paso 2 · Combos</p>
-          <h3 className="text-lg font-black leading-tight">Combos con descuento</h3>
-          <p className="text-xs text-white/85 mt-0.5 max-w-md">Junta 2 o más servicios que ya creaste y elige un % de descuento. El precio se calcula solo y el cliente ve el descuento destacado.</p>
+          <p className="text-sm font-black leading-tight flex items-center gap-1.5"><Package size={14} /> Combos con descuento</p>
+          <p className="text-[11px] text-white/85 leading-snug">Junta servicios y elige un % de descuento; el precio sale solo.</p>
         </div>
         <button type="button" onClick={() => abrir(null)} disabled={activos.length < 2}
-          className="vk-presion shrink-0 bg-white text-fuchsia-700 font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-60">
-          <Plus size={15} /> Crear combo
+          className="vk-presion shrink-0 bg-white text-fuchsia-700 font-black px-3 py-2 rounded-lg text-[11px] flex items-center gap-1 cursor-pointer shadow disabled:opacity-60">
+          <Plus size={13} /> Crear combo
         </button>
       </div>
-      {activos.length < 2 && <p className="relative mt-3 text-xs font-bold bg-white/15 rounded-xl p-2.5">Primero crea al menos 2 servicios en el paso 1.</p>}
+      {activos.length < 2 && <p className="relative mt-2 text-[11px] font-bold bg-white/15 rounded-lg p-2">Primero crea al menos 2 servicios abajo.</p>}
 
       {combos.length > 0 && (
-        <div className="relative mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className="relative mt-2 -mx-2.5 px-2.5 flex gap-2 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4">
           {combos.map((c, n) => {
             const r = resolverCombo(c, activos);
             const roto = r.unidades.length < 2;
             return (
-              <div key={c.id} style={{ animationDelay: `${n * 40}ms` }} className={`vk-aparecer rounded-2xl bg-white text-slate-900 p-3 shadow-md ${c.activo === false ? 'opacity-60' : ''}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-black leading-tight truncate">{c.nombre}</p>
-                    <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5"><Clock size={11} /> {durTxt(r.duracion)}</p>
-                  </div>
-                  {r.ahorro > 0 && <span className="shrink-0 rounded-full bg-gradient-to-r from-fuchsia-600 to-orange-500 text-white text-[10px] font-black px-2 py-0.5">-{r.pct}%</span>}
+              <div key={c.id} style={{ animationDelay: `${n * 40}ms` }} className={`vk-aparecer shrink-0 w-[15.5rem] sm:w-auto rounded-xl bg-white text-slate-900 p-2 shadow ${c.activo === false ? 'opacity-60' : ''}`}>
+                <div className="flex items-center justify-between gap-1.5">
+                  <p className="font-black text-[13px] leading-tight truncate">{c.nombre}</p>
+                  {r.pct > 0 && <span className="shrink-0 rounded-full bg-gradient-to-r from-fuchsia-600 to-orange-500 text-white text-[9.5px] font-black px-1.5 py-0.5">-{r.pct}%</span>}
                 </div>
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {r.unidades.map((s, i) => (
-                    <span key={i} className="text-[10px] font-bold rounded-full px-2 py-0.5" style={{ background: `${s.color || '#3b82f6'}22`, color: '#0f172a', boxShadow: `inset 3px 0 0 ${s.color || '#3b82f6'}` }}>{s.nombre}</span>
-                  ))}
-                </div>
-                {roto && <p className="text-[11px] font-bold text-amber-700 mt-2">Algún servicio de este combo ya no existe o está apagado. Edítalo.</p>}
-                <div className="flex items-end justify-between gap-2 mt-2.5">
+                <p className="text-[10px] text-slate-500 truncate mt-0.5">{r.unidades.map((u) => u.nombre).join(' + ')}</p>
+                {roto && <p className="text-[10px] font-bold text-amber-700 mt-1">Un servicio ya no existe o está apagado. Edítalo.</p>}
+                <div className="flex items-center justify-between gap-1.5 mt-1.5">
                   <p className="leading-none">
-                    {r.ahorro > 0 && <span className="block text-[11px] text-slate-400 line-through tabular-nums">{fmt(r.regular)}</span>}
-                    <span className="text-lg font-black tabular-nums">{fmt(r.precio)}</span>
+                    {r.ahorro > 0 && <span className="text-[10px] text-slate-400 line-through tabular-nums mr-1">{fmt(r.regular)}</span>}
+                    <span className="text-sm font-black tabular-nums">{fmt(r.precio)}</span>
+                    <span className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-0.5"><Clock size={10} /> {durTxt(r.duracion)}</span>
                   </p>
                   <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => alternar(c)} aria-label={c.activo === false ? 'Mostrar combo' : 'Ocultar combo'} title={c.activo === false ? 'Oculto para clientes' : 'Visible para clientes'} className="vk-presion w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">{c.activo === false ? <EyeOff size={14} /> : <Eye size={14} />}</button>
-                    <button type="button" onClick={() => abrir(c)} aria-label="Editar combo" className="vk-presion w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center cursor-pointer"><Edit3 size={14} /></button>
-                    <button type="button" onClick={() => setBorrar(c)} aria-label="Eliminar combo" className="vk-presion w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center cursor-pointer"><Trash2 size={14} /></button>
+                    <button type="button" onClick={() => alternar(c)} aria-label={c.activo === false ? 'Mostrar combo' : 'Ocultar combo'} title={c.activo === false ? 'Oculto para clientes' : 'Visible para clientes'} className="vk-presion w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">{c.activo === false ? <EyeOff size={13} /> : <Eye size={13} />}</button>
+                    <button type="button" onClick={() => abrir(c)} aria-label="Editar combo" className="vk-presion w-7 h-7 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center cursor-pointer"><Edit3 size={13} /></button>
+                    <button type="button" onClick={() => setBorrar(c)} aria-label="Eliminar combo" className="vk-presion w-7 h-7 rounded-lg bg-red-50 text-red-600 flex items-center justify-center cursor-pointer"><Trash2 size={13} /></button>
                   </div>
                 </div>
               </div>
