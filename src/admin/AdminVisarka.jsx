@@ -72,6 +72,7 @@ export default function AdminVisarka({ usuario }) {
   const servicios = useServiciosVisarka(area === 'belleza');
   const porAtender = serviciosPorAtender(servicios || []);
   const retiros = useRetirosAdmin(conDatos);
+  const certPendientes = useCertificadosPendientes(conDatos);
   const actividad = useMemo(() => (datos.cargando ? null : actividadCuentas(datos)), [datos]);
   const [depuradas, setDepuradas] = useState([]);
 
@@ -142,7 +143,6 @@ export default function AdminVisarka({ usuario }) {
 
   const actual = SECCIONES.find((s) => s.id === seccion);
   const permisosFaltan = Object.keys(datos.errores).length > 0;
-  const certPendientes = useCertificadosPendientes();
   const pagosPorAprobar = (datos.pagosMembresia || []).filter((p) => p.estado === 'pendiente').length;
   const retirosPendientes = (retiros || []).filter((r) => r.estado === 'pendiente').length;
   const burbuja = (id) => (id === 'profesionales' ? certPendientes.length : id === 'membresias' ? pagosPorAprobar : id === 'referidos' ? retirosPendientes : id === 'servicios' ? porAtender.length : 0);
