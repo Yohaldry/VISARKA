@@ -65,7 +65,7 @@ const SECCIONES = [
   { id: 'equipo', texto: 'Equipo', Icono: Users },
   { id: 'vacantes', texto: 'Vacantes', Icono: Briefcase },
   { id: 'servicios', texto: 'Servicios', Icono: Scissors },
-  { id: 'caja', texto: 'Caja y finanzas', corto: 'Caja', Icono: Landmark },
+  { id: 'caja', texto: 'Caja, finanzas y existencia', corto: 'Caja', Icono: Landmark },
   { id: 'marketplace', texto: 'Marketplace', Icono: ShoppingBag },
   { id: 'sucursales', texto: 'Sucursales', Icono: Building2 },
   { id: 'ajustes', texto: 'Ajustes', Icono: Settings },
