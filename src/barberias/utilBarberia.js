@@ -84,10 +84,25 @@ export const fechaDe = (c) => String(c.fecha || c.fechaStr || '').slice(0, 10);
 export const barberoDe = (c) => c.barberoId || c.profesionalId || c.barberId || '';
 export const clienteDe = (c) => (c.esBloqueo ? `🔒 ${c.motivo || 'Bloqueo'}` : c.clienteNombre || c.cliente || c.nombreCliente || 'Cliente');
 // Cuántos servicios incluye una cita o un registro (una cita con 3 servicios cuenta 3).
+// Un combo cuenta como un solo servicio (o los que diga su «cuenta como»), sin importar cuántos traiga.
+// Solo los combos agendados desde que existe esta regla (traen comboCuenta); los anteriores no cambian.
+export function contarRenglones(l = [], tipoDe = () => null) {
+  const combos = new Set();
+  return l.reduce((a, s, i) => {
+    if (s && typeof s === 'object' && s.comboId && Number(s.comboCuenta) > 0) {
+      const k = `${s.comboId}|${s.comboN ?? 0}`;
+      if (combos.has(k)) return a;
+      combos.add(k);
+      return a + (Number(s.comboCuenta) > 0 ? Number(s.comboCuenta) : 1);
+    }
+    if (tipoDe(s, i) === 'complementario') return a;
+    return a + (Number(s?.cantidad) > 0 ? Number(s.cantidad) : 1);
+  }, 0);
+}
 export const cantidadServicios = (c) => {
   if (Number(c?.cantidadServicios) > 0) return Number(c.cantidadServicios);
   const l = Array.isArray(c?.servicios) && c.servicios.length ? c.servicios : (Array.isArray(c?.serviciosArray) ? c.serviciosArray : []);
-  if (l.length) return l.reduce((a, s) => a + (Number(s?.cantidad) > 0 ? Number(s.cantidad) : 1), 0);
+  if (l.length) return Math.max(1, contarRenglones(l));
   return 1;
 };
 
@@ -106,9 +121,8 @@ export function cantidadConTipos(c, catalogo = []) {
   const l = Array.isArray(c?.servicios) && c.servicios.length ? c.servicios : [];
   if (!l.length) return null;
   const tipos = l.map((s) => tipoConteoDe(s, catalogo));
-  if (!tipos.some(Boolean)) return null;
-  const n = l.reduce((a, s, i) => a + (tipos[i] === 'complementario' ? 0 : (Number(s?.cantidad) > 0 ? Number(s.cantidad) : 1)), 0);
-  return Math.max(1, n);
+  if (!tipos.some(Boolean) && !l.some((s) => s?.comboId && Number(s.comboCuenta) > 0)) return null;
+  return Math.max(1, contarRenglones(l, (_, i) => tipos[i]));
 }
 
 // Nombres de cada servicio de una cita, uno por unidad.

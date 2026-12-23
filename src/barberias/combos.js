@@ -55,7 +55,7 @@ export function filasCombo(combo, vez = 0) {
     repartido += precio;
     return {
       nombre: s.nombre, precio, duracion: minutosDeDuracion(s.duracion) || 30, ...(s.color ? { color: s.color } : {}),
-      comboId: String(combo.id), comboNombre: combo.nombre, comboN: vez,
+      comboId: String(combo.id), comboNombre: combo.nombre, comboN: vez, comboCuenta: Math.max(1, Number(combo.cuentaComo) || 1),
     };
   });
 }

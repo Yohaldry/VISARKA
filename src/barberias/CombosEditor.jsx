@@ -34,8 +34,8 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
   const abrir = (c) => {
     setError('');
     setForm(c
-      ? { id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', descuento: String(resolverCombo(c, activos).pct || ''), items: Object.fromEntries((c.items || []).map((i) => [String(i.id), Number(i.cantidad) || 1])), tiempos: Object.fromEntries((c.items || []).filter((i) => Number(i.minutos) > 0).map((i) => [String(i.id), Number(i.minutos)])) }
-      : { nombre: '', descripcion: '', descuento: '10', items: {}, tiempos: {} });
+      ? { id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', descuento: String(resolverCombo(c, activos).pct || ''), items: Object.fromEntries((c.items || []).map((i) => [String(i.id), Number(i.cantidad) || 1])), tiempos: Object.fromEntries((c.items || []).filter((i) => Number(i.minutos) > 0).map((i) => [String(i.id), Number(i.minutos)])), cuentaComo: Number(c.cuentaComo) || 1 }
+      : { nombre: '', descripcion: '', descuento: '10', items: {}, tiempos: {}, cuentaComo: 1 });
   };
 
   const vista = useMemo(() => {
@@ -62,6 +62,7 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
         nombre: form.nombre.trim(),
         descripcion: form.descripcion.trim(),
         descuento: d,
+        cuentaComo: Math.max(1, Math.min(vista.unidades.length, Number(form.cuentaComo) || 1)),
         precio: vista.precio,
         items: Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, nombre: activos.find((s) => String(s.id) === id)?.nombre || '', cantidad, ...(form.tiempos?.[id] ? { minutos: form.tiempos[id] } : {}) })),
         activo: form.id ? combos.find((c) => c.id === form.id)?.activo !== false : true,
@@ -203,7 +204,24 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
                   </div>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 bg-slate-50 rounded-xl p-2.5">En la agenda el combo aparece como sus servicios, cada uno con su color y su tiempo. Al finalizar se cuentan según si cada servicio es <b>independiente</b> o <b>complementario</b>.</p>
+              {vista && vista.unidades.length >= 2 && (
+                <div>
+                  <p className="text-xs font-black text-slate-800 mb-1">¿Cuántos servicios cuenta al finalizar?</p>
+                  <p className="text-[11px] text-slate-500 mb-2">Un cliente con este combo suma esta cantidad al conteo de servicios del día, sin importar si sus servicios son independientes.</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.from({ length: Math.min(5, vista.unidades.length) }, (_, k) => k + 1).map((n) => {
+                      const sel = (Number(form.cuentaComo) || 1) === n;
+                      return (
+                        <button key={n} type="button" onClick={() => setForm({ ...form, cuentaComo: n })} aria-pressed={sel}
+                          className={`vk-presion min-w-11 h-10 px-3 rounded-xl text-sm font-black cursor-pointer transition ${sel ? 'bg-fuchsia-600 text-white shadow-md' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+                          {n}{n === 1 ? ' · recomendado' : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <p className="text-[11px] text-slate-500 bg-slate-50 rounded-xl p-2.5">En la agenda el combo aparece como sus servicios, cada uno con su color y su tiempo. Al finalizar cuenta como <b>{Number(form.cuentaComo) || 1} servicio{(Number(form.cuentaComo) || 1) === 1 ? '' : 's'}</b>.</p>
               {error && <p className="text-xs font-bold text-red-700 bg-red-50 ring-1 ring-red-200 rounded-xl p-2.5">{error}</p>}
             </div>
             <footer className="shrink-0 p-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-100">
