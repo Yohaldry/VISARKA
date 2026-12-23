@@ -15,8 +15,9 @@ import { fmtCOP } from '../clientes/servicios';
 import { buscarClientePorTelefono, correoValido, normalizarTelefono, nombreCompleto } from '../clientes/cuentaCliente';
 import { buscarFichaCliente, guardarFichaCliente } from '../clientes/fichasReserva';
 import { iniciales } from '../clientes/profesionalesInfo';
-import { estadoDe, hora12, turnoBarbero } from './utilBarberia';
+import { estadoDe, hora12, minutosDeDuracion, turnoBarbero } from './utilBarberia';
 import { hayCupo } from './membresia';
+import { combosDe, filasCombo } from './combos';
 import { cruzan, montoAnticipo, rangosDeCita, rangosNuevos, reglasDe, textoPolitica, tiemposDeServicios } from './agendaPro';
 import { lineasMetodo, metodoDe, metodosDelNegocio } from './metodosPago';
 import { guardarComprobante } from './pagosCita';
@@ -204,11 +205,16 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   ].filter(([, , l]) => l.length);
   const horaSigueLibre = !hora || cargandoHoras || horas.some((h) => h.min === hora.min);
 
-  const elegidos = servicios.filter((s) => cantidades[s.id] > 0).map((s) => ({ ...s, cantidad: cantidades[s.id] }));
+  // Combos: se eligen como un servicio más; en la cita quedan como sus servicios uno por uno.
+  const combos = useMemo(() => combosDe(est).map((c) => ({ ...c, cid: c.id, id: `combo:${c.id}`, duracionMin: c.duracion })), [est]);
+  const paraTiempos = (lista) => lista.flatMap((x) => (x.esCombo
+    ? x.unidades.map((u) => ({ nombre: u.nombre, duracion: minutosDeDuracion(u.duracion) || 30, cantidad: x.cantidad }))
+    : [{ nombre: x.nombre, duracion: x.duracionMin, cantidad: x.cantidad }]));
+  const elegidos = [...combos, ...servicios].filter((s) => cantidades[s.id] > 0).map((s) => ({ ...s, cantidad: cantidades[s.id] }));
   const unidades = elegidos.reduce((a, s) => a + s.cantidad, 0);
   const total = elegidos.reduce((a, s) => a + s.precio * s.cantidad, 0);
   const duracion = Math.max(PASO_MIN, elegidos.reduce((a, s) => a + s.duracionMin * s.cantidad, 0));
-  const tiempos = tiemposDeServicios(elegidos.map((s) => ({ nombre: s.nombre, duracion: s.duracionMin, cantidad: s.cantidad })), est?.servicios || []);
+  const tiempos = tiemposDeServicios(paraTiempos(elegidos), est?.servicios || []);
   const obligatorio = elegidos.some((s) => s.anticipo);
   const anticipo = montoAnticipo(reglas, total, { obligatorio, moneda: monedaBarberia(est) });
   const metodos = metodosDelNegocio(est);
@@ -252,15 +258,17 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
     return mejor;
   })();
   // Servicios que no caben a esa hora salen en gris con el motivo.
-  const serviciosVista = !hora ? servicios : servicios.map((s) => {
-    const lista = [...elegidos, { ...s, cantidad: 1 }].map((x) => ({ nombre: x.nombre, duracion: x.duracionMin, cantidad: x.cantidad }));
+  const bloquear = (s) => {
+    const lista = paraTiempos([...elegidos, { ...s, cantidad: 1 }]);
     const dur = Math.max(PASO_MIN, lista.reduce((a, x) => a + x.duracion * x.cantidad, 0));
     if (asignar(dur, tiemposDeServicios(lista, est?.servicios || []))) return s;
     const motivo = ventana?.cita
       ? `No encaja en el rango de hora por la siguiente cita (${hora12(ventana.min)})`
       : `No encaja en el rango de hora: el horario termina a las ${ventana ? hora12(ventana.min) : 'esta hora'}`;
     return { ...s, bloqueado: motivo };
-  });
+  };
+  const serviciosVista = !hora ? servicios : servicios.map(bloquear);
+  const combosVista = !hora ? combos : combos.map(bloquear);
 
   const perfilSesion = sesion?.usuario && sesion?.perfil ? sesion.perfil : null;
   const telefonoMostrado = telefono || (perfilSesion?.telefono || '');
@@ -347,9 +355,9 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         setError('Esta barbería ya no tiene cupos en línea ese día. Elige otro día.');
         return;
       }
-      const lista = elegidos.flatMap((s) => Array.from({ length: s.cantidad }, () => ({
+      const lista = elegidos.flatMap((s) => (s.esCombo ? Array.from({ length: s.cantidad }, (_, vez) => filasCombo({ ...s, id: s.cid }, vez)).flat() : Array.from({ length: s.cantidad }, () => ({
         nombre: s.nombre, precio: s.precio, duracion: s.duracionMin, ...(s.color ? { color: s.color } : {}),
-      })));
+      }))));
       const nombreBarbero = nombreDe(asignado);
       const cita = {
         establecimientoId: estId,
@@ -666,7 +674,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             {!horaSigueLibre && (
               <p className="mb-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Alguien acaba de tomar las {hora?.texto}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
             )}
-            <SelectorServicios servicios={serviciosVista} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
+            <SelectorServicios servicios={serviciosVista} combos={combosVista} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
             {unidades > 0 && horaSigueLibre && !asignado && (
               <p className="mt-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Estos servicios toman {duracion} min y no alcanzan a las {hora?.texto}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
             )}

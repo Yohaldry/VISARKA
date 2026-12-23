@@ -1,0 +1,204 @@
+import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Package, Plus, Minus, X, Sparkles, Edit3, Trash2, Clock, Eye, EyeOff, Check } from 'lucide-react';
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from '../components/firebase';
+import { resolverCombo } from './combos';
+
+const fmt = (n) => `$${Math.round(Number(n) || 0).toLocaleString('es-CO')}`;
+const durTxt = (m) => { const h = Math.floor(m / 60); const r = m % 60; return h ? `${h} h${r ? ` ${r} min` : ''}` : `${r} min`; };
+
+// Combos del establecimiento: se arman con los servicios ya creados y llevan un precio especial.
+export default function CombosEditor({ userId, servicios = [], combos = [], onCambio }) {
+  const [form, setForm] = useState(null); // { id?, nombre, descripcion, precio, items: {id: cantidad} }
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [borrar, setBorrar] = useState(null);
+  const activos = servicios.filter((s) => s?.activo !== false && s?.nombre);
+
+  const guardarLista = async (lista) => {
+    await setDoc(doc(db, 'establecimientos', userId), { combos: lista }, { merge: true });
+    onCambio(lista);
+  };
+
+  const abrir = (c) => {
+    setError('');
+    setForm(c
+      ? { id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', precio: String(c.precio || ''), items: Object.fromEntries((c.items || []).map((i) => [String(i.id), Number(i.cantidad) || 1])) }
+      : { nombre: '', descripcion: '', precio: '', items: {} });
+  };
+
+  const vista = useMemo(() => {
+    if (!form) return null;
+    const items = Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, cantidad }));
+    return resolverCombo({ ...form, items, precio: form.precio }, activos);
+  }, [form, activos]);
+
+  const cambiarItem = (id, d) => setForm((f) => {
+    const q = Math.max(0, Math.min(5, (f.items[id] || 0) + d));
+    return { ...f, items: { ...f.items, [id]: q } };
+  });
+
+  const guardar = async () => {
+    if (!vista) return;
+    if (vista.unidades.length < 2) return setError('Un combo lleva al menos 2 servicios.');
+    if (!form.nombre.trim()) return setError('Ponle un nombre al combo, por ejemplo «Corte + Barba».');
+    if (!(vista.precio > 0)) return setError('Escribe el precio del combo.');
+    if (vista.precio >= vista.regular) return setError(`El precio del combo debe ser menor que ${fmt(vista.regular)} (lo que cuestan los servicios por separado), así el cliente ve que ahorra.`);
+    setGuardando(true);
+    try {
+      const obj = {
+        id: form.id || `c${Date.now()}`,
+        nombre: form.nombre.trim(),
+        descripcion: form.descripcion.trim(),
+        precio: vista.precio,
+        items: Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, nombre: activos.find((s) => String(s.id) === id)?.nombre || '', cantidad })),
+        activo: form.id ? combos.find((c) => c.id === form.id)?.activo !== false : true,
+      };
+      const lista = form.id ? combos.map((c) => (c.id === form.id ? obj : c)) : [...combos, obj];
+      await guardarLista(lista);
+      setForm(null);
+    } catch (e) {
+      setError(`No se pudo guardar: ${e.message}`);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const alternar = (c) => guardarLista(combos.map((x) => (x.id === c.id ? { ...x, activo: x.activo === false } : x)));
+  const eliminar = async () => { await guardarLista(combos.filter((x) => x.id !== borrar.id)); setBorrar(null); };
+
+  return (
+    <section className="relative overflow-hidden rounded-2xl p-3 sm:p-4 text-white shadow-lg shadow-fuchsia-500/20"
+      style={{ background: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 35%, #db2777 75%, #f59e0b 120%)' }}>
+      <span className="vk-flotar pointer-events-none absolute -right-10 -top-12 w-44 h-44 rounded-full bg-white/15 blur-2xl" />
+      <div className="relative flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/75 flex items-center gap-1"><Package size={12} /> Paso 2 · Combos</p>
+          <h3 className="text-lg font-black leading-tight">Combos con precio especial</h3>
+          <p className="text-xs text-white/85 mt-0.5 max-w-md">Junta 2 o más servicios que ya creaste y ponles un precio menor. El cliente los ve destacados con lo que se ahorra.</p>
+        </div>
+        <button type="button" onClick={() => abrir(null)} disabled={activos.length < 2}
+          className="vk-presion shrink-0 bg-white text-fuchsia-700 font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-60">
+          <Plus size={15} /> Crear combo
+        </button>
+      </div>
+      {activos.length < 2 && <p className="relative mt-3 text-xs font-bold bg-white/15 rounded-xl p-2.5">Primero crea al menos 2 servicios en el paso 1.</p>}
+
+      {combos.length > 0 && (
+        <div className="relative mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {combos.map((c, n) => {
+            const r = resolverCombo(c, activos);
+            const roto = r.unidades.length < 2;
+            return (
+              <div key={c.id} style={{ animationDelay: `${n * 40}ms` }} className={`vk-aparecer rounded-2xl bg-white text-slate-900 p-3 shadow-md ${c.activo === false ? 'opacity-60' : ''}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-black leading-tight truncate">{c.nombre}</p>
+                    <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5"><Clock size={11} /> {durTxt(r.duracion)}</p>
+                  </div>
+                  {r.ahorro > 0 && <span className="shrink-0 rounded-full bg-gradient-to-r from-fuchsia-600 to-orange-500 text-white text-[10px] font-black px-2 py-0.5">-{r.pct}%</span>}
+                </div>
+                <div className="flex flex-wrap gap-1 mt-2">
+                  {r.unidades.map((s, i) => (
+                    <span key={i} className="text-[10px] font-bold rounded-full px-2 py-0.5" style={{ background: `${s.color || '#3b82f6'}22`, color: '#0f172a', boxShadow: `inset 3px 0 0 ${s.color || '#3b82f6'}` }}>{s.nombre}</span>
+                  ))}
+                </div>
+                {roto && <p className="text-[11px] font-bold text-amber-700 mt-2">Algún servicio de este combo ya no existe o está apagado. Edítalo.</p>}
+                <div className="flex items-end justify-between gap-2 mt-2.5">
+                  <p className="leading-none">
+                    {r.ahorro > 0 && <span className="block text-[11px] text-slate-400 line-through tabular-nums">{fmt(r.regular)}</span>}
+                    <span className="text-lg font-black tabular-nums">{fmt(r.precio)}</span>
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => alternar(c)} aria-label={c.activo === false ? 'Mostrar combo' : 'Ocultar combo'} title={c.activo === false ? 'Oculto para clientes' : 'Visible para clientes'} className="vk-presion w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">{c.activo === false ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+                    <button type="button" onClick={() => abrir(c)} aria-label="Editar combo" className="vk-presion w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center cursor-pointer"><Edit3 size={14} /></button>
+                    <button type="button" onClick={() => setBorrar(c)} aria-label="Eliminar combo" className="vk-presion w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center cursor-pointer"><Trash2 size={14} /></button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {form && createPortal(
+        <div className="fixed inset-0 z-[95] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={() => setForm(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="vk-aparecer w-full sm:max-w-lg max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <header className="relative shrink-0 px-5 pt-5 pb-4 text-white" style={{ background: 'linear-gradient(135deg, #6d28d9, #db2777)' }}>
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/75">{form.id ? 'Editar combo' : 'Nuevo combo'}</p>
+              <p className="text-xl font-black">Arma tu combo en 3 pasos</p>
+              <button type="button" onClick={() => setForm(null)} aria-label="Cerrar" className="vk-presion absolute right-2 top-2 w-12 h-12 flex items-center justify-center cursor-pointer"><span className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center"><X size={17} /></span></button>
+            </header>
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 text-slate-900">
+              <div>
+                <p className="text-xs font-black text-slate-800 mb-2"><span className="inline-flex w-5 h-5 rounded-full bg-fuchsia-600 text-white text-[11px] items-center justify-center mr-1.5">1</span>Elige los servicios que incluye</p>
+                <div className="space-y-1.5">
+                  {activos.map((s) => {
+                    const q = form.items[String(s.id)] || 0;
+                    return (
+                      <div key={s.id} className={`flex items-center gap-2.5 rounded-xl p-2 pl-3 relative overflow-hidden transition ${q ? 'bg-fuchsia-50 ring-2 ring-fuchsia-400' : 'bg-slate-50 ring-1 ring-slate-200'}`}>
+                        <span className="absolute left-0 inset-y-0 w-1.5" style={{ background: s.color || '#3b82f6' }} />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-extrabold truncate">{s.nombre}</p>
+                          <p className="text-[11px] text-slate-500">{fmt(s.precio)} · {durTxt(Number(s.duracion) || 30)}</p>
+                        </div>
+                        {q === 0 ? (
+                          <button type="button" onClick={() => cambiarItem(String(s.id), 1)} className="vk-presion h-8 px-3 rounded-full bg-fuchsia-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"><Plus size={13} /> Incluir</button>
+                        ) : (
+                          <div className="flex items-center bg-white rounded-full ring-1 ring-fuchsia-200">
+                            <button type="button" onClick={() => cambiarItem(String(s.id), -1)} aria-label={`Quitar ${s.nombre}`} className="vk-presion w-8 h-8 flex items-center justify-center text-fuchsia-700 cursor-pointer"><Minus size={14} /></button>
+                            <span className="w-5 text-center font-black text-sm">{q}</span>
+                            <button type="button" onClick={() => cambiarItem(String(s.id), 1)} aria-label={`Agregar otro ${s.nombre}`} className="vk-presion w-8 h-8 flex items-center justify-center text-fuchsia-700 cursor-pointer"><Plus size={14} /></button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-black text-slate-800 mb-2"><span className="inline-flex w-5 h-5 rounded-full bg-fuchsia-600 text-white text-[11px] items-center justify-center mr-1.5">2</span>Ponle nombre</p>
+                <input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Ej: Corte + Barba" maxLength={60} className="w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-fuchsia-500 rounded-xl px-3 py-2.5 text-base sm:text-sm outline-none" />
+                <input value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} placeholder="Descripción corta (opcional)" maxLength={120} className="mt-2 w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-fuchsia-500 rounded-xl px-3 py-2.5 text-base sm:text-sm outline-none" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-slate-800 mb-2"><span className="inline-flex w-5 h-5 rounded-full bg-fuchsia-600 text-white text-[11px] items-center justify-center mr-1.5">3</span>Precio del combo</p>
+                <input inputMode="numeric" value={form.precio} onChange={(e) => setForm({ ...form, precio: e.target.value.replace(/[^\d]/g, '') })} placeholder={vista?.regular ? `Menos de ${fmt(vista.regular)}` : 'Precio especial'} className="w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-fuchsia-500 rounded-xl px-3 py-2.5 text-base sm:text-sm font-black outline-none" />
+                {vista && vista.unidades.length > 0 && (
+                  <div className="mt-2 rounded-xl bg-gradient-to-r from-fuchsia-50 to-orange-50 ring-1 ring-fuchsia-200 p-3 text-xs space-y-1">
+                    <p className="flex justify-between"><span className="text-slate-600">Por separado cuesta</span><b className="tabular-nums">{fmt(vista.regular)}</b></p>
+                    <p className="flex justify-between"><span className="text-slate-600">Tiempo total en agenda</span><b>{durTxt(vista.duracion)}</b></p>
+                    {vista.precio > 0 && vista.precio < vista.regular && <p className="flex justify-between text-fuchsia-700 font-black"><span className="flex items-center gap-1"><Sparkles size={12} /> El cliente ahorra</span><span className="tabular-nums">{fmt(vista.ahorro)} ({vista.pct}%)</span></p>}
+                  </div>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500 bg-slate-50 rounded-xl p-2.5">En la agenda el combo aparece como sus servicios, cada uno con su color y su tiempo. Al finalizar se cuentan según si cada servicio es <b>independiente</b> o <b>complementario</b>.</p>
+              {error && <p className="text-xs font-bold text-red-700 bg-red-50 ring-1 ring-red-200 rounded-xl p-2.5">{error}</p>}
+            </div>
+            <footer className="shrink-0 p-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-100">
+              <button type="button" onClick={guardar} disabled={guardando} className="vk-presion w-full py-3.5 rounded-2xl text-white font-black text-sm flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-fuchsia-500/30 disabled:opacity-60" style={{ background: 'linear-gradient(90deg, #7c3aed, #db2777)' }}>
+                <Check size={16} /> {guardando ? 'Guardando…' : 'Guardar combo'}
+              </button>
+            </footer>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {borrar && createPortal(
+        <div className="fixed inset-0 z-[96] bg-slate-950/60 flex items-center justify-center p-4" onClick={() => setBorrar(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="vk-aparecer bg-white rounded-3xl p-5 max-w-sm w-full text-slate-900 text-center">
+            <p className="font-black text-lg">¿Eliminar «{borrar.nombre}»?</p>
+            <p className="text-sm text-slate-500 mt-1">Las citas ya agendadas con este combo no cambian.</p>
+            <div className="grid grid-cols-2 gap-2 mt-4">
+              <button type="button" onClick={() => setBorrar(null)} className="vk-presion py-3 rounded-xl bg-slate-100 font-bold cursor-pointer">Cancelar</button>
+              <button type="button" onClick={eliminar} className="vk-presion py-3 rounded-xl bg-red-600 text-white font-black cursor-pointer">Eliminar</button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </section>
+  );
+}

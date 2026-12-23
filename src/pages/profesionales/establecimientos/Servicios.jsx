@@ -4,6 +4,7 @@ import { errorPrecio, precioBajo, monedaBarberia } from '../../../components/pre
 import { comprimirFoto } from '../../../clientes/solicitudesRol';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db, auth } from '../../../components/firebase';
+import CombosEditor from '../../../barberias/CombosEditor';
 
 const coloresDisponibles = [
   { nombre: 'Azul', hex: '#3b82f6' },
@@ -44,6 +45,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
+  const [combos, setCombos] = useState([]);
 
   const userId = authUser?.uid || auth.currentUser?.uid;
 
@@ -59,6 +61,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
       if (docSnap.exists()) {
         const data = docSnap.data();
         setMoneda(monedaBarberia(data));
+        if (Array.isArray(data.combos)) setCombos(data.combos);
         if (data.servicios && Array.isArray(data.servicios)) {
           setServicios(data.servicios);
         }
@@ -233,8 +236,9 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
       {/* Cabecera de la Sección */}
       <div className="bg-white border border-blue-200/80 rounded-xl p-3 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-xs font-black uppercase text-blue-950 tracking-wider">Gestión de Servicios</h3>
-          <p className="text-[9px] text-slate-500 mt-0.5">Administra los servicios, tarifas y tiempos de tu establecimiento.</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-600">Paso 1 · Servicios</p>
+          <h3 className="text-base font-black text-blue-950 leading-tight">Tus servicios uno por uno</h3>
+          <p className="text-xs text-slate-500 mt-0.5 max-w-md">Crea cada servicio con su precio, su tiempo y su color. Después, en el paso 2, puedes juntarlos en combos con precio especial.</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -359,6 +363,8 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
           </div>
         )}
       </div>
+
+      <CombosEditor userId={userId} servicios={servicios} combos={combos} onCambio={setCombos} />
 
       {/* MODAL: GUARDAR / EDITAR SERVICIO */}
       {modalAbierto && (

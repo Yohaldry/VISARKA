@@ -14,6 +14,7 @@ import SelectorCortesias, { useCortesias } from './existencia/SelectorCortesias'
 import { descontarCortesias } from './existencia/datosExistencia';
 import HojaCita from './HojaCita';
 import { carritoDeCita, useCarrito } from './carritoCita';
+import { combosDe } from './combos';
 import { segmentosDe } from '../pages/profesionales/agendaBarberia/utilAgenda';
 import { db } from '../components/firebase';
 import {
@@ -218,7 +219,7 @@ export function ModalCita({ uid, establecimiento, equipo, clientes, citas = [], 
       fecha={f.fecha} hora={f.hora} onFecha={(v) => set('fecha', v)} onHora={(v) => set('hora', v)}
       profesional={profesional}
       cliente={<ClienteDeCita clientes={clientes} f={f} set={set} />}
-      servicios={servicios} carro={{ ...carro, cambiar }} nombreProfesional={nombreB}
+      servicios={servicios} carro={{ ...carro, cambiar }} nombreProfesional={nombreB} combos={combosDe(establecimiento)}
       notas={f.notas} onNotas={(v) => set('notas', v)} notasAbiertas={Boolean(cita?.notas)}
       precio={precio} duracion={duracion} onPrecio={(v) => set('precio', v)} onDuracion={(v) => set('duracion', v)}
       avisoServicios="Crea tus servicios en la sección Servicios para elegirlos aquí. Igual puedes agendar con un precio manual."

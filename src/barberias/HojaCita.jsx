@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { duracionTxt, durDe } from './carritoCita';
 import { createPortal } from 'react-dom';
-import { Check, Clock, Loader2, Minus, Pencil, Plus, Search, ShoppingBag, StickyNote, X } from 'lucide-react';
+import { Check, Clock, Loader2, Minus, Package, Pencil, Plus, Search, ShoppingBag, StickyNote, X } from 'lucide-react';
 import { deISO, minutosDe, pesos } from './utilBarberia';
 import { colorDeServicio, horaCorta } from '../pages/profesionales/agendaBarberia/utilAgenda';
 import useAncho from './useAncho';
@@ -29,13 +29,14 @@ function Cantidad({ q, onMenos, onMas, color, nombre }) {
 export default function HojaCita({
   titulo, subtitulo, fecha, hora, onFecha, onHora, profesional, cliente, servicios = [], carro, nombreProfesional,
   notas, onNotas, notasAbiertas = false, precio, duracion, onPrecio, onDuracion, error, guardando, textoGuardar = 'Agendar cita',
-  onGuardar, onCerrar, avisoServicios, capa = 'z-[90]', extra = null,
+  onGuardar, onCerrar, avisoServicios, capa = 'z-[90]', extra = null, combos = [],
 }) {
   const ancho = useAncho();
   const [buscar, setBuscar] = useState('');
   const [ajustar, setAjustar] = useState(false);
   const [verNotas, setVerNotas] = useState(notasAbiertas);
   const { carrito, cantidadDe, cambiar } = carro;
+  const cantidadCombo = carro.cantidadCombo || (() => 0);
 
   useEffect(() => {
     const tecla = (e) => e.key === 'Escape' && onCerrar();
@@ -79,6 +80,39 @@ export default function HojaCita({
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar servicio" aria-label="Buscar servicio" className={claseBuscar} />
       </div>
+      {combos.length > 0 && !buscar.trim() && (
+        <div>
+          <p className="text-[11px] font-black uppercase tracking-wider text-fuchsia-700 mb-1.5 flex items-center gap-1"><Package size={12} /> Combos</p>
+          <div className="-mx-1 px-1 flex gap-2 overflow-x-auto overscroll-contain pb-1 [scrollbar-width:none]">
+            {combos.map((c) => {
+              const q = cantidadCombo(c);
+              return (
+                <div key={c.id} className={`shrink-0 w-56 rounded-2xl p-2.5 text-white relative overflow-hidden ${q ? 'ring-2 ring-fuchsia-300' : ''}`} style={{ background: 'linear-gradient(135deg, #6d28d9, #db2777)' }}>
+                  <div className="flex items-start justify-between gap-1.5">
+                    <p className="font-black text-[13px] leading-tight line-clamp-2">{c.nombre}</p>
+                    {c.pct > 0 && <span className="shrink-0 rounded-full bg-white/25 text-[10px] font-black px-1.5 py-0.5">-{c.pct}%</span>}
+                  </div>
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {c.unidades.map((u, i) => <span key={i} className="text-[9.5px] font-bold rounded-full bg-white/20 pl-1.5 pr-2 py-0.5 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: colorDeServicio(u.nombre, servicios) }} />{u.nombre}</span>)}
+                  </div>
+                  <div className="flex items-end justify-between gap-1.5 mt-2">
+                    <p className="leading-none"><span className="block text-[10px] text-white/70 line-through tabular-nums">{pesos(c.regular)}</span><span className="font-black tabular-nums">{pesos(c.precio)}</span><span className="block text-[10px] text-white/75 mt-0.5">{duracionTxt(c.duracion)}</span></p>
+                    {q ? (
+                      <div className="flex items-center gap-1 bg-white/20 rounded-full p-0.5">
+                        <button type="button" onClick={() => cambiar(c, -1)} aria-label={`Quitar ${c.nombre}`} className="vk-presion w-7 h-7 rounded-full bg-white text-fuchsia-700 flex items-center justify-center cursor-pointer"><Minus size={13} /></button>
+                        <span className="w-4 text-center text-sm font-black">{q}</span>
+                        <button type="button" onClick={() => cambiar(c, 1)} aria-label={`Añadir otro ${c.nombre}`} className="vk-presion w-7 h-7 rounded-full bg-white text-fuchsia-700 flex items-center justify-center cursor-pointer"><Plus size={13} /></button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => cambiar(c, 1)} className="vk-presion h-8 px-3 rounded-full bg-white text-fuchsia-700 text-xs font-black flex items-center gap-1 cursor-pointer"><Plus size={13} /> Añadir</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {!servicios.length ? (
         <p className="text-sm text-slate-500 bg-white rounded-2xl ring-1 ring-slate-200 p-4">{avisoServicios || 'Aún no hay servicios creados.'}</p>
       ) : !filtrados.length ? (
@@ -126,11 +160,12 @@ export default function HojaCita({
       ) : (
         <ul className="space-y-2">
           {lineas.map((x) => (
-            <li key={x.nombre} className="vk-aparecer relative rounded-2xl pl-4 pr-2.5 py-2.5 flex items-center gap-2 overflow-hidden"
+            <li key={x.clave || x.nombre} className="vk-aparecer relative rounded-2xl pl-4 pr-2.5 py-2.5 flex items-center gap-2 overflow-hidden"
               style={{ background: `linear-gradient(90deg, ${x.color}24, ${x.color}0a 70%, transparent)` }}>
               <span className="absolute left-0 inset-y-0 w-1" style={{ background: x.color }} />
               <div className="min-w-0 flex-1">
-                <p className="font-extrabold text-sm text-slate-900 break-words">{x.nombre}{x.cantidad > 1 && <span className="ml-1 text-xs font-black" style={{ color: x.color }}>×{x.cantidad}</span>}</p>
+                <p className="font-extrabold text-sm text-slate-900 break-words">{x.combo && <Package size={13} className="inline -mt-0.5 mr-1 text-fuchsia-600" />}{x.nombre}{x.cantidad > 1 && <span className="ml-1 text-xs font-black" style={{ color: x.color }}>×{x.cantidad}</span>}</p>
+                {x.combo && <p className="flex flex-wrap gap-1 mt-1">{x.filas.map((f, i) => <span key={i} className="text-[10px] font-bold rounded-full px-1.5 py-0.5 text-slate-700" style={{ background: `${colorDeServicio(f.nombre, servicios)}22`, boxShadow: `inset 3px 0 0 ${colorDeServicio(f.nombre, servicios)}` }}>{f.nombre}</span>)}</p>}
                 <p className="text-[11px] text-slate-500 mt-0.5">{horaCorta(x.ini, true)} · {duracionTxt(x.duracion * x.cantidad)}{nombreProfesional ? <> · <span className="text-rose-500">♥</span> {nombreProfesional}</> : null}</p>
               </div>
               <div className="shrink-0 flex flex-col items-end gap-1">
@@ -159,7 +194,7 @@ export default function HojaCita({
       {!ancho && carrito.length > 0 && (
         <div aria-label="Servicios elegidos" className="-mx-4 px-4 flex gap-2 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none]">
           {carrito.map((x) => (
-            <span key={x.nombre} className="vk-pop shrink-0 inline-flex items-center gap-1.5 rounded-full pl-3 pr-1 py-1 text-xs font-extrabold text-slate-800 ring-1"
+            <span key={x.clave || x.nombre} className="vk-pop shrink-0 inline-flex items-center gap-1.5 rounded-full pl-3 pr-1 py-1 text-xs font-extrabold text-slate-800 ring-1"
               style={{ background: `${x.color}1f`, boxShadow: `inset 0 0 0 1px ${x.color}55` }}>
               <span className="max-w-[9.5rem] truncate">{x.nombre}</span>
               {x.cantidad > 1 && <span style={{ color: x.color }}>×{x.cantidad}</span>}

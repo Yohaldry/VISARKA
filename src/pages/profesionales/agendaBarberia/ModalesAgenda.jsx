@@ -14,6 +14,7 @@ import { segmentosDe } from './utilAgenda';
 import FichaCita from '../../../barberias/FichaCita';
 import HojaCita from '../../../barberias/HojaCita';
 import { useCarrito } from '../../../barberias/carritoCita';
+import { combosDe } from '../../../barberias/combos';
 import { horaEnTurnoBarberia } from '../../../barberias/vinculaciones';
 import { HORAS } from '../agenda/agendaUtils';
 import { avisarCita, eventoDeEstado } from '../../../components/correosCitas';
@@ -323,7 +324,7 @@ export function ModalNuevaCita({ uid, est, barbero, inicial, servicios: propios 
       titulo={personal ? 'Nueva cita a domicilio' : 'Nueva cita'} capa="z-[9999]"
       fecha={f.fecha} hora={f.hora} onFecha={(v) => set('fecha', v)} onHora={(v) => set('hora', v)}
       profesional={profesional} cliente={cliente}
-      servicios={servicios} carro={{ ...carro, cambiar }} nombreProfesional={nombreYo}
+      servicios={servicios} carro={{ ...carro, cambiar }} nombreProfesional={nombreYo} combos={personal ? [] : combosDe(est)}
       notas={f.notas} onNotas={(v) => set('notas', v)}
       precio={precio} duracion={duracion} onPrecio={(v) => set('precio', v)} onDuracion={(v) => set('duracion', v)}
       avisoServicios={personal ? 'Aún no tienes servicios externos creados. Créalos en Servicios → Servicios Externos.' : 'El establecimiento aún no tiene servicios creados.'}

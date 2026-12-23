@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Scissors, Package, Plus, Minus, Star, Flame, Clock, Search, X } from 'lucide-react';
+import { Scissors, Package, Plus, Minus, Star, Flame, Clock, Search, X, Sparkles, BadgePercent } from 'lucide-react';
 import { fmtCOP } from './servicios';
 import { ordenarCatalogo } from './popularidad';
 
@@ -86,9 +86,53 @@ function FilaServicio({ s, c, onCambiar, n }) {
   );
 }
 
+// Combo destacado: degradado VISARKA, brillo que pasa, lo que ahorra y sus servicios.
+function TarjetaCombo({ c, q, onCambiar, n }) {
+  const bloqueado = Boolean(c.bloqueado) && !q;
+  return (
+    <div style={{ animationDelay: `${Math.min(n, 6) * 60}ms`, background: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 38%, #db2777 78%, #f97316 115%)' }}
+      className={`vk-aparecer relative overflow-hidden rounded-3xl p-3.5 text-white shadow-xl shadow-fuchsia-500/25 transition ${q ? 'ring-[3px] ring-amber-300' : ''} ${bloqueado ? 'grayscale opacity-60' : ''}`}>
+      <span className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent vk-nivel-brillo" />
+      <span className="vk-flotar pointer-events-none absolute -right-8 -top-10 w-32 h-32 rounded-full bg-white/15 blur-2xl" />
+      <div className="relative flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/75 flex items-center gap-1"><Package size={11} /> Combo</p>
+          <p className="font-black text-lg leading-tight">{c.nombre}</p>
+          {c.descripcion && <p className="text-xs text-white/80 mt-0.5 line-clamp-2">{c.descripcion}</p>}
+        </div>
+        {c.ahorro > 0 && (
+          <span className="vk-pop shrink-0 flex flex-col items-center rounded-2xl bg-amber-300 text-amber-950 px-2.5 py-1 text-center shadow-lg leading-tight">
+            <span className="block text-[9px] font-black uppercase">Ahorras</span>
+            <span className="block text-sm font-black tabular-nums">{fmtCOP(c.ahorro)}</span>
+          </span>
+        )}
+      </div>
+      <div className="relative flex flex-wrap gap-1 mt-2.5">
+        {c.unidades.map((u, i) => (
+          <span key={i} className="text-[11px] font-bold rounded-full bg-white/20 backdrop-blur pl-1.5 pr-2.5 py-0.5 flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full ring-1 ring-white/70" style={{ background: u.color || '#38bdf8' }} />{u.nombre}
+          </span>
+        ))}
+      </div>
+      <AvisoBloqueo s={c} oscuro />
+      <div className="relative mt-3 flex items-end justify-between gap-2">
+        <div className="leading-none">
+          <span className="block text-xs text-white/70 line-through tabular-nums">{fmtCOP(c.regular)} por separado</span>
+          <span className="flex items-baseline gap-1.5 mt-1">
+            <span className="text-2xl font-black tabular-nums">{fmtCOP(c.precio)}</span>
+            {c.pct > 0 && <span className="text-[11px] font-black bg-white/25 rounded-full px-1.5 py-0.5">-{c.pct}%</span>}
+          </span>
+          <span className="flex items-center gap-1 text-[11px] text-white/75 mt-1"><Clock size={11} /> {durTxt({ duracionMin: c.duracionMin })}</span>
+        </div>
+        <Cantidad s={c} c={q} onCambiar={onCambiar} claro />
+      </div>
+    </div>
+  );
+}
+
 // Catálogo de servicios: recomendados primero (marcados por el dueño o los más pedidos),
 // los que tienen foto en tarjetas grandes y el resto en filas.
-export default function SelectorServicios({ servicios, cantidades, onCambiar, conteo = {} }) {
+export default function SelectorServicios({ servicios, combos = [], cantidades, onCambiar, conteo = {} }) {
   const [verPaquetes, setVerPaquetes] = useState(false);
   const [buscar, setBuscar] = useState('');
   const hayPaquetes = (servicios || []).some((s) => s.paquete);
@@ -99,6 +143,8 @@ export default function SelectorServicios({ servicios, cantidades, onCambiar, co
   const sinFoto = lista.filter((s) => !s.foto);
   const destacadosSinFoto = sinFoto.filter((s) => s.destacado);
   const resto = sinFoto.filter((s) => !s.destacado);
+  const combosLista = !(hayPaquetes && verPaquetes) ? combos.filter((c) => !q || c.nombre.toLowerCase().includes(q) || c.unidades.some((u) => u.nombre.toLowerCase().includes(q))) : [];
+  const mejorAhorro = combosLista.reduce((m, c) => Math.max(m, c.pct || 0), 0);
 
   return (
     <div>
@@ -122,6 +168,18 @@ export default function SelectorServicios({ servicios, cantidades, onCambiar, co
         <p className="text-sm text-slate-500 text-center py-8">{q ? 'No encontramos ese servicio.' : `Aún no hay ${verPaquetes ? 'paquetes' : 'servicios'} publicados.`}</p>
       ) : (
         <div className="space-y-4">
+          {combosLista.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-[11px] font-black uppercase tracking-wider text-fuchsia-700 flex items-center gap-1"><Sparkles size={13} /> Combos · pagas menos</p>
+                {mejorAhorro > 0 && <span className="text-[10.5px] font-black text-white bg-gradient-to-r from-fuchsia-600 to-orange-500 rounded-full px-2 py-0.5 flex items-center gap-1"><BadgePercent size={12} /> Hasta {mejorAhorro}% menos</span>}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {combosLista.map((c, n) => <TarjetaCombo key={c.id} c={c} n={n} q={cantidades[c.id] || 0} onCambiar={onCambiar} />)}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1.5">Un combo cuesta menos que pedir esos servicios por separado.</p>
+            </section>
+          )}
           {conFoto.length > 0 && (
             <section>
               <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">{conFoto.some((s) => s.destacado) ? '✨ Destacados y catálogo' : '✨ Catálogo'}</p>
