@@ -1,6 +1,9 @@
 import { fijarPais, fijarMoneda, monedaDePais } from '../components/ubicacion/moneda';
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { db as dbPanel } from '../components/firebase';
+import { db as dbPanel, auth as authPanel } from '../components/firebase';
+import { fijarDuenoActividad } from '../components/registroActividad/registro';
+import { useNotificacionesEstablecimiento } from '../components/registroActividad/notificaciones';
+import CampanaNotificaciones from '../components/registroActividad/CampanaNotificaciones';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useGuardarPopularidad } from '../clientes/popularidad';
 import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimite, SeccionBloqueada } from './Membresia';
@@ -171,6 +174,10 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
   const estadoNivel = useNivel({ tipo: 'establecimiento', id: ajenoNivel ? null : uid, perfil: datos?.establecimiento, metricas: metricasNivel, moneda: monedaEst, coleccion: 'establecimientos' });
   useGuardarPopularidad(dbPanel, admin ? null : uid, citasPropias);
   useMarcarActividad(dbPanel, 'establecimientos', ajeno ? null : datos?.establecimiento);
+  // Campana: lo que hacen los clientes y cada cambio hecho desde este panel (dueño, administradora o VISARKA).
+  const notificaciones = useNotificacionesEstablecimiento(dbPanel, uid);
+  const actorNombre = admin ? 'Administrador VISARKA' : restringido ? (restringido.nombre || 'Administradora') : '';
+  useEffect(() => (uid ? fijarDuenoActividad({ dueno: uid, panel: 'establecimiento', actor: authPanel.currentUser?.uid || '', actorNombre }) : undefined), [uid, actorNombre]);
   const clientes = useClientesBarberia(uid);
   // Fichas para que el link de reservas reconozca a los clientes guardados por su celular.
   useEffect(() => { if (!admin && clientes?.length) sincronizarFichas(dbPanel, uid, 'establecimiento', clientes); }, [admin, clientes, uid]);
@@ -350,6 +357,8 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
           ))}
         </nav>
         <div className="p-3 border-t border-white/10 space-y-0.5">
+          {!angosta && <div className="px-1 pb-1 flex items-center gap-2"><CampanaNotificaciones {...notificaciones} oscura abajo={false} /><span className="text-sm font-bold text-white/70">Notificaciones{notificaciones.noLeidas > 0 ? ` · ${notificaciones.noLeidas}` : ''}</span></div>}
+          {angosta && <div className="flex justify-center pb-1"><CampanaNotificaciones {...notificaciones} oscura abajo={false} /></div>}
           {soyBarbero && <a href="/panelprofesionales" title="Mi panel de profesional" aria-label="Mi panel de profesional" className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-cyan-200 hover:text-white hover:bg-white/5`}><Scissors size={18} /> {!angosta && 'Mi panel de profesional'}</a>}
           <button type="button" onClick={salir} title={textoSalir} aria-label={textoSalir} className={`w-full flex items-center ${angosta ? 'justify-center' : ''} gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-white/70 hover:text-white hover:bg-white/5 cursor-pointer`}><IconoSalir size={18} /> {!angosta && textoSalir}</button>
         </div>
@@ -371,6 +380,7 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
               </label>
             ) : <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{actual?.texto}</p>}
           </div>
+          <CampanaNotificaciones {...notificaciones} />
           <InterruptorTema tema={tema} onAlternar={alternarTema} />
           <button type="button" onClick={() => abrirNueva({})} aria-label="Nueva cita" className="vk-presion w-10 h-10 rounded-full bg-vk text-white flex items-center justify-center shadow-md shadow-sky-500/30 cursor-pointer"><Plus size={20} /></button>
         </div>

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../components/firebase';
+import { escucharActividad } from '../../components/registroActividad/notificaciones';
 
 const ms = (v) => {
   if (!v) return 0;
@@ -51,6 +52,8 @@ export default function useNotificacionesProfesional(uid) {
     }, () => {});
 
     const subs = [
+      // Todo lo demás que hace en su panel: ediciones, borrados, perfil, servicios, combos…
+      escucharActividad(db, uid, (l) => setFuentes((f) => ({ ...f, actividad: l }))),
       escuchar('citas', query(collection(db, 'citas'), where('barberoId', '==', uid)), (c, l) => {
         const quien = nombreCliente(c);
         const servs = (Array.isArray(c.servicios) ? c.servicios : []).map((x) => (typeof x === 'string' ? x : x?.nombre)).filter(Boolean).join(', ') || c.servicio || '';
@@ -96,7 +99,7 @@ export default function useNotificacionesProfesional(uid) {
   }, [uid]);
 
   const lista = useMemo(
-    () => Object.values(fuentes).flat().filter((n) => n.momento <= Date.now() + 60000).sort((a, b) => b.momento - a.momento).slice(0, 50),
+    () => Object.values(fuentes).flat().filter((n) => n.momento <= Date.now() + 60000).sort((a, b) => b.momento - a.momento).slice(0, 80),
     [fuentes]
   );
   const noLeidas = vistasHasta ? lista.filter((n) => n.momento > vistasHasta).length : 0;

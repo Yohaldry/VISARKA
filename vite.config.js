@@ -50,4 +50,8 @@ function trabajoSinConexion() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), motorFacial(), trabajoSinConexion()],
+  // Cada escritura en Firestore pasa por el registro de actividad (campana de notificaciones).
+  resolve: {
+    alias: [{ find: /^firebase\/firestore$/, replacement: fileURLToPath(new URL('./src/components/registroActividad/firestoreConActividad.js', import.meta.url)) }],
+  },
 })

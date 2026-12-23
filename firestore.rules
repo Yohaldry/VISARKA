@@ -872,6 +872,23 @@ service cloud.firestore {
       allow update, delete: if esAdmin();
     }
 
+    // Notificaciones de actividad: cada cambio hecho desde el panel de un profesional o de un
+    // establecimiento. Las escribe quien hizo el cambio y solo las lee el dueño del panel.
+    match /actividad/{id} {
+      allow read: if esAdmin() || (conSesion() && (resource.data.duenoId == request.auth.uid || duenoDe(resource.data.duenoId)));
+      allow create: if conSesion()
+        && request.resource.data.porUid == request.auth.uid
+        && request.resource.data.duenoId is string
+        && (request.resource.data.duenoId == request.auth.uid || duenoDe(request.resource.data.duenoId) || esAdmin())
+        && request.resource.data.panel in ['profesional', 'establecimiento']
+        && request.resource.data.texto is string && request.resource.data.texto.size() <= 240
+        && request.resource.data.filas is list && request.resource.data.filas.size() <= 12
+        && request.resource.data.creadoEn == request.time
+        && request.resource.data.keys().hasOnly(['duenoId', 'panel', 'porUid', 'porNombre', 'icono', 'texto', 'titulo', 'filas', 'creadoEn']);
+      allow update: if false;
+      allow delete: if esAdmin() || (conSesion() && resource.data.duenoId == request.auth.uid);
+    }
+
     // Cualquier otra colección: solo administradores.
     match /{document=**} {
       allow read, write: if esAdmin();

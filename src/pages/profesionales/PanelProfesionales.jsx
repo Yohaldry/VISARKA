@@ -44,6 +44,7 @@ import EditarPerfil from './perfil/EditarPerfil';
 import ModalidadObligatoria, { modalidadValida } from './ModalidadTrabajo';
 const AsesoriaVisagista = lazy(() => import('../../visagismo/AsesoriaVisagista'));
 import useNotificacionesProfesional, { tiempoRelativo } from './useNotificacionesProfesional';
+import { fijarDuenoActividad } from '../../components/registroActividad/registro';
 import FotoObligatoria from '../../components/FotoObligatoria';
 import VerificarCorreo, { faltaVerificarCorreo } from '../../components/VerificarCorreo';
 import UbicacionObligatoria, { faltaUbicacion } from '../../components/ubicacion/UbicacionObligatoria';
@@ -87,6 +88,8 @@ export default function PanelProfesionales() {
   const { jefe, embajador } = useRolEquipo(authUser?.uid);
   const [notifUid, setNotifUid] = useState(() => auth.currentUser?.uid || '');
   useEffect(() => onAuthStateChanged(auth, (u) => setNotifUid(u?.uid || '')), []);
+  // Desde aquí cada cambio que haga el profesional queda en su campana.
+  useEffect(() => (notifUid ? fijarDuenoActividad({ dueno: notifUid, panel: 'profesional', actor: notifUid }) : undefined), [notifUid]);
   const { lista: notificaciones, noLeidas, vistasHasta: notifVistasHasta, marcarVistas } = useNotificacionesProfesional(notifUid);
   const [notifResaltarDesde, setNotifResaltarDesde] = useState(0);
   const [calificacionPerfil, setCalificacionPerfil] = useState(null);
