@@ -53,7 +53,7 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
       <RankingResumen establecimiento={establecimiento} equipo={equipo} ocultarMontos={!puede('caja')} />
 
       {/* Nivel VISARKA del establecimiento */}
-      <BannerNivel calc={estadoNivel?.calc} tipo="establecimiento" moneda={moneda} tasas={estadoNivel?.tasas} cargando={!estadoNivel?.calc} ocultarDinero={!puede('caja')} />
+      <BannerNivel calc={estadoNivel?.calc} tipo="establecimiento" moneda={moneda} tasas={estadoNivel?.tasas} cargando={!estadoNivel?.calc} ocultarDinero={!puede('caja')} compacto />
 
       {/* Check azul: visita de un jefe de operaciones */}
       {puede('ajustes') && <VisitaVerificacion establecimiento={establecimiento} onAviso={onAviso} />}

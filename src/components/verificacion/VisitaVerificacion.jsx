@@ -57,24 +57,20 @@ export default function VisitaVerificacion({ establecimiento, onAviso }) {
   }[estado];
 
   return (
-    <section className="vk-aparecer relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-600/25 p-4">
-      <span aria-hidden className="absolute -right-10 -top-12 w-40 h-40 rounded-full bg-white/10" />
+    <section className="vk-aparecer relative overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-700 text-white shadow-md shadow-blue-600/20">
       <span aria-hidden className="vk-nivel-brillo absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-      <div className="relative flex items-start gap-3">
-        <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">{info ? <info.Icono size={22} /> : <BadgeCheck size={24} />}</span>
+      <div className="relative flex items-center gap-2.5 px-3 py-2">
+        <span className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">{info ? <info.Icono size={16} /> : <BadgeCheck size={17} />}</span>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/80">Check azul del establecimiento</p>
-          <p className="font-black leading-tight">{info ? info.titulo : 'Verifica tu establecimiento'}</p>
-          <p className="text-xs text-white/85 mt-0.5">{info ? info.texto : 'Un jefe de operaciones de VISARKA visita tu local y, si todo está en orden, te pone el check azul. Así los clientes confían más en ti.'}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(!visita || estado === 'rechazada') && (
-              <button type="button" onClick={() => setAbierto(true)} className="vk-presion h-10 px-4 rounded-xl bg-white text-blue-700 text-sm font-black inline-flex items-center gap-1.5 cursor-pointer"><ShieldCheck size={16} /> Solicitar visita</button>
-            )}
-            {estado === 'pendiente' && (
-              <button type="button" onClick={cancelar} className="vk-presion h-9 px-3 rounded-xl bg-white/15 ring-1 ring-white/30 text-xs font-black cursor-pointer">Cancelar solicitud</button>
-            )}
-          </div>
+          <p className="text-[13px] font-black leading-tight truncate">{info ? info.titulo : 'Consigue el check azul'}</p>
+          <p className="text-[10.5px] text-white/85 truncate">{info ? info.texto : 'Un jefe de operaciones visita tu local y te verifica'}</p>
         </div>
+        {(!visita || estado === 'rechazada') && (
+          <button type="button" onClick={() => setAbierto(true)} className="vk-presion shrink-0 h-8 px-3 rounded-xl bg-white text-blue-700 text-xs font-black inline-flex items-center gap-1 cursor-pointer"><ShieldCheck size={14} /> Solicitar visita</button>
+        )}
+        {estado === 'pendiente' && (
+          <button type="button" onClick={cancelar} className="vk-presion shrink-0 h-8 px-2.5 rounded-xl bg-white/15 ring-1 ring-white/30 text-[11px] font-black cursor-pointer">Cancelar</button>
+        )}
       </div>
       {abierto && createPortal(
         <Modal titulo="Solicitar visita de verificación" subtitulo={establecimiento.nombre} onCerrar={() => setAbierto(false)}
