@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { NivelRanking, NombreRanking } from '../../components/niveles/Niveles';
 import { ChevronRight, Trophy, Crown } from 'lucide-react';
 import { useRankingFacturacion, filtrarRanking, DIAS_RANKING, useEsAdmin } from '../../components/rankingFacturacion';
 import FiltroAlcanceRanking from '../../components/FiltroAlcanceRanking';
@@ -59,7 +60,8 @@ export default function RankingInicio({ miId, barbero, ciudad, onVerTodo }) {
             {puesto}
           </span>
         </span>
-        <span className="block mt-1 text-[10px] font-extrabold text-slate-900 leading-tight truncate" title={f.nombre}>{soyYo ? 'Tú' : primerNombre(f.nombre)}</span>
+        <span className="flex justify-center mt-1 text-[10px] font-extrabold text-slate-900 leading-tight" title={f.nombre}><NombreRanking nombre={soyYo ? 'Tú' : primerNombre(f.nombre)} perfil={f.perfil} tamCheck={9} /></span>
+        <NivelRanking perfil={f.perfil} className="mt-0.5 !text-[8px] !px-1 max-w-full" />
         <span className="mt-0.5 flex items-center justify-center gap-1 min-w-0 text-[8px] font-semibold text-slate-400">
           <Bandera pais={f.perfil?.pais} className="w-3 h-2" />
           <span className="truncate">{f.perfil?.ciudad || paisDe(f.perfil?.pais).id}</span>

@@ -4,6 +4,7 @@ import { TrendingUp, TrendingDown, Minus, Sparkles, Crown } from 'lucide-react';
 import { db } from '../../components/firebase';
 import { nombreProfesional, fotoProfesional, iniciales } from '../../clientes/profesionalesInfo';
 import UbicacionRanking from '../../components/UbicacionRanking';
+import { NivelRanking, NombreRanking } from '../../components/niveles/Niveles';
 import { LOGO_VISARKA } from '../../clientes/cuentaCliente';
 import { calcularRanking, filtrarRanking, rangoUltimosDias, DIAS_RANKING, useEsAdmin } from '../../components/rankingFacturacion';
 import { fmtDinero, useTasasUSD } from '../../components/ubicacion/moneda';
@@ -130,8 +131,9 @@ export default function RankingProfesionales({ miId }) {
                 <Foto p={perfiles[top[0].id]} clase="w-24 h-24 text-2xl" anillo="ring-amber-300" />
                 <span className="absolute -bottom-1 -right-1 text-3xl drop-shadow" aria-hidden="true">🏆</span>
               </span>
-              <p className="text-lg font-black mt-3 leading-tight">{nombreProfesional(perfiles[top[0].id] || {})}</p>
+              <p className="text-lg font-black mt-3 leading-tight flex justify-center"><NombreRanking nombre={nombreProfesional(perfiles[top[0].id] || {})} perfil={perfiles[top[0].id]} tamCheck={14} /></p>
               <UbicacionRanking perfil={perfiles[top[0].id]} claro className="mt-0.5 text-[11px]" />
+              <NivelRanking perfil={perfiles[top[0].id]} className="mt-1" />
               <p className="text-xs text-amber-200 font-extrabold uppercase tracking-wider">1.er lugar {top[0].id === miId && '· Tú'}</p>
               <div className="mt-1 text-sky-50">{monto(top[0])}</div>
               <div className="mt-1.5"><Cambio e={top[0]} claro /></div>
@@ -144,8 +146,9 @@ export default function RankingProfesionales({ miId }) {
                     <Foto p={perfiles[e.id]} clase="w-14 h-14 text-sm" anillo={PUESTOS[i + 1].anillo} />
                     <span className="absolute -bottom-1 -right-1.5 text-xl" aria-hidden="true">{PUESTOS[i + 1].icono}</span>
                   </span>
-                  <p className="text-xs font-extrabold mt-2 leading-tight line-clamp-2 break-words w-full">{nombreProfesional(perfiles[e.id] || {})}</p>
+                  <p className="text-xs font-extrabold mt-2 leading-tight w-full flex justify-center"><NombreRanking nombre={nombreProfesional(perfiles[e.id] || {})} perfil={perfiles[e.id]} tamCheck={10} /></p>
                   <UbicacionRanking perfil={perfiles[e.id]} claro className="justify-center" />
+                  <NivelRanking perfil={perfiles[e.id]} className="mt-0.5 max-w-full" />
                   <p className="text-[10px] text-sky-100 font-bold">{PUESTOS[i + 1].titulo}{e.id === miId ? ' · Tú' : ''}</p>
                   <div className="mt-0.5 text-sky-50">{monto(e)}</div>
                   <div className="mt-1"><Cambio e={e} claro /></div>
@@ -171,7 +174,7 @@ export default function RankingProfesionales({ miId }) {
                   <span className="w-7 text-center text-sm font-black text-slate-400 tabular-nums">{i + 5}</span>
                   <Foto p={perfiles[e.id]} clase="w-11 h-11 text-xs" anillo="ring-slate-100" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-extrabold text-slate-900 truncate">{nombreProfesional(perfiles[e.id] || {})}{yo && <span className="ml-1.5 text-[10px] font-black text-white bg-vk px-1.5 py-0.5 rounded-full align-middle">Tú</span>}</p>
+                    <p className="flex items-center gap-1.5 min-w-0 text-sm font-extrabold text-slate-900"><NombreRanking nombre={nombreProfesional(perfiles[e.id] || {})} perfil={perfiles[e.id]} /><NivelRanking perfil={perfiles[e.id]} className="shrink-0" />{yo && <span className="ml-1.5 text-[10px] font-black text-white bg-vk px-1.5 py-0.5 rounded-full align-middle">Tú</span>}</p>
                     <UbicacionRanking perfil={perfiles[e.id]} />
                     <div className="h-1.5 rounded-full bg-slate-100 mt-1.5 overflow-hidden">
                       <div className="h-full rounded-full bg-vk transition-[width] duration-700" style={{ width: `${Math.max(4, (e.actual / lider) * 100)}%` }} />

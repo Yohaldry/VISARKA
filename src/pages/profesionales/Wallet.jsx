@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { NivelRanking, NombreRanking } from '../../components/niveles/Niveles';
 import { useRankingFacturacion, useEsAdmin, DIAS_RANKING, filtrarRanking } from '../../components/rankingFacturacion';
 import UbicacionRanking from '../../components/UbicacionRanking';
 import FiltroAlcanceRanking from '../../components/FiltroAlcanceRanking';
@@ -2731,9 +2732,10 @@ useEffect(() => {
                     </span>
                     <span className="absolute -bottom-1 -right-1.5 text-sm leading-none" aria-hidden="true">{puesto.icono}</span>
                   </span>
-                  <span className={`text-[10px] font-extrabold truncate max-w-full leading-tight mt-1 ${idx === 0 ? 'text-white' : 'text-slate-900'}`}>{b.nombre.split(' ')[0]}</span>
+                  <span className={`text-[10px] font-extrabold max-w-full leading-tight mt-1 ${idx === 0 ? 'text-white' : 'text-slate-900'}`}><NombreRanking nombre={b.nombre.split(' ')[0]} perfil={b.perfil} tamCheck={9} /></span>
                   <span className={`text-[9px] font-semibold truncate max-w-full leading-tight ${idx === 0 ? 'text-emerald-50' : 'text-slate-500'}`}>{b.nombre.split(' ').slice(1).join(' ') || ' '}</span>
                   <UbicacionRanking perfil={b.perfil} claro={idx === 0} className="justify-center" />
+                  <NivelRanking perfil={b.perfil} className="mt-0.5 !text-[8px] !px-1 max-w-full" />
                   {esDueno ? (
                     <span className={`text-[10px] font-black leading-tight tabular-nums ${idx === 0 ? 'text-white' : 'text-blue-700'}`}>{dineroCorto(b.facturado, ranking.moneda)}</span>
                   ) : null}
@@ -2780,7 +2782,7 @@ useEffect(() => {
                         {prof.foto ? <img src={prof.foto} alt="" loading="lazy" className="w-full h-full object-cover" /> : prof.nombre.split(' ').slice(0, 2).map((t) => t[0]).join('').toUpperCase()}
                       </span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-xs font-extrabold text-blue-950 truncate">{prof.nombre}</span>
+                        <span className="flex items-center gap-1.5 min-w-0 text-xs font-extrabold text-blue-950"><NombreRanking nombre={prof.nombre} perfil={prof.perfil} /><NivelRanking perfil={prof.perfil} className="shrink-0" /></span>
                         {esDueno && <span className="block text-[11px] font-semibold text-slate-500 truncate">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}</span>}
                         <UbicacionRanking perfil={prof.perfil} />
                       </span>

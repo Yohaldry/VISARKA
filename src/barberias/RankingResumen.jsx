@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { NivelRanking, NombreRanking } from '../components/niveles/Niveles';
 import { ChevronDown, Trophy } from 'lucide-react';
 import { useRankingFacturacion, filtrarRanking, DIAS_RANKING, useEsAdmin } from '../components/rankingFacturacion';
 import UbicacionRanking from '../components/UbicacionRanking';
@@ -48,7 +49,7 @@ export default function RankingResumen({ establecimiento, equipo, ocultarMontos 
                   {f.foto ? <img src={f.foto} alt="" loading="lazy" className="w-full h-full object-cover" /> : f.nombre.split(' ').slice(0, 2).map((t) => t[0]).join('').toUpperCase()}
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-extrabold text-slate-900 truncate">{f.nombre}{propio && alcance !== 'establecimiento' && <span className="ml-1.5 text-[9px] font-black uppercase text-blue-700 bg-blue-100 rounded-full px-1.5 py-0.5 align-middle">Tu equipo</span>}</span>
+                  <span className="flex items-center gap-1.5 min-w-0 text-sm font-extrabold text-slate-900"><NombreRanking nombre={f.nombre} perfil={f.perfil} /><NivelRanking perfil={f.perfil} className="shrink-0" />{propio && alcance !== 'establecimiento' && <span className="ml-1.5 text-[9px] font-black uppercase text-blue-700 bg-blue-100 rounded-full px-1.5 py-0.5 align-middle">Tu equipo</span>}</span>
                   {(propio || esAdmin) && !ocultarMontos && <span className="block text-[11px] font-semibold text-slate-500 truncate">{f.servicios} servicio{f.servicios === 1 ? '' : 's'}</span>}
                   <UbicacionRanking perfil={f.perfil} />
                 </span>

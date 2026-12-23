@@ -13,9 +13,9 @@ const nivelPorN = (n) => NIVELES[Math.max(0, Math.min(NIVELES.length - 1, Number
 const num = (v) => Math.round(v || 0).toLocaleString('es-CO');
 
 // ───────── Insignias pequeñas (presentación de la cuenta) ─────────
-export function InsigniaNivel({ nivel, tam = 'sm', className = '' }) {
-  const n = typeof nivel === 'object' ? nivel?.n : nivel;
-  if (n == null || Number(n) < 1) return null;
+export function InsigniaNivel({ nivel, tam = 'sm', className = '', siempre = false }) {
+  const n = (typeof nivel === 'object' ? nivel?.n : nivel) ?? (siempre ? 0 : null);
+  if (n == null || (Number(n) < 1 && !siempre)) return null;
   const l = nivelPorN(n);
   const Icono = ICONOS[l.icono] || Medal;
   const grande = tam === 'md';
@@ -37,6 +37,19 @@ export function InsigniaVerificado({ tam = 14, className = '' }) {
       <BadgeCheck size={tam} strokeWidth={2.4} />
     </span>
   );
+}
+
+// En los rankings: nombre con chulito si está verificado, y el nivel de VISARKA debajo.
+export function NombreRanking({ nombre, perfil, className = '', tamCheck = 11 }) {
+  return (
+    <span className={`inline-flex items-center gap-1 min-w-0 max-w-full ${className}`}>
+      <span className="truncate">{nombre}</span>
+      {perfil?.verificado && <InsigniaVerificado tam={tamCheck} />}
+    </span>
+  );
+}
+export function NivelRanking({ perfil, className = '' }) {
+  return <InsigniaNivel nivel={perfil?.nivel?.n ?? 0} siempre className={className} />;
 }
 
 // Medalla grande con aro giratorio.
