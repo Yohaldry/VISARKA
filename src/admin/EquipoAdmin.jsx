@@ -1,7 +1,8 @@
 // Equipo VISARKA en el admin: embajadores (código corto de 1 año gratis) y jefes de operación.
 import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { Check, Gift, Loader2, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { CalendarDays, Check, Gift, Loader2, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import DiasVisitaAdmin from './DiasVisitaAdmin';
 import { db } from '../components/firebase';
 import { Boton, Encabezado, Modal, Vacio } from '../barberias/ui';
 import { COL_EMBAJADORES, COL_JEFES, nombrarJefe, quitarEmbajador, quitarJefe } from '../equipo/equipoVisarka';
@@ -33,11 +34,11 @@ export default function EquipoAdmin({ datos, onAviso }) {
     <div className="space-y-4">
       <Encabezado titulo="Equipo VISARKA" texto="Los embajadores tienen un código corto que activa 1 año gratis. Los jefes de operación ven la Oficina Socios, crean embajadores y activan años gratis." >
         <Boton variante="suave" onClick={() => setAnio(true)}><Gift size={16} /> Activar año gratis</Boton>
-        <Boton onClick={() => setNombrar(pestana === 'embajadores' ? 'embajador' : 'jefe')}><UserPlus size={16} /> {pestana === 'embajadores' ? 'Nuevo embajador' : 'Nuevo jefe'}</Boton>
+        {pestana !== 'visitas' && <Boton onClick={() => setNombrar(pestana === 'embajadores' ? 'embajador' : 'jefe')}><UserPlus size={16} /> {pestana === 'embajadores' ? 'Nuevo embajador' : 'Nuevo jefe'}</Boton>}
       </Encabezado>
 
-      <div className="inline-flex bg-slate-100 rounded-2xl p-1">
-        {[['embajadores', 'Embajadores', Gift, embajadores], ['jefes', 'Jefes de operación', ShieldCheck, jefes]].map(([id, t, I, l]) => (
+      <div className="inline-flex flex-wrap bg-slate-100 rounded-2xl p-1">
+        {[['embajadores', 'Embajadores', Gift, embajadores], ['jefes', 'Jefes de operación', ShieldCheck, jefes], ['visitas', 'Días de visita', CalendarDays, null]].map(([id, t, I, l]) => (
           <button key={id} type="button" onClick={() => setPestana(id)}
             className={`px-3.5 py-2 rounded-xl text-sm font-extrabold flex items-center gap-1.5 cursor-pointer transition ${pestana === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>
             <I size={15} /> {t} <span className="text-[11px] text-slate-400">{l ? l.length : ''}</span>
@@ -45,7 +46,9 @@ export default function EquipoAdmin({ datos, onAviso }) {
         ))}
       </div>
 
-      {lista === null ? (
+      {pestana === 'visitas' ? (
+        <DiasVisitaAdmin onAviso={onAviso} />
+      ) : lista === null ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-blue-600" /></div>
       ) : lista.length === 0 ? (
         <Vacio Icono={pestana === 'embajadores' ? Gift : ShieldCheck} titulo={pestana === 'embajadores' ? 'Aún no hay embajadores' : 'Aún no hay jefes de operación'}

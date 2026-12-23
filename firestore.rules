@@ -213,13 +213,23 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
     // Solicitudes de visita para el check azul del establecimiento (una por establecimiento).
+    // Días y horarios que el admin habilita para las visitas de verificación.
+    match /configVisitas/{docId} {
+      allow read: if request.auth != null;
+      allow write: if esAdmin();
+    }
+    function diaHabilitado() {
+      let cfg = /databases/$(database)/documents/configVisitas/dias;
+      return exists(cfg) && request.resource.data.franja is string && request.resource.data.fechaPreferida is string
+        && request.resource.data.franja in get(cfg).data.get('dias', {}).get(request.resource.data.fechaPreferida, []);
+    }
     match /visitasVerificacion/{estId} {
       allow read: if esAdmin() || esJefe() || duenoDe(estId);
       allow create: if duenoDe(estId) && request.resource.data.establecimientoId == estId
-        && request.resource.data.estado == 'pendiente';
+        && request.resource.data.estado == 'pendiente' && diaHabilitado();
       allow update: if esAdmin() || esJefe()
         || (duenoDe(estId) && resource.data.estado in ['pendiente', 'rechazada']
-            && request.resource.data.estado == 'pendiente' && request.resource.data.establecimientoId == estId);
+            && request.resource.data.estado == 'pendiente' && request.resource.data.establecimientoId == estId && diaHabilitado());
       allow delete: if esAdmin() || (duenoDe(estId) && resource.data.estado == 'pendiente');
     }
     // Nombre corto del link de reservas de cada barbería (visarka.com/barberia/<slug>).
