@@ -11,7 +11,10 @@ export function unidadesCombo(combo, catalogo = []) {
   return (combo?.items || []).flatMap((it) => {
     const s = (catalogo || []).find((x) => String(x?.id) === String(it?.id) || (!it?.id && x?.nombre === it?.nombre));
     if (!s?.nombre) return [];
-    return Array.from({ length: Math.max(1, Number(it.cantidad) || 1) }, () => s);
+    // El combo puede darle a cada servicio un tiempo propio (p. ej. la barba toma menos dentro del combo).
+    const minutos = Number(it.minutos) || 0;
+    const u = minutos > 0 ? { ...s, duracion: minutos } : s;
+    return Array.from({ length: Math.max(1, Number(it.cantidad) || 1) }, () => u);
   });
 }
 

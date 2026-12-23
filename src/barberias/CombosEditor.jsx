@@ -10,6 +10,15 @@ const fmt = (n) => `$${Math.round(Number(n) || 0).toLocaleString('es-CO')}`;
 const durTxt = (m) => { const h = Math.floor(m / 60); const r = m % 60; return h ? `${h} h${r ? ` ${r} min` : ''}` : `${r} min`; };
 
 // Combos del establecimiento: se arman con los servicios ya creados y llevan un precio especial.
+// Tiempos posibles de un servicio dentro del combo (cada 5 min hasta 1 h, luego cada 15 min hasta 4 h).
+function opcionesTiempo(base, actual) {
+  const l = [];
+  for (let m = 5; m <= 60; m += 5) l.push(m);
+  for (let m = 75; m <= 240; m += 15) l.push(m);
+  [base, actual].forEach((x) => { if (x > 0 && !l.includes(x)) l.push(x); });
+  return l.sort((a, b) => a - b);
+}
+
 export default function CombosEditor({ userId, servicios = [], combos = [], onCambio, coleccion = 'establecimientos' }) {
   const [form, setForm] = useState(null); // { id?, nombre, descripcion, precio, items: {id: cantidad} }
   const [error, setError] = useState('');
@@ -25,13 +34,13 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
   const abrir = (c) => {
     setError('');
     setForm(c
-      ? { id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', descuento: String(resolverCombo(c, activos).pct || ''), items: Object.fromEntries((c.items || []).map((i) => [String(i.id), Number(i.cantidad) || 1])) }
-      : { nombre: '', descripcion: '', descuento: '10', items: {} });
+      ? { id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', descuento: String(resolverCombo(c, activos).pct || ''), items: Object.fromEntries((c.items || []).map((i) => [String(i.id), Number(i.cantidad) || 1])), tiempos: Object.fromEntries((c.items || []).filter((i) => Number(i.minutos) > 0).map((i) => [String(i.id), Number(i.minutos)])) }
+      : { nombre: '', descripcion: '', descuento: '10', items: {}, tiempos: {} });
   };
 
   const vista = useMemo(() => {
     if (!form) return null;
-    const items = Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, cantidad }));
+    const items = Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, cantidad, minutos: form.tiempos?.[id] || 0 }));
     return resolverCombo({ ...form, items, descuento: Number(form.descuento) || 0 }, activos);
   }, [form, activos]);
 
@@ -54,7 +63,7 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
         descripcion: form.descripcion.trim(),
         descuento: d,
         precio: vista.precio,
-        items: Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, nombre: activos.find((s) => String(s.id) === id)?.nombre || '', cantidad })),
+        items: Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, nombre: activos.find((s) => String(s.id) === id)?.nombre || '', cantidad, ...(form.tiempos?.[id] ? { minutos: form.tiempos[id] } : {}) })),
         activo: form.id ? combos.find((c) => c.id === form.id)?.activo !== false : true,
       };
       const lista = form.id ? combos.map((c) => (c.id === form.id ? obj : c)) : [...combos, obj];
@@ -128,6 +137,7 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
             <div className="flex-1 overflow-y-auto p-4 space-y-4 text-slate-900">
               <div>
                 <p className="text-xs font-black text-slate-800 mb-2"><span className="inline-flex w-5 h-5 rounded-full bg-fuchsia-600 text-white text-[11px] items-center justify-center mr-1.5">1</span>Elige los servicios que incluye</p>
+                <p className="text-[11px] text-slate-500 -mt-1 mb-2">Toca el reloj de cada servicio incluido para ajustar cuánto tarda dentro del combo.</p>
                 <div className="space-y-1.5">
                   {activos.map((s) => {
                     const q = form.items[String(s.id)] || 0;
@@ -136,7 +146,19 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
                         <span className="absolute left-0 inset-y-0 w-1.5" style={{ background: s.color || '#3b82f6' }} />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-extrabold truncate">{s.nombre}</p>
-                          <p className="text-[11px] text-slate-500">{fmt(s.precio)} · {durTxt(minutosDeDuracion(s.duracion) || 30)}</p>
+                          {q === 0 ? (
+                            <p className="text-[11px] text-slate-500">{fmt(s.precio)} · {durTxt(minutosDeDuracion(s.duracion) || 30)}</p>
+                          ) : (
+                            <label className="mt-1 inline-flex items-center gap-1 bg-white ring-1 ring-fuchsia-200 rounded-full pl-2 pr-1 py-0.5 text-[11px] font-bold text-fuchsia-800">
+                              <Clock size={11} /> <span className="sr-only">Tiempo de {s.nombre} en el combo</span>
+                              <select value={form.tiempos?.[String(s.id)] || minutosDeDuracion(s.duracion) || 30}
+                                onChange={(e) => { const m = Number(e.target.value); setForm((f) => ({ ...f, tiempos: { ...(f.tiempos || {}), [String(s.id)]: m === (minutosDeDuracion(s.duracion) || 30) ? 0 : m } })); }}
+                                className="bg-transparent font-black text-[12px] outline-none cursor-pointer pr-0.5">
+                                {opcionesTiempo(minutosDeDuracion(s.duracion) || 30, form.tiempos?.[String(s.id)]).map((m) => <option key={m} value={m}>{durTxt(m)}</option>)}
+                              </select>
+                              <span className="text-slate-400 font-semibold">{fmt(s.precio)}</span>
+                            </label>
+                          )}
                         </div>
                         {q === 0 ? (
                           <button type="button" onClick={() => cambiarItem(String(s.id), 1)} className="vk-presion h-8 px-3 rounded-full bg-fuchsia-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"><Plus size={13} /> Incluir</button>
