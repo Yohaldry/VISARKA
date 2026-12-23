@@ -164,10 +164,73 @@ export function BannerNivel({ calc, tipo, moneda, tasas, cargando, ocultarDinero
   );
 }
 
+// Al tocar un nivel: sus condiciones y lo que la cuenta ya hizo para lograrlo.
+function BarraReq({ titulo, valor, meta, texto }) {
+  const hecho = valor >= meta;
+  const pct = meta ? Math.min(100, Math.round((valor / meta) * 100)) : 100;
+  return (
+    <div className="rounded-xl bg-white ring-1 ring-slate-200 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="font-black text-slate-800 flex items-center gap-1.5">
+          <span className={`w-4 h-4 rounded-full flex items-center justify-center ${hecho ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-400'}`}>{hecho ? <Check size={11} strokeWidth={3} /> : <Lock size={9} />}</span>
+          {titulo}
+        </span>
+        <span className={`font-black tabular-nums ${hecho ? 'text-emerald-600' : 'text-slate-600'}`}>{texto}</span>
+      </div>
+      <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${hecho ? 'bg-emerald-500' : 'bg-gradient-to-r from-blue-500 to-fuchsia-500'}`} style={{ width: `${Math.max(3, pct)}%` }} /></div>
+    </div>
+  );
+}
+
+function DetalleNivel({ l, calc, ok, actual, moneda, tasas, ocultarDinero }) {
+  const m = calc.metricas || {};
+  const fin = m.finalizadas || 0;
+  const pts = calc.puntos || 0;
+  const fuentes = [
+    ['✂️', 'Citas finalizadas', fin, Math.round(fin * PUNTOS.finalizadas), `${num(fin)} × ${PUNTOS.finalizadas}`],
+    ['💰', 'Facturación', null, Math.round((calc.usd || 0) * PUNTOS.usd), ocultarDinero ? 'US$2 = 1 pt' : `${dineroCorto(convertirMoneda(calc.usd || 0, 'USD', moneda, tasas), moneda)}`],
+    ['📱', 'Reservas en línea', m.enLinea || 0, Math.round((m.enLinea || 0) * PUNTOS.enLinea), `${num(m.enLinea)} × ${PUNTOS.enLinea}`],
+    ['🛵', 'Domicilios agendados', m.domAg || 0, Math.round((m.domAg || 0) * PUNTOS.domAg), `${num(m.domAg)} × ${PUNTOS.domAg}`],
+    ['🏁', 'Domicilios finalizados', m.domFin || 0, Math.round((m.domFin || 0) * PUNTOS.domFin), `${num(m.domFin)} × ${PUNTOS.domFin}`],
+  ];
+  const faltaCitas = Math.max(0, l.citas - fin);
+  const faltaPts = Math.max(0, l.min - pts);
+  return (
+    <div className="vk-aparecer border-t border-slate-100 bg-gradient-to-b from-slate-50 to-white px-3 pb-3 pt-2.5 space-y-2">
+      <p className={`text-[11px] font-black uppercase tracking-wider ${ok ? 'text-emerald-600' : 'text-indigo-600'}`}>
+        {l.n === 0 ? 'Lo lograste al crear tu cuenta' : actual ? 'Estás en este nivel: lo que ya hiciste' : ok ? 'Nivel superado: lo que ya hiciste' : 'Condiciones para lograrlo'}
+      </p>
+      {l.n > 0 && (
+        <>
+          <BarraReq titulo="Citas finalizadas" valor={fin} meta={l.citas} texto={`${num(Math.min(fin, l.citas))} / ${num(l.citas)}`} />
+          <BarraReq titulo="Puntos VISARKA" valor={pts} meta={l.min} texto={`${num(Math.min(pts, l.min))} / ${num(l.min)}`} />
+          {!ok && (
+            <p className="rounded-xl bg-indigo-50 ring-1 ring-indigo-100 px-3 py-2 text-[11.5px] font-bold text-indigo-800">
+              Te faltan {[faltaCitas ? `${num(faltaCitas)} cita${faltaCitas === 1 ? '' : 's'} finalizada${faltaCitas === 1 ? '' : 's'}` : null, faltaPts ? `${num(faltaPts)} puntos` : null].filter(Boolean).join(' y ')}.
+              {faltaPts > 0 && <span className="block font-semibold text-indigo-700/80 mt-0.5">Equivale a unos {num(Math.ceil(faltaPts / PUNTOS.domFin))} domicilios finalizados o {num(Math.ceil(faltaPts / PUNTOS.enLinea))} reservas en línea.</span>}
+            </p>
+          )}
+          <p className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 pt-1">De dónde salen tus {num(pts)} puntos</p>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {fuentes.map(([ic, t, , p, det]) => (
+              <li key={t} className="flex items-center gap-2 rounded-xl bg-white ring-1 ring-slate-100 px-2.5 py-1.5 text-[11.5px]">
+                <span aria-hidden>{ic}</span>
+                <span className="flex-1 min-w-0"><span className="block font-bold text-slate-700 truncate">{t}</span><span className="block text-[10px] text-slate-400 truncate">{det}</span></span>
+                <span className="font-black text-slate-900 tabular-nums">+{num(p)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ───────── Ventana: todos los niveles y logros ─────────
 function ModalNiveles({ calc, tipo, moneda, tasas, onCerrar, ocultarDinero = false }) {
   const { nivel, logros, puntos, progreso, siguiente } = calc;
   const lista = nivelesDe(tipo);
+  const [detalle, setDetalle] = useState(null);
   useEffect(() => {
     const t = (e) => e.key === 'Escape' && onCerrar();
     window.addEventListener('keydown', t);
@@ -239,8 +302,11 @@ function ModalNiveles({ calc, tipo, moneda, tasas, onCerrar, ocultarDinero = fal
               {lista.map((l) => {
                 const Icono = ICONOS[l.icono] || Medal;
                 const ok = l.n <= nivel.n; const actual = l.n === nivel.n;
+                const abierto = detalle === l.n;
                 return (
-                  <li key={l.id} className={`relative flex items-center gap-3 rounded-2xl p-2.5 ring-1 ${actual ? 'ring-2 ring-offset-1' : ''} ${ok ? 'bg-white ring-slate-200' : 'bg-slate-50 ring-slate-100'}`} style={actual ? { '--tw-ring-color': l.brillo } : undefined}>
+                  <li key={l.id} className={`relative rounded-2xl ring-1 overflow-hidden ${actual ? 'ring-2 ring-offset-1' : ''} ${ok ? 'bg-white ring-slate-200' : 'bg-slate-50 ring-slate-100'}`} style={actual ? { '--tw-ring-color': l.brillo } : undefined}>
+                  <button type="button" onClick={() => setDetalle(abierto ? null : l.n)} aria-expanded={abierto}
+                    className="w-full flex items-center gap-3 p-2.5 text-left cursor-pointer">
                     <span className={`relative w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${ok ? `bg-gradient-to-br ${l.degradado} text-white shadow-md` : 'bg-slate-200 text-slate-400'}`}>
                       {ok ? <Icono size={20} /> : <Lock size={16} />}
                     </span>
@@ -251,6 +317,9 @@ function ModalNiveles({ calc, tipo, moneda, tasas, onCerrar, ocultarDinero = fal
                     </div>
                     <InsigniaNivel nivel={l.n} />
                     {ok && !actual && <Check size={16} className="text-emerald-500 shrink-0" />}
+                    <ChevronRight size={16} className={`text-slate-400 shrink-0 transition-transform ${abierto ? 'rotate-90' : ''}`} />
+                  </button>
+                  {abierto && <DetalleNivel l={l} calc={calc} ok={ok} actual={actual} moneda={moneda} tasas={tasas} ocultarDinero={ocultarDinero} />}
                   </li>
                 );
               })}

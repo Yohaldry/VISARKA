@@ -106,7 +106,7 @@ export function calcularNivel(m, tipo, moneda = 'COP', tasas) {
     return { ...l, valor: v, hechos, prox, avance: prox ? Math.max(0, Math.min(100, ((v - ant) / (prox - ant)) * 100)) : 100 };
   });
   return {
-    nivel: actual, siguiente, puntos, progreso, logros, usd,
+    nivel: actual, siguiente, puntos, progreso, logros, usd, metricas: m,
     faltan: siguiente ? { puntos: Math.max(0, siguiente.min - puntos), citas: Math.max(0, siguiente.citas - (m.finalizadas || 0)) } : null,
     totalLogros: logros.reduce((a, l) => a + l.hechos, 0),
   };
