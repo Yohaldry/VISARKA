@@ -38,6 +38,44 @@ export function SelectorCuenta({ cuentas, valor, onCambiar, etiqueta = 'Cuenta',
 }
 
 /* ─────────── Abrir la caja (primera vez) ─────────── */
+function EditorCuentas({ cuentas, onCambiar }) {
+  const [nueva, setNueva] = useState('');
+  const agregar = () => { const n = norm(nueva); if (n && !cuentas.includes(n) && n !== SIN_CUENTA) onCambiar([...cuentas, n]); setNueva(''); };
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {cuentas.map((c) => (
+          <span key={c} className="inline-flex items-center gap-1 bg-slate-100 rounded-full pl-3 pr-1 py-1 text-xs font-extrabold text-slate-700">
+            {c}
+            <button type="button" onClick={() => cuentas.length > 1 && onCambiar(cuentas.filter((x) => x !== c))} aria-label={`Quitar ${c}`} className="w-5 h-5 rounded-full hover:bg-white flex items-center justify-center cursor-pointer"><Trash2 size={11} /></button>
+          </span>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input value={nueva} onChange={(e) => setNueva(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), agregar())} placeholder="Ej: Daviplata, Caja menor, Bancolombia" className={`${claseInput} flex-1`} />
+        <Boton variante="borde" onClick={agregar}><Plus size={15} /></Boton>
+      </div>
+    </div>
+  );
+}
+
+function EditorMapa({ cuentas, mapa, onCambiar }) {
+  return (
+    <div className="grid sm:grid-cols-2 gap-2">
+      {METODOS_CITA.map((m) => (
+        <Campo key={m.id} etiqueta={m.texto}>
+          <select value={mapa[m.id] || SIN_CUENTA} onChange={(e) => onCambiar({ ...mapa, [m.id]: e.target.value })} className={claseInput}>
+            <option value={SIN_CUENTA}>Preguntar (sin asignar)</option>
+            {cuentas.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Campo>
+      ))}
+    </div>
+  );
+}
+
+/* ─────────── Abrir la caja (primera vez) ─────────── */
+
 export function ModalAbrirCaja({ uid, config, onCerrar, onAviso }) {
   const [paso, setPaso] = useState(0);
   const [inicio, setInicio] = useState(hoyISO());

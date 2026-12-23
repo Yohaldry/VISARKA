@@ -517,16 +517,14 @@ export default function Caja({ uid, establecimiento, activos = [], exBarberos = 
       </div>
 
       {!config.abierta ? (
-        <div className="vk-aparecer relative overflow-hidden rounded-[2rem] bg-vk-intenso text-white p-6 sm:p-8 shadow-xl shadow-blue-800/25">
-          <Landmark size={180} className="absolute -right-10 -bottom-12 opacity-10" />
-          <span className="inline-flex items-center gap-1.5 bg-white/15 ring-1 ring-white/25 rounded-full px-3 py-1 text-xs font-extrabold"><Sparkles size={13} /> Nuevo en VISARKA</span>
-          <h2 className="text-2xl sm:text-3xl font-black mt-3 max-w-xl leading-tight">Controla cada peso de tu establecimiento</h2>
-          <div className="grid sm:grid-cols-3 gap-3 mt-5 max-w-3xl">
-            {[[Scissors, 'Servicios y comisiones', 'Lo que entra por cada servicio y lo que le debes a tu equipo.'], [Package, 'Compras y existencia', 'Lo que compras sube tu stock solo y sale de la cuenta que elijas.'], [Gem, 'Rentabilidad real', 'Cuánto te deja de verdad cada servicio y cada producto.']].map(([Icono, t, d]) => (
-              <div key={t} className="bg-white/10 ring-1 ring-white/15 rounded-2xl p-3"><Icono size={18} className="text-cyan-200" /><p className="font-black mt-1.5">{t}</p><p className="text-xs text-sky-100 mt-0.5">{d}</p></div>
-            ))}
+        <div className="vk-aparecer relative overflow-hidden rounded-2xl bg-vk-intenso text-white p-3 sm:p-4 shadow-md shadow-blue-800/20 flex items-center gap-3">
+          <Landmark size={90} className="absolute -right-4 -bottom-6 opacity-10" />
+          <span className="shrink-0 w-10 h-10 rounded-xl bg-white/15 ring-1 ring-white/25 flex items-center justify-center"><Landmark size={19} /></span>
+          <div className="relative min-w-0 flex-1">
+            <p className="font-black text-sm leading-tight">Controla cada peso de tu establecimiento</p>
+            <p className="text-[11px] text-sky-100 leading-snug mt-0.5">Servicios, comisiones, compras, existencia y lo que te deja de verdad.</p>
           </div>
-          <Boton variante="borde" className="mt-6 !bg-white !text-blue-700 !px-6 !py-3" onClick={() => setModal({ tipo: 'abrir' })}><Landmark size={17} /> Abrir mi caja</Boton>
+          <Boton variante="borde" className="relative shrink-0 !bg-white !text-blue-700 !px-3 !py-2 !text-xs" onClick={() => setModal({ tipo: 'abrir' })}>Abrir caja</Boton>
         </div>
       ) : (
         <>
