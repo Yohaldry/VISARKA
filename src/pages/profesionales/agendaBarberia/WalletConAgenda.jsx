@@ -55,7 +55,8 @@ export default function WalletConAgenda({ uid, barbero, pro = true, onPro, onVer
       {agendaVista && (
         <div hidden={!(pestana === 'agenda' && sub === 'calendario')}>
           <Suspense fallback={<div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-indigo-600" /></div>}>
-            <AgendaBarberiaPro uid={uid} barbero={barbero} pro={pro} onPro={onPro} onDomicilios={() => onSub('domicilios')} />
+            <AgendaBarberiaPro uid={uid} barbero={barbero} pro={pro} onPro={onPro} onDomicilios={() => onSub('domicilios')}
+              onRegistroManual={(h) => { onPestana('finanzas'); setTimeout(() => window.dispatchEvent(new CustomEvent('vk-registrar-manual', { detail: { fecha: h?.fecha || '' } })), 80); }} />
           </Suspense>
         </div>
       )}

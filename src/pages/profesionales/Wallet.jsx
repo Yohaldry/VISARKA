@@ -438,6 +438,12 @@ const Wallet = ({ pro = true, onVerPro, modalidad = '', onResumen } = {}) => {
   const [modalAgregarOpen, setModalAgregarOpen] = useState(false);
   // Botón "Registrar": elegir entre un servicio suelto o el producido de todo el día.
   const [menuRegistrarOpen, setMenuRegistrarOpen] = useState(false);
+  // La agenda pide «Registro manual»: abre el menú de registrar (servicio suelto o producido del día).
+  useEffect(() => {
+    const abrir = () => setMenuRegistrarOpen(true);
+    window.addEventListener('vk-registrar-manual', abrir);
+    return () => window.removeEventListener('vk-registrar-manual', abrir);
+  }, []);
   const [modalProducidoOpen, setModalProducidoOpen] = useState(false);
   const [producido, setProducido] = useState({ total: '', porcentaje: 35, cantidad: '', fecha: '' });
   const [modalVerMasOpen, setModalVerMasOpen] = useState(false);

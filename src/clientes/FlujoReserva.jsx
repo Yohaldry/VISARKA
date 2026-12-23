@@ -13,6 +13,7 @@ import ModalAccesoCliente from './ModalAccesoCliente';
 import { usePopularidad } from './popularidad';
 import SelectorServicios, { BarraFija } from './SelectorServicios';
 import { fmtCOP, leerServicios, serviciosParaGuardar } from './servicios';
+import { combosDe, filasCombo } from '../barberias/combos';
 import { fijarMoneda, fijarPais, moneda, monedaDePais } from '../components/ubicacion/moneda';
 import {
   PERFIL_VACIO, CAMPOS_DIRECCION, camposFaltantes, camposFaltantesDe, correoValido, normalizarTelefono,
@@ -170,7 +171,15 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
   // Si otra persona toma la hora mientras eligía, vuelve a elegir.
   const horaSigueLibre = !hora || cargandoHoras || horas.some((h) => h.hora === hora);
 
-  const elegidos = (servicios || []).filter((s) => cantidades[s.id] > 0).map((s) => ({ ...s, cantidad: cantidades[s.id] }));
+  // Combos del profesional (servicios a domicilio juntos con un % de descuento).
+  const combos = useMemo(() => combosDe({ servicios: servicios || [], combos: prof?.combos })
+    .map((c) => ({ ...c, cid: c.id, id: `combo:${c.id}` })), [servicios, prof?.combos]);
+  const elegidos = [...combos, ...(servicios || [])].filter((s) => cantidades[s.id] > 0).map((s) => ({ ...s, cantidad: cantidades[s.id] }));
+  // Cada servicio de un combo queda como su propio renglón, con el precio del combo repartido.
+  const renglones = elegidos.flatMap((s) => (s.esCombo
+    ? Array.from({ length: s.cantidad }, (_, vez) => filasCombo({ ...s, id: s.cid }, vez)).flat()
+      .map((f) => ({ nombre: f.nombre, cantidad: 1, precioUnitario: f.precio, precioNum: f.precio, precio: `${fmtCOP(f.precio)} ${moneda()}`, comboId: f.comboId, comboNombre: f.comboNombre }))
+    : serviciosParaGuardar([s])));
   const unidades = elegidos.reduce((a, s) => a + s.cantidad, 0);
   const total = elegidos.reduce((a, s) => a + s.precio * s.cantidad, 0);
   const cambiarCantidad = (id, d) => setCantidades((c) => ({ ...c, [id]: Math.max(0, Math.min(10, (c[id] || 0) + d)) }));
@@ -306,7 +315,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
         ...datosCliente(),
         fecha,
         hora,
-        servicios: serviciosParaGuardar(elegidos),
+        servicios: renglones,
         precioTotal: `${fmtCOP(total)} ${moneda()}`,
         estado: 'confirmada',
         tipoReserva: 'link_profesional',
@@ -570,7 +579,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
             {!horaSigueLibre && (
               <p className="mb-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Alguien acaba de tomar las {hora}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
             )}
-            <SelectorServicios servicios={servicios} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
+            <SelectorServicios servicios={servicios} combos={combos} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
             <div className="h-24" aria-hidden="true" />
             <BarraFija>
               <div className="flex-1 min-w-0">

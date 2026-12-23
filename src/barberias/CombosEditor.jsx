@@ -4,12 +4,13 @@ import { Package, Plus, Minus, X, Sparkles, Edit3, Trash2, Clock, Eye, EyeOff, C
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../components/firebase';
 import { resolverCombo } from './combos';
+import { minutosDeDuracion } from './utilBarberia';
 
 const fmt = (n) => `$${Math.round(Number(n) || 0).toLocaleString('es-CO')}`;
 const durTxt = (m) => { const h = Math.floor(m / 60); const r = m % 60; return h ? `${h} h${r ? ` ${r} min` : ''}` : `${r} min`; };
 
 // Combos del establecimiento: se arman con los servicios ya creados y llevan un precio especial.
-export default function CombosEditor({ userId, servicios = [], combos = [], onCambio }) {
+export default function CombosEditor({ userId, servicios = [], combos = [], onCambio, coleccion = 'establecimientos' }) {
   const [form, setForm] = useState(null); // { id?, nombre, descripcion, precio, items: {id: cantidad} }
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -17,7 +18,7 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
   const activos = servicios.filter((s) => s?.activo !== false && s?.nombre);
 
   const guardarLista = async (lista) => {
-    await setDoc(doc(db, 'establecimientos', userId), { combos: lista }, { merge: true });
+    await setDoc(doc(db, coleccion, userId), { combos: lista }, { merge: true });
     onCambio(lista);
   };
 
@@ -135,7 +136,7 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
                         <span className="absolute left-0 inset-y-0 w-1.5" style={{ background: s.color || '#3b82f6' }} />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-extrabold truncate">{s.nombre}</p>
-                          <p className="text-[11px] text-slate-500">{fmt(s.precio)} · {durTxt(Number(s.duracion) || 30)}</p>
+                          <p className="text-[11px] text-slate-500">{fmt(s.precio)} · {durTxt(minutosDeDuracion(s.duracion) || 30)}</p>
                         </div>
                         {q === 0 ? (
                           <button type="button" onClick={() => cambiarItem(String(s.id), 1)} className="vk-presion h-8 px-3 rounded-full bg-fuchsia-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"><Plus size={13} /> Incluir</button>

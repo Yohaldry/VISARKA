@@ -31,7 +31,7 @@ const horaSlot = (min) => { const h = Math.floor(min / 60); return `${pad(h % 12
     presionar su borde inferior y arrastrar cambia la duración.
   - Tocar un hueco: nueva cita, hora libre para domicilio o bloqueo de horario.
 */
-export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onDomicilios }) {
+export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onDomicilios, onRegistroManual }) {
   const estId = barbero?.estadoVinculacion === 'aceptado' ? barbero?.establecimientoId : null;
   const [estDoc, setEst] = useState(null);
   const est = estId && estDoc?.id === estId ? estDoc : null;
@@ -315,14 +315,11 @@ export default function AgendaBarberiaPro({ uid, barbero, pro = true, onPro, onD
   const enTurno = (fecha, ini) => { if (!est) return false; const t = turnoBarbero(est, uid, fecha); return Boolean(t.trabaja && ini >= t.inicio && ini < t.fin); };
   // Cita nueva: vinculado a un establecimiento → pregunta si es para el local o un cliente propio a domicilio.
   // Sin establecimiento → directo a la cita a domicilio. Los domicilios propios piden VISARKA Pro.
-  const abrirNueva = (h) => {
-    if (est) { setElegirTipo(h); return; }
-    if (!pro) { onPro?.('Agendar tus propios clientes a domicilio'); return; }
-    setNueva({ ...h, deBarberia: false });
-  };
+  const abrirNueva = (h) => { setElegirTipo(h); };
   const elegirNueva = (tipo) => {
     const h = elegirTipo;
     setElegirTipo(null);
+    if (tipo === 'manual') { onRegistroManual?.(h); return; }
     if (tipo === 'domicilio' && !pro) { onPro?.('Agendar tus propios clientes a domicilio'); return; }
     setNueva({ ...h, deBarberia: tipo === 'barberia' });
   };

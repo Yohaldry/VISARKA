@@ -2,7 +2,7 @@ import { numeroWhatsApp } from '../../../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc } from 'firebase/firestore';
 import { addDoc, deleteDoc, setDoc, updateDoc } from '../../../components/escrituraLocal';
-import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock, Phone, MessageCircle, MapPin, UserRound, UserCheck, Bike, Store } from 'lucide-react';
+import { Check, Clock, Loader2, Minus, Plus, Search, Trash2, X, CalendarDays, Scissors, Lock, Phone, MessageCircle, MapPin, UserRound, UserCheck, Bike, Store, NotebookPen } from 'lucide-react';
 import { db } from '../../../components/firebase';
 import {
   ESTADOS, deISO, hhmm, hora12, hoyISO, minutosDe, pesos, precioDe, sumarDias, turnoBarbero,
@@ -116,10 +116,12 @@ export function ElegirTipoCita({ est, enTurno, pro, onElegir, onCerrar }) {
     </button>
   );
   return (
-    <Ventana titulo="¿Para quién es la cita?" subtitulo="Elige dónde vas a atender a este cliente" onCerrar={onCerrar}>
+    <Ventana titulo="¿Qué vas a agendar?" subtitulo={est ? 'Elige dónde vas a atender a este cliente' : 'Un servicio que ya hiciste o una cita con tu cliente'} onCerrar={onCerrar}>
       <div className="space-y-2.5 pt-1">
-        {op('barberia', Store, `Para ${est?.nombre || 'el establecimiento'}`, enTurno ? 'En el local, con los servicios y clientes del establecimiento' : 'Fuera de tu horario en el local, pero puedes agendarla', 'bg-violet-50 ring-violet-200 text-violet-900')}
-        {op('domicilio', Bike, 'Cliente propio a domicilio', pro ? 'Tu cliente, en su dirección, con tus servicios' : 'Requiere VISARKA Pro', 'bg-orange-50 ring-orange-200 text-orange-900')}
+        {est
+          ? op('barberia', Store, `Para ${est?.nombre || 'el establecimiento'}`, enTurno ? 'En el local, con los servicios y clientes del establecimiento' : 'Fuera de tu horario en el local, pero puedes agendarla', 'bg-violet-50 ring-violet-200 text-violet-900')
+          : op('manual', NotebookPen, 'Registro manual', 'Un servicio que ya hiciste o el producido del día, directo a tus Finanzas', 'bg-emerald-50 ring-emerald-200 text-emerald-900')}
+        {op('domicilio', Bike, 'Cita con cliente a domicilio', pro ? 'Tu cliente, en su dirección, con tus servicios' : 'Requiere VISARKA Pro', 'bg-orange-50 ring-orange-200 text-orange-900')}
       </div>
     </Ventana>
   );
