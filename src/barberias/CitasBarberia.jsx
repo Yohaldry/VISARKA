@@ -18,7 +18,7 @@ import { segmentosDe } from '../pages/profesionales/agendaBarberia/utilAgenda';
 import { db } from '../components/firebase';
 import {
   ESTADOS, METODOS_PAGO, barberoDe, clienteDe, duracionDe, estadoDe, fechaDe, fechaLarga, hhmm, hora12, minutosDe,
-  nombreBarbero, pesos, porcentajeBarbero, precioDe, turnoBarbero, sumarDias, hoyISO,
+  nombreBarbero, pesos, porcentajeBarbero, precioDe, turnoBarbero, sumarDias, hoyISO, cantidadConTipos,
 } from './utilBarberia';
 import { AvatarBarbero, Boton, Campo, claseInput } from './ui';
 import { hayCupo, avisarLimite, MENSAJE_LIMITE_CITAS } from './membresia';
@@ -285,7 +285,10 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
   const finalizar = async () => {
     setOcupado(true);
     try {
+      // Conteo según la clasificación del catálogo (independiente / complementario).
+      const nConteo = cantidadConTipos(cita, establecimiento?.servicios);
       await updateDoc(doc(db, 'citas', cita.id), {
+        ...(nConteo ? { cantidadServicios: nConteo } : {}),
         estado: 'finalizada', etapa: 'finalizada', metodoPago: metodo,
         precio: Number(precioFinal) || 0, precioTotal: Number(precioFinal) || 0, propina: Number(propina) || 0,
         porcentajeBarbero: porcentajeBarbero(barbero), finalizadaEn: ahora(), actualizadoEn: ahora(),
@@ -412,6 +415,10 @@ export function DetalleCita({ cita, equipo, clientes, citas, establecimiento, on
         ) : paso === 'finalizar' ? (
           <div className="vk-aparecer bg-emerald-50/70 ring-1 ring-emerald-200 rounded-2xl p-4 space-y-3">
             <p className="font-black text-emerald-900">Cobrar y finalizar</p>
+            {(() => {
+              const n = cantidadConTipos(cita, establecimiento?.servicios);
+              return n ? <p className="text-[11px] font-bold text-emerald-800 bg-white/70 rounded-xl px-2.5 py-1.5">Se contará{n === 1 ? '' : 'n'} <b>{n} servicio{n === 1 ? '' : 's'}</b> en el día del establecimiento y del profesional.</p> : null;
+            })()}
             <div className="grid grid-cols-2 gap-2">
               {METODOS_PAGO.map((m) => (
                 <button key={m.id} type="button" onClick={() => setMetodo(m.id)} className={`vk-presion py-2 rounded-xl text-xs font-extrabold ring-1 cursor-pointer ${metodo === m.id ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white text-slate-700 ring-slate-200'}`}>{m.texto}</button>

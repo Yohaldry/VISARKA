@@ -53,6 +53,7 @@ const precio = (c) => {
   return (c.servicios || []).reduce((a, s) => a + (Number(s.precio) || 0) * (Number(s.cantidad) || 1), 0);
 };
 const cantidad = (c) => {
+  if (Number(c.cantidadServicios) > 0) return Number(c.cantidadServicios);
   const s = c.servicios;
   if (Array.isArray(s) && s.length) return s.reduce((a, x) => a + (Number(x.cantidad) || 1), 0);
   return Number(c.cantidadServicios) || 1;

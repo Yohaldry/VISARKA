@@ -30,6 +30,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
   const [recomendado, setRecomendado] = useState(false);
   const [limpieza, setLimpieza] = useState('0');
   const [conAnticipo, setConAnticipo] = useState(false);
+  const [tipoConteo, setTipoConteo] = useState('independiente');
   const [conReposo, setConReposo] = useState(false);
   const [reposoDesde, setReposoDesde] = useState('15');
   const [reposoMin, setReposoMin] = useState('20');
@@ -88,6 +89,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
     setColorServicio('#3b82f6');
     setFotoServicio(''); setRecomendado(false); setErrorForm('');
     setLimpieza('0'); setConAnticipo(false); setConReposo(false); setReposoDesde('15'); setReposoMin('20');
+    setTipoConteo('independiente');
     setEditandoIndex(null);
     setModalAbierto(true);
   };
@@ -101,6 +103,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
     setColorServicio(serv.color || '#3b82f6');
     setFotoServicio(serv.foto || ''); setRecomendado(Boolean(serv.recomendado)); setErrorForm(errorPrecio(serv.precio, moneda));
     setConAnticipo(Boolean(serv.anticipoObligatorio));
+    setTipoConteo(serv.tipoConteo || '');
     setLimpieza(String(serv.limpieza || 0)); setConReposo(Boolean(serv.espera?.min)); setReposoDesde(String(serv.espera?.desde ?? 15)); setReposoMin(String(serv.espera?.min ?? 20));
     setEditandoIndex(index);
     setModalAbierto(true);
@@ -109,6 +112,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
   const handleGuardarServicio = async (e) => {
     e.preventDefault();
     if (!nombreServicio || !precioServicio) return;
+    if (!tipoConteo) { setErrorForm('Elige si el servicio es independiente o complementario.'); return; }
     const errP = errorPrecio(precioServicio, moneda);
     if (errP) { setErrorForm(errP); return; }
     if (conReposo && Number(reposoDesde) + Number(reposoMin) >= (Number(duracionServicio) || 30)) { setErrorForm('El reposo debe terminar antes de que acabe el servicio. Aumenta la duración o acorta el reposo.'); return; }
@@ -129,6 +133,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
         limpieza: Number(limpieza) || 0,
         espera: conReposo ? { desde: Number(reposoDesde) || 0, min: Number(reposoMin) || 0 } : null,
         anticipoObligatorio: Boolean(conAnticipo),
+        tipoConteo,
         activo: editandoIndex !== null ? servicios[editandoIndex]?.activo !== false : true,
       };
 
@@ -304,6 +309,9 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
 
                     {serv.foto && <img src={serv.foto} alt="" className="w-full h-16 object-cover rounded-md" />}
                     {serv.recomendado && <span className="inline-flex items-center gap-0.5 text-[8px] font-black text-amber-700 bg-amber-100 rounded-full px-1.5 py-0.5"><Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" /> Recomendado</span>}
+                    {serv.tipoConteo === 'independiente' && <span className="inline-flex items-center text-[8px] font-black text-blue-800 bg-blue-100 rounded-full px-1.5 py-0.5 mr-0.5">Independiente</span>}
+                    {serv.tipoConteo === 'complementario' && <span className="inline-flex items-center text-[8px] font-black text-fuchsia-800 bg-fuchsia-100 rounded-full px-1.5 py-0.5 mr-0.5">Complementario</span>}
+                    {!serv.tipoConteo && <span className="inline-flex items-center text-[8px] font-black text-slate-600 bg-slate-100 ring-1 ring-dashed ring-slate-300 rounded-full px-1.5 py-0.5 mr-0.5">Sin clasificar</span>}
                     {serv.anticipoObligatorio && <span className="inline-flex items-center text-[8px] font-black text-orange-800 bg-orange-100 rounded-full px-1.5 py-0.5 ml-0.5">Anticipo obligatorio</span>}
                     {serv.activo === false && <span className="inline-flex items-center text-[8px] font-black text-slate-600 bg-slate-200 rounded-full px-1.5 py-0.5 ml-0.5">Oculto para clientes</span>}
                     {serv.descripcion && (
@@ -437,6 +445,22 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
                   </div>
                 )}
                 <p className="text-[9px] text-slate-500 leading-snug">La limpieza bloquea al profesional después del servicio sin cobrarse. En el reposo queda libre para atender otra cita corta.</p>
+              </div>
+
+              <div className="rounded-xl p-2.5 ring-1 ring-slate-200 bg-white space-y-1.5">
+                <span className="block text-[11px] font-black text-slate-900">¿Cómo se cuenta este servicio?</span>
+                <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Tipo de servicio">
+                  {[
+                    ['independiente', 'Independiente', 'Cada uno suma 1 servicio (ej. 3 cortes = 3)', 'bg-blue-600 ring-blue-600'],
+                    ['complementario', 'Complementario', 'Acompaña a otro y no suma al conteo', 'bg-fuchsia-600 ring-fuchsia-600'],
+                  ].map(([id, t, d, c]) => (
+                    <button key={id} type="button" role="radio" aria-checked={tipoConteo === id} onClick={() => { setTipoConteo(id); setErrorForm(''); }}
+                      className={`text-left rounded-lg px-2 py-1.5 ring-1 cursor-pointer transition ${tipoConteo === id ? `${c} text-white` : 'bg-slate-50 ring-slate-200 text-slate-800'}`}>
+                      <span className="block text-[11px] font-black">{t}</span>
+                      <span className={`block text-[9px] leading-snug ${tipoConteo === id ? 'text-white/85' : 'text-slate-500'}`}>{d}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <button type="button" onClick={() => setConAnticipo((v) => !v)} className={`w-full text-left rounded-xl p-2.5 ring-1 flex items-start gap-2 cursor-pointer ${conAnticipo ? 'bg-amber-50 ring-amber-300' : 'bg-white ring-slate-200'}`}>

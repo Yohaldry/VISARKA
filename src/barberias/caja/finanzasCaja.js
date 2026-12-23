@@ -179,7 +179,7 @@ export function construirEntradas({ citas = [], registros = [], equipo = [], mov
     const metodo = c.metodoPago || 'sin registrar';
     out.push({
       id, refId: c.id, origen: 'servicio', fecha: fechaDe(c), cliente: clienteDe(c), profesionalId: pid, profesional: b ? nombreBarbero(b) : (c.barberoNombre || c.profesionalNombre || 'Profesional'),
-      lineas: lineasDeCita(c), valor, comision: Math.round(valor * pct / 100), propina: num(c.propina), metodo,
+      lineas: lineasDeCita(c), n: Number(c.cantidadServicios) > 0 ? Number(c.cantidadServicios) : null, valor, comision: Math.round(valor * pct / 100), propina: num(c.propina), metodo,
       pagos: pagosDe(id, metodo, valor, asignaciones, mapa),
     });
   }
@@ -306,7 +306,7 @@ export function calcularArqueo({ entradas = [], salidas = [], ajustes = [], conf
     if (sin > 0) { t.porAsignar += sin; t.porAsignarN += 1; }
     if (e.origen === 'servicio') {
       t.servicios += e.valor; t.comisiones += e.comision; t.propinas += e.propina;
-      t.cantidadServicios += e.lineas.reduce((s, l) => s + (l.cantidad || 1), 0);
+      t.cantidadServicios += e.n || e.lineas.reduce((s, l) => s + (l.cantidad || 1), 0);
     } else { t.productos += e.valor; t.costoProductos += e.costo || 0; }
   }
   for (const s of salidas) {

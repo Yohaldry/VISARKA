@@ -91,6 +91,26 @@ export const cantidadServicios = (c) => {
   return 1;
 };
 
+// Tipo de conteo de un servicio del catálogo del establecimiento: 'independiente' (cada unidad
+// cuenta como un servicio) o 'complementario' (acompaña a otro y no suma al conteo).
+const claveServicio = (s) => String(typeof s === 'string' ? s : s?.nombre || '').trim().toLowerCase();
+export function tipoConteoDe(s, catalogo = []) {
+  if (s && typeof s === 'object' && s.tipoConteo) return s.tipoConteo;
+  const id = typeof s === 'object' ? s?.id || s?.servicioId : null;
+  const m = (catalogo || []).find((x) => (id && x?.id === id) || claveServicio(x) === claveServicio(s));
+  return m?.tipoConteo || null;
+}
+// Servicios que cuenta una cita al finalizar según la clasificación del catálogo.
+// null si ningún servicio de la cita está clasificado (se cuenta como siempre).
+export function cantidadConTipos(c, catalogo = []) {
+  const l = Array.isArray(c?.servicios) && c.servicios.length ? c.servicios : [];
+  if (!l.length) return null;
+  const tipos = l.map((s) => tipoConteoDe(s, catalogo));
+  if (!tipos.some(Boolean)) return null;
+  const n = l.reduce((a, s, i) => a + (tipos[i] === 'complementario' ? 0 : (Number(s?.cantidad) > 0 ? Number(s.cantidad) : 1)), 0);
+  return Math.max(1, n);
+}
+
 // Nombres de cada servicio de una cita, uno por unidad.
 export const nombresServicios = (c) => {
   const l = Array.isArray(c?.servicios) && c.servicios.length ? c.servicios : [];
