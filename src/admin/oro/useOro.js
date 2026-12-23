@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { SERVIDORES } from './historia';
 
-// Precio del oro en tiempo real desde los datos públicos de Deriv (no necesita clave ni cuenta y solo lee).
+// Precio en tiempo real de un mercado (por defecto, el oro) desde los datos públicos de Deriv (no necesita clave ni cuenta y solo lee).
 // Primero descarga la historia de velas por páginas, luego recibe cada cambio de precio; al cerrar una vela
 // vuelve a pedir las últimas para trabajar siempre con las velas oficiales.
-const SERVIDORES = ['wss://api.derivws.com/trading/v1/options/ws/public', 'wss://api-core.deriv.com/options/v1/ws/public'];
-const SIMBOLO = 'frxXAUUSD';
 const META = 12000;
 const PAGINAS = 14;
 const SIN_PRECIO = 90000;
@@ -13,7 +12,7 @@ const aVela = (c) => ({ t: Number(c.epoch), o: Number(c.open), h: Number(c.high)
 const valida = (v) => [v.t, v.o, v.h, v.l, v.c].every(Number.isFinite) && v.h >= v.l && v.l > 0;
 
 // estado: conectando | cargando | vivo | cerrado (mercado) | quieto (sin precios recientes) | error
-export function useOro(granularidad) {
+export function useOro(granularidad, simbolo = 'frxXAUUSD') {
   const [estado, setEstado] = useState('conectando');
   const [progreso, setProgreso] = useState(0);
   const [cerradas, setCerradas] = useState([]);
@@ -33,7 +32,7 @@ export function useOro(granularidad) {
       socket.send(JSON.stringify({ ...datos, req_id: n }));
     });
     const velasDe = async (socket, count, end = 'latest') => {
-      const r = await pedir(socket, { ticks_history: SIMBOLO, style: 'candles', granularity: granularidad, count, end: String(end) });
+      const r = await pedir(socket, { ticks_history: simbolo, style: 'candles', granularity: granularidad, count, end: String(end) });
       return (r.candles || []).map(aVela).filter(valida);
     };
     const guardar = (lista) => lista.forEach((v) => mapa.set(v.t, v));
@@ -65,7 +64,7 @@ export function useOro(granularidad) {
     };
 
     const suscribir = async (socket) => {
-      try { const r = await pedir(socket, { ticks: SIMBOLO, subscribe: 1 }); if (r.tick) alTick(socket, r.tick); }
+      try { const r = await pedir(socket, { ticks: simbolo, subscribe: 1 }); if (r.tick) alTick(socket, r.tick); }
       catch (e) {
         if (!vivo || socket !== ws) return;
         setEstado(/closed/i.test(`${e.code} ${e.message}`) ? 'cerrado' : 'error');
@@ -125,7 +124,7 @@ export function useOro(granularidad) {
     document.addEventListener('visibilitychange', alVolver);
     conectar();
     return () => { vivo = false; clearInterval(vigia); document.removeEventListener('visibilitychange', alVolver); relojes.forEach(clearTimeout); const s = ws; ws = null; try { s?.close(); } catch { /* ya cerrado */ } };
-  }, [granularidad]);
+  }, [granularidad, simbolo]);
 
   return { estado, progreso, cerradas, formando, tick, reconectar: () => reiniciar.current() };
 }
