@@ -91,10 +91,10 @@ export function useNivel({ tipo, id, perfil, metricas, moneda, coleccion }) {
 }
 
 // ───────── Banner horizontal animado ─────────
-export function BannerNivel({ calc, tipo, moneda, tasas, cargando, ocultarDinero = false }) {
+export function BannerNivel({ calc, tipo, moneda, tasas, cargando, ocultarDinero = false, compacto = false }) {
   const [abierto, setAbierto] = useState(false);
   if (cargando || !calc) {
-    return <div className="vk-esqueleto h-[118px] rounded-3xl" aria-label="Cargando tu nivel" />;
+    return <div className={`vk-esqueleto ${compacto ? 'h-[72px] rounded-2xl' : 'h-[118px] rounded-3xl'}`} aria-label="Cargando tu nivel" />;
   }
   const { nivel, siguiente, progreso, faltan, logros, totalLogros, puntos } = calc;
   const chips = logros.flatMap((l) => l.metas.map((m, i) => ({ l, m, i, ok: i < l.hechos })));
@@ -102,37 +102,37 @@ export function BannerNivel({ calc, tipo, moneda, tasas, cargando, ocultarDinero
   return (
     <>
       <button type="button" onClick={() => setAbierto(true)} aria-label={`Tu nivel: ${nivel.nombre}. Ver niveles y logros`}
-        className={`vk-aparecer vk-presion group relative w-full overflow-hidden rounded-3xl text-left text-white shadow-lg cursor-pointer bg-gradient-to-r ${nivel.degradado} vk-nivel-aurora`}
+        className={`vk-aparecer vk-presion group relative w-full overflow-hidden ${compacto ? 'rounded-2xl' : 'rounded-3xl'} text-left text-white shadow-lg cursor-pointer bg-gradient-to-r ${nivel.degradado} vk-nivel-aurora`}
         style={{ boxShadow: `0 10px 30px -12px ${nivel.brillo}` }}>
         <span aria-hidden className="absolute -right-10 -top-12 w-40 h-40 rounded-full bg-white/15 blur-sm" />
         <span aria-hidden className="absolute left-1/3 -bottom-16 w-36 h-36 rounded-full bg-fuchsia-400/20 blur-md" />
         <span aria-hidden className="vk-nivel-brillo absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-        <div className="relative flex items-center gap-3 px-3.5 pt-3">
-          <Medalla nivel={nivel} tam={54} />
+        <div className={`relative flex items-center ${compacto ? 'gap-2.5 px-3 pt-2' : 'gap-3 px-3.5 pt-3'}`}>
+          <Medalla nivel={nivel} tam={compacto ? 34 : 54} />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/80">Tu nivel VISARKA</p>
-            <p className="text-lg font-black leading-tight drop-shadow-sm truncate">Nivel {nivel.n} · {nivel.nombre}</p>
-            <p className="text-[11px] text-white/90 truncate">{nivel.lema}</p>
+            <p className={`${compacto ? 'text-[9px]' : 'text-[10px]'} font-black uppercase tracking-[0.18em] text-white/80`}>Tu nivel VISARKA</p>
+            <p className={`${compacto ? 'text-sm' : 'text-lg'} font-black leading-tight drop-shadow-sm truncate`}>Nivel {nivel.n} · {nivel.nombre}</p>
+            {!compacto && <p className="text-[11px] text-white/90 truncate">{nivel.lema}</p>}
           </div>
           <span className="shrink-0 flex flex-col items-end gap-0.5">
             <span className="text-[10px] font-black bg-white/20 backdrop-blur rounded-full px-2 py-0.5 inline-flex items-center gap-1"><Zap size={10} /> {num(puntos)} pts</span>
             <span className="text-[10px] font-bold text-white/85 inline-flex items-center">{totalLogros} {totalLogros === 1 ? 'logro' : 'logros'} <ChevronRight size={13} className="transition-transform group-hover:translate-x-0.5" /></span>
           </span>
         </div>
-        <div className="relative px-3.5 mt-2">
-          <div className="h-2 rounded-full bg-black/20 overflow-hidden">
+        <div className={`relative ${compacto ? 'px-3 mt-1.5 pb-2' : 'px-3.5 mt-2'}`}>
+          <div className={`${compacto ? 'h-1.5' : 'h-2'} rounded-full bg-black/20 overflow-hidden`}>
             <div className="relative h-full rounded-full bg-white transition-[width] duration-1000 ease-out overflow-hidden" style={{ width: `${Math.max(4, progreso)}%` }}>
               <span aria-hidden className="vk-nivel-brillo absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-amber-200 to-transparent" />
             </div>
           </div>
-          <p className="mt-1 text-[10.5px] font-bold text-white/90 truncate">
+          <p className={`mt-1 ${compacto ? 'text-[10px]' : 'text-[10.5px]'} font-bold text-white/90 truncate`}>
             {siguiente
               ? <>Te faltan {faltan.citas > 0 ? `${num(faltan.citas)} citas` : ''}{faltan.citas > 0 && faltan.puntos > 0 ? ' y ' : ''}{faltan.puntos > 0 ? `${num(faltan.puntos)} pts` : ''} para <b>{siguiente.nombre}</b></>
               : '¡Llegaste a lo más alto de VISARKA!'}
           </p>
         </div>
         {/* Cinta de logros */}
-        <div className="relative mt-2 bg-black/15 py-1.5 overflow-hidden">
+        {!compacto && <div className="relative mt-2 bg-black/15 py-1.5 overflow-hidden">
           <div className="vk-nivel-cinta flex gap-1.5 w-max">
             {fila.map(({ l, m, i, ok }, k) => {
               const Icono = ICONOS[l.icono] || Medal;
@@ -144,7 +144,7 @@ export function BannerNivel({ calc, tipo, moneda, tasas, cargando, ocultarDinero
               );
             })}
           </div>
-        </div>
+        </div>}
       </button>
       {abierto && <ModalNiveles calc={calc} tipo={tipo} moneda={moneda} tasas={tasas} ocultarDinero={ocultarDinero} onCerrar={() => setAbierto(false)} />}
     </>

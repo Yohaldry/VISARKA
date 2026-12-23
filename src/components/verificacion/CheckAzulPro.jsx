@@ -71,23 +71,21 @@ export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil,
   };
 
   return (
-    <section className="vk-aparecer relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-600/25">
-      <span aria-hidden className="absolute -right-10 -top-12 w-40 h-40 rounded-full bg-white/10" />
+    <section className="vk-aparecer relative overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-700 text-white shadow-md shadow-blue-600/20">
       <span aria-hidden className="vk-nivel-brillo absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-      <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} className="relative w-full flex items-center gap-3 p-3.5 text-left cursor-pointer">
-        <span className="relative w-12 h-12 shrink-0">
+      <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} className="relative w-full flex items-center gap-2.5 px-3 py-2 text-left cursor-pointer">
+        <span className="relative w-8 h-8 shrink-0">
           <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" aria-hidden>
-            <circle cx="24" cy="24" r="21" fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="4" />
-            <circle cx="24" cy="24" r="21" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeDasharray={2 * Math.PI * 21} strokeDashoffset={2 * Math.PI * 21 * (1 - hechos / lista.length)} className="transition-[stroke-dashoffset] duration-700" />
+            <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="5" />
+            <circle cx="24" cy="24" r="20" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray={2 * Math.PI * 20} strokeDashoffset={2 * Math.PI * 20 * (1 - hechos / lista.length)} className="transition-[stroke-dashoffset] duration-700" />
           </svg>
-          <span className="absolute inset-0 flex items-center justify-center"><BadgeCheck size={22} /></span>
+          <span className="absolute inset-0 flex items-center justify-center"><BadgeCheck size={15} /></span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[10px] font-black uppercase tracking-[0.18em] text-white/80">Tu check azul</span>
-          <span className="block font-black leading-tight">{revisando ? 'Revisando tu cuenta…' : completo ? '¡Cumples todo! Activando tu check…' : `${hechos} de ${lista.length} requisitos listos`}</span>
-          <span className="block text-[11px] text-white/85">Las cuentas verificadas generan más confianza a los clientes.</span>
+          <span className="block text-[13px] font-black leading-tight truncate">{revisando ? 'Revisando tu cuenta…' : completo ? '¡Cumples todo! Activando tu check…' : 'Consigue tu check azul'}</span>
+          <span className="block text-[10.5px] text-white/85 truncate">{hechos} de {lista.length} requisitos listos · toca para ver</span>
         </span>
-        {revisando ? <Loader2 size={18} className="animate-spin shrink-0" /> : <ChevronDown size={18} className={`shrink-0 transition-transform ${abierto ? 'rotate-180' : ''}`} />}
+        {revisando ? <Loader2 size={16} className="animate-spin shrink-0" /> : <ChevronDown size={16} className={`shrink-0 transition-transform ${abierto ? 'rotate-180' : ''}`} />}
       </button>
       {abierto && (
         <ul className="relative px-2.5 pb-2.5 space-y-1.5">

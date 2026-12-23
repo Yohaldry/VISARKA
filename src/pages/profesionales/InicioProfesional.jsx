@@ -148,7 +148,7 @@ export default function InicioProfesional({
       <CheckAzulPro uid={miId} perfil={barbero} verif={resumen?.verif} onIr={(x) => (x === 'facturacion' ? onIr('finanzas') : onIr(x))} onEditarPerfil={onEditarPerfil} onAviso={onAviso} />
 
       {/* Nivel VISARKA */}
-      <BannerNivel calc={estadoNivel?.calc} tipo="profesional" moneda={resumen?.moneda || 'COP'} tasas={estadoNivel?.tasas} cargando={cargando || !estadoNivel?.calc} />
+      <BannerNivel calc={estadoNivel?.calc} tipo="profesional" moneda={resumen?.moneda || 'COP'} tasas={estadoNivel?.tasas} cargando={cargando || !estadoNivel?.calc} compacto />
 
       {miEstablecimiento && (
         <a href="/panelestablecimientos" className="vk-presion vk-aparecer relative overflow-hidden flex items-center gap-3 rounded-3xl bg-gradient-to-br from-blue-900 via-blue-700 to-sky-500 text-white p-3.5 shadow-lg shadow-sky-500/20">

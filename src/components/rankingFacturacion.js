@@ -77,23 +77,26 @@ export function useRankingFacturacion(activo = true) {
   const [wallet, setWallet] = useState(null);
   const [citas, setCitas] = useState(null);
   const [profesionales, setProfesionales] = useState(null);
+  // Cuáles llegaron confirmadas por el servidor (no la copia guardada en el teléfono, que puede
+  // estar incompleta) y sin error. Solo con las tres se compara el puesto para el ascenso.
+  const [confirmados, setConfirmados] = useState({});
   useEffect(() => {
     if (!activo) return undefined;
     const [desde, hasta] = rango;
-    const fallo = (set) => (e) => { console.error('Ranking:', e); set([]); };
+    const marcar = (k, ok) => setConfirmados((c) => (c[k] === ok ? c : { ...c, [k]: ok }));
+    const fallo = (k, set) => (e) => { console.error('Ranking:', e); marcar(k, false); set([]); };
+    const oir = (k, q, set, mapa) => onSnapshot(q, { includeMetadataChanges: true }, (s) => { set(s.docs.map(mapa)); marcar(k, !s.metadata.fromCache); }, fallo(k, set));
     const subs = [
-      onSnapshot(query(collection(db, 'wallet'), where('fecha', '>=', desde), where('fecha', '<=', `${hasta}`)),
-        (s) => setWallet(s.docs.map((d) => d.data())), fallo(setWallet)),
-      onSnapshot(query(collection(db, 'citas'), where('fecha', '>=', desde), where('fecha', '<=', `${hasta}`)),
-        (s) => setCitas(s.docs.map((d) => d.data())), fallo(setCitas)),
-      onSnapshot(collection(db, 'profesionales'),
-        (s) => setProfesionales(s.docs.map((d) => ({ id: d.id, ...d.data() }))), fallo(setProfesionales)),
+      oir('wallet', query(collection(db, 'wallet'), where('fecha', '>=', desde), where('fecha', '<=', `${hasta}`)), setWallet, (d) => d.data()),
+      oir('citas', query(collection(db, 'citas'), where('fecha', '>=', desde), where('fecha', '<=', `${hasta}`)), setCitas, (d) => d.data()),
+      oir('profesionales', collection(db, 'profesionales'), setProfesionales, (d) => ({ id: d.id, ...d.data() })),
     ];
     return () => subs.forEach((x) => x());
   }, [activo, rango]);
   const listo = wallet && citas && profesionales;
+  const delServidor = Boolean(listo && confirmados.wallet && confirmados.citas && confirmados.profesionales);
   const datos = useMemo(() => (listo ? calcularRanking({ profesionales, citas, wallet }, rango) : null), [listo, profesionales, citas, wallet, rango]);
-  return { cargando: !listo, ...(datos || { filas: [], total: 0, servicios: 0, rango }) };
+  return { cargando: !listo, delServidor, ...(datos || { filas: [], total: 0, servicios: 0, rango }) };
 }
 
 // ¿La sesión del panel es la del dueño de VISARKA?

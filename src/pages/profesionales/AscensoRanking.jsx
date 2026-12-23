@@ -27,7 +27,9 @@ export function useAscensoRanking({ uid, perfil, rankingTodo }) {
   const [mostrar, setMostrar] = useState(null);
   const conocidos = useRef(null); // últimos puestos conocidos (memoria + este equipo + perfil)
   const ultimoEscrito = useRef('');
-  const listo = !rankingTodo?.cargando && Boolean(perfil) && Boolean(uid);
+  // Solo con el ranking confirmado por el servidor: la copia del teléfono puede traer pocos
+  // profesionales y hacer creer que subió (por ejemplo, al #1) sin ser cierto.
+  const listo = !rankingTodo?.cargando && rankingTodo?.delServidor === true && Boolean(perfil) && Boolean(uid);
 
   const puestos = useMemo(() => {
     if (!listo) return null;
@@ -83,7 +85,10 @@ export function useAscensoRanking({ uid, perfil, rankingTodo }) {
     if (ascenso) setMostrar((actual) => actual || ascenso);
   }, [puestos]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ultimo = perfil?.rankingAscenso || null;
+  // El último ascenso solo se ofrece si sigue siendo cierto: hoy está en ese puesto o más arriba.
+  const guardado = perfil?.rankingAscenso || null;
+  const actual = guardado && puestos?.[guardado.alcance]?.puesto;
+  const ultimo = guardado && actual && actual <= guardado.a ? guardado : null;
   const ver = useCallback((a) => setMostrar(a || ultimo), [ultimo]);
   const cerrar = useCallback(() => setMostrar(null), []);
   return { ascenso: mostrar, ultimo, ver, cerrar };
