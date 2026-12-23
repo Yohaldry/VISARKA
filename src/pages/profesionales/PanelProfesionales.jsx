@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { escucharCalificacionesProfesional } from './calificacionesProfesional';
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
@@ -9,6 +10,7 @@ import {
 import InicioProfesional from './InicioProfesional';
 import { CapaNivel, useNivel } from '../../components/niveles/Niveles';
 import MetodosPagoPro from '../../components/verificacion/MetodosPagoPro';
+import VerificarCelular from '../../components/verificacion/VerificarCelular';
 import { metodoDe } from '../../barberias/metodosPago';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente } from '../../clientes/pasarRol';
@@ -79,6 +81,8 @@ export default function PanelProfesionales() {
   const [activeTab, setActiveTab] = useState('inicio');
   const [resumenInicio, setResumenInicio] = useState(null);
   const [metodosPro, setMetodosPro] = useState(false);
+  const [verificarTel, setVerificarTel] = useState(false);
+  const [telVerificado, setTelVerificado] = useState(false);
   const { jefe, embajador } = useRolEquipo(authUser?.uid);
   const [notifUid, setNotifUid] = useState(() => auth.currentUser?.uid || '');
   useEffect(() => onAuthStateChanged(auth, (u) => setNotifUid(u?.uid || '')), []);
@@ -1955,27 +1959,45 @@ export default function PanelProfesionales() {
                   ['📍', 'Ciudad', ciudad],
                   ['✂️', 'Especialidad', especialidad],
                   ['🎓', 'Experiencia', experiencia],
-                ].map(([icono, etiqueta, valor]) => (
-                  <button key={etiqueta} type="button" onClick={() => setIsModalOpen(true)} className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-slate-50 cursor-pointer">
-                    <span className="w-9 h-9 rounded-xl bg-slate-50 ring-1 ring-slate-200 flex items-center justify-center shrink-0">{icono}</span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[11px] font-bold text-slate-400">{etiqueta}</span>
-                      {perfilCargando && !barberData
-                        ? <span className="vk-esqueleto block h-4 w-32 mt-1" />
-                        : valor
-                          ? <span className="block text-sm font-semibold text-slate-900 truncate">{valor}</span>
-                          : <span className="block text-sm font-semibold text-rose-600">Falta completar</span>}
-                      {etiqueta === 'Correo' && authUser?.email && (
-                        authUser.emailVerified || correoOk
-                          ? <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 px-2 py-0.5 text-[10px] font-extrabold"><CheckCircle2 size={12} /> Verificado</span>
-                          : <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-50 text-rose-700 ring-1 ring-rose-200 px-2 py-0.5 text-[10px] font-extrabold"><XCircle size={12} /> No verificado</span>
+                ].map(([icono, etiqueta, valor]) => {
+                  const cargandoFila = perfilCargando && !barberData;
+                  const esCorreo = etiqueta === 'Correo' && Boolean(authUser?.email);
+                  const esTel = etiqueta === 'Teléfono / WhatsApp' && Boolean(valor);
+                  const verificado = esCorreo ? Boolean(authUser.emailVerified || correoOk || barberData?.correoVerificado)
+                    : esTel ? Boolean(telVerificado || authUser?.phoneNumber || barberData?.telefonoVerificado) : null;
+                  const alerta = !cargandoFila && (!valor || verificado === false);
+                  return (
+                    <div key={etiqueta} className="flex items-center gap-2 pr-3 hover:bg-slate-50">
+                      <button type="button" onClick={() => setIsModalOpen(true)} className="flex-1 min-w-0 pl-4 py-3 flex items-center gap-3 text-left cursor-pointer">
+                        <span className="w-9 h-9 rounded-xl bg-slate-50 ring-1 ring-slate-200 flex items-center justify-center shrink-0">{icono}</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-[11px] font-bold text-slate-400">{etiqueta}</span>
+                          {cargandoFila
+                            ? <span className="vk-esqueleto block h-4 w-32 mt-1" />
+                            : valor
+                              ? <span className="block text-sm font-semibold text-slate-900 truncate">{valor}</span>
+                              : <span className="block text-sm font-semibold text-rose-600">Falta completar</span>}
+                          {verificado !== null && !cargandoFila && (verificado
+                            ? <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 px-2 py-0.5 text-[10px] font-extrabold"><CheckCircle2 size={12} /> Verificado</span>
+                            : <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-200 px-2 py-0.5 text-[10px] font-extrabold"><AlertTriangle size={12} /> No verificado</span>)}
+                        </span>
+                      </button>
+                      {esTel && verificado === false && !cargandoFila && (
+                        <button type="button" onClick={() => setVerificarTel(true)} className="vk-presion shrink-0 h-8 px-3 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer">Verificar</button>
                       )}
-                    </span>
-                    {!valor && !(perfilCargando && !barberData) ? <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" /> : <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />}
-                  </button>
-                ))}
+                      {alerta
+                        ? <AlertTriangle aria-label={valor ? 'Sin verificar' : 'Falta completar'} className={`w-5 h-5 shrink-0 ${valor ? 'text-amber-500' : 'text-rose-500'}`} />
+                        : <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />}
+                    </div>
+                  );
+                })}
               </div>
             </section>
+            {verificarTel && authUser?.uid && createPortal(
+              <VerificarCelular telefono={telefono} pais={barberData?.pais} onCerrar={() => setVerificarTel(false)}
+                onListo={() => { setVerificarTel(false); setTelVerificado(true); setSuccessMsg('Celular verificado ✓'); setTimeout(() => setSuccessMsg(''), 3000); }} />,
+              document.body,
+            )}
 
             {barberData && (() => {
               const metodos = (barberData.metodosPago || []).filter((m) => m?.tipo && String(m.dato || '').trim());
