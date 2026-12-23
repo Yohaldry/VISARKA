@@ -21,6 +21,8 @@ async function administrador(req) {
   return HUELLAS_ADMIN.includes(huella) || await leer(`admins/${u.uid}`).catch(() => null) ? u : null;
 }
 
+const CUOTA = 'La base de datos de VISARKA llegó a su límite diario (plan gratis Spark). Pasa el proyecto a Blaze o inténtalo después de la medianoche (hora del Pacífico).';
+
 const conTiempo = (p, ms = 8000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('tiempo agotado')), ms))]);
 
 // Cada revisión responde { ok, detalle }. ok: true | false | null (no se puede revisar desde aquí).
@@ -88,6 +90,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     } catch (e) {
       if (e?.code === 'auth/user-not-found') return res.status(404).json({ error: 'Esa cuenta no tiene acceso creado' });
+      if (e?.code === 429) return res.status(503).json({ error: CUOTA });
       console.error('correoVerificado', e?.message || e);
       return res.status(500).json({ error: 'No se pudo marcar el correo' });
     }
@@ -102,6 +105,7 @@ export default async function handler(req, res) {
       const r = await eliminarCuenta({ tipo: body.tipo, id }, { borrarAcceso });
       return res.status(200).json({ ok: true, ...r });
     } catch (e) {
+      if (e?.code === 429) return res.status(503).json({ error: CUOTA });
       console.error('admin eliminar', e?.code, e?.message);
       return res.status(e.code === 404 ? 404 : 502).json({ error: e.code === 404 ? 'La cuenta no existe' : 'No se pudo borrar todo; vuelve a intentarlo', detalle: String(e?.message || '').slice(0, 160) });
     }
