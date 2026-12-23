@@ -38,7 +38,7 @@ export default function EntradasOro({ sim, onOp }) {
   );
 }
 
-export function DetalleOp({ op, ops, analisis, marco, girada, onCerrar, onOp }) {
+export function DetalleOp({ op, ops, analisis, marco, mercado, girada, onCerrar, onOp }) {
   const k = ops.findIndex((o) => o.tSenal === op.tSenal && o.id === op.id); const gana = op.resultado > 0; const c = gana ? C.verde : C.rojo;
   // Las posiciones de la operación se refieren a la lista de velas vigente: se busca la versión actual.
   const o = ops[k] || op; const ir = (d) => ops[k + d] && onOp(ops[k + d]);
@@ -48,7 +48,7 @@ export function DetalleOp({ op, ops, analisis, marco, girada, onCerrar, onOp }) 
     <Capa girada={girada} nivel={140} etiqueta="Detalle de la entrada" onCerrar={onCerrar}>
       <div className="h-full flex flex-col" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <header className="flex items-center gap-2 p-3">
-          <div className="flex-1 min-w-0"><p className="text-lg font-black leading-tight"><span style={{ color: colorLado(o.dir) }}>{lado(o.dir)}</span> <span style={{ color: c }} className="oro-mono">{signo(o.resultado)}R</span></p><p className="text-xs text-slate-400 truncate">{POR_ID[o.id].nombre} · {fecha(o.tSenal)}, {hora(o.tEntra)}</p></div>
+          <div className="flex-1 min-w-0"><p className="text-lg font-black leading-tight"><span style={{ color: colorLado(o.dir) }}>{lado(o.dir)}</span> <span style={{ color: c }} className="oro-mono">{signo(o.resultado)}R</span></p><p className="text-xs text-slate-400 truncate">{mercado?.corto} · {POR_ID[o.id].nombre} · {fecha(o.tSenal)}, {hora(o.tEntra)}</p></div>
           <button type="button" aria-label="Entrada anterior" disabled={k <= 0} onClick={() => ir(-1)} className={flecha}><ChevronLeft size={19} /></button>
           <button type="button" aria-label="Entrada siguiente" disabled={k < 0 || k >= ops.length - 1} onClick={() => ir(1)} className={flecha}><ChevronRight size={19} /></button>
           <button type="button" aria-label="Cerrar" onClick={onCerrar} className={flecha}><X size={19} /></button>
@@ -57,7 +57,7 @@ export function DetalleOp({ op, ops, analisis, marco, girada, onCerrar, onOp }) 
           <GraficoOro analisis={analisis} ops={ops} foco={o} granularidad={marco} girado={girada} className={girada ? 'h-full' : 'h-[44dvh] lg:h-full'} />
           <div key={o.tSenal} className={`oro-entra p-3 pb-8 ${girada ? 'overflow-y-auto' : 'lg:overflow-y-auto'}`}>
             <p className="rounded-2xl px-4 py-3 text-sm font-extrabold" style={{ background: `${c}1f`, color: c }}>{gana ? 'Ganó' : 'Perdió'}: {o.motivo}</p>
-            <dl className="mt-2 grid grid-cols-2 gap-2">{dato('Entrada', n2(o.entrada))}{dato('Salida', n2(o.precioSalida), c)}{dato('Stop', n2(o.sl), C.rojo)}{dato('Objetivo', n2(o.tp), C.verde)}{dato('Duró', duracion(o.tSale - o.tEntra + marco))}{dato('Con 0,01 lotes', `${o.resultado > 0 ? '+' : '−'}$${n2(Math.abs(o.resultado * o.r))}`, c)}</dl>
+            <dl className="mt-2 grid grid-cols-2 gap-2">{dato('Entrada', n2(o.entrada))}{dato('Salida', n2(o.precioSalida), c)}{dato('Stop', n2(o.sl), C.rojo)}{dato('Objetivo', n2(o.tp), C.verde)}{dato('Duró', duracion(o.tSale - o.tEntra + marco))}{mercado?.azar ? dato('Resultado', `${signo(o.resultado)}R`, c) : dato('Con 0,01 lotes', `${o.resultado > 0 ? '+' : '−'}$${n2(Math.abs(o.resultado * o.r))}`, c)}</dl>
             <h3 className="mt-4 text-xs font-black text-slate-300">Por qué entró</h3>
             <ul className="mt-2 space-y-1.5">{o.checks.map((q) => <li key={q.txt} className="flex gap-2 text-[13px] text-slate-200 leading-snug"><Check size={15} className="mt-px shrink-0" color={C.verde} />{q.txt}</li>)}</ul>
             <p className="mt-3 text-xs text-slate-400">{Math.round(o.consenso * 6)} de 6 agentes de dirección estaban de acuerdo.</p>
