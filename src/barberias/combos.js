@@ -19,12 +19,14 @@ export function unidadesCombo(combo, catalogo = []) {
 export function resolverCombo(combo, catalogo = []) {
   const unidades = unidadesCombo(combo, catalogo);
   const regular = unidades.reduce((a, s) => a + num(s.precio), 0);
-  const precio = num(combo?.precio);
+  // El precio sale de sumar los servicios y aplicar el % de descuento del combo.
+  const descuento = Math.max(0, Math.min(90, Number(combo?.descuento) || 0));
+  const precio = descuento > 0 ? Math.round((regular * (100 - descuento)) / 100) : num(combo?.precio);
   const duracion = unidades.reduce((a, s) => a + (minutosDeDuracion(s.duracion) || 30), 0);
   const ahorro = Math.max(0, regular - precio);
   return {
     ...combo, esCombo: true, clave: `combo:${combo?.id}`, unidades, regular, precio, duracion, ahorro,
-    pct: regular > 0 ? Math.round((ahorro / regular) * 100) : 0,
+    descuento, pct: descuento > 0 ? descuento : (regular > 0 ? Math.round((ahorro / regular) * 100) : 0),
     anticipo: unidades.some((s) => s.anticipoObligatorio),
   };
 }

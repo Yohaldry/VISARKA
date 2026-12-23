@@ -238,7 +238,7 @@ export default function Servicios({ authUser, limite = null, onLimite }) {
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-600">Paso 1 · Servicios</p>
           <h3 className="text-base font-black text-blue-950 leading-tight">Tus servicios uno por uno</h3>
-          <p className="text-xs text-slate-500 mt-0.5 max-w-md">Crea cada servicio con su precio, su tiempo y su color. Después, en el paso 2, puedes juntarlos en combos con precio especial.</p>
+          <p className="text-xs text-slate-500 mt-0.5 max-w-md">Crea cada servicio con su precio, su tiempo y su color. Después, en el paso 2, puedes juntarlos en combos con descuento.</p>
         </div>
 
         <div className="flex items-center gap-2">

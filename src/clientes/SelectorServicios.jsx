@@ -94,14 +94,19 @@ function TarjetaCombo({ c, q, onCambiar, n }) {
       className={`vk-aparecer relative overflow-hidden rounded-3xl p-3.5 text-white shadow-xl shadow-fuchsia-500/25 transition ${q ? 'ring-[3px] ring-amber-300' : ''} ${bloqueado ? 'grayscale opacity-60' : ''}`}>
       <span className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent vk-nivel-brillo" />
       <span className="vk-flotar pointer-events-none absolute -right-8 -top-10 w-32 h-32 rounded-full bg-white/15 blur-2xl" />
-      <div className="relative flex items-start justify-between gap-2">
+      {c.pct > 0 && (
+        <span className="vk-pop absolute left-0 top-3 z-10 rounded-r-full bg-amber-300 text-amber-950 pl-3 pr-3.5 py-1 text-sm font-black shadow-lg flex items-center gap-1">
+          <BadgePercent size={15} /> {c.pct}% de descuento
+        </span>
+      )}
+      <div className={`relative flex items-start justify-between gap-2 ${c.pct > 0 ? 'pt-9' : ''}`}>
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/75 flex items-center gap-1"><Package size={11} /> Combo</p>
           <p className="font-black text-lg leading-tight">{c.nombre}</p>
           {c.descripcion && <p className="text-xs text-white/80 mt-0.5 line-clamp-2">{c.descripcion}</p>}
         </div>
         {c.ahorro > 0 && (
-          <span className="vk-pop shrink-0 flex flex-col items-center rounded-2xl bg-amber-300 text-amber-950 px-2.5 py-1 text-center shadow-lg leading-tight">
+          <span className="vk-pop shrink-0 flex flex-col items-center rounded-2xl bg-white/20 ring-1 ring-white/40 text-white px-2.5 py-1 text-center leading-tight">
             <span className="block text-[9px] font-black uppercase">Ahorras</span>
             <span className="block text-sm font-black tabular-nums">{fmtCOP(c.ahorro)}</span>
           </span>
@@ -120,7 +125,6 @@ function TarjetaCombo({ c, q, onCambiar, n }) {
           <span className="block text-xs text-white/70 line-through tabular-nums">{fmtCOP(c.regular)} por separado</span>
           <span className="flex items-baseline gap-1.5 mt-1">
             <span className="text-2xl font-black tabular-nums">{fmtCOP(c.precio)}</span>
-            {c.pct > 0 && <span className="text-[11px] font-black bg-white/25 rounded-full px-1.5 py-0.5">-{c.pct}%</span>}
           </span>
           <span className="flex items-center gap-1 text-[11px] text-white/75 mt-1"><Clock size={11} /> {durTxt({ duracionMin: c.duracionMin })}</span>
         </div>

@@ -24,14 +24,14 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
   const abrir = (c) => {
     setError('');
     setForm(c
-      ? { id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', precio: String(c.precio || ''), items: Object.fromEntries((c.items || []).map((i) => [String(i.id), Number(i.cantidad) || 1])) }
-      : { nombre: '', descripcion: '', precio: '', items: {} });
+      ? { id: c.id, nombre: c.nombre || '', descripcion: c.descripcion || '', descuento: String(resolverCombo(c, activos).pct || ''), items: Object.fromEntries((c.items || []).map((i) => [String(i.id), Number(i.cantidad) || 1])) }
+      : { nombre: '', descripcion: '', descuento: '10', items: {} });
   };
 
   const vista = useMemo(() => {
     if (!form) return null;
     const items = Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, cantidad }));
-    return resolverCombo({ ...form, items, precio: form.precio }, activos);
+    return resolverCombo({ ...form, items, descuento: Number(form.descuento) || 0 }, activos);
   }, [form, activos]);
 
   const cambiarItem = (id, d) => setForm((f) => {
@@ -43,14 +43,15 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
     if (!vista) return;
     if (vista.unidades.length < 2) return setError('Un combo lleva al menos 2 servicios.');
     if (!form.nombre.trim()) return setError('Ponle un nombre al combo, por ejemplo «Corte + Barba».');
-    if (!(vista.precio > 0)) return setError('Escribe el precio del combo.');
-    if (vista.precio >= vista.regular) return setError(`El precio del combo debe ser menor que ${fmt(vista.regular)} (lo que cuestan los servicios por separado), así el cliente ve que ahorra.`);
+    const d = Number(form.descuento) || 0;
+    if (d < 1 || d > 90) return setError('Elige el porcentaje de descuento del combo (entre 1% y 90%).');
     setGuardando(true);
     try {
       const obj = {
         id: form.id || `c${Date.now()}`,
         nombre: form.nombre.trim(),
         descripcion: form.descripcion.trim(),
+        descuento: d,
         precio: vista.precio,
         items: Object.entries(form.items).filter(([, q]) => q > 0).map(([id, cantidad]) => ({ id, nombre: activos.find((s) => String(s.id) === id)?.nombre || '', cantidad })),
         activo: form.id ? combos.find((c) => c.id === form.id)?.activo !== false : true,
@@ -75,8 +76,8 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
       <div className="relative flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/75 flex items-center gap-1"><Package size={12} /> Paso 2 · Combos</p>
-          <h3 className="text-lg font-black leading-tight">Combos con precio especial</h3>
-          <p className="text-xs text-white/85 mt-0.5 max-w-md">Junta 2 o más servicios que ya creaste y ponles un precio menor. El cliente los ve destacados con lo que se ahorra.</p>
+          <h3 className="text-lg font-black leading-tight">Combos con descuento</h3>
+          <p className="text-xs text-white/85 mt-0.5 max-w-md">Junta 2 o más servicios que ya creaste y elige un % de descuento. El precio se calcula solo y el cliente ve el descuento destacado.</p>
         </div>
         <button type="button" onClick={() => abrir(null)} disabled={activos.length < 2}
           className="vk-presion shrink-0 bg-white text-fuchsia-700 font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-60">
@@ -163,13 +164,26 @@ export default function CombosEditor({ userId, servicios = [], combos = [], onCa
                 <input value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} placeholder="Descripción corta (opcional)" maxLength={120} className="mt-2 w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-fuchsia-500 rounded-xl px-3 py-2.5 text-base sm:text-sm outline-none" />
               </div>
               <div>
-                <p className="text-xs font-black text-slate-800 mb-2"><span className="inline-flex w-5 h-5 rounded-full bg-fuchsia-600 text-white text-[11px] items-center justify-center mr-1.5">3</span>Precio del combo</p>
-                <input inputMode="numeric" value={form.precio} onChange={(e) => setForm({ ...form, precio: e.target.value.replace(/[^\d]/g, '') })} placeholder={vista?.regular ? `Menos de ${fmt(vista.regular)}` : 'Precio especial'} className="w-full bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-fuchsia-500 rounded-xl px-3 py-2.5 text-base sm:text-sm font-black outline-none" />
+                <p className="text-xs font-black text-slate-800 mb-2"><span className="inline-flex w-5 h-5 rounded-full bg-fuchsia-600 text-white text-[11px] items-center justify-center mr-1.5">3</span>Descuento del combo</p>
+                <p className="text-[11px] text-slate-500 -mt-1 mb-2">El precio se calcula solo: suma de los servicios menos este porcentaje.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[5, 10, 15, 20, 25, 30].map((v) => (
+                    <button key={v} type="button" onClick={() => setForm({ ...form, descuento: String(v) })}
+                      className={`vk-presion px-3 py-2 rounded-xl text-sm font-black cursor-pointer ${Number(form.descuento) === v ? 'text-white shadow-md shadow-fuchsia-500/30' : 'bg-slate-100 text-slate-700'}`}
+                      style={Number(form.descuento) === v ? { background: 'linear-gradient(90deg, #7c3aed, #db2777)' } : undefined}>{v}%</button>
+                  ))}
+                  <label className="flex items-center gap-1 bg-slate-50 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-fuchsia-500 rounded-xl pl-3 pr-2">
+                    <span className="sr-only">Otro porcentaje</span>
+                    <input inputMode="numeric" aria-label="Porcentaje de descuento" value={form.descuento} onChange={(e) => setForm({ ...form, descuento: e.target.value.replace(/[^\d]/g, '').slice(0, 2) })} placeholder="Otro" className="w-12 bg-transparent py-2 text-base sm:text-sm font-black outline-none" />
+                    <span className="text-sm font-black text-slate-500">%</span>
+                  </label>
+                </div>
                 {vista && vista.unidades.length > 0 && (
                   <div className="mt-2 rounded-xl bg-gradient-to-r from-fuchsia-50 to-orange-50 ring-1 ring-fuchsia-200 p-3 text-xs space-y-1">
                     <p className="flex justify-between"><span className="text-slate-600">Por separado cuesta</span><b className="tabular-nums">{fmt(vista.regular)}</b></p>
                     <p className="flex justify-between"><span className="text-slate-600">Tiempo total en agenda</span><b>{durTxt(vista.duracion)}</b></p>
-                    {vista.precio > 0 && vista.precio < vista.regular && <p className="flex justify-between text-fuchsia-700 font-black"><span className="flex items-center gap-1"><Sparkles size={12} /> El cliente ahorra</span><span className="tabular-nums">{fmt(vista.ahorro)} ({vista.pct}%)</span></p>}
+                    {vista.ahorro > 0 && <p className="flex justify-between text-fuchsia-700 font-bold"><span className="flex items-center gap-1"><Sparkles size={12} /> Descuento {vista.pct}%</span><span className="tabular-nums">−{fmt(vista.ahorro)}</span></p>}
+                    <p className="flex justify-between items-baseline border-t border-fuchsia-200 pt-1.5 mt-1"><span className="font-black text-slate-800">Precio del combo</span><b className="text-lg font-black tabular-nums text-slate-900">{fmt(vista.precio)}</b></p>
                   </div>
                 )}
               </div>
