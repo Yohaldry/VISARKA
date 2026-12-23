@@ -13,10 +13,10 @@ function etiqueta(g, x, y, txt, fondo, { tinta = '#04121d', centro = true, alto 
 
 // Velas en canvas. Se arrastra para ver el pasado, se pellizca (o botones + y −) para acercar, y al tocar
 // una operación se abre su detalle. Con `foco` queda centrado en esa operación, con sus niveles.
-export default function GraficoOro({ analisis, formando, ops, pos, nivel, zonas = null, granularidad, foco = null, onOp, girado = false, libre = false, className = '' }) {
+export default function GraficoOro({ analisis, formando, ops, pos, nivel, zonas = null, granularidad, foco = null, onOp, girado = false, libre = false, medidas = null, className = '' }) {
   const lienzo = useRef(null); const datos = useRef({}); const pedirDibujo = useRef(() => {}); const mover = useRef({});
   const [atras, setAtras] = useState(false);
-  useEffect(() => { datos.current = { analisis, formando, ops, pos, nivel, zonas, granularidad, foco, onOp, girado, libre }; pedirDibujo.current(); });
+  useEffect(() => { datos.current = { analisis, formando, ops, pos, nivel, zonas, granularidad, foco, onOp, girado, libre, medidas }; pedirDibujo.current(); });
 
   useEffect(() => {
     const cv = lienzo.current; const g = cv.getContext('2d'); let raf = 0; let pulso = 0;
@@ -78,6 +78,8 @@ export default function GraficoOro({ analisis, formando, ops, pos, nivel, zonas 
         ys.sort((q, w) => q.y - w.y); if (ys.length === 2 && ys[1].y - ys[0].y < 22) { const c0 = (ys[0].y + ys[1].y) / 2; ys[0].y = c0 - 11; ys[1].y = c0 + 11; }
         s.etiquetas = ys.map(({ z, y, col }) => [`${z.dir > 0 ? '▲ POSIBLE COMPRA' : '▼ POSIBLE VENTA'} ${fmt((z.lo + z.hi) / 2)}`, lim(y, 12, H - PIE - 10), col]);
       } else s.etiquetas = null;
+      // Posiciones en pantalla, para quien dibuje encima (los agentes del escáner).
+      if (datos.current.medidas) datos.current.medidas.current = { ancho, precio: { x: X(n - 1), y: Y(s.p) }, plan: plan ? { tp: Y(plan.tp), sl: Y(plan.sl) } : null, zonas: (zonasV || []).map((z) => ({ dir: z.dir, y: Y((z.lo + z.hi) / 2) })) };
       s.toques = []; const yOk = (y) => lim(y, 12, H - PIE - 10);
       (fo ? [fo] : lista).forEach((o) => {
         if (o.sale < a || o.desde > b) return; const gana = o.resultado > 0; const xe = X(o.desde); const xs = X(o.sale); const ys = Y(o.precioSalida); const col = gana ? VERDE : ROJO;

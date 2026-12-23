@@ -215,7 +215,7 @@ export function zonasEn(x, i, { activas = ESTRATEGIAS.map((e) => e.id), usadas =
 
 // Los 10 agentes. Seis opinan sobre la dirección (1 compra, -1 venta, 0 neutral) y cuatro son filtros (ok).
 const num = (n, d = 2) => n.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
-export function agentesEn(x, i, spread, todoElDia = true) {
+export function agentesEn(x, i, spread, todoElDia = true, continuo = false) {
   const v = x.velas[i]; const atr = x.atr[i]; const rsi = x.rsi[i];
   const a = ultimos(x.altosMen, i, 2); const b = ultimos(x.bajosMen, i, 2);
   const est = a.length < 2 || b.length < 2 ? 0 : a[1].p > a[0].p && b[1].p > b[0].p ? 1 : a[1].p < a[0].p && b[1].p < b[0].p ? -1 : 0;
@@ -236,10 +236,10 @@ export function agentesEn(x, i, spread, todoElDia = true) {
     { id: 'liquidez', nombre: 'Liquidez', voto: liq, dato: lado(liq, 'barrió mínimos', 'barrió máximos', 'sin barridos') },
     { id: 'impulso', nombre: 'Impulso RSI', voto: rsi > 55 ? 1 : rsi < 45 ? -1 : 0, dato: `RSI ${Math.round(rsi)}` },
     { id: 'velas', nombre: 'Velas', voto: velaDir, dato: lado(velaDir, 'rechazo abajo', 'rechazo arriba', 'sin rechazo') },
-    { id: 'volatilidad', nombre: 'Volatilidad', filtro: true, ok: rel > 0.5 && rel < 2.5, dato: `rango $${num(atr)}` },
-    { id: 'horario', nombre: 'Horario', filtro: true, ok: todoElDia || enSesion(cierre), dato: enSesion(cierre) ? 'Londres / N. York' : todoElDia ? 'sesión tranquila' : 'fuera de sesión' },
-    { id: 'noticias', nombre: 'Franja de noticias', filtro: true, ok: !enNoticias(cierre), dato: enNoticias(cierre) ? 'hora de datos EE. UU.' : 'despejada' },
-    { id: 'costo', nombre: 'Costo', filtro: true, ok: costo <= REGLAS.costoMax, dato: `spread $${num(spread)}` },
+    { id: 'volatilidad', nombre: 'Volatilidad', filtro: true, ok: rel > 0.5 && rel < 2.5, dato: `rango ${continuo ? '' : '$'}${num(atr)}` },
+    { id: 'horario', nombre: 'Horario', filtro: true, ok: continuo || todoElDia || enSesion(cierre), dato: continuo ? 'abierto 24 horas' : enSesion(cierre) ? 'Londres / N. York' : todoElDia ? 'sesión tranquila' : 'fuera de sesión' },
+    { id: 'noticias', nombre: 'Franja de noticias', filtro: true, ok: continuo || !enNoticias(cierre), dato: continuo ? 'no le afectan' : enNoticias(cierre) ? 'hora de datos EE. UU.' : 'despejada' },
+    { id: 'costo', nombre: 'Costo', filtro: true, ok: costo <= REGLAS.costoMax, dato: `spread ${continuo ? '' : '$'}${num(spread)}` },
   ];
 }
 export function consenso(agentes, dir) {
@@ -257,7 +257,7 @@ export function buscarSenales(x) {
 
 // Opera las señales vela por vela: entra en la apertura siguiente, una posición a la vez, descuenta el spread
 // y, si en una misma vela se tocan stop y objetivo, cuenta como pérdida.
-export function simular(x, senales, { spread = 0.3, activas = ESTRATEGIAS.map((e) => e.id), capital = 100, riesgo = 1, todoElDia = true, freno = false, objetivo = REGLAS.objetivoR } = {}) {
+export function simular(x, senales, { spread = 0.3, activas = ESTRATEGIAS.map((e) => e.id), capital = 100, riesgo = 1, todoElDia = true, freno = false, objetivo = REGLAS.objetivoR, continuo = false } = {}) {
   const { velas } = x; const ops = []; const registro = []; const usadas = new Set();
   let saldo = capital; let pos = null; let dia = null; let hoy = 0; let seguidas = 0; let q = 0; let pico = capital; let caida = 0;
   const nuevoDia = (t) => { const d = diaBogota(t); if (d !== dia) { dia = d; hoy = 0; seguidas = 0; } };
@@ -285,7 +285,7 @@ export function simular(x, senales, { spread = 0.3, activas = ESTRATEGIAS.map((e
       if (i + 1 < n && velas[i + 1].t - v.t > HUECO) continue;
       const entrada = i + 1 < n ? velas[i + 1].o : v.c; const r = (entrada - s.sl) * s.dir;
       if (r <= 0) continue;
-      const ag = agentesEn(x, i, spread, todoElDia); const malo = ag.find((a) => a.filtro && !a.ok && a.id !== 'costo'); // el costo se mide abajo con el stop real
+      const ag = agentesEn(x, i, spread, todoElDia, continuo); const malo = ag.find((a) => a.filtro && !a.ok && a.id !== 'costo'); // el costo se mide abajo con el stop real
       let motivo = malo ? `${malo.nombre}: ${malo.dato}` : null;
       if (!motivo && spread / r > REGLAS.costoMax) motivo = 'el spread se come la operación';
       if (!motivo && freno && hoy >= REGLAS.maxDia) motivo = `ya van ${REGLAS.maxDia} operaciones hoy`;

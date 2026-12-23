@@ -37,3 +37,9 @@
 @keyframes oro-sube { from { text-shadow:0 0 22px var(--verde); } }
 @keyframes oro-baja { from { text-shadow:0 0 22px var(--rojo); } }
 @media (prefers-reduced-motion: reduce) { .oro-capa,.oro-alerta,.oro-fila,.oro-onda,.oro-destello,.oro-sube,.oro-baja { animation:none; } }
+.oro-zoom { animation:oro-zoom .45s cubic-bezier(.2,1.2,.4,1) both; }
+.oro-radar { animation:oro-gira 5s linear infinite; }
+.oro-espera { background:linear-gradient(90deg,#101c36 25%,#1a2947 50%,#101c36 75%); background-size:200% 100%; animation:oro-espera 1.3s linear infinite; }
+@keyframes oro-zoom { from { opacity:0; transform:scale(.86); } }
+@keyframes oro-espera { to { background-position:-200% 0; } }
+@media (prefers-reduced-motion: reduce) { .oro-zoom,.oro-radar,.oro-espera { animation:none; } }
