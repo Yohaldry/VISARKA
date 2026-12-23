@@ -244,7 +244,7 @@ function ModalNiveles({ calc, tipo, moneda, tasas, onCerrar, ocultarDinero = fal
       <div className="vk-aparecer relative w-full sm:max-w-2xl max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl">
         <div className={`relative shrink-0 bg-gradient-to-br ${nivel.degradado} vk-nivel-aurora text-white px-5 pt-5 pb-4 overflow-hidden`}>
           <span aria-hidden className="vk-nivel-brillo absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="vk-presion absolute right-3 top-3 w-9 h-9 rounded-full bg-white/20 flex items-center justify-center cursor-pointer"><X size={18} /></button>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="vk-presion absolute right-1 top-1 z-30 w-14 h-14 flex items-center justify-center cursor-pointer touch-manipulation"><span className="w-10 h-10 rounded-full bg-white/25 hover:bg-white/35 flex items-center justify-center"><X size={20} strokeWidth={2.5} /></span></button>
           <div className="relative flex items-center gap-4">
             <span className="vk-nivel-pop"><Medalla nivel={nivel} tam={76} /></span>
             <div className="min-w-0">
