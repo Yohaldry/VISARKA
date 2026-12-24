@@ -4,6 +4,7 @@ import { db as dbPanel, auth as authPanel } from '../components/firebase';
 import { fijarDuenoActividad } from '../components/registroActividad/registro';
 import { useNotificacionesEstablecimiento } from '../components/registroActividad/notificaciones';
 import CampanaNotificaciones from '../components/registroActividad/CampanaNotificaciones';
+import AnuncioNovedad from '../components/anuncios/AnuncioNovedad';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useGuardarPopularidad } from '../clientes/popularidad';
 import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimite, SeccionBloqueada } from './Membresia';
@@ -316,6 +317,7 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
     <div className={`min-h-dvh bg-slate-100/70 text-slate-800 ${angosta ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}`}>
       {!admin && <EstadoConexion db={dbPanel} />}
       {!ajeno && <CapaNivel estado={estadoNivel} tipo="establecimiento" moneda={monedaEst} />}
+      {!admin && authPanel.currentUser?.uid && <AnuncioNovedad db={dbPanel} uid={authPanel.currentUser.uid} panel="establecimientos" />}
       <ConfirmarSalida abierto={confirmarSalida} onCancelar={() => setConfirmarSalida(false)} texto="Para volver a tu panel de establecimiento tendrás que iniciar sesión otra vez." />
       {!ajeno && !tieneCategoria(establecimiento) && <ElegirCategoria id={uid} nombre={establecimiento.nombre} />}
       {!ajeno && !establecimiento.foto && <FotoObligatoria db={dbPanel} coleccion="establecimientos" id={uid} tipo="barberia" />}

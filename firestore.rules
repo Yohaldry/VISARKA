@@ -872,6 +872,12 @@ service cloud.firestore {
       allow update, delete: if esAdmin();
     }
 
+    // Anuncios internos de VISARKA (novedades): los publica el admin y los lee cualquier cuenta con sesión.
+    match /anuncios/{id} {
+      allow read: if conSesion();
+      allow write: if esAdmin();
+    }
+
     // Notificaciones de actividad: cada cambio hecho desde el panel de un profesional o de un
     // establecimiento. Las escribe quien hizo el cambio y solo las lee el dueño del panel.
     match /actividad/{id} {
