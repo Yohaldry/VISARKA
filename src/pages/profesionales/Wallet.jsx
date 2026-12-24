@@ -2241,14 +2241,31 @@ useEffect(() => {
         <span className="truncate">{obtenerMensajeDinamico(porcentajeProgreso, tieneMetaDefinida)}</span>
         {tieneMetaDefinida && <span className="shrink-0 tabular-nums">{Math.round(porcentajeProgreso)}% de {fmtDinero(metaActual)}</span>}
       </div>
-      {/* Verde si va adelantado o cumplió la meta; rojo si va atrás. */}
-      <div className="h-2 rounded-full bg-white/15 overflow-hidden">
-        <div
-          className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${!tieneMetaDefinida ? 'from-white to-cyan-200' : (metaAuto.falta <= 0 || metaAuto.adelantado) ? 'from-emerald-400 via-emerald-400/70 to-transparent' : 'from-rose-500 via-rose-500/70 to-transparent'}`}
-          style={{ width: `${Math.max(porcentajeProgreso, tieneMetaDefinida ? 4 : 0)}%` }}
-        />
-      </div>
-      <p className={`text-[10px] mt-1 font-bold flex items-center gap-1 ${!tieneMetaDefinida ? 'text-sky-100/90 font-medium' : (metaAuto.falta <= 0 || metaAuto.adelantado) ? 'text-emerald-200' : 'text-rose-200'}`}>
+      {/* Rojo si va atrás y verde si va adelantado. La fuerza del color sigue al monto:
+          cerca del punto de equilibrio el color se apaga y queda la barra neutra. */}
+      {(() => {
+        const cumplio = tieneMetaDefinida && metaAuto.falta <= 0;
+        const arriba = cumplio || (tieneMetaDefinida && metaAuto.adelantado);
+        const escala = Math.max(1, Number(metaAuto?.porDia) || 0, (Number(metaActual) || 0) * 0.04);
+        const fuerza = !tieneMetaDefinida ? 0 : cumplio ? 1 : Math.min(1, Math.abs(Number(metaAuto.diferencia) || 0) / escala);
+        const capa = 'absolute inset-0 rounded-full transition-opacity duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)]';
+        return (
+          <div className="h-2 rounded-full bg-white/15">
+            <div
+              className={`relative h-full rounded-full overflow-hidden transition-[width,box-shadow] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${arriba && fuerza > 0.6 ? 'vk-destello' : ''}`}
+              style={{
+                width: `${Math.max(porcentajeProgreso, tieneMetaDefinida ? 4 : 0)}%`,
+                boxShadow: arriba && fuerza > 0 ? `0 0 ${4 + fuerza * 10}px rgba(52,211,153,${(fuerza * 0.7).toFixed(2)})` : 'none',
+              }}
+            >
+              <span className={`${capa} bg-gradient-to-r from-white to-cyan-200/40`} style={{ opacity: 1 - fuerza }} />
+              <span className={`${capa} bg-gradient-to-r from-rose-500 via-rose-500/70 to-transparent`} style={{ opacity: arriba ? 0 : fuerza }} />
+              <span className={`${capa} bg-gradient-to-r from-emerald-400 via-emerald-400/70 to-transparent`} style={{ opacity: arriba ? fuerza : 0 }} />
+            </div>
+          </div>
+        );
+      })()}
+      <p className={`text-[10px] mt-1 font-bold flex items-center gap-1 transition-colors duration-700 ${!tieneMetaDefinida ? 'text-sky-100/90 font-medium' : (metaAuto.falta <= 0 || metaAuto.adelantado) ? 'text-emerald-200' : 'text-rose-200'}`}>
         {tieneMetaDefinida && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${(metaAuto.falta <= 0 || metaAuto.adelantado) ? 'bg-emerald-400' : 'bg-rose-400'}`} />}
         {!tieneMetaDefinida
           ? 'Tu meta automática se activa al cerrar tu primera quincena con servicios.'
