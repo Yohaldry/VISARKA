@@ -877,6 +877,17 @@ service cloud.firestore {
       allow read: if conSesion();
       allow write: if esAdmin();
     }
+    // Quién vio cada anuncio: cada cuenta escribe solo su propia visualización; las lee el admin.
+    match /anuncios/{id}/vistas/{uid} {
+      allow read: if esAdmin();
+      allow create, update: if conSesion() && uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.panel in ['profesionales', 'establecimientos']
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 80
+        && request.resource.data.vistoEn == request.time
+        && request.resource.data.keys().hasOnly(['uid', 'panel', 'nombre', 'vistoEn', 'entendido']);
+      allow delete: if esAdmin();
+    }
 
     // Notificaciones de actividad: cada cambio hecho desde el panel de un profesional o de un
     // establecimiento. Las escribe quien hizo el cambio y solo las lee el dueño del panel.

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, X } from 'lucide-react';
-import { useAnunciosPendientes } from './anuncios';
+import { registrarVista, useAnunciosPendientes } from './anuncios';
 
 // Tarjeta corta con la siguiente novedad sin ver. Aparece unos segundos después de abrir el
 // panel (para no chocar con los avisos obligatorios) y se va con «Entendido».
@@ -28,16 +28,20 @@ export function TarjetaAnuncio({ anuncio, quedan = 0, onCerrar, vista = false })
   );
 }
 
-export default function AnuncioNovedad({ db, uid, panel }) {
+export default function AnuncioNovedad({ db, uid, panel, nombre = '' }) {
   const { pendientes, marcarVisto } = useAnunciosPendientes(db, uid, panel);
   const [listo, setListo] = useState(false);
   useEffect(() => { const t = setTimeout(() => setListo(true), 2500); return () => clearTimeout(t); }, []);
   const actual = pendientes[0];
+  const mostrando = listo && actual ? actual.id : '';
+  // Cuenta la visualización apenas aparece la tarjeta.
+  useEffect(() => { if (mostrando) registrarVista(db, mostrando, { uid, panel, nombre }); }, [db, mostrando, uid, panel, nombre]);
   if (!listo || !actual) return null;
+  const cerrar = () => { registrarVista(db, actual.id, { uid, panel, nombre, entendido: true }); marcarVisto(actual.id); };
   return createPortal(
     <div className="vk-capa fixed inset-0 z-[70] bg-slate-950/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Novedad en VISARKA"
-      onClick={(e) => e.target === e.currentTarget && marcarVisto(actual.id)}>
-      <TarjetaAnuncio key={actual.id} anuncio={actual} quedan={pendientes.length - 1} onCerrar={() => marcarVisto(actual.id)} />
+      onClick={(e) => e.target === e.currentTarget && cerrar()}>
+      <TarjetaAnuncio key={actual.id} anuncio={actual} quedan={pendientes.length - 1} onCerrar={cerrar} />
     </div>,
     document.body,
   );

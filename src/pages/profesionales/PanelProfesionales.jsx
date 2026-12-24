@@ -652,7 +652,7 @@ export default function PanelProfesionales() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/60 text-slate-800 font-sans flex flex-col justify-between pb-36 relative select-none">
       <EfectosTemporada tema={temporada.tema} activa={temporada.activos} />
-      {notifUid && <AnuncioNovedad db={db} uid={notifUid} panel="profesionales" />}
+      {notifUid && <AnuncioNovedad db={db} uid={notifUid} panel="profesionales" nombre={[barberData?.nombre, barberData?.apellido].filter(Boolean).join(' ')} />}
       {/* Foto de perfil obligatoria: no se puede usar el panel sin ella. */}
       {notifAbierta && (
         <div className="vk-capa fixed inset-0 z-[80] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setNotifAbierta(null)} role="dialog" aria-modal="true" aria-label="Detalle de la notificación">

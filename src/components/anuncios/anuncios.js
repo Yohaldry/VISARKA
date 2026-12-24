@@ -1,6 +1,6 @@
 // Anuncios internos de VISARKA: novedades que el admin publica para profesionales y establecimientos.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 export const COL_ANUNCIOS = 'anuncios';
 export const PUBLICOS = [
@@ -55,6 +55,20 @@ export function useAnunciosPendientes(db, uid, panel) {
     });
   }, [clave]);
   return { pendientes, marcarVisto };
+}
+
+// Visualizaciones: quién vio cada anuncio (anuncios/{id}/vistas/{uid}).
+export function registrarVista(db, anuncioId, { uid, panel, nombre, entendido = false }) {
+  if (!uid || !anuncioId) return Promise.resolve();
+  return setDoc(doc(db, COL_ANUNCIOS, anuncioId, 'vistas', uid), {
+    uid, panel, nombre: String(nombre || '').slice(0, 80), vistoEn: serverTimestamp(), ...(entendido ? { entendido: true } : {}),
+  }, { merge: true }).catch(() => {});
+}
+export function useVistasAnuncio(db, anuncioId) {
+  const [vistas, setVistas] = useState(null);
+  useEffect(() => (anuncioId ? onSnapshot(collection(db, COL_ANUNCIOS, anuncioId, 'vistas'),
+    (s) => setVistas(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.vistoEn) - ms(a.vistoEn))), () => setVistas([])) : undefined), [db, anuncioId]);
+  return vistas;
 }
 
 // Ejemplos listos para publicar (mejoras recientes).

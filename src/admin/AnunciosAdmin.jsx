@@ -1,19 +1,72 @@
 import React, { useState } from 'react';
-import { Megaphone, Eye, EyeOff, Trash2, Send, Wand2 } from 'lucide-react';
+import { Megaphone, Eye, EyeOff, Trash2, Send, Wand2, Users, X, CheckCircle2, Scissors, Store } from 'lucide-react';
 import { db } from '../components/firebase';
 import { Encabezado } from '../barberias/ui';
-import { EJEMPLOS, EMOJIS, PUBLICOS, borrarAnuncio, crearAnuncio, editarAnuncio, useAnunciosAdmin } from '../components/anuncios/anuncios';
+import { EJEMPLOS, EMOJIS, PUBLICOS, borrarAnuncio, crearAnuncio, editarAnuncio, useAnunciosAdmin, useVistasAnuncio } from '../components/anuncios/anuncios';
 import { TarjetaAnuncio } from '../components/anuncios/AnuncioNovedad';
 
 const VACIO = { emoji: '🚀', para: 'todos', titulo: '', texto: '' };
 const fecha = (v) => { const t = v?.toMillis ? v.toMillis() : v?.seconds ? v.seconds * 1000 : 0; return t ? new Date(t).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) : 'ahora'; };
 const nombrePublico = (id) => PUBLICOS.find((p) => p.id === id)?.txt || 'Todos';
+const hora = (v) => { const t = v?.toMillis ? v.toMillis() : v?.seconds ? v.seconds * 1000 : 0; return t ? new Date(t).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; };
+
+// Botón con el número de visualizaciones de un anuncio.
+function BotonVistas({ anuncio, onAbrir }) {
+  const vistas = useVistasAnuncio(db, anuncio.id);
+  return (
+    <button type="button" onClick={() => onAbrir(anuncio)} title="Ver quién lo vio"
+      className="vk-presion shrink-0 h-9 px-2.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-black flex items-center gap-1 cursor-pointer">
+      <Users size={14} /> {vistas === null ? '…' : vistas.length}
+    </button>
+  );
+}
+
+// Lista de quién vio el anuncio.
+function ModalVistas({ anuncio, onCerrar }) {
+  const vistas = useVistasAnuncio(db, anuncio.id);
+  const [filtro, setFiltro] = useState('todos');
+  const lista = (vistas || []).filter((v) => filtro === 'todos' || v.panel === filtro);
+  const cuenta = (p) => (vistas || []).filter((v) => v.panel === p).length;
+  return (
+    <div className="vk-capa fixed inset-0 z-[96] bg-slate-950/60 flex items-end sm:items-center justify-center sm:p-4" onClick={onCerrar}>
+      <div className="vk-aparecer bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[85dvh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Visualizaciones del anuncio">
+        <div className="bg-vk-intenso text-white px-5 pt-4 pb-4 relative">
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="vk-presion absolute right-2 top-2 w-11 h-11 flex items-center justify-center cursor-pointer"><span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center"><X size={16} /></span></button>
+          <p className="text-[10px] font-black uppercase tracking-widest text-sky-100">Visualizaciones</p>
+          <p className="font-black text-lg leading-snug pr-10">{anuncio.emoji} {anuncio.titulo}</p>
+          <p className="text-xs text-white/85 mt-1">{vistas === null ? 'Cargando…' : `${vistas.length} ${vistas.length === 1 ? 'cuenta lo vio' : 'cuentas lo vieron'} · ${(() => { const n = (vistas || []).filter((v) => v.entendido).length; return `${n} ${n === 1 ? 'tocó' : 'tocaron'} «Entendido»`; })()}`}</p>
+        </div>
+        <div className="flex gap-1.5 p-3 border-b border-slate-100">
+          {[['todos', `Todos · ${vistas?.length || 0}`], ['profesionales', `Profesionales · ${cuenta('profesionales')}`], ['establecimientos', `Establecimientos · ${cuenta('establecimientos')}`]].map(([id, txt]) => (
+            <button key={id} type="button" onClick={() => setFiltro(id)} aria-pressed={filtro === id}
+              className={`vk-presion px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer ${filtro === id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{txt}</button>
+          ))}
+        </div>
+        <ul className="overflow-y-auto p-3 space-y-1.5">
+          {vistas === null ? <li className="vk-esqueleto h-14 rounded-2xl" />
+            : !lista.length ? <li className="text-sm text-slate-400 text-center py-8">Todavía nadie lo ha visto.</li>
+              : lista.map((v) => (
+                <li key={v.id} className="flex items-center gap-3 bg-slate-50 rounded-2xl px-3 py-2.5">
+                  <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${v.panel === 'establecimientos' ? 'bg-violet-100 text-violet-700' : 'bg-sky-100 text-sky-700'}`}>{v.panel === 'establecimientos' ? <Store size={16} /> : <Scissors size={16} />}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-extrabold text-slate-900 truncate">{v.nombre || 'Sin nombre'}</p>
+                    <p className="text-[11px] text-slate-500">{v.panel === 'establecimientos' ? 'Establecimiento' : 'Profesional'} · {hora(v.vistoEn)}</p>
+                  </div>
+                  {v.entendido && <span className="text-emerald-600 flex items-center gap-0.5 text-[10px] font-black"><CheckCircle2 size={14} /> Entendido</span>}
+                </li>
+              ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
 
 export default function AnunciosAdmin({ onAviso }) {
   const lista = useAnunciosAdmin(db);
   const [form, setForm] = useState(VACIO);
   const [enviando, setEnviando] = useState(false);
   const [borrar, setBorrar] = useState(null);
+  const [verVistas, setVerVistas] = useState(null);
   const listo = form.titulo.trim().length >= 4 && form.texto.trim().length >= 10;
 
   const publicar = async () => {
@@ -93,6 +146,7 @@ export default function AnunciosAdmin({ onAviso }) {
                       <p className="text-xs text-slate-500 line-clamp-2">{a.texto}</p>
                       <p className="text-[10px] font-bold text-slate-400 mt-1 uppercase">{nombrePublico(a.para)} · {fecha(a.creadoEn)} · {a.activo ? 'Visible' : 'Oculto'}</p>
                     </div>
+                    <BotonVistas anuncio={a} onAbrir={setVerVistas} />
                     <button type="button" onClick={() => editarAnuncio(db, a.id, { activo: !a.activo })} aria-label={a.activo ? 'Ocultar anuncio' : 'Mostrar anuncio'} title={a.activo ? 'Ocultar' : 'Mostrar'}
                       className="vk-presion w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">{a.activo ? <Eye size={16} /> : <EyeOff size={16} />}</button>
                     <button type="button" onClick={() => setBorrar(a)} aria-label="Eliminar anuncio" className="vk-presion w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center cursor-pointer"><Trash2 size={16} /></button>
@@ -102,6 +156,7 @@ export default function AnunciosAdmin({ onAviso }) {
             )}
       </section>
 
+      {verVistas && <ModalVistas anuncio={verVistas} onCerrar={() => setVerVistas(null)} />}
       {borrar && (
         <div className="vk-capa fixed inset-0 z-[96] bg-slate-950/60 flex items-center justify-center p-4" onClick={() => setBorrar(null)}>
           <div className="vk-aparecer bg-white rounded-3xl p-5 w-full max-w-sm" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Eliminar anuncio">
