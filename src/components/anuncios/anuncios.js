@@ -59,6 +59,7 @@ export function useAnunciosPendientes(db, uid, panel) {
 
 // Ejemplos listos para publicar (mejoras recientes).
 export const EJEMPLOS = [
+  { emoji: '💰', para: 'establecimientos', titulo: 'Ya funciona Caja y finanzas', texto: 'Abre y cierra tu caja con arqueo, registra gastos y compras, y mira la rentabilidad real de cada servicio. En Servicios: marca cada uno como independiente o complementario y arma combos con % de descuento, tiempo por servicio y que cuentan como 1.' },
   { emoji: '🔔', para: 'todos', titulo: 'Tu campana ahora avisa de todo', texto: 'Reservas, confirmaciones, cancelaciones, calificaciones y cada cambio que hagas en tu panel quedan en la campana de notificaciones. Toca cualquier aviso para ver el detalle.' },
   { emoji: '🎁', para: 'todos', titulo: 'Combos con el tiempo que tú decides', texto: 'Al crear o editar un combo toca el reloj de cada servicio para ajustar cuánto tarda dentro del combo. La agenda y tu link de reservas usan ese tiempo.' },
   { emoji: '✂️', para: 'establecimientos', titulo: 'Un combo cuenta como 1 servicio', texto: 'Un cliente que toma un combo suma 1 servicio al finalizar, aunque traiga corte y barba. Si quieres que cuente más, elígelo al editar el combo.' },
