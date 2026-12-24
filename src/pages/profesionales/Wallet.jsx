@@ -2204,9 +2204,9 @@ useEffect(() => {
 
   <div className="space-y-2 lg:space-y-0 lg:grid lg:grid-cols-[1.6fr_1fr] lg:gap-2">
   {/* Tarjeta principal de ganancia */}
-  <div className="bg-vk-intenso rounded-2xl px-4 py-3.5 text-white shadow-lg shadow-blue-800/20 relative overflow-hidden">
-    <div className="absolute -right-10 -top-12 w-44 h-44 rounded-full bg-white/10 pointer-events-none" />
-    <div className="absolute -left-8 -bottom-16 w-40 h-40 rounded-full bg-cyan-300/15 pointer-events-none" />
+  <div className="bg-vk-intenso rounded-2xl px-3.5 py-2.5 text-white shadow-lg shadow-blue-800/20 relative overflow-hidden">
+    <div className="absolute -right-10 -top-12 w-36 h-36 rounded-full bg-white/10 pointer-events-none" />
+    <div className="absolute -left-8 -bottom-16 w-32 h-32 rounded-full bg-cyan-300/15 pointer-events-none" />
 
     <div className="relative flex items-start justify-between gap-3">
       <div className="min-w-0">
@@ -2214,9 +2214,9 @@ useEffect(() => {
           {filtroTiempo === 'dia' ? 'Producido del día' : <>Tu ganancia · <span className="capitalize">{obtenerTextoFechaRecuadro()}</span></>}
         </p>
         {loading ? (
-          <span className="block mt-1.5 vk-esqueleto bg-white/20! h-7 w-36" />
+          <span className="block mt-1 vk-esqueleto bg-white/20! h-6 w-32" />
         ) : (
-          <p className="text-[1.65rem] leading-tight font-black tracking-tight mt-0.5 truncate">
+          <p className="text-[1.4rem] leading-tight font-black tracking-tight truncate">
             <NumeroAnimado valor={Math.round(gananciaBarbero)} />
             <span className="text-xs font-bold text-sky-100 ml-1">{moneda()}</span>
           </p>
@@ -2230,24 +2230,26 @@ useEffect(() => {
         onClick={() => {
           setModalMetaAbierto(true);
         }}
-        className="vk-presion shrink-0 bg-white/15 hover:bg-white/25 ring-1 ring-white/25 text-white text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer flex items-center gap-1"
+        className="vk-presion shrink-0 bg-white/15 hover:bg-white/25 ring-1 ring-white/25 text-white text-[10px] font-bold px-2 py-1 rounded-full cursor-pointer flex items-center gap-1"
       >
-        <Target size={12} /> Meta quincena
+        <Target size={11} /> Meta quincena
       </button>
     </div>
 
-    <div className="relative mt-2.5">
+    <div className="relative mt-1.5">
       <div className="flex justify-between items-center text-[10px] font-semibold text-sky-100 mb-1 gap-2">
         <span className="truncate">{obtenerMensajeDinamico(porcentajeProgreso, tieneMetaDefinida)}</span>
         {tieneMetaDefinida && <span className="shrink-0 tabular-nums">{Math.round(porcentajeProgreso)}% de {fmtDinero(metaActual)}</span>}
       </div>
-      <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
+      {/* Verde si va adelantado o cumplió la meta; rojo si va atrás. */}
+      <div className="h-2 rounded-full bg-white/15 overflow-hidden">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-white to-cyan-200 transition-[width] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
-          style={{ width: `${porcentajeProgreso}%` }}
+          className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${!tieneMetaDefinida ? 'from-white to-cyan-200' : (metaAuto.falta <= 0 || metaAuto.adelantado) ? 'from-emerald-400 via-emerald-400/70 to-transparent' : 'from-rose-500 via-rose-500/70 to-transparent'}`}
+          style={{ width: `${Math.max(porcentajeProgreso, tieneMetaDefinida ? 4 : 0)}%` }}
         />
       </div>
-      <p className="text-[10px] mt-1 text-sky-100/90 font-medium">
+      <p className={`text-[10px] mt-1 font-bold flex items-center gap-1 ${!tieneMetaDefinida ? 'text-sky-100/90 font-medium' : (metaAuto.falta <= 0 || metaAuto.adelantado) ? 'text-emerald-200' : 'text-rose-200'}`}>
+        {tieneMetaDefinida && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${(metaAuto.falta <= 0 || metaAuto.adelantado) ? 'bg-emerald-400' : 'bg-rose-400'}`} />}
         {!tieneMetaDefinida
           ? 'Tu meta automática se activa al cerrar tu primera quincena con servicios.'
           : metaAuto.falta <= 0
@@ -2258,7 +2260,7 @@ useEffect(() => {
       </p>
     </div>
 
-    <div className="relative mt-2.5 pt-2 border-t border-white/15 flex justify-between items-center text-[11px] gap-2">
+    <div className="relative mt-1.5 pt-1.5 border-t border-white/15 flex justify-between items-center text-[11px] gap-2">
       <span className="text-sky-100/90 font-medium">Caja del período</span>
       <span className="font-extrabold text-right">{loading ? '—' : <><NumeroAnimado valor={totalWallet} /> {moneda()}</>}{!loading && tasaBs && <span className="block text-[10px] font-bold text-sky-100/80">≈ {fmtDinero(totalWallet * tasaBs, 'VES')}</span>}</span>
     </div>
