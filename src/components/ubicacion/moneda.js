@@ -27,6 +27,29 @@ export function numeroWhatsApp(tel, pais = paisActual) {
   return d.length === 10 ? `${indicativo}${d}` : d;
 }
 
+export const paisActivo = () => paisActual;
+// Celular local (sin indicativo) para el país dado o el del panel/enlace activo:
+// quita el indicativo de ese país y, en Venezuela, el 0 inicial (0412… → 412…).
+// Un número de otro país escrito con su indicativo se deja completo.
+export function telefonoLocal(tel, pais = paisActual) {
+  const d = String(tel || '').replace(/\D/g, '');
+  const { indicativo } = paisDe(pais);
+  if (d.length === indicativo.length + 10 && d.startsWith(indicativo)) return d.slice(indicativo.length);
+  if (indicativo === '58' && d.length === 11 && d.startsWith('0')) return d.slice(1);
+  return d;
+}
+// País al que pertenece un número guardado: el base si es local, o el de su indicativo si es de otro país.
+export function paisDelTelefono(tel, paisBase = paisActual) {
+  const base = paisDe(paisBase);
+  const crudo = String(tel || '').trim();
+  const d = crudo.replace(/\D/g, '');
+  // Escrito con «+»: manda el indicativo, aunque el número aún esté incompleto.
+  if (crudo.startsWith('+')) return [...PAISES].sort((x, y) => y.indicativo.length - x.indicativo.length).find((p) => d.startsWith(p.indicativo)) || base;
+  if (d.length <= 10 || (d.length === 11 && d.startsWith('0'))) return base;
+  return PAISES.find((p) => p.id !== base.id && d.startsWith(p.indicativo) && d.length === p.indicativo.length + 10) || base;
+}
+export const ejemploCelular = (pais) => ({ VE: '412 000 0000', US: '305 000 0000', MX: '55 0000 0000' }[paisDe(pais).iso] || '300 000 0000');
+
 // Moneda activa del panel que se está viendo (la fija el panel al cargar el perfil).
 let actual = 'COP';
 export const fijarMoneda = (m) => { actual = m || 'COP'; };

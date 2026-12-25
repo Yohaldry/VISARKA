@@ -49,6 +49,19 @@ async function nombreCiudad(lat, lng) {
   } catch { return { ciudad: '', estado: '', iso: '' }; } finally { clearTimeout(t); }
 }
 
+// Sin GPS (PC o permiso negado): ciudad y país aproximados por la conexión, para no mostrar
+// establecimientos de otros países u otras ciudades.
+async function ubicacionPorRed() {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=es', { signal: ctl.signal });
+    const d = await r.json();
+    const ciudad = d.city || d.locality || '';
+    return d.countryCode ? { ciudad, estado: d.principalSubdivision || '', iso: d.countryCode, aproximada: true } : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
 let pendiente = null;
 // Devuelve { lat, lng, ciudad, estado, iso } o null si no hay GPS o el permiso está negado.
 export function obtenerMiUbicacion() {
@@ -56,7 +69,7 @@ export function obtenerMiUbicacion() {
   if (c) return Promise.resolve(c);
   if (pendiente) return pendiente;
   pendiente = new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(null);
+    if (!navigator.geolocation) { ubicacionPorRed().then(resolve); return; }
     navigator.geolocation.getCurrentPosition(async (p) => {
       const base = { lat: p.coords.latitude, lng: p.coords.longitude };
       const extra = await nombreCiudad(base.lat, base.lng);
@@ -66,7 +79,11 @@ export function obtenerMiUbicacion() {
       const u = { ...base, ...extra };
       try { localStorage.setItem(CLAVE, JSON.stringify({ t: Date.now(), u })); } catch { /* sin almacenamiento */ }
       resolve(u);
-    }, () => resolve(null), { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60 * 1000 });
+    }, async () => {
+      const aprox = await ubicacionPorRed();
+      if (aprox) { try { localStorage.setItem(CLAVE, JSON.stringify({ t: Date.now(), u: aprox })); } catch { /* sin almacenamiento */ } }
+      resolve(aprox);
+    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60 * 1000 });
   }).finally(() => { pendiente = null; });
   return pendiente;
 }
@@ -90,7 +107,9 @@ export function useMiUbicacion(ciudadRespaldo = '') {
   Si el GPS no dio nombre de ciudad, se toma la del establecimiento más cercano con coordenadas.
 */
 export function filtrarPorCiudad(lista, u, kmMax = KM_CIUDAD) {
-  if (!u || !Array.isArray(lista)) return lista;
+  if (!Array.isArray(lista)) return lista;
+  // Sin ninguna ubicación no se muestra nada (nunca de otros países u otras ciudades).
+  if (!u) return [];
   const conKm = lista.map((x) => {
     const c = coordsDe(x);
     const km = u.lat != null && c ? kmEntre(u, c) : null;
@@ -102,8 +121,8 @@ export function filtrarPorCiudad(lista, u, kmMax = KM_CIUDAD) {
     ciudad = cerca?.ciudad || '';
   }
   return conKm.filter((x) => {
-    if (x.km != null) return x.km <= kmMax;
     if (u.iso && x.pais && paisDe(x.pais).iso !== u.iso) return false;
+    if (x.km != null) return x.km <= kmMax;
     return Boolean(ciudad) && mismaCiudad(x.ciudad, ciudad);
   }).sort((a, b) => (a.km ?? 999) - (b.km ?? 999));
 }

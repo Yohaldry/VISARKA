@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { deleteDoc, setDoc, updateDoc } from '../components/escrituraLocal';
 import { db } from '../components/firebase';
+import { telefonoLocal } from '../components/ubicacion/moneda';
 
 export const COL_CLIENTES = 'clientesBarberia';
 
 export const soloDigitos = (t) => String(t || '').replace(/\D/g, '');
 // Celular local de 10 dígitos (quita el 57 de Colombia si viene).
-export const telLocal = (t) => { const d = soloDigitos(t); return d.length === 12 && d.startsWith('57') ? d.slice(2) : d; };
+export const telLocal = (t) => telefonoLocal(t);
 export const normTexto = (t = '') => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 export const correoValido = (c) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(c || '').trim());
 

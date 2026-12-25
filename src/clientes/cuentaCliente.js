@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { authCliente as auth, dbCliente as db } from '../components/firebase';
-import { paisDe } from '../components/ubicacion/moneda';
+import { paisDe, telefonoLocal } from '../components/ubicacion/moneda';
 
 export const LOGO_VISARKA = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
@@ -51,11 +51,8 @@ export const PERFIL_VACIO = {
   direccion: '', zona: '', torreApto: '', referencia: '', parqueadero: '',
 };
 
-export const normalizarTelefono = (t = '') => {
-  const digitos = String(t).replace(/\D/g, '');
-  // Colombia: quita el indicativo 57 si viene delante de un celular de 10 dígitos.
-  return digitos.length === 12 && digitos.startsWith('57') ? digitos.slice(2) : digitos;
-};
+// Celular local según el país del enlace o panel activo (quita su indicativo; en Venezuela también el 0).
+export const normalizarTelefono = (t = '', pais) => telefonoLocal(t, pais);
 
 export const camposFaltantes = (perfil) =>
   CAMPOS_OBLIGATORIOS.filter(({ id }) => {

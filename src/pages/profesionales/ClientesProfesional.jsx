@@ -1,4 +1,4 @@
-import { numeroWhatsApp } from '../../components/ubicacion/moneda';
+import { numeroWhatsApp, telefonoLocal } from '../../components/ubicacion/moneda';
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { Search, Phone, Mail, MapPin, Building2, Landmark, Car, X, MessageCircle, CalendarDays, Users, Scissors, Pencil, Trash2, Loader2, FileSpreadsheet } from 'lucide-react';
@@ -9,7 +9,7 @@ import { sincronizarFichas } from '../../clientes/fichasReserva';
 
 const CAMPOS_BARBERO = ['barberId', 'barberoId', 'barberoid'];
 const soloDigitos = (t) => String(t || '').replace(/\D/g, '');
-const telLocal = (t) => { const d = soloDigitos(t); return d.length === 12 && d.startsWith('57') ? d.slice(2) : d; };
+const telLocal = (t) => telefonoLocal(t);
 const normTexto = (t = '') => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const finalizada = (c) => ['finalizada', 'completada'].includes(String(c.estado || '').toLowerCase()) || c.etapa === 'finalizada';
 const fechaBonita = (f) => {

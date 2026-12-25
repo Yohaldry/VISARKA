@@ -1,6 +1,7 @@
 import { Contacto, useOcultarContacto } from '../equipo/privacidad';
 import { marcarEspera } from './listaEspera';
 import { numeroWhatsApp } from '../components/ubicacion/moneda';
+import CampoCelularPais from '../components/ubicacion/CampoCelularPais';
 import React, { useMemo, useState } from 'react';
 import { avisarCita, eventoDeEstado } from '../components/correosCitas';
 import { collection, doc } from 'firebase/firestore';
@@ -51,7 +52,7 @@ function ClienteDeCita({ clientes, f, set }) {
   return (
     <div className="space-y-2.5">
       <Campo etiqueta="Celular del cliente (opcional)" ayuda={tel.length && tel.length < 10 ? 'Escribe los 10 dígitos: si ya es tu cliente, lo encontramos.' : ''}>
-        <input inputMode="tel" value={f.telefono} onChange={(e) => { set('clienteId', ''); set('telefono', e.target.value.replace(/[^\d\s+]/g, '').slice(0, 16)); }} placeholder="300 123 4567" className={claseInput} />
+        <CampoCelularPais valor={f.telefono} onChange={(v) => { set('clienteId', ''); set('telefono', v); }} className={claseInput} />
       </Campo>
       {sugeridos.length > 0 && (
         <div className="flex flex-wrap gap-1.5">

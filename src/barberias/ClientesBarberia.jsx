@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Contact, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, UserPlus, Check, Lock, FileSpreadsheet } from 'lucide-react';
 import { exportarExcel, fechaExcel } from '../components/exportarClientes';
 import { avisarLimite } from './membresia';
+import CampoCelularPais from '../components/ubicacion/CampoCelularPais';
 import {
   correoValido, crearCliente, editarCliente, eliminarCliente, nombreCompleto, normTexto, telLocal,
 } from './clientesBarberia';
@@ -48,7 +49,7 @@ function ModalCliente({ uid, cliente, clientes, onCerrar, onAviso }) {
       )}
     >
       <div className="space-y-3">
-        <SoloDueno mostrar={!cliente}><Campo etiqueta="Celular"><input inputMode="tel" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} placeholder="300 123 4567" className={claseInput} /></Campo></SoloDueno>
+        <SoloDueno mostrar={!cliente}><Campo etiqueta="Celular"><CampoCelularPais valor={f.telefono} onChange={(v) => set('telefono', v)} className={claseInput} /></Campo></SoloDueno>
         <div className="grid grid-cols-2 gap-3">
           <Campo etiqueta="Nombre"><input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} className={claseInput} /></Campo>
           <Campo etiqueta="Apellido"><input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} className={claseInput} /></Campo>

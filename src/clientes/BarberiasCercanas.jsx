@@ -8,6 +8,7 @@ import { horarioDia } from '../barberias/utilBarberia';
 import { Bike, CalendarDays, ChevronRight, Clock3, LocateFixed, MapPin, Navigation, Radar, Sparkles, Store, Sunrise, X } from 'lucide-react';
 import { useProfesionalesPublicos } from './profesionalesDisponibles';
 import { mismaCiudad, useMiUbicacion } from '../components/ubicacion/miCiudad';
+import { paisDe } from '../components/ubicacion/moneda';
 import { centroCiudad, zonaProfesional } from './zonasCoordenadas';
 import { authCliente } from '../components/firebase';
 import { usePresenciaBusqueda } from './demanda';
@@ -100,13 +101,17 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
   const cambiarRadio = (r) => { setRadio(r); setElegida(null); try { localStorage.setItem('vk_radio_barberias', String(r)); } catch { /* sin almacenamiento */ } };
   const cambiarCiudad = (c) => { setCiudad(c); setElegida(null); try { localStorage.setItem('vk_ciudad_cliente', c); } catch { /* sin almacenamiento */ } };
 
-  const ciudades = useMemo(() => [...new Set((barberias || []).map((e) => String(e.ciudad || '').trim()).filter(Boolean))].sort(), [barberias]);
+  // Solo las del país donde está el cliente (por GPS o, sin GPS, por su conexión).
+  const delPais = (e) => !gps?.iso || !e.pais || paisDe(e.pais).iso === gps.iso;
+  const ciudades = useMemo(() => [...new Set((barberias || []).filter(delPais).map((e) => String(e.ciudad || '').trim()).filter(Boolean))].sort(), [barberias, gps?.iso]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sin ciudad elegida, toma la de su ubicación.
+  useEffect(() => { if (!ciudad && gps?.ciudad) { const c = ciudades.find((x) => mismaCiudad(x, gps.ciudad)); if (c) setCiudad(c); } }, [gps?.ciudad, ciudades]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Con GPS: solo las que están dentro del radio. Sin GPS: solo las de la ciudad elegida.
   const enZona = useMemo(() => {
     if (!barberias) return [];
     const ahora = new Date();
-    const base = barberias.map((e) => {
+    const base = barberias.filter(delPais).map((e) => {
       const km = distanciaKm(yo, e.ubicacion);
       return { ...e, km, cerca: km != null ? km <= Math.min(CERCA_KM, radio) : true, hoy: estadoHoy(e, ahora) };
     });
@@ -114,7 +119,7 @@ export default function BarberiasCercanas({ ciudadCliente = '', onPedirDomicilio
     if (yo) return base.filter((e) => (e.km != null ? e.km <= radio : mismaCiudad(e.ciudad, gps?.ciudad || ciudadCliente))).sort((a, b) => (a.km ?? 999) - (b.km ?? 999));
     if (!ciudad) return [];
     return base.filter((e) => norm(e.ciudad) === norm(ciudad)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
-  }, [barberias, yo, radio, ciudad]);
+  }, [barberias, yo, radio, ciudad, gps?.iso]); // eslint-disable-line react-hooks/exhaustive-deps
   const lista = useMemo(() => enZona.filter((e) => deCategoria(e, categoria)), [enZona, categoria]);
 
   // Profesionales a domicilio disponibles, agrupados por zona (nunca su punto real).

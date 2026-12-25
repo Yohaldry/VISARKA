@@ -24,7 +24,7 @@ import { guardarComprobante } from './pagosCita';
 import { avisarCita } from '../components/correosCitas';
 import { comprimirFoto } from '../clientes/solicitudesRol';
 import { AvisoListaEspera, FormListaEspera } from '../components/espera/ListaEsperaCliente';
-import { fijarMoneda, fijarPais } from '../components/ubicacion/moneda';
+import { ejemploCelular, fijarMoneda, fijarPais, paisDe } from '../components/ubicacion/moneda';
 import { monedaBarberia } from '../components/precios';
 
 /*
@@ -698,9 +698,9 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             <label className="block">
               <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Phone size={13} className="text-blue-600" /> Celular</span>
               <div className="flex items-center gap-2 bg-slate-50 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-white rounded-2xl px-3.5">
-                <span className="text-base font-bold text-slate-500">🇨🇴 +57</span>
+                <span className="text-base font-bold text-slate-500 shrink-0" title="Indicativo del país de este negocio">{paisDe(est?.pais).bandera} +{paisDe(est?.pais).indicativo}</span>
                 <input autoFocus name="telefono" type="tel" inputMode="numeric" autoComplete="tel-national" value={telefonoMostrado}
-                  onChange={(e) => setTelefono(e.target.value.replace(/[^\d\s]/g, '').slice(0, 14))} placeholder="300 000 0000"
+                  onChange={(e) => setTelefono(e.target.value.replace(/[^\d\s]/g, '').slice(0, 14))} placeholder={ejemploCelular(est?.pais)}
                   className="flex-1 min-w-0 bg-transparent py-3.5 text-lg font-black tracking-wide text-slate-900 outline-none placeholder:text-slate-300 placeholder:font-bold" />
               </div>
             </label>

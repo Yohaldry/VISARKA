@@ -2,10 +2,11 @@
 // lo reconozca por su celular y llene sus datos solo. Documento: fichasReserva/{negocioId}__{celular}.
 // Se lee por id (nunca como lista). La escriben el link al reservar y el panel del negocio con sus clientes guardados.
 import { collection, doc, getDoc, getDocs, limit, query, setDoc, where } from 'firebase/firestore';
+import { telefonoLocal } from '../components/ubicacion/moneda';
 
 export const COL_FICHAS = 'fichasReserva';
 const digitos = (t) => String(t || '').replace(/\D/g, '');
-export const telFicha = (t) => { const d = digitos(t); return d.length === 12 && d.startsWith('57') ? d.slice(2) : d; };
+export const telFicha = (t) => telefonoLocal(t);
 export const idFicha = (negocioId, tel) => `${negocioId}__${telFicha(tel)}`;
 
 const corto = (v, n) => String(v || '').trim().slice(0, n);

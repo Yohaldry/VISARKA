@@ -62,7 +62,8 @@ export function useVitrina() {
       // Solo lo de la ciudad donde está el visitante según su GPS.
       const u = await Promise.race([obtenerMiUbicacion(), new Promise((r) => setTimeout(() => r(null), 15000))]);
       if (!vivo) return;
-      if (!u) { setDatos({ barberos: barajar(barberos), barberias: barajar(barberias), ciudad: '', sinGps: true }); return; }
+      // Sin ubicación no se muestra nada de otros países ni ciudades: se pide activarla.
+      if (!u) { setDatos({ barberos: [], barberias: [], ciudad: '', sinGps: true }); return; }
       const ciudad = u.ciudad || filtrarPorCiudad(barberias, u)[0]?.ciudad || '';
       const conCiudad = { ...u, ciudad };
       setDatos({ barberos: barajar(filtrarPorCiudad(barberos, conCiudad)), barberias: filtrarPorCiudad(barberias, conCiudad), ciudad, sinGps: false });
