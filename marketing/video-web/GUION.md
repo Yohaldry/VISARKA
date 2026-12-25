@@ -1,6 +1,6 @@
 # Guion de voz: video "Páginas web y apps desde $200"
 
-**Duración:** 79 segundos · **Formato:** vertical 1080×1920 (Reels, TikTok, Shorts, Estados)
+**Duración:** 88 segundos (los tiempos de abajo son los del primer borrador de 79 s) · **Formato:** vertical 1080×1920 (Reels, TikTok, Shorts, Estados)
 **Tono de voz:** cercano, con energía, seguro. Ritmo ágil pero claro (unas 2,6 palabras por segundo).
 
 Graba cada bloque como una toma aparte y deja medio segundo de silencio entre bloques: así es fácil acomodarlo en los tiempos del video. El texto **en negrita** es lo que hay que remarcar con la voz.
@@ -69,4 +69,6 @@ Páginas web y apps desde 200 dólares. Empieza con solo 50. Escríbenos hoy y l
 ## Notas
 - Tasa usada: 1 USD ≈ 3.405 COP (200 USD ≈ 681.000 COP · 50 USD ≈ 170.000 COP). Si la tasa cambia, los textos en pantalla están en `video.html` (busca `681.000` y `170.000`).
 - El video no menciona ninguna marca propia: solo aparecen Cosmos Cute y VISARKA como clientes.
-- La música de fondo ya va mezclada en `video-con-musica.mp4`. Cuando tengas la voz, mándamela y la monto encima, bajando la música automáticamente mientras se habla.
+- **Video final:** `video-final-con-voz.mp4` (88 s). Usa la voz grabada (`voz.mp3`, versión con las frases extra "Sí, leíste bien", "dime la verdad", "Tranquilo", "¿Quieres pruebas?" y "¿Y cómo empezamos?"). Las escenas y la música están ajustadas a las pausas de esa grabación, y la música baja sola cuando habla la voz (queda unos 11 dB por debajo).
+- `video-con-musica.mp4`: la misma versión de 88 s, solo con música.
+- Si cambias la voz, los tiempos de cada escena están en `video.html` (constantes `T`, `TF6`, `TF7`, `TCH`) y los cortes de la música en `musica.py` (`CORTES`).

@@ -2,13 +2,13 @@
 
 Electro-pop / future bass a 118 BPM en La menor (Am - F - C - G), con golpes de impacto
 en cada corte de escena del video y subidas (risers) antes de los cambios grandes.
-Uso:  python3 musica.py  ->  musica.wav (79 s, estéreo, 44.1 kHz)
+Uso:  python3 musica.py  ->  musica.wav (88 s, estéreo, 44.1 kHz)
 """
 import wave
 import numpy as np
 
 SR = 44100
-DUR = 79.0
+DUR = 88.0
 BPM = 118
 BEAT = 60 / BPM
 N = int(SR * DUR)
@@ -18,11 +18,11 @@ L = np.zeros(N)
 R = np.zeros(N)
 
 # Cortes del video (deben coincidir con video.html)
-CORTES = [0, 5.0, 19.0, 28.0, 31.0, 45.5, 60.5, 68.5]
-SUBIDAS = [(3.6, 5.0), (17.4, 19.0), (29.2, 31.0), (66.0, 68.5)]
+CORTES = [0, 9.6, 25.85, 35.0, 39.4, 52.6, 67.4, 77.3]
+SUBIDAS = [(24.3, 25.85), (37.9, 39.4), (75.6, 77.3)]
 # Tramos sin bombo (respiros)
-SIN_BOMBO = [(28.0, 31.0), (60.5, 66.5), (77.6, DUR)]
-SIN_ARPEGIO = [(0, 5.0), (28.0, 31.0), (60.5, 68.5), (77.6, DUR)]
+SIN_BOMBO = [(35.0, 39.4), (67.4, 75.6), (85.6, DUR)]
+SIN_ARPEGIO = [(0, 9.6), (35.0, 39.4), (67.4, 77.3), (85.6, DUR)]
 
 
 def en(t, tramos):
@@ -134,7 +134,7 @@ while beat_n * BEAT < DUR:
         if beat_n % 2 == 1:
             add(palmada(), tb, .9, 1.0)
     # platillos en contratiempo (y en semicorcheas en las partes fuertes)
-    if tb >= .25 and not en(tb, [(77.6, DUR)]):
+    if tb >= .25 and not en(tb, [(85.6, DUR)]):
         add(platillo(.09), tb + BEAT / 2, .8, 1.0)
         if not en(tb, SIN_ARPEGIO):
             add(platillo(.04) * .6, tb + BEAT / 4, 1.0, .7)
@@ -168,7 +168,7 @@ while c * COMPAS < DUR:
         tt = np.arange(int(BEAT / 2 * SR)) / SR
         f = nota(RAICES[c % 4] - 12 + (12 if e % 2 else 0))
         b = (np.sin(2 * np.pi * f * tt) + .35 * np.sin(4 * np.pi * f * tt)) * np.minimum(1, tt / .005) * np.exp(-tt * 4)
-        g = .0 if en(tb, [(28.0, 30.2), (77.6, DUR)]) else .38
+        g = .0 if en(tb, [(35.0, 38.2), (85.6, DUR)]) else .38
         add(b * g, tb)
     # arpegio "pluck"
     patron = [0, 1, 2, 1, 2, 0, 1, 2]
@@ -184,7 +184,7 @@ while c * COMPAS < DUR:
         add(p * .07, tb + .19, 1.65 - pan, pan)  # eco
     c += 1
 
-pad_g = np.where(np.array([en(x, [(28.0, 31.0), (60.5, 68.5)]) for x in t_all[::SR // 10]]), 1.25, .8)
+pad_g = np.where(np.array([en(x, [(35.0, 39.4), (67.4, 77.3)]) for x in t_all[::SR // 10]]), 1.25, .8)
 pad_g = np.repeat(pad_g, SR // 10)[:N]
 if len(pad_g) < N:
     pad_g = np.pad(pad_g, (0, N - len(pad_g)), mode='edge')
@@ -193,7 +193,7 @@ R += pad_R * .05 * pad_g
 
 for c0 in CORTES:
     add(impacto() * (1.0 if c0 == 0 else .55), c0)
-add(impacto() * .9, 77.6)
+add(impacto() * .9, 85.6)
 for a, b in SUBIDAS:
     s = subida(b - a)
     add(s, a, .9, 1.0)
@@ -201,7 +201,7 @@ for a, b in SUBIDAS:
 # sidechain, mezcla y salida suave
 L *= side ** .8
 R *= side ** .8
-fade = np.minimum(1, (DUR - t_all) / 1.2)
+fade = np.minimum(1, (DUR - t_all) / 2.0)
 L *= fade
 R *= fade
 mx = max(np.abs(L).max(), np.abs(R).max())
