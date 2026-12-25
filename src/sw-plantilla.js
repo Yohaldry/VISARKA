@@ -36,10 +36,14 @@ self.addEventListener('fetch', (e) => {
 
   // Páginas: primero la red; sin conexión, la última versión guardada.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req, { cache: 'no-store' }).then((r) => {
+    const guardada = () => caches.match('/', { cacheName: CACHE, ignoreVary: true }).then((r) => r || caches.match('/', { ignoreVary: true }));
+    const red = fetch(req, { cache: 'no-store' }).then((r) => {
       if (r.ok) { const copia = r.clone(); caches.open(CACHE).then((c) => c.put('/', copia)); }
       return r;
-    }).catch(() => caches.match('/', { cacheName: CACHE, ignoreVary: true }).then((r) => r || caches.match('/', { ignoreVary: true }))));
+    });
+    // Si la red tarda más de 6 s, se abre la versión guardada (si la hay); si no, se sigue esperando la red.
+    const tope = new Promise((ok) => setTimeout(ok, 6000)).then(guardada).then((r) => r || red);
+    e.respondWith(Promise.race([red.catch(() => guardada().then((r) => r || Response.error())), tope]));
     return;
   }
 
@@ -48,6 +52,6 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req, { ignoreVary: true }).then((g) => g || fetch(req).then((r) => {
       if (r.ok) { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(req, copia)); }
       return r;
-    })));
+    })).catch(() => fetch(req)));
   }
 });

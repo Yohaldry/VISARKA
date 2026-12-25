@@ -36,16 +36,38 @@
           var u = new URL(location.href); u.searchParams.set('v', String(Date.now()));
           location.replace(u.toString());
         }
+        // Recarga limpia: quita el modo sin conexión y los archivos guardados de versiones anteriores.
+        function recargarLimpio() {
+          var tareas = [];
+          try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) tareas.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+          try { if (window.caches) tareas.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+          var listo = false; function ir() { if (!listo) { listo = true; recargar(); } }
+          Promise.all(tareas).then(ir, ir); setTimeout(ir, 2500);
+        }
+        // Si el archivo principal no carga (versión vieja guardada o red caída), se intenta una recarga limpia.
+        window.addEventListener('error', function (ev) {
+          var t = ev && ev.target; if (!t || t.tagName !== 'SCRIPT' || window.__vkMontado) return;
+          var ya = 0; try { ya = Number(localStorage.getItem('visarka_limpio') || 0); } catch (e) {}
+          if (Date.now() - ya > 120000) { try { localStorage.setItem('visarka_limpio', String(Date.now())); } catch (e) {} recargarLimpio(); }
+        }, true);
         // Un archivo de una versión anterior que ya no existe: recarga una vez con la versión nueva.
         window.addEventListener('vite:preloadError', function (ev) {
           var ya = 0; try { ya = Number(sessionStorage.getItem('visarka_arranque') || 0); } catch (e) {}
           if (Date.now() - ya > 30000) { ev.preventDefault(); recargar(); }
         });
+        // A los 8 s sin abrir: una recarga limpia automática (una vez cada 2 min); luego el botón.
         setTimeout(function () {
           if (window.__vkMontado || !document.getElementById('vk-arranque')) return;
+          var ya = 0; try { ya = Number(localStorage.getItem('visarka_limpio') || 0); } catch (e) {}
+          if (Date.now() - ya > 120000) {
+            try { localStorage.setItem('visarka_limpio', String(Date.now())); } catch (e) {}
+            document.getElementById('vk-arranque-txt').textContent = 'ACTUALIZANDO VISARKA…';
+            recargarLimpio();
+            return;
+          }
           document.getElementById('vk-arranque-txt').textContent = 'ESTÁ TARDANDO MÁS DE LO NORMAL';
-          var b = document.getElementById('vk-arranque-btn'); b.style.display = 'inline-block'; b.onclick = recargar;
-        }, 12000);
+          var b = document.getElementById('vk-arranque-btn'); b.style.display = 'inline-block'; b.onclick = recargarLimpio;
+        }, 8000);
       })();
     </script>
     <script type="module" src="/src/main.jsx"></script>
