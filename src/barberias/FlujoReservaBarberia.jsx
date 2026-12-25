@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
 import {
   ChevronLeft, ChevronRight, Check, Loader2, Scissors, MapPin, UserRound, Mail, Clock, CalendarDays,
-  Sun, Sunset, Moon, ShieldCheck, PartyPopper, LogIn, LogOut, Users, Sparkles, Copy, ImagePlus, Wallet, Store, Hourglass,
+  Sun, Sunset, Moon, ShieldCheck, PartyPopper, LogIn, LogOut, Users, Sparkles, Copy, ImagePlus, Wallet, Store, Hourglass, Lightbulb,
 } from 'lucide-react';
 import { dbCliente as db } from '../components/firebase';
 import ModalAccesoCliente from '../clientes/ModalAccesoCliente';
@@ -17,7 +17,7 @@ import { buscarFichaCliente, guardarFichaCliente, esCorreo, telefonoPorCorreo } 
 import { guardarClienteDesdeReserva } from './clientesBarberia';
 import CampoCelularOCorreo from '../components/ubicacion/CampoCelularOCorreo';
 import { iniciales } from '../clientes/profesionalesInfo';
-import { estadoDe, hora12, minutosDeDuracion, turnoBarbero } from './utilBarberia';
+import { estadoDe, hora12, horarioDia, minutosDeDuracion, turnoBarbero } from './utilBarberia';
 import { hayCupo } from './membresia';
 import { combosDe, filasCombo } from './combos';
 import { cruzan, montoAnticipo, rangosDeCita, rangosNuevos, reglasDe, textoPolitica, tiemposDeServicios } from './agendaPro';
@@ -105,7 +105,6 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
 
   const [paso, setPaso] = useState('telefono');
   const [barberoId, setBarberoId] = useState('');
-  const [mesElegido, setMesElegido] = useState(null);
   const [fecha, setFecha] = useState('');
   const [hora, setHora] = useState(null); // { min, texto }
   const [cantidades, setCantidades] = useState({});
@@ -149,14 +148,14 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   }, [paso]);
 
   // Días en que el barbero (o alguno del equipo) trabaja, desde hoy.
-  const diasDisponibles = useMemo(() => {
+  const diasDe = (lista) => {
     const set = new Set();
-    if (!candidatos.length) return set;
+    if (!lista.length) return set;
     const base = desdeFecha(hoy);
     const ahora = minutosAhora();
     for (let n = 0; n < DIAS_AGENDA; n += 1) {
       const f = aFecha(new Date(base.getFullYear(), base.getMonth(), base.getDate() + n));
-      const ok = candidatos.some((b) => {
+      const ok = lista.some((b) => {
         const t = turnoBarbero(est, b.id, f);
         const dias = n * 1440;
         return t.trabaja && dias + t.fin - PASO_MIN > Math.max(ahora, limiteHoy);
@@ -164,22 +163,17 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
       if (ok) set.add(f);
     }
     return set;
-  }, [candidatos, est, hoy, DIAS_AGENDA, PASO_MIN, limiteHoy]);
-  const primerDia = useMemo(() => [...diasDisponibles].sort()[0] || '', [diasDisponibles]);
-  const ultimoDia = useMemo(() => [...diasDisponibles].sort().pop() || '', [diasDisponibles]);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const diasDisponibles = useMemo(() => diasDe(candidatos), [candidatos, est, hoy, DIAS_AGENDA, PASO_MIN, limiteHoy]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const diasEquipo = useMemo(() => diasDe(equipo), [equipo, est, hoy, DIAS_AGENDA, PASO_MIN, limiteHoy]);
+  // ¿Cerrado ahora? Hoy no abre o ya pasó su hora de cierre: el cliente primero elige otro día.
+  const horarioHoy = horarioDia(est, hoy);
+  const cerradoAhora = !horarioHoy.abierto || minutosAhora() >= horarioHoy.fin;
+  const [diaPrevio, setDiaPrevio] = useState('');
+  const elegirDiaPrevio = (f) => { setDiaPrevio(f); setFecha(f); setHora(null); setError(''); };
 
-  const inicioMesActual = new Date(desdeFecha(hoy).getFullYear(), desdeFecha(hoy).getMonth(), 1);
-  const mes = mesElegido || (primerDia ? new Date(desdeFecha(primerDia).getFullYear(), desdeFecha(primerDia).getMonth(), 1) : inicioMesActual);
-  const puedeAtras = mes > inicioMesActual;
-  const limiteMes = ultimoDia ? new Date(desdeFecha(ultimoDia).getFullYear(), desdeFecha(ultimoDia).getMonth(), 1) : inicioMesActual;
-  const puedeAdelante = mes < limiteMes;
-  const moverMes = (n) => setMesElegido(new Date(mes.getFullYear(), mes.getMonth() + n, 1));
-  const celdas = (() => {
-    const desfase = (mes.getDay() + 6) % 7;
-    const dias = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
-    return [...Array(desfase).fill(null), ...Array.from({ length: dias }, (_, n) => aFecha(new Date(mes.getFullYear(), mes.getMonth(), n + 1)))];
-  })();
-  const disponiblesEnMes = celdas.filter((f) => f && diasDisponibles.has(f)).length;
 
   // Horas libres del día: inicio cada 30 min dentro del turno, sin chocar con citas o bloqueos.
   const cargandoHoras = !!fecha && citasDia.fecha !== fecha;
@@ -279,7 +273,12 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const telVisible = () => { const t = normalizarTelefono(telefonoMostrado); return telOculto ? `•••• ${t.slice(-4)}` : t; };
   const ir = (p) => { setError(''); setMostrarErrores(false); setPaso(p); };
 
-  const elegirBarbero = (id) => { setBarberoId(id); setFecha(''); setHora(null); setMesElegido(null); ir('dia'); };
+  const elegirBarbero = (id) => {
+    setBarberoId(id); setHora(null);
+    const lista = id === CUALQUIERA ? equipo : equipo.filter((b) => b.id === id);
+    if (diaPrevio && lista.some((b) => turnoBarbero(est, b.id, diaPrevio).trabaja)) { setFecha(diaPrevio); ir('hora'); return; }
+    setFecha(''); ir('dia');
+  };
   const elegirDia = (f) => { setFecha(f); setHora(null); ir('hora'); };
   const yaPaso = (h) => fecha === hoyLocal() && h.min < minutosAhora();
   const elegirHora = (h) => { if (yaPaso(h)) return; setHora(h); ir('servicios'); };
@@ -443,7 +442,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   };
 
   const reiniciar = () => {
-    setCitaCreada(null); setBarberoId(''); setFecha(''); setHora(null); setCantidades({}); setCliente(null); setTelefono('');
+    setCitaCreada(null); setBarberoId(''); setFecha(''); setDiaPrevio(''); setHora(null); setCantidades({}); setCliente(null); setTelefono('');
     setModoPago(''); setMetodoSel(-1); setComprobante('');
     setDatos({ nombre: '', apellido: '', email: '' }); ir('telefono');
   };
@@ -519,6 +518,15 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
           onCerrar={() => setAcceso(false)}
           onListo={() => { setAcceso(false); navigate('/cliente?seccion=servicios'); }}
         />
+      </div>
+    );
+  }
+
+  // Cerrado ahora: toda la tarjeta se "apaga" y solo deja elegir otro día.
+  if (paso === 'telefono' && cerradoAhora && !diaPrevio) {
+    return (
+      <div ref={raiz} className="rounded-[2rem] overflow-hidden ring-1 ring-slate-800 shadow-2xl shadow-slate-950/30 scroll-mt-4">
+        <EstablecimientoCerrado est={est} horario={horarioHoy} dias={diasEquipo} hoy={hoy} onElegir={elegirDiaPrevio} />
       </div>
     );
   }
@@ -610,50 +618,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between mb-3">
-                  <button type="button" onClick={() => moverMes(-1)} disabled={!puedeAtras} aria-label="Mes anterior" className="vk-presion w-10 h-10 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center disabled:opacity-30 cursor-pointer"><ChevronLeft size={18} /></button>
-                  <div className="text-center">
-                    <p className="text-lg font-black text-slate-900">{mayus(mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }))}</p>
-                    <p className="text-[11px] font-bold text-emerald-600">{disponiblesEnMes ? `${disponiblesEnMes} ${disponiblesEnMes === 1 ? 'día disponible' : 'días disponibles'}` : 'Sin días libres este mes'}</p>
-                  </div>
-                  <button type="button" onClick={() => moverMes(1)} disabled={!puedeAdelante} aria-label="Mes siguiente" className="vk-presion w-10 h-10 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center disabled:opacity-30 cursor-pointer"><ChevronRight size={18} /></button>
-                </div>
-                <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-1.5">
-                  {DIAS_SEMANA.map((d, n) => <span key={n} className="text-[11px] font-extrabold text-slate-400">{d}</span>)}
-                </div>
-                <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                  {celdas.map((f, n) => {
-                    if (!f) return <span key={`v${n}`} />;
-                    const libre = diasDisponibles.has(f);
-                    const pasado = f < hoy;
-                    const sel = f === fecha;
-                    const esHoy = f === hoy;
-                    return (
-                      <button key={f} type="button" disabled={!libre} onClick={() => elegirDia(f)}
-                        aria-label={`${fechaLarga(f)}${libre ? ', disponible' : ', no disponible'}`}
-                        className={`relative aspect-square rounded-xl sm:rounded-2xl flex flex-col items-center justify-center text-sm sm:text-base font-black tabular-nums transition-all ${
-                          sel ? 'bg-vk text-white shadow-lg shadow-sky-500/30 scale-105'
-                            : libre ? 'vk-presion bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 hover:ring-emerald-400 cursor-pointer'
-                              : pasado ? 'text-slate-300' : 'text-slate-400 bg-slate-50/60'
-                        }`}>
-                        {Number(f.slice(8))}
-                        {esHoy && <span className={`absolute bottom-0.5 sm:bottom-1 text-[8px] sm:text-[9px] font-extrabold uppercase ${sel ? 'text-sky-100' : libre ? 'text-emerald-600' : 'text-slate-400'}`}>Hoy</span>}
-                        {libre && !sel && !esHoy && <span className="absolute bottom-1 sm:bottom-1.5 w-1 h-1 rounded-full bg-emerald-500" />}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
-                  <div className="flex items-center gap-3 text-[11px] font-bold text-slate-500">
-                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-emerald-100 ring-1 ring-emerald-300" /> Abierto</span>
-                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-slate-100" /> Cerrado</span>
-                  </div>
-                  {primerDia && (
-                    <button type="button" onClick={() => elegirDia(primerDia)} className="vk-presion text-xs font-extrabold text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 rounded-full px-3 py-1.5 cursor-pointer">
-                      Próximo: {primerDia === hoy ? 'hoy' : fechaCorta(primerDia)}
-                    </button>
-                  )}
-                </div>
+                <CalendarioDias dias={diasDisponibles} hoy={hoy} fecha={fecha} onElegir={elegirDia} />
               </>
             )}
           </div>
@@ -727,8 +692,15 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         )}
 
         {/* 1. Celular */}
-        {paso === 'telefono' && (
+        {paso === 'telefono' && (!cerradoAhora || diaPrevio) && (
           <form onSubmit={verificarTelefono} className="vk-aparecer space-y-4">
+            {diaPrevio && (
+              <div className="vk-aparecer flex items-center gap-2 rounded-2xl bg-emerald-50 ring-1 ring-emerald-200 px-3 py-2">
+                <CalendarDays size={16} className="text-emerald-600 shrink-0" />
+                <p className="flex-1 min-w-0 text-sm font-bold text-emerald-800 truncate">Tu cita: {fechaLarga(diaPrevio)}</p>
+                <button type="button" onClick={() => { setDiaPrevio(''); setFecha(''); }} className="vk-presion text-xs font-extrabold text-emerald-700 underline cursor-pointer shrink-0">Cambiar</button>
+              </div>
+            )}
             <p className="text-sm text-slate-600">Escribe tu celular o tu correo. Si ya eres cliente de {est.nombre || 'este establecimiento'} o de VISARKA, cargamos tus datos solos.</p>
             <CampoCelularOCorreo valor={telefonoMostrado} onChange={setTelefono} pais={est?.pais} />
             {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
@@ -803,6 +775,102 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
 
 // «Avísame si se libera»: el cliente queda en la lista de espera de la barbería para ese día.
 // Pago de la reserva: en el establecimiento, o en línea (anticipo o total) con comprobante.
+function CalendarioDias({ dias, hoy, fecha, onElegir, oscuro = false }) {
+  const [mesElegido, setMesElegido] = useState(null);
+  const orden = [...dias].sort();
+  const primerDia = orden[0] || '';
+  const ultimoDia = orden[orden.length - 1] || '';
+  const inicioMesActual = new Date(desdeFecha(hoy).getFullYear(), desdeFecha(hoy).getMonth(), 1);
+  const mes = mesElegido || (primerDia ? new Date(desdeFecha(primerDia).getFullYear(), desdeFecha(primerDia).getMonth(), 1) : inicioMesActual);
+  const puedeAtras = mes > inicioMesActual;
+  const limiteMes = ultimoDia ? new Date(desdeFecha(ultimoDia).getFullYear(), desdeFecha(ultimoDia).getMonth(), 1) : inicioMesActual;
+  const puedeAdelante = mes < limiteMes;
+  const moverMes = (n) => setMesElegido(new Date(mes.getFullYear(), mes.getMonth() + n, 1));
+  const desfase = (mes.getDay() + 6) % 7;
+  const totalDias = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+  const celdas = [...Array(desfase).fill(null), ...Array.from({ length: totalDias }, (_, n) => aFecha(new Date(mes.getFullYear(), mes.getMonth(), n + 1)))];
+  const disponiblesEnMes = celdas.filter((f) => f && dias.has(f)).length;
+  const flecha = oscuro ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-slate-100 text-slate-700';
+  return (
+    <>
+      <div className="flex items-center justify-between mb-3">
+        <button type="button" onClick={() => moverMes(-1)} disabled={!puedeAtras} aria-label="Mes anterior" className={`vk-presion w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-30 cursor-pointer ${flecha}`}><ChevronLeft size={18} /></button>
+        <div className="text-center">
+          <p className={`text-lg font-black ${oscuro ? 'text-white' : 'text-slate-900'}`}>{mayus(mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }))}</p>
+          <p className={`text-[11px] font-bold ${oscuro ? 'text-emerald-300' : 'text-emerald-600'}`}>{disponiblesEnMes ? `${disponiblesEnMes} ${disponiblesEnMes === 1 ? 'día disponible' : 'días disponibles'}` : 'Sin días libres este mes'}</p>
+        </div>
+        <button type="button" onClick={() => moverMes(1)} disabled={!puedeAdelante} aria-label="Mes siguiente" className={`vk-presion w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-30 cursor-pointer ${flecha}`}><ChevronRight size={18} /></button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-1.5">
+        {DIAS_SEMANA.map((d, n) => <span key={n} className={`text-[11px] font-extrabold ${oscuro ? 'text-slate-500' : 'text-slate-400'}`}>{d}</span>)}
+      </div>
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+        {celdas.map((f, n) => {
+          if (!f) return <span key={`v${n}`} />;
+          const libre = dias.has(f);
+          const pasado = f < hoy;
+          const sel = f === fecha;
+          const esHoy = f === hoy;
+          const estilo = sel ? 'bg-vk text-white shadow-lg shadow-sky-500/30 scale-105'
+            : libre ? (oscuro ? 'vk-presion bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-400/25 hover:ring-emerald-300 hover:shadow-[0_0_18px_rgba(52,211,153,0.35)] cursor-pointer'
+              : 'vk-presion bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 hover:ring-emerald-400 cursor-pointer')
+              : oscuro ? (pasado ? 'text-slate-700' : 'text-slate-600 bg-white/[0.03]') : (pasado ? 'text-slate-300' : 'text-slate-400 bg-slate-50/60');
+          return (
+            <button key={f} type="button" disabled={!libre} onClick={() => onElegir(f)}
+              aria-label={`${fechaLarga(f)}${libre ? ', disponible' : ', no disponible'}`}
+              className={`relative aspect-square rounded-xl sm:rounded-2xl flex flex-col items-center justify-center text-sm sm:text-base font-black tabular-nums transition-all ${estilo}`}>
+              {Number(f.slice(8))}
+              {esHoy && <span className={`absolute bottom-0.5 sm:bottom-1 text-[8px] sm:text-[9px] font-extrabold uppercase ${sel ? 'text-sky-100' : libre ? (oscuro ? 'text-emerald-300' : 'text-emerald-600') : (oscuro ? 'text-slate-500' : 'text-slate-400')}`}>Hoy</span>}
+              {libre && !sel && !esHoy && <span className={`absolute bottom-1 sm:bottom-1.5 w-1 h-1 rounded-full ${oscuro ? 'bg-emerald-300' : 'bg-emerald-500'}`} />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
+        <div className={`flex items-center gap-3 text-[11px] font-bold ${oscuro ? 'text-slate-400' : 'text-slate-500'}`}>
+          <span className="flex items-center gap-1.5"><span className={`w-3 h-3 rounded ${oscuro ? 'bg-emerald-400/30 ring-1 ring-emerald-400/60' : 'bg-emerald-100 ring-1 ring-emerald-300'}`} /> Abierto</span>
+          <span className="flex items-center gap-1.5"><span className={`w-3 h-3 rounded ${oscuro ? 'bg-white/10' : 'bg-slate-100'}`} /> Cerrado</span>
+        </div>
+        {primerDia && (
+          <button type="button" onClick={() => onElegir(primerDia)} className={`vk-presion text-xs font-extrabold rounded-full px-3 py-1.5 cursor-pointer ${oscuro ? 'text-emerald-200 bg-emerald-400/15 ring-1 ring-emerald-400/40' : 'text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200'}`}>
+            Próximo: {primerDia === hoy ? 'hoy' : fechaCorta(primerDia)}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+// Establecimiento cerrado: "luces apagadas", sin pedir celular ni correo; primero se elige otro día.
+function EstablecimientoCerrado({ est, horario, dias, hoy, onElegir }) {
+  const hoyNoAbre = !horario.abierto;
+  return (
+    <div className="vk-aparecer">
+      <div className="relative bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 px-4 sm:px-6 pt-7 pb-5 sm:pb-6 lg:grid lg:grid-cols-[0.9fr_1.1fr] lg:gap-6 lg:items-start">
+        {/* resplandor apagado */}
+        <span aria-hidden className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-amber-300/10 blur-3xl animate-pulse" />
+        <div className="relative text-center lg:text-left lg:pt-4">
+          <div className="relative mx-auto lg:mx-0 w-20 h-20">
+            <span aria-hidden className="absolute inset-0 rounded-full bg-amber-200/10 blur-xl" />
+            <span className="relative w-20 h-20 rounded-full bg-slate-800 ring-1 ring-white/10 flex items-center justify-center shadow-inner">
+              <Lightbulb size={36} className="text-slate-500" />
+            </span>
+            <span className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-rose-500/90 ring-4 ring-slate-950 flex items-center justify-center"><Moon size={14} className="text-white" /></span>
+          </div>
+          <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[0.2em] text-rose-300/90">Cerrado ahora</p>
+          <p className="mt-1 text-xl sm:text-2xl font-black text-white leading-tight">{hoyNoAbre ? `Hoy ${est.nombre || 'el establecimiento'} no abre` : `${est.nombre || 'El establecimiento'} ya cerró por hoy`}</p>
+          <p className="mt-2 text-sm text-slate-400">{hoyNoAbre ? 'Las luces están apagadas.' : `Hoy atendió hasta las ${hora12(horario.fin)}.`} Elige otro día en el calendario y te agendamos en un momento.</p>
+          <div className="hidden lg:flex mt-5 items-center gap-2 text-xs font-bold text-slate-500"><CalendarDays size={14} /> Los días en verde están abiertos</div>
+        </div>
+        <div className="relative mt-5 lg:mt-0 rounded-3xl bg-white/[0.04] ring-1 ring-white/10 p-3 sm:p-4 backdrop-blur">
+          {dias.size ? <CalendarioDias dias={dias} hoy={hoy} fecha="" onElegir={onElegir} oscuro />
+            : <p className="text-center text-sm font-bold text-slate-400 py-8">Por ahora no hay días con agenda abierta.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SeccionPago({ est, total, anticipo, obligatorio, porcentaje, metodos, modo, onModo, metodoSel, onMetodo, comprobante, onComprobante, copiado, onCopiar }) {
   const [cargandoFoto, setCargandoFoto] = useState(false);
   const opciones = anticipo > 0
