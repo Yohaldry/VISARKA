@@ -8,6 +8,26 @@ export const COL_FICHAS = 'fichasReserva';
 const digitos = (t) => String(t || '').replace(/\D/g, '');
 export const telFicha = (t) => telefonoLocal(t);
 export const idFicha = (negocioId, tel) => `${negocioId}__${telFicha(tel)}`;
+export const esCorreo = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
+// Clave segura (solo a-z, 0-9 y _) para usar un correo como id de documento.
+export const claveCorreo = (email) => String(email || '').trim().toLowerCase().replace(/[^a-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}`).slice(0, 300);
+export const idFichaCorreo = (negocioId, email) => `${negocioId}__m_${claveCorreo(email)}`;
+
+// Celular de un cliente del negocio a partir de su correo: puntero guardado al reservar o citas anteriores.
+export async function telefonoPorCorreo(db, { negocioId, campo = 'establecimientoId', email }) {
+  const correo = String(email || '').trim().toLowerCase();
+  if (!negocioId || !esCorreo(correo)) return '';
+  const tope = (p, ms, val) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(val), ms))]);
+  const pPuntero = tope(getDoc(doc(db, COL_FICHAS, idFichaCorreo(negocioId, correo))).then((s) => (s.exists() ? s.data().telefono || '' : '')).catch(() => ''), 2500, '');
+  const q = (c) => getDocs(query(collection(db, 'citas'), where(campo, '==', negocioId), where(c, '==', correo), limit(10)));
+  const pCitas = tope(Promise.all([q('clienteEmail'), q('email')])
+    .then(([a, b]) => [...a.docs, ...b.docs].map((d) => d.data()).filter((c) => c.estado !== 'cancelada')
+      .sort((x, y) => String(y.fecha || '').localeCompare(String(x.fecha || '')))
+      .map((c) => telFicha(c.clienteTelefono || c.telefono)).find((t) => t.length >= 7) || '')
+    .catch(() => ''), 2500, '');
+  const [puntero, deCitas] = await Promise.all([pPuntero, pCitas]);
+  return telFicha(puntero || deCitas || '');
+}
 
 const corto = (v, n) => String(v || '').trim().slice(0, n);
 const limpiarDireccion = (d = {}) => ({
@@ -69,6 +89,9 @@ export function guardarFichaCliente(db, { negocioId, tipo = 'establecimiento', t
     actualizadoEn: new Date().toISOString(),
   };
   if (direccion?.direccion || direccionesPrevias.length) datos.direcciones = unirDirecciones(direccion?.direccion ? [direccion] : [], direccionesPrevias);
+  const correo = datos.email;
+  // Puntero por correo: así el cliente también puede entrar escribiendo su correo.
+  if (esCorreo(correo)) setDoc(doc(db, COL_FICHAS, idFichaCorreo(negocioId, correo)), { negocioId, tipo, telefono: tel, email: correo, actualizadoEn: datos.actualizadoEn }).catch(() => {});
   return setDoc(doc(db, COL_FICHAS, idFicha(negocioId, tel)), datos, { merge: true });
 }
 

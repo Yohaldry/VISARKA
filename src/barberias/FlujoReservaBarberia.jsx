@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
 import {
-  ChevronLeft, ChevronRight, Check, Loader2, Scissors, Phone, MapPin, UserRound, Mail, Clock, CalendarDays,
+  ChevronLeft, ChevronRight, Check, Loader2, Scissors, MapPin, UserRound, Mail, Clock, CalendarDays,
   Sun, Sunset, Moon, ShieldCheck, PartyPopper, LogIn, LogOut, Users, Sparkles, Copy, ImagePlus, Wallet, Store, Hourglass,
 } from 'lucide-react';
 import { dbCliente as db } from '../components/firebase';
@@ -12,8 +12,10 @@ import ModalAccesoCliente from '../clientes/ModalAccesoCliente';
 import { usePopularidad } from '../clientes/popularidad';
 import SelectorServicios, { BarraFija } from '../clientes/SelectorServicios';
 import { fmtCOP } from '../clientes/servicios';
-import { buscarClientePorTelefono, correoValido, normalizarTelefono, nombreCompleto } from '../clientes/cuentaCliente';
-import { buscarFichaCliente, guardarFichaCliente } from '../clientes/fichasReserva';
+import { buscarClientePorTelefono, buscarClientePorCorreo, correoValido, normalizarTelefono, nombreCompleto } from '../clientes/cuentaCliente';
+import { buscarFichaCliente, guardarFichaCliente, esCorreo, telefonoPorCorreo } from '../clientes/fichasReserva';
+import { guardarClienteDesdeReserva } from './clientesBarberia';
+import CampoCelularOCorreo from '../components/ubicacion/CampoCelularOCorreo';
 import { iniciales } from '../clientes/profesionalesInfo';
 import { estadoDe, hora12, minutosDeDuracion, turnoBarbero } from './utilBarberia';
 import { hayCupo } from './membresia';
@@ -24,7 +26,7 @@ import { guardarComprobante } from './pagosCita';
 import { avisarCita } from '../components/correosCitas';
 import { comprimirFoto } from '../clientes/solicitudesRol';
 import { AvisoListaEspera, FormListaEspera } from '../components/espera/ListaEsperaCliente';
-import { ejemploCelular, fijarMoneda, fijarPais, paisDe } from '../components/ubicacion/moneda';
+import { fijarMoneda, fijarPais } from '../components/ubicacion/moneda';
 import { monedaBarberia } from '../components/precios';
 
 /*
@@ -272,6 +274,9 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
 
   const perfilSesion = sesion?.usuario && sesion?.perfil ? sesion.perfil : null;
   const telefonoMostrado = telefono || (perfilSesion?.telefono || '');
+  // Si entró con su correo y encontramos su celular, solo mostramos los últimos 4 dígitos.
+  const [telOculto, setTelOculto] = useState(false);
+  const telVisible = () => { const t = normalizarTelefono(telefonoMostrado); return telOculto ? `•••• ${t.slice(-4)}` : t; };
   const ir = (p) => { setError(''); setMostrarErrores(false); setPaso(p); };
 
   const elegirBarbero = (id) => { setBarberoId(id); setFecha(''); setHora(null); setMesElegido(null); ir('dia'); };
@@ -281,11 +286,31 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
 
   const verificarTelefono = async (e) => {
     e?.preventDefault();
-    const tel = normalizarTelefono(telefonoMostrado);
-    if (tel.length < 10) return setError('Escribe tu número de celular (10 dígitos).');
+    const entrada = String(telefonoMostrado || '').trim();
+    const porCorreo = /[@a-z]/i.test(entrada);
+    if (porCorreo && !esCorreo(entrada)) return setError('Escribe un correo válido, por ejemplo tucorreo@gmail.com.');
+    let tel = porCorreo ? '' : normalizarTelefono(entrada);
+    if (!porCorreo && tel.length < 10) return setError('Escribe tu número de celular (10 dígitos) o tu correo.');
     setCargando(true);
     setError('');
     try {
+      if (porCorreo) {
+        // Con el correo buscamos su celular: cliente de este establecimiento o cuenta VISARKA.
+        const [delNegocio, cuenta] = await Promise.all([
+          telefonoPorCorreo(db, { negocioId: estId, campo: 'establecimientoId', email: entrada }),
+          buscarClientePorCorreo(entrada).catch(() => null),
+        ]);
+        tel = normalizarTelefono(delNegocio || cuenta?.telefono || '');
+        if (tel.length < 7) {
+          setTelefono('');
+          setCliente({ tipo: 'nuevo', porCorreo: true });
+          setDatos((d) => ({ ...d, email: entrada.toLowerCase() }));
+          ir('datos');
+          return;
+        }
+        setTelefono(tel);
+        setTelOculto(true);
+      } else setTelOculto(false);
       if (perfilSesion && normalizarTelefono(perfilSesion.telefono) === tel) {
         setCliente({ tipo: 'sesion', info: perfilSesion });
         ir('barbero');
@@ -299,7 +324,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
           setCliente({ tipo: 'ficha', info: { ...ficha, uid: info?.uid || '' } });
           setDatos({ nombre: ficha.nombre, apellido: ficha.apellido || '', email: ficha.email || info?.acceso || '' });
           ir('barbero');
-        } else if (info) { setCliente({ tipo: 'registrado', info }); ir('barbero'); } else { setCliente({ tipo: 'nuevo' }); ir('datos'); }
+        } else if (info) { setCliente({ tipo: 'registrado', info }); ir('barbero'); } else { setCliente({ tipo: 'nuevo' }); if (porCorreo) setDatos((d) => ({ ...d, email: entrada.toLowerCase() })); ir('datos'); }
       }
     } catch (err) {
       console.error(err);
@@ -310,6 +335,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   };
 
   const faltan = () => [
+    ...(cliente?.porCorreo && normalizarTelefono(telefonoMostrado).length < 10 ? ['Celular'] : []),
     ...(datos.nombre.trim() ? [] : ['Nombre']),
     ...(datos.apellido.trim() ? [] : ['Apellido']),
     ...(correoValido(datos.email) ? [] : ['Correo']),
@@ -392,6 +418,15 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
       avisarCita({ ...cita, id: ref.id }, montoPagar > 0 ? 'pendiente' : 'nueva', { negocio: est });
       if (cliente.tipo === 'nuevo' || cliente.tipo === 'ficha') {
         guardarFichaCliente(db, { negocioId: estId, tipo: 'establecimiento', telefono: cita.clienteTelefono, nombre: datos.nombre, apellido: datos.apellido, email: datos.email }).catch((e) => console.warn('ficha', e));
+      }
+      // Queda en la base de clientes del establecimiento (si ya estaba, se conservan sus datos).
+      {
+        const [n1, ...resto] = String(cita.clienteNombre || '').trim().split(/\s+/);
+        guardarClienteDesdeReserva(estId, {
+          telefono: cita.clienteTelefono,
+          nombre: datos.nombre || n1 || '', apellido: datos.apellido || resto.join(' '),
+          email: datos.email || cita.clienteEmail || '',
+        });
       }
       let comprobanteFallo = false;
       if (montoPagar > 0) {
@@ -505,7 +540,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Paso {i + 1} de {PASOS.length}</p>
             <p className="text-base font-black text-slate-900 leading-tight truncate">
-              {{ barbero: '¿Con quién te quieres atender?', dia: 'Elige el día', hora: 'Elige la hora', servicios: '¿Qué te quieres hacer?', telefono: 'Tu número de celular', datos: 'Tus datos', confirmar: 'Confirma tu cita' }[paso]}
+              {{ barbero: '¿Con quién te quieres atender?', dia: 'Elige el día', hora: 'Elige la hora', servicios: '¿Qué te quieres hacer?', telefono: 'Tu celular o correo', datos: 'Tus datos', confirmar: 'Confirma tu cita' }[paso]}
             </p>
           </div>
         </div>
@@ -518,7 +553,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
           <div key={`hola-${telefonoMostrado}`} className="vk-aparecer mt-3 flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-50 to-sky-50 ring-1 ring-emerald-200 px-3 py-2">
             <span className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0"><Check size={14} strokeWidth={3} /></span>
             <span className="text-xs font-bold text-emerald-900 min-w-0 truncate">
-              {cliente.tipo === 'nuevo' ? `${datos.nombre} ${datos.apellido}` : cliente.tipo === 'sesion' ? nombreCompleto(cliente.info) : cliente.tipo === 'ficha' ? `¡Hola de nuevo, ${datos.nombre}!` : `¡Hola, ${cliente.info.nombre || 'cliente'}!`} · {normalizarTelefono(telefonoMostrado)}
+              {cliente.tipo === 'nuevo' ? `${datos.nombre} ${datos.apellido}` : cliente.tipo === 'sesion' ? nombreCompleto(cliente.info) : cliente.tipo === 'ficha' ? `¡Hola de nuevo, ${datos.nombre}!` : `¡Hola, ${cliente.info.nombre || 'cliente'}!`} · {telVisible()}
             </span>
             <button type="button" onClick={() => ir('telefono')} className="ml-auto text-[11px] font-extrabold text-emerald-700 cursor-pointer shrink-0">Cambiar</button>
           </div>
@@ -694,16 +729,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         {/* 1. Celular */}
         {paso === 'telefono' && (
           <form onSubmit={verificarTelefono} className="vk-aparecer space-y-4">
-            <p className="text-sm text-slate-600">Escribe tu celular. Si ya eres cliente de {est.nombre || 'este establecimiento'} o de VISARKA, cargamos tus datos solos.</p>
-            <label className="block">
-              <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Phone size={13} className="text-blue-600" /> Celular</span>
-              <div className="flex items-center gap-2 bg-slate-50 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-white rounded-2xl px-3.5">
-                <span className="text-base font-bold text-slate-500 shrink-0" title="Indicativo del país de este negocio">{paisDe(est?.pais).bandera} +{paisDe(est?.pais).indicativo}</span>
-                <input autoFocus name="telefono" type="tel" inputMode="numeric" autoComplete="tel-national" value={telefonoMostrado}
-                  onChange={(e) => setTelefono(e.target.value.replace(/[^\d\s]/g, '').slice(0, 14))} placeholder={ejemploCelular(est?.pais)}
-                  className="flex-1 min-w-0 bg-transparent py-3.5 text-lg font-black tracking-wide text-slate-900 outline-none placeholder:text-slate-300 placeholder:font-bold" />
-              </div>
-            </label>
+            <p className="text-sm text-slate-600">Escribe tu celular o tu correo. Si ya eres cliente de {est.nombre || 'este establecimiento'} o de VISARKA, cargamos tus datos solos.</p>
+            <CampoCelularOCorreo valor={telefonoMostrado} onChange={setTelefono} pais={est?.pais} />
             {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
             <BotonPrincipal type="submit" cargando={cargando}>Siguiente <ChevronRight size={16} /></BotonPrincipal>
             <p className="text-[11px] text-slate-400 text-center flex items-center justify-center gap-1"><ShieldCheck size={12} /> Tu número solo lo ve la barbería que te atiende.</p>
@@ -714,6 +741,9 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         {paso === 'datos' && (
           <div className="vk-aparecer space-y-3">
             <p className="text-sm text-slate-600">Es tu primera vez aquí. Déjanos tus datos para agendarte.</p>
+            {cliente?.porCorreo && (
+              <CampoCelularOCorreo valor={telefonoMostrado} onChange={(v) => setTelefono(v.replace(/[^\d\s]/g, ''))} pais={est?.pais} soloCelular />
+            )}
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
                 <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><UserRound size={13} className="text-blue-600" /> Nombre</span>
@@ -750,7 +780,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               <p className="flex items-start gap-2 text-slate-800"><Scissors size={15} className="text-blue-600 mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{elegidos.map((s) => (s.cantidad > 1 ? `${s.nombre} ×${s.cantidad}` : s.nombre)).join(', ')} · {duracion} min</span></p>
               <p className="flex items-start gap-2 text-slate-800"><MapPin size={15} className="text-blue-600 mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{[est.direccion, est.barrio, est.ciudad].filter(Boolean).join(' · ')}</span></p>
               <p className="flex items-start gap-2 text-slate-800"><UserRound size={15} className="text-blue-600 mt-0.5 shrink-0" />
-                {cliente.tipo === 'nuevo' || cliente.tipo === 'ficha' ? `${datos.nombre} ${datos.apellido}` : cliente.tipo === 'sesion' ? nombreCompleto(cliente.info) : `${cliente.info.nombre || 'Cliente'} ${cliente.info.inicialApellido ? `${cliente.info.inicialApellido}.` : ''}`} · {normalizarTelefono(telefonoMostrado)}
+                {cliente.tipo === 'nuevo' || cliente.tipo === 'ficha' ? `${datos.nombre} ${datos.apellido}` : cliente.tipo === 'sesion' ? nombreCompleto(cliente.info) : `${cliente.info.nombre || 'Cliente'} ${cliente.info.inicialApellido ? `${cliente.info.inicialApellido}.` : ''}`} · {telVisible()}
               </p>
               <p className="flex items-center justify-between font-black text-slate-900 pt-1.5 border-t border-slate-200"><span>Total</span><span className="tabular-nums">{fmtCOP(total)}</span></p>
             </div>

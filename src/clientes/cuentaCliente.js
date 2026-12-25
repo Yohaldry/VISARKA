@@ -96,6 +96,8 @@ const enmascarar = (texto = '', visibles = 3) => {
 const guardarIndiceTelefono = async (uid, perfil) => {
   const tel = normalizarTelefono(perfil.telefono);
   if (tel.length < 7) return;
+  const correoCuenta = auth.currentUser?.email || '';
+  if (correoCuenta) setDoc(doc(db, 'correosClientes', claveCorreoCuenta(correoCuenta)), { uid, telefono: tel, actualizadoEn: serverTimestamp() }).catch(() => {});
   await setDoc(doc(db, 'telefonosClientes', tel), {
     uid,
     acceso: perfil.email || '',
@@ -106,6 +108,16 @@ const guardarIndiceTelefono = async (uid, perfil) => {
     tieneDireccion: CAMPOS_DIRECCION.every((k) => String(perfil[k] ?? '').trim()),
     actualizadoEn: serverTimestamp(),
   });
+};
+
+// Índice por correo: id = el correo de la cuenta en minúsculas; solo apunta a su celular.
+const claveCorreoCuenta = (email) => String(email || '').trim().toLowerCase().replace(/\//g, '');
+export const buscarClientePorCorreo = async (email) => {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e.includes('@')) return null;
+  const snap = await getDoc(doc(db, 'correosClientes', claveCorreoCuenta(e)));
+  if (!snap.exists() || !snap.data().telefono) return null;
+  return buscarClientePorTelefono(snap.data().telefono);
 };
 
 export const buscarClientePorTelefono = async (telefono) => {
@@ -168,7 +180,17 @@ export function useClienteSesion() {
       setEstado((e) => ({ ...e, usuario, cargando: true }));
       cerrarPerfil = onSnapshot(
         doc(db, 'clientes', usuario.uid),
-        (snap) => setEstado({ usuario, perfil: snap.exists() ? { ...PERFIL_VACIO, ...snap.data() } : null, cargando: false }),
+        (snap) => {
+          const perfil = snap.exists() ? { ...PERFIL_VACIO, ...snap.data() } : null;
+          // Cuentas anteriores: crea una vez su índice por correo para que el link de reserva las reconozca.
+          const tel = normalizarTelefono(perfil?.telefono);
+          const marca = `vk-correo-idx-${usuario.uid}`;
+          if (usuario.email && tel.length >= 7 && localStorage.getItem(marca) !== tel) {
+            setDoc(doc(db, 'correosClientes', claveCorreoCuenta(usuario.email)), { uid: usuario.uid, telefono: tel, actualizadoEn: serverTimestamp() })
+              .then(() => localStorage.setItem(marca, tel)).catch(() => {});
+          }
+          setEstado({ usuario, perfil, cargando: false });
+        },
         () => setEstado({ usuario, perfil: null, cargando: false })
       );
     });

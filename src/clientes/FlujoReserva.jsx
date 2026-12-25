@@ -14,15 +14,16 @@ import { usePopularidad } from './popularidad';
 import SelectorServicios, { BarraFija } from './SelectorServicios';
 import { fmtCOP, leerServicios, serviciosParaGuardar } from './servicios';
 import { combosDe, filasCombo } from '../barberias/combos';
-import { ejemploCelular, fijarMoneda, fijarPais, moneda, monedaDePais, paisDe } from '../components/ubicacion/moneda';
+import { fijarMoneda, fijarPais, moneda, monedaDePais } from '../components/ubicacion/moneda';
 import {
   PERFIL_VACIO, CAMPOS_DIRECCION, camposFaltantes, camposFaltantesDe, correoValido, normalizarTelefono,
-  buscarClientePorTelefono, datosClienteParaCita, nombreCompleto,
+  buscarClientePorTelefono, buscarClientePorCorreo, datosClienteParaCita, nombreCompleto,
 } from './cuentaCliente';
 import { iniciales } from './profesionalesInfo';
 import { avisarCita } from '../components/correosCitas';
 import { AvisoListaEspera, FormListaEspera } from '../components/espera/ListaEsperaCliente';
-import { buscarFichaCliente, guardarFichaCliente, direccionCorta } from './fichasReserva';
+import { buscarFichaCliente, guardarFichaCliente, direccionCorta, esCorreo, telefonoPorCorreo } from './fichasReserva';
+import CampoCelularOCorreo from '../components/ubicacion/CampoCelularOCorreo';
 
 /*
   Reserva paso a paso con un profesional:
@@ -186,6 +187,9 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
 
   const perfilSesion = sesion?.usuario && sesion?.perfil ? sesion.perfil : null;
   const telefonoMostrado = telefono || (perfilSesion?.telefono || '');
+  // Si entró con su correo y encontramos su celular, solo mostramos los últimos 4 dígitos.
+  const [telOculto, setTelOculto] = useState(false);
+  const telVisible = () => { const t = normalizarTelefono(telefonoMostrado); return telOculto ? `•••• ${t.slice(-4)}` : t; };
   // Lista de espera (si no encuentra hora o el profesional aún no abre días).
   const formEspera = (conDia) => (
     <FormListaEspera negocio={{ tipo: 'profesional', id: barberoId, nombre: nombreProf }} fecha={conDia ? fecha : ''}
@@ -204,11 +208,31 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
 
   const verificarTelefono = async (e) => {
     e?.preventDefault();
-    const tel = normalizarTelefono(telefonoMostrado);
-    if (tel.length < 10) return setError('Escribe tu número de celular (10 dígitos).');
+    const entrada = String(telefonoMostrado || '').trim();
+    const porCorreo = /[@a-z]/i.test(entrada);
+    if (porCorreo && !esCorreo(entrada)) return setError('Escribe un correo válido, por ejemplo tucorreo@gmail.com.');
+    let tel = porCorreo ? '' : normalizarTelefono(entrada);
+    if (!porCorreo && tel.length < 10) return setError('Escribe tu número de celular (10 dígitos) o tu correo.');
     setCargando(true);
     setError('');
     try {
+      if (porCorreo) {
+        // Con el correo buscamos su celular: cliente de este profesional o cuenta VISARKA.
+        const [delNegocio, cuenta] = await Promise.all([
+          telefonoPorCorreo(db, { negocioId: barberoId, campo: 'barberoId', email: entrada }),
+          buscarClientePorCorreo(entrada).catch(() => null),
+        ]);
+        tel = normalizarTelefono(delNegocio || cuenta?.telefono || '');
+        if (tel.length < 7) {
+          setTelefono('');
+          setCliente({ tipo: 'nuevo', porCorreo: true });
+          setDatos({ ...PERFIL_VACIO, email: entrada.toLowerCase() });
+          ir('datos');
+          return;
+        }
+        setTelefono(tel);
+        setTelOculto(true);
+      } else setTelOculto(false);
       if (perfilSesion && normalizarTelefono(perfilSesion.telefono) === tel) {
         const conDireccion = camposFaltantesDe(perfilSesion, CAMPOS_DIRECCION).length === 0;
         setCliente({ tipo: 'sesion', info: perfilSesion, conDireccion });
@@ -232,7 +256,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
           setDatos({ ...PERFIL_VACIO, telefono: tel });
         } else {
           setCliente({ tipo: 'nuevo' });
-          setDatos((d) => ({ ...PERFIL_VACIO, ...(d.telefono === tel ? d : {}), telefono: tel }));
+          setDatos((d) => ({ ...PERFIL_VACIO, ...(d.telefono === tel ? d : {}), telefono: tel, ...(porCorreo ? { email: entrada.toLowerCase() } : {}) }));
         }
       }
       ir('datos');
@@ -435,7 +459,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Paso {i + 1} de {PASOS.length}</p>
             <p className="text-base font-black text-slate-900 leading-tight truncate">
-              {{ dia: 'Elige el día', hora: 'Elige la hora', servicios: '¿Qué te quieres hacer?', telefono: 'Tu número de celular', datos: cliente?.tipo === 'nuevo' ? 'Tus datos para el domicilio' : '¿A dónde vamos?', confirmar: 'Confirma tu cita' }[paso]}
+              {{ dia: 'Elige el día', hora: 'Elige la hora', servicios: '¿Qué te quieres hacer?', telefono: 'Tu celular o correo', datos: cliente?.tipo === 'nuevo' ? 'Tus datos para el domicilio' : '¿A dónde vamos?', confirmar: 'Confirma tu cita' }[paso]}
             </p>
           </div>
         </div>
@@ -596,24 +620,8 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
         {/* 1. Celular */}
         {paso === 'telefono' && (
           <form onSubmit={verificarTelefono} className="vk-aparecer space-y-4">
-            <p className="text-sm text-slate-600">Escribe tu celular. Si {nombreProf.split(' ')[0]} ya te ha atendido o tienes cuenta VISARKA, cargamos tus datos solos.</p>
-            <label className="block">
-              <span className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1.5"><Phone size={13} className="text-blue-600" /> Celular</span>
-              <div className="flex items-center gap-2 bg-slate-50 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-white rounded-2xl px-3.5">
-                <span className="text-base font-bold text-slate-500 shrink-0" title="Indicativo del país de este negocio">{paisDe(prof?.pais).bandera} +{paisDe(prof?.pais).indicativo}</span>
-                <input
-                  autoFocus
-                  name="telefono"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  value={telefonoMostrado}
-                  onChange={(e) => setTelefono(e.target.value.replace(/[^\d\s]/g, '').slice(0, 14))}
-                  placeholder={ejemploCelular(prof?.pais)}
-                  className="flex-1 min-w-0 bg-transparent py-3.5 text-lg font-black tracking-wide text-slate-900 outline-none placeholder:text-slate-300 placeholder:font-bold"
-                />
-              </div>
-            </label>
+            <p className="text-sm text-slate-600">Escribe tu celular o tu correo. Si {nombreProf.split(' ')[0]} ya te ha atendido o tienes cuenta VISARKA, cargamos tus datos solos.</p>
+            <CampoCelularOCorreo valor={telefonoMostrado} onChange={setTelefono} pais={prof?.pais} />
             {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
             <BotonPrincipal type="submit" cargando={cargando}>Siguiente <ChevronRight size={16} /></BotonPrincipal>
             <p className="text-[11px] text-slate-400 text-center flex items-center justify-center gap-1"><ShieldCheck size={12} /> Tu número solo lo ve el profesional que te atiende.</p>
@@ -711,7 +719,14 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
               </>
             ) : (
               <>
-                <p className="text-sm text-slate-600">Es tu primera vez con <b>{normalizarTelefono(telefonoMostrado)}</b>. Completa tus datos para que tu profesional llegue sin problema.</p>
+                {cliente.porCorreo ? (
+                  <>
+                    <p className="text-sm text-slate-600">Es tu primera vez con <b>{datos.email}</b>. Completa tus datos para que tu profesional llegue sin problema.</p>
+                    <CampoCelularOCorreo valor={telefonoMostrado} onChange={(v) => { setTelefono(v); setDatos((d) => ({ ...d, telefono: normalizarTelefono(v) })); }} pais={prof?.pais} soloCelular />
+                  </>
+                ) : (
+                  <p className="text-sm text-slate-600">Es tu primera vez con <b>{normalizarTelefono(telefonoMostrado)}</b>. Completa tus datos para que tu profesional llegue sin problema.</p>
+                )}
                 <FormularioDatosCliente valores={datos} onCambiar={setDatos} mostrarErrores={mostrarErrores} conTelefono={false} emailObligatorio />
               </>
             )}
@@ -748,7 +763,7 @@ export default function FlujoReserva({ barberoId, prof, sesion }) {
                 const d = datosCliente();
                 const filas = [
                   [UserRound, cliente.tipo === 'nuevo' || cliente.tipo === 'ficha' ? nombreCompleto(datos) : d.clienteNombre],
-                  [Phone, normalizarTelefono(telefonoMostrado)],
+                  [Phone, telVisible()],
                 ];
                 if (cliente.tipo === 'nuevo') filas.push([Mail, datos.email]);
                 if (d.direccionRegistrada) filas.push([Home, `Tu dirección registrada (${cliente.info.direccionParcial}${d.zona ? ` · ${d.zona}` : ''})`]);

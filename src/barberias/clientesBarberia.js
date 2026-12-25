@@ -65,6 +65,18 @@ export async function crearCliente(uid, datos, creadoPor = 'barberia') {
   return id;
 }
 
+// Desde el link de reserva: el cliente queda en la base de clientes del establecimiento.
+// Si ya existe, las reglas no dejan sobrescribirlo y se conserva lo que guardó el establecimiento.
+export function guardarClienteDesdeReserva(establecimientoId, datos) {
+  const tel = telLocal(datos.telefono);
+  if (!establecimientoId || tel.length < 7) return Promise.resolve();
+  return setDoc(doc(db, COL_CLIENTES, idCliente(establecimientoId, tel)), {
+    nombre: String(datos.nombre || '').trim().slice(0, 60), apellido: String(datos.apellido || '').trim().slice(0, 60),
+    email: String(datos.email || '').trim().toLowerCase().slice(0, 120), telefono: tel, notas: '',
+    establecimientoId, creadoPor: 'reserva', creadoEn: new Date().toISOString(),
+  }).catch(() => {});
+}
+
 // Desde la agenda del barbero: si el cliente ya existe, las reglas no dejan sobrescribirlo
 // (ni leerlo); se agenda con ese mismo id y la barbería conserva sus datos.
 export async function asegurarClienteComoBarbero(establecimientoId, datos) {

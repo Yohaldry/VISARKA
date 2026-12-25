@@ -433,8 +433,18 @@ service cloud.firestore {
     match /clientesBarberia/{id} {
       allow read, update, delete: if conSesion()
         && (duenoDe(resource.data.establecimientoId) || esAdmin());
-      allow create: if conSesion() && (duenoDe(request.resource.data.establecimientoId)
-        || (vinculadoA(request.resource.data.establecimientoId) && request.resource.data.get('creadoPor', '') == 'barbero'));
+      allow create: if (conSesion() && (duenoDe(request.resource.data.establecimientoId)
+        || (vinculadoA(request.resource.data.establecimientoId) && request.resource.data.get('creadoPor', '') == 'barbero')))
+        // Desde el link de reserva (sin sesión): solo crea; si el cliente ya existe no lo toca.
+        || (request.resource.data.get('creadoPor', '') == 'reserva'
+          && request.resource.data.keys().hasOnly(['nombre', 'apellido', 'email', 'telefono', 'notas', 'establecimientoId', 'creadoPor', 'creadoEn'])
+          && request.resource.data.telefono is string && request.resource.data.telefono.matches('^[0-9]{7,15}$')
+          && id == request.resource.data.establecimientoId + '_' + request.resource.data.telefono
+          && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60
+          && request.resource.data.apellido is string && request.resource.data.apellido.size() <= 60
+          && request.resource.data.email is string && request.resource.data.email.size() <= 120
+          && request.resource.data.notas == ''
+          && exists(/databases/$(database)/documents/establecimientos/$(request.resource.data.establecimientoId)));
     }
     // Historial de vinculaciones: lo escriben la barbería o el barbero al desvincularse; lo leen ambos.
     match /vinculaciones/{id} {
@@ -566,7 +576,8 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create, update: if request.resource.data.negocioId is string
-        && id.matches('^' + request.resource.data.negocioId + '__[0-9]{7,15}$')
+        && (id.matches('^' + request.resource.data.negocioId + '__[0-9]{7,15}$')
+          || id.matches('^' + request.resource.data.negocioId + '__m_[a-z0-9_]{3,300}$'))
         && request.resource.data.keys().hasOnly(['negocioId', 'tipo', 'telefono', 'nombre', 'apellido', 'email', 'direcciones', 'actualizadoEn'])
         && request.resource.data.get('nombre', '') is string && request.resource.data.get('nombre', '').size() <= 60
         && request.resource.data.get('apellido', '') is string && request.resource.data.get('apellido', '').size() <= 60
@@ -576,6 +587,17 @@ service cloud.firestore {
       allow delete: if conSesion() && (resource.data.negocioId == request.auth.uid || duenoDe(resource.data.negocioId) || esAdmin());
     }
 
+    // Índice correo → celular de las cuentas de cliente (lo escribe el propio cliente).
+    match /correosClientes/{clave} {
+      allow get: if true;
+      allow list: if false;
+      // Solo con el correo de su propia sesión.
+      allow create, update: if conSesion() && request.auth.token.email is string
+        && clave == request.auth.token.email.lower()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'telefono', 'actualizadoEn']);
+      allow delete: if conSesion() && resource.data.uid == request.auth.uid;
+    }
     match /telefonosClientes/{tel} {
       allow get: if true;
       allow list: if false;

@@ -111,12 +111,16 @@ export default function ClientesProfesional({ uid, abrir = null, onAbierto }) {
       ['direccion', 'zona', 'torreApto', 'referencia'].forEach((k) => { if (x[k]) c[k] = x[k]; });
       if (x.parqueadero) c.parqueadero = x.parqueadero === 'si';
       else if (typeof x.parqueaderoMoto === 'boolean' && origen === 'cita') c.parqueadero = x.parqueaderoMoto;
-      c.visitas.push({ id: x.id, solicitudId: x.solicitudId || '', fecha: x.fecha || '', hora: x.hora || '', servicio: servicioTexto(x), origen });
-      if ((x.fecha || '') > c.ultima) c.ultima = x.fecha || '';
+      if (origen !== 'reserva') {
+        c.visitas.push({ id: x.id, solicitudId: x.solicitudId || '', fecha: x.fecha || '', hora: x.hora || '', servicio: servicioTexto(x), origen });
+        if ((x.fecha || '') > c.ultima) c.ultima = x.fecha || '';
+      }
       mapa.set(clave, c);
     };
     // Los clientes que agenda una barbería son de la barbería, no del barbero.
     citas.filter((c) => finalizada(c) && c.origen !== 'barberia').forEach((c) => agregar(c, 'cita'));
+    // Quien agenda por el link del profesional queda como su cliente desde que reserva.
+    citas.filter((c) => !finalizada(c) && c.origen !== 'barberia' && c.tipoReserva === 'link_profesional' && c.estado !== 'cancelada').forEach((c) => agregar(c, 'reserva'));
     wallet.filter((w) => soloDigitos(w.clienteTelefono).length >= 7 || w.clienteEmail).forEach((w) => agregar(w, 'wallet'));
     return [...mapa.values()]
       .map((c) => {
