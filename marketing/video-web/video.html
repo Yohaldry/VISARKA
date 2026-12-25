@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Video promo: páginas web y apps</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #030712; }
+  body { font-family: Inter, system-ui, sans-serif; color: #fff; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #030712; }
+  .abs { position: absolute; }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+  .grad { background: linear-gradient(90deg, #60a5fa, #22d3ee 50%, #2563eb); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .gradO { background: linear-gradient(90deg, #E1702F, #fb923c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .h { font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -0.02em; line-height: 1.02; }
+  .tag { display: inline-flex; align-items: center; gap: 14px; padding: 12px 26px; border-radius: 999px; background: rgba(59,130,246,.10); border: 2px solid rgba(59,130,246,.35); color: #60a5fa; font-family: "JetBrains Mono", monospace; font-size: 26px; letter-spacing: .22em; text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+  .tag .dot { width: 14px; height: 14px; border-radius: 50%; background: #3b82f6; box-shadow: 0 0 0 6px rgba(59,130,246,.25); }
+  .tag.o { background: rgba(225,112,47,.12); border-color: rgba(225,112,47,.45); color: #fb923c; }
+  .tag.o .dot { background: #E1702F; box-shadow: 0 0 0 6px rgba(225,112,47,.25); }
+  .glass { background: rgba(255,255,255,.05); border: 2px solid rgba(255,255,255,.10); border-radius: 36px; backdrop-filter: blur(12px); }
+  .btnO { background: linear-gradient(90deg, #E1702F, #f17a35); color: #fff; font-weight: 800; border-radius: 26px; box-shadow: 0 20px 60px -10px rgba(225,112,47,.55); }
+  .center { left: 0; right: 0; text-align: center; }
+
+  /* fondo */
+  #grid { position: absolute; inset: 0; background-image: linear-gradient(to right, rgba(128,128,128,.09) 2px, transparent 2px), linear-gradient(to bottom, rgba(128,128,128,.09) 2px, transparent 2px); background-size: 80px 80px; -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 55%, transparent 100%); }
+  #glow1 { position: absolute; width: 1400px; height: 900px; left: -160px; top: -520px; border-radius: 50%; background: rgba(37,99,235,.22); filter: blur(160px); }
+  #glow2 { position: absolute; width: 900px; height: 700px; right: -400px; bottom: -300px; border-radius: 50%; background: rgba(225,112,47,.14); filter: blur(160px); }
+  .particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #60a5fa; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  #scanFx { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 6px); }
+
+  /* teléfonos */
+  .phone { position: absolute; width: 500px; height: 1060px; border-radius: 74px; background: #0b1120; border: 3px solid rgba(255,255,255,.18); padding: 16px; box-shadow: 0 60px 140px -30px rgba(37,99,235,.55), inset 0 0 0 10px #000; }
+  .phone .screen { position: relative; width: 100%; height: 100%; border-radius: 58px; overflow: hidden; background: #000; }
+  .phone .screen img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; transform-origin: 50% 0%; }
+  .phone .notch { position: absolute; top: 30px; left: 50%; width: 150px; height: 40px; margin-left: -75px; background: #000; border-radius: 30px; z-index: 5; }
+
+  /* listas de funciones */
+  .feat { position: absolute; display: flex; align-items: center; gap: 22px; width: 470px; padding: 18px 22px; border-radius: 28px; background: rgba(255,255,255,.05); border: 2px solid rgba(255,255,255,.10); }
+  .feat .ic { flex: none; width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; font-size: 40px; background: rgba(59,130,246,.16); border: 2px solid rgba(59,130,246,.35); }
+  .feat .tx { font-size: 31px; font-weight: 800; line-height: 1.12; }
+  .feat .tx small { display: block; font-size: 22px; font-weight: 500; color: #9ca3af; margin-top: 4px; }
+
+  /* web antigua */
+  #old { font-family: "Liberation Serif", "Times New Roman", serif; color: #000; }
+  #old .bar { height: 64px; background: linear-gradient(#ece9d8, #c9c5b2); border-bottom: 2px solid #888; display: flex; align-items: center; gap: 12px; padding: 0 18px; font-family: "Liberation Sans", sans-serif; font-size: 22px; color: #222; }
+  #old .bar .b { width: 28px; height: 28px; border: 2px solid #777; background: #ddd; }
+  #old .addr { flex: 1; height: 38px; background: #fff; border: 2px inset #999; padding: 4px 10px; font-size: 20px; }
+  #old .bevel { display: inline-block; padding: 8px 22px; background: #c0c0c0; border: 4px outset #eee; font-size: 26px; font-family: "Liberation Sans", sans-serif; }
+  #old a { color: #0000ee; text-decoration: underline; }
+  .chip { position: absolute; display: flex; align-items: center; gap: 16px; padding: 20px 30px; border-radius: 999px; font-size: 34px; font-weight: 800; white-space: nowrap; background: rgba(255,255,255,.06); border: 2px solid rgba(96,165,250,.35); box-shadow: 0 0 40px -10px rgba(59,130,246,.6); }
+  .x { position: absolute; padding: 16px 28px; border-radius: 20px; background: #dc2626; color: #fff; font-size: 38px; font-weight: 900; font-style: italic; text-transform: uppercase; box-shadow: 0 20px 50px -10px rgba(220,38,38,.6); white-space: nowrap; }
+
+  /* web nueva (después) */
+  #newsite { position: absolute; inset: 64px 0 0 0; background: #030712; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow1"></div><div id="glow2"></div>
+  <div id="grid"></div>
+  <div id="particles"></div>
+
+  <!-- ============ 1 · GANCHO ============ -->
+  <div class="scene" id="s1">
+    <div class="abs center" id="s1tag" style="top:250px"><span class="tag o"><span class="dot"></span>Oferta 2026</span></div>
+    <div class="abs center h" id="s1a" style="top:360px;font-size:150px">Páginas web</div>
+    <div class="abs center h grad" id="s1b" style="top:520px;font-size:190px">y apps</div>
+    <div class="abs center mono" id="s1c" style="top:800px;font-size:44px;letter-spacing:.4em;color:#9ca3af">DESDE</div>
+    <div class="abs center h" id="s1d" style="top:850px;font-size:400px;font-style:italic"><span class="gradO" id="s1num">$200</span></div>
+    <div class="abs center mono" id="s1e" style="top:1290px;font-size:60px;letter-spacing:.3em;font-weight:700;color:#fff">USD</div>
+    <div class="abs center" id="s1f" style="top:1430px"><span class="glass" style="display:inline-block;padding:28px 56px;font-size:64px;font-weight:900">≈ <span class="grad">$681.000</span> COP</span></div>
+    <div class="abs center mono" id="s1g" style="top:1640px;font-size:30px;color:#6b7280;letter-spacing:.2em">CREAMOS · REMODELAMOS · ESCALAMOS</div>
+  </div>
+
+  <!-- ============ 2 · PAGO ============ -->
+  <div class="scene" id="s2">
+    <div class="abs center" id="s2tag" style="top:190px"><span class="tag"><span class="dot"></span>Así de fácil pagas</span></div>
+    <div class="abs center h" id="s2t" style="top:290px;font-size:104px">Empieza con <span class="gradO">poco</span></div>
+    <div class="abs glass" id="s2c1" style="left:80px;width:920px;top:500px;height:470px;padding:46px 56px;border-color:rgba(225,112,47,.45)">
+      <div class="mono" style="font-size:30px;letter-spacing:.25em;color:#fb923c;font-weight:700">01 · PARA INICIAR</div>
+      <div class="h" style="font-size:150px;margin-top:18px">$50 <span style="font-size:70px">USD</span></div>
+      <div style="font-size:58px;font-weight:800;color:#d1d5db;margin-top:6px">= $170.000 COP</div>
+    </div>
+    <div class="abs glass" id="s2c2" style="left:80px;width:920px;top:1010px;height:430px;padding:46px 56px;border-color:rgba(59,130,246,.45)">
+      <div class="mono" style="font-size:30px;letter-spacing:.25em;color:#60a5fa;font-weight:700">02 · AL ENTREGAR</div>
+      <div class="h" style="font-size:96px;margin-top:22px">El resto</div>
+      <div style="font-size:46px;font-weight:700;color:#d1d5db;margin-top:14px;line-height:1.2">cuando todo el sistema<br>esté <span class="grad" style="font-weight:900">funcionando ✓</span></div>
+    </div>
+    <div class="abs" style="left:80px;width:920px;top:1500px">
+      <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono';font-size:26px;color:#9ca3af;letter-spacing:.15em;margin-bottom:16px"><span>INICIO</span><span>ENTREGA</span></div>
+      <div style="height:30px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden"><div id="s2bar" style="height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#E1702F,#f59e0b 25%,#22d3ee 60%,#2563eb)"></div></div>
+    </div>
+    <div class="abs center" id="s2foot" style="top:1640px;font-size:46px;font-weight:800">Sin riesgos: pagas <span class="grad">al verlo funcionando</span></div>
+  </div>
+
+  <!-- ============ 3/4 · ANTES → DESPUÉS ============ -->
+  <div class="scene" id="s3">
+    <div class="abs center" id="s3tag" style="top:150px"><span class="tag o" id="s3tagtxt"><span class="dot"></span>Antes</span></div>
+    <div class="abs center h" id="s3t" style="top:240px;font-size:104px">¿Tu web se ve <span class="gradO">así?</span></div>
+    <div class="abs center h" id="s4t" style="top:240px;font-size:104px;opacity:0">La <span class="grad">remodelamos</span></div>
+
+    <div class="abs" id="win" style="left:60px;top:420px;width:960px;height:1040px;border-radius:14px;overflow:hidden;box-shadow:0 50px 120px -20px rgba(0,0,0,.8);border:3px solid #555">
+      <div id="old" style="position:absolute;inset:0;background:#ffffcc">
+        <div class="bar"><span class="b"></span><span class="b"></span><span class="addr">http://www.minegocio.com/index.htm</span><span>Ir</span></div>
+        <div style="background:#000080;color:#ffff00;padding:20px;text-align:center;font-size:56px;font-weight:bold;font-family:'Liberation Serif'">★ Bienvenidos a Nuestra Pagina Web ★</div>
+        <div style="background:#c0c0c0;padding:14px;text-align:center;border-bottom:3px solid #808080">
+          <span class="bevel">Inicio</span> <span class="bevel">Productos</span> <span class="bevel">Contacto</span>
+        </div>
+        <div style="overflow:hidden;white-space:nowrap;background:#ff0;color:#f00;font-size:36px;font-weight:bold;padding:10px 0;border-bottom:2px solid #f00"><span id="marq" style="display:inline-block">¡¡¡OFERTAS!!! Llame al 555-1234 &nbsp;&nbsp; ¡¡¡OFERTAS!!! Llame al 555-1234 &nbsp;&nbsp; ¡¡¡OFERTAS!!! Llame al 555-1234</span></div>
+        <table style="width:100%;border-collapse:collapse;font-size:30px" border="2" cellpadding="16">
+          <tr><td style="width:34%;background:#e0e0e0;vertical-align:top;line-height:1.7"><b>MENU</b><br><a>» Quienes somos</a><br><a>» Catalogo</a><br><a>» Galeria</a><br><a>» Libro de visitas</a><br><a>» Escribanos</a></td>
+          <td style="vertical-align:top;line-height:1.45"><font size="6" color="#800000"><b>Somos su mejor opcion!!</b></font><br>Esta pagina se ve mejor en Internet Explorer 6 a 800x600.<br><br>
+            <div style="background:repeating-linear-gradient(45deg,#000 0 22px,#ff0 22px 44px);padding:10px;text-align:center"><span style="background:#fff;padding:6px 14px;font-weight:bold;font-family:'Liberation Sans'">🚧 EN CONSTRUCCION 🚧</span></div><br>
+            <center><div style="width:300px;height:170px;background:#999;border:3px solid #666;display:grid;place-items:center;color:#555;font-family:'Liberation Sans';font-size:26px">[ imagen.jpg ]</div></center>
+          </td></tr>
+        </table>
+        <div style="text-align:center;padding:24px;font-size:28px">Usted es el visitante N°
+          <span style="font-family:'Liberation Mono';background:#000;color:#0f0;padding:4px 12px;letter-spacing:6px">000127</span><br>
+          <span style="font-size:22px">Ultima actualizacion: 14/03/2009 · © Todos los derechos reservados</span></div>
+      </div>
+      <!-- web nueva -->
+      <div id="neww" style="position:absolute;inset:0;background:#030712;clip-path:inset(0 0 100% 0)">
+        <div style="height:64px;background:#111827;border-bottom:2px solid #1f2937;display:flex;align-items:center;gap:12px;padding:0 20px">
+          <span style="width:18px;height:18px;border-radius:50%;background:#ef4444"></span><span style="width:18px;height:18px;border-radius:50%;background:#f59e0b"></span><span style="width:18px;height:18px;border-radius:50%;background:#22c55e"></span>
+          <span style="flex:1;margin-left:18px;height:38px;border-radius:12px;background:#1f2937;color:#9ca3af;font-size:20px;padding:7px 16px;font-family:'JetBrains Mono'">🔒 minegocio.com</span>
+        </div>
+        <div style="position:absolute;inset:64px 0 0 0;overflow:hidden">
+          <div style="position:absolute;inset:0;background-image:linear-gradient(to right,rgba(128,128,128,.1) 2px,transparent 2px),linear-gradient(to bottom,rgba(128,128,128,.1) 2px,transparent 2px);background-size:60px 60px"></div>
+          <div style="position:absolute;width:800px;height:500px;left:80px;top:-300px;border-radius:50%;background:rgba(37,99,235,.35);filter:blur(100px)"></div>
+          <div style="position:relative;display:flex;justify-content:space-between;align-items:center;padding:28px 40px">
+            <span style="font-weight:900;font-size:34px;letter-spacing:.05em">mi<span class="grad">negocio</span></span>
+            <span style="display:flex;gap:28px;font-size:22px;color:#9ca3af;font-weight:600"><span>Servicios</span><span>Tienda</span><span>Reservas</span></span>
+          </div>
+          <div style="position:relative;text-align:center;padding:30px 50px 0">
+            <span class="tag" style="font-size:20px;padding:8px 20px"><span class="dot" style="width:10px;height:10px"></span>Nuevo sitio</span>
+            <div class="h" style="font-size:76px;margin-top:26px">Tu negocio,<br><span class="grad">al siguiente nivel</span></div>
+            <div style="font-size:26px;color:#9ca3af;margin-top:20px">Compra, reserva y paga en línea, desde cualquier celular.</div>
+            <div style="display:flex;gap:18px;justify-content:center;margin-top:30px">
+              <span class="btnO" style="padding:20px 40px;font-size:26px">Reservar ahora ↗</span>
+              <span style="padding:20px 40px;font-size:26px;border-radius:26px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.12);font-weight:800">Ver tienda</span>
+            </div>
+          </div>
+          <div style="position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:46px 40px 0">
+            <div class="glass" style="border-radius:26px;padding:26px"><div style="font-size:44px">🛒</div><div style="font-weight:800;font-size:26px;margin-top:10px">Tienda</div><div style="color:#9ca3af;font-size:20px">Pagos en línea</div></div>
+            <div class="glass" style="border-radius:26px;padding:26px"><div style="font-size:44px">📅</div><div style="font-weight:800;font-size:26px;margin-top:10px">Reservas</div><div style="color:#9ca3af;font-size:20px">Agenda 24/7</div></div>
+            <div class="glass" style="border-radius:26px;padding:26px"><div style="font-size:44px">📊</div><div style="font-weight:800;font-size:26px;margin-top:10px">Panel</div><div style="color:#9ca3af;font-size:20px">Ventas en vivo</div></div>
+          </div>
+          <div style="position:relative;margin:26px 40px 0;border-radius:26px;padding:26px 30px;background:linear-gradient(135deg,rgba(37,99,235,.25),rgba(34,211,238,.10));border:2px solid rgba(96,165,250,.3);display:flex;align-items:flex-end;gap:14px;height:200px">
+            <div style="flex:1"><div class="mono" style="font-size:18px;color:#60a5fa;letter-spacing:.2em">VENTAS DEL MES</div><div class="h" style="font-size:60px;margin-top:8px">+48%</div></div>
+            <div style="width:40px;height:50px;border-radius:10px;background:#22d3ee"></div><div style="width:40px;height:80px;border-radius:10px;background:#22d3ee"></div><div style="width:40px;height:70px;border-radius:10px;background:#22d3ee"></div><div style="width:40px;height:110px;border-radius:10px;background:#22d3ee"></div><div style="width:40px;height:140px;border-radius:10px;background:#3b82f6"></div>
+          </div>
+        </div>
+      </div>
+      <div id="scanline" style="position:absolute;left:0;right:0;height:8px;top:0;background:#22d3ee;box-shadow:0 0 40px 12px rgba(34,211,238,.8),0 0 120px 30px rgba(37,99,235,.6);opacity:0"></div>
+    </div>
+
+    <div class="x" id="x1" style="left:70px;top:1500px">❌ Lenta</div>
+    <div class="x" id="x2" style="left:380px;top:1500px">❌ Sin celular</div>
+    <div class="x" id="x3" style="left:260px;top:1650px">❌ Sin funciones</div>
+
+    <div class="chip" id="ch1" style="left:60px;top:1250px">📱 Adaptada al celular</div>
+    <div class="chip" id="ch2" style="left:600px;top:1250px">⚡ Ultra rápida</div>
+    <div class="chip" id="ch3" style="left:60px;top:1385px">🛒 Tienda y pagos</div>
+    <div class="chip" id="ch4" style="left:520px;top:1385px">📅 Reservas</div>
+    <div class="chip" id="ch5" style="left:60px;top:1520px">💬 WhatsApp</div>
+    <div class="chip" id="ch6" style="left:410px;top:1520px">📊 Panel administrativo</div>
+    <div class="chip" id="ch7" style="left:200px;top:1655px">🤖 Inteligencia artificial</div>
+  </div>
+
+  <!-- ============ 5 · PROYECTOS REALES ============ -->
+  <div class="scene" id="s5">
+    <div class="abs center" id="s5tag" style="top:700px"><span class="tag"><span class="dot"></span>Portafolio</span></div>
+    <div class="abs center h" id="s5a" style="top:800px;font-size:150px">Proyectos</div>
+    <div class="abs center h grad" id="s5b" style="top:960px;font-size:170px">reales</div>
+    <div class="abs center" id="s5c" style="top:1180px;font-size:44px;color:#9ca3af;font-weight:600">Webs avanzadas que ya están funcionando</div>
+  </div>
+
+  <!-- ============ 6 · COSMOS CUTE ============ -->
+  <div class="scene" id="s6">
+    <div class="abs" id="s6tag" style="left:60px;top:120px"><span class="tag" style="color:#f9a8d4;border-color:rgba(244,114,182,.45);background:rgba(244,114,182,.10)"><span class="dot" style="background:#F44E8C;box-shadow:0 0 0 6px rgba(244,78,140,.25)"></span>Cliente · Tienda online</span></div>
+    <div class="abs h" id="s6t" style="left:60px;top:205px;font-size:118px;font-style:normal;text-transform:none;letter-spacing:-.03em">Cosmos <span style="background:linear-gradient(90deg,#FF9EC1,#A583F7);-webkit-background-clip:text;background-clip:text;color:transparent">Cute</span></div>
+    <div class="abs" id="s6sub" style="left:64px;top:345px;font-size:36px;color:#9ca3af;font-weight:600">Papelería cute · e-commerce completo</div>
+    <div class="phone" id="ph1" style="left:50px;top:450px;box-shadow:0 60px 140px -30px rgba(165,131,247,.6), inset 0 0 0 10px #000">
+      <div class="screen"><div class="notch"></div>
+        <img id="c0" src="assets/c0.png"><img id="c2" src="assets/c2.png"><img id="cc" src="assets/c-cart.png"><img id="c5" src="assets/c5.png">
+      </div>
+    </div>
+    <div id="f6"></div>
+    <div class="abs mono" id="s6foot" style="left:60px;top:1600px;width:960px;font-size:26px;color:#6b7280;letter-spacing:.15em;text-align:center">PANTALLAS REALES DEL SITIO EN FUNCIONAMIENTO</div>
+  </div>
+
+  <!-- ============ 7 · VISARKA ============ -->
+  <div class="scene" id="s7">
+    <div class="abs" id="s7tag" style="right:60px;top:120px;text-align:right"><span class="tag"><span class="dot"></span>Cliente · Plataforma + app</span></div>
+    <div class="abs h" id="s7t" style="right:60px;top:205px;font-size:118px;font-style:normal;letter-spacing:.04em;text-align:right">VIS<span class="grad">ARKA</span></div>
+    <div class="abs" id="s7sub" style="right:64px;top:345px;font-size:36px;color:#9ca3af;font-weight:600;text-align:right">Belleza, bienestar y negocios</div>
+    <div class="phone" id="ph2" style="left:530px;top:450px">
+      <div class="screen"><div class="notch"></div>
+        <img id="v0" src="assets/v0.png"><img id="v1" src="assets/v1.png"><img id="v4" src="assets/v4.png"><img id="v5" src="assets/v5.png">
+      </div>
+    </div>
+    <div id="f7"></div>
+    <div class="abs mono" id="s7foot" style="left:60px;top:1600px;width:960px;font-size:26px;color:#6b7280;letter-spacing:.15em;text-align:center">PANTALLAS REALES DEL SITIO EN FUNCIONAMIENTO</div>
+  </div>
+
+  <!-- ============ 8 · COTIZACIÓN ============ -->
+  <div class="scene" id="s8">
+    <div class="abs center" id="s8tag" style="top:170px"><span class="tag o"><span class="dot"></span>Cotiza tu proyecto</span></div>
+    <div class="abs center h" id="s8t" style="top:270px;font-size:100px">Te escuchamos<br><span class="grad">donde estés</span></div>
+    <div class="abs glass" id="s8c1" style="left:80px;width:920px;top:560px;height:330px;padding:44px 50px;display:flex;gap:40px;align-items:center">
+      <div style="flex:none;width:170px;height:170px;border-radius:44px;display:grid;place-items:center;font-size:96px;background:rgba(225,112,47,.15);border:2px solid rgba(225,112,47,.45)">🏪</div>
+      <div><div class="h" style="font-size:64px">Visitamos<br>tu negocio</div><div style="font-size:34px;color:#9ca3af;margin-top:12px;font-weight:600">Tomamos todos los requerimientos en persona</div></div>
+    </div>
+    <div class="abs center mono" id="s8o" style="top:920px;font-size:44px;color:#6b7280;letter-spacing:.3em">— O —</div>
+    <div class="abs glass" id="s8c2" style="left:80px;width:920px;top:1010px;height:330px;padding:44px 50px;display:flex;gap:40px;align-items:center">
+      <div style="flex:none;width:170px;height:170px;border-radius:44px;display:grid;place-items:center;font-size:96px;background:rgba(59,130,246,.15);border:2px solid rgba(59,130,246,.45)">💻</div>
+      <div><div class="h" style="font-size:64px">100%<br>online</div><div style="font-size:34px;color:#9ca3af;margin-top:12px;font-weight:600">Por videollamada o chat, desde donde estés</div></div>
+    </div>
+    <div class="abs" id="s8doc" style="left:240px;width:600px;top:1400px;height:380px;border-radius:30px;background:#f8fafc;color:#0f172a;padding:36px 44px;box-shadow:0 40px 100px -20px rgba(37,99,235,.6)">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:24px;font-weight:700;letter-spacing:.2em;color:#2563eb">COTIZACIÓN</span><span style="font-size:40px">📄</span></div>
+      <div class="ln" style="height:18px;border-radius:9px;background:#e2e8f0;margin-top:26px;width:90%"></div>
+      <div class="ln" style="height:18px;border-radius:9px;background:#e2e8f0;margin-top:16px;width:75%"></div>
+      <div class="ln" style="height:18px;border-radius:9px;background:#e2e8f0;margin-top:16px;width:82%"></div>
+      <div id="s8ok" style="margin-top:30px;display:flex;justify-content:space-between;align-items:center;border-top:3px dashed #cbd5e1;padding-top:22px"><span style="font-size:34px;font-weight:900">Enviada</span><span style="background:#22c55e;color:#fff;border-radius:99px;padding:8px 24px;font-size:30px;font-weight:900">✓</span></div>
+    </div>
+  </div>
+
+  <!-- ============ 9 · CIERRE ============ -->
+  <div class="scene" id="s9">
+    <div class="abs center h" id="s9a" style="top:250px;font-size:120px">Páginas web<br><span class="grad">y apps</span></div>
+    <div class="abs center mono" id="s9b" style="top:560px;font-size:42px;letter-spacing:.4em;color:#9ca3af">DESDE</div>
+    <div class="abs center h" id="s9c" style="top:610px;font-size:290px"><span class="gradO">$200</span><span style="font-size:80px;font-style:normal"> USD</span></div>
+    <div class="abs center" id="s9d" style="top:950px;font-size:60px;font-weight:900">≈ $681.000 COP</div>
+    <div class="abs glass" id="s9e" style="left:110px;width:860px;top:1090px;padding:34px 40px;text-align:center">
+      <div style="font-size:44px;font-weight:800">Inicia con <span class="gradO">$50 USD</span> · $170.000 COP</div>
+      <div style="font-size:36px;color:#9ca3af;margin-top:12px;font-weight:600">El resto, al entregar todo funcionando ✓</div>
+    </div>
+    <div class="abs center" id="s9f" style="top:1370px"><span class="btnO" id="s9btn" style="display:inline-block;padding:40px 80px;font-size:62px;letter-spacing:.02em">ESCRÍBENOS HOY ↗</span></div>
+    <div class="abs center" id="s9g" style="top:1580px;font-size:38px;color:#d1d5db;font-weight:700">🏪 Visita a tu negocio &nbsp;·&nbsp; 💻 Cotización online</div>
+    <div class="abs center mono" id="s9h" style="top:1700px;font-size:28px;color:#6b7280;letter-spacing:.25em">CREAMOS · REMODELAMOS · ESCALAMOS</div>
+  </div>
+
+  <div id="scanFx"></div>
+  <div id="flash"></div>
+</div>
+
+<script>
+const DUR = 79;
+const $ = id => document.getElementById(id);
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const pr = (t, a, b) => cl((t - a) / (b - a));
+const eo = x => 1 - Math.pow(1 - x, 3);
+const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = x => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, k) => a + (b - a) * k;
+
+function set(el, { o, x = 0, y = 0, s = 1, r = 0, b = 0 } = {}) {
+  if (typeof el === 'string') el = $(el);
+  if (o !== undefined) el.style.opacity = o;
+  el.style.transform = `translate(${x}px,${y}px) scale(${s}) rotate(${r}deg)`;
+  el.style.filter = b > 0.05 ? `blur(${b}px)` : 'none';
+}
+// entrada: aparece desde abajo con desenfoque
+function rise(el, t, t0, d = .5, dist = 60) {
+  const k = eo(pr(t, t0, t0 + d));
+  set(el, { o: k, y: (1 - k) * dist, b: (1 - k) * 10 });
+}
+// golpe: entra grande y se asienta
+function slam(el, t, t0, d = .45, from = 1.7) {
+  const k = pr(t, t0, t0 + d);
+  set(el, { o: cl(k * 3), s: lerp(from, 1, eo(k)), b: (1 - eo(k)) * 16 });
+}
+function pop(el, t, t0, d = .4) {
+  const k = pr(t, t0, t0 + d);
+  set(el, { o: cl(k * 2.5), s: k <= 0 ? .4 : lerp(.4, 1, back(k)) });
+}
+// opacidad de escena con entrada y salida
+function scene(id, t, a, b, fi = .35, fo = .35) {
+  const el = $(id);
+  const o = Math.min(pr(t, a, a + fi), 1 - pr(t, b - fo, b));
+  el.style.opacity = (t < a || t > b) ? 0 : o;
+  el.style.display = (t < a - .05 || t > b + .05) ? 'none' : 'block';
+  return t >= a && t <= b;
+}
+
+// partículas
+const parts = [];
+for (let i = 0; i < 40; i++) {
+  const d = document.createElement('div'); d.className = 'particle';
+  const seed = Math.sin(i * 91.7) * 10000; const r = seed - Math.floor(seed);
+  const seed2 = Math.sin(i * 47.3) * 10000; const r2 = seed2 - Math.floor(seed2);
+  parts.push({ el: d, x: r * 1080, y: r2 * 1920, v: 20 + r * 60, ph: r2 * 6.28, sz: 3 + r2 * 6 });
+  d.style.width = d.style.height = parts[i].sz + 'px';
+  d.style.background = i % 4 === 0 ? '#E1702F' : (i % 2 ? '#60a5fa' : '#22d3ee');
+  $('particles').appendChild(d);
+}
+
+// listas de funciones
+const F6 = [
+  ['🛒', 'Tienda con carrito', 'Compra en pocos toques'],
+  ['📦', 'Panel de pedidos', 'Estados y entregas'],
+  ['🧾', 'Inventario y caja', 'Conteo y movimientos'],
+  ['📈', 'Visitas en vivo', 'Estadísticas en tiempo real'],
+  ['🤝', 'Mayoristas y dropshipping', 'Paneles para socios'],
+  ['🎱', 'Bingo galáctico en vivo', 'Juegos que fidelizan'],
+  ['✨', 'Efectos de temporada', 'La web cambia con las fechas'],
+];
+const F7 = [
+  ['📅', 'Reservas en línea', 'Agenda 24/7'],
+  ['📍', 'Mapa de establecimientos', 'Los más cercanos a ti'],
+  ['🛵', 'Domicilios en vivo', 'Seguimiento en tiempo real'],
+  ['🤖', 'Escáner facial con IA', 'Asesoría de visagismo'],
+  ['💬', 'Asistente virtual', 'Responde y guía al cliente'],
+  ['💰', 'Caja, finanzas e inventario', 'Todo el negocio en un panel'],
+  ['📱', 'App para profesionales', 'Android, con notificaciones'],
+];
+function buildFeats(host, list, left, accent) {
+  list.forEach((f, i) => {
+    const d = document.createElement('div'); d.className = 'feat';
+    d.style.left = left + 'px'; d.style.top = (455 + i * 150) + 'px';
+    d.innerHTML = `<div class="ic" style="${accent}">${f[0]}</div><div class="tx">${f[1]}<small>${f[2]}</small></div>`;
+    $(host).appendChild(d);
+  });
+}
+buildFeats('f6', F6, 560, 'background:rgba(244,114,182,.14);border-color:rgba(244,114,182,.4)');
+buildFeats('f7', F7, 50, '');
+
+// tiempos (segundos)
+const T = { s1: [0, 5.0], s2: [5.0, 14.0], s3: [14.0, 28.0], s5: [28.0, 31.0], s6: [31.0, 45.5], s7: [45.5, 60.5], s8: [60.5, 68.5], s9: [68.5, 79] };
+
+function screens(t, ids, t0, each) {
+  // desliza las capturas dentro del teléfono, con un pequeño scroll en cada una
+  ids.forEach((id, i) => {
+    const a = t0 + i * each;
+    const kin = eio(pr(t, a - .45, a));
+    const kout = eio(pr(t, a + each - .45, a + each));
+    const last = i === ids.length - 1;
+    const x = i === 0 ? 0 : (1 - kin) * 470;
+    const x2 = last ? 0 : -kout * 140;
+    const zoom = 1 + pr(t, a, a + each + .5) * .05;
+    const el = $(id);
+    el.style.transform = `translate(${x + x2}px, 0) scale(${zoom})`;
+    el.style.opacity = (i === 0 || kin > 0) ? 1 : 0;
+    el.style.zIndex = i;
+    el.style.filter = (!last && kout > 0) ? `brightness(${1 - kout * .5})` : 'none';
+  });
+}
+
+function render(t) {
+  // fondo
+  $('glow1').style.transform = `translate(${Math.sin(t * .3) * 80}px, ${Math.cos(t * .25) * 50}px)`;
+  $('glow2').style.transform = `translate(${Math.cos(t * .2) * 90}px, ${Math.sin(t * .35) * 60}px)`;
+  $('grid').style.backgroundPosition = `0 ${(t * 24) % 80}px`;
+  parts.forEach(p => {
+    const y = ((p.y - t * p.v) % 1920 + 1920) % 1920;
+    p.el.style.transform = `translate(${p.x + Math.sin(t + p.ph) * 20}px, ${y}px)`;
+    p.el.style.opacity = .25 + .35 * Math.sin(t * 2 + p.ph) ** 2;
+  });
+  // destellos en los cortes
+  let fl = 0;
+  [0, 5.0, 19.0, 28.0, 31.0, 45.5, 68.5].forEach(c => { const d = t - c; if (d >= 0 && d < .35) fl = Math.max(fl, (1 - d / .35) * (c === 0 ? .9 : .35)); });
+  $('flash').style.opacity = fl;
+
+  // ---- 1 GANCHO ----
+  if (scene('s1', t, ...T.s1, .01, .3)) {
+    rise('s1tag', t, .05, .4);
+    slam('s1a', t, .15, .4);
+    slam('s1b', t, .55, .4);
+    rise('s1c', t, 1.15, .35, 30);
+    const k = pr(t, 1.3, 2.3);
+    $('s1num').textContent = '$' + Math.round(eo(k) * 200);
+    slam('s1d', t, 1.3, .5, 1.4);
+    const pulse = t > 2.3 ? 1 + .04 * Math.sin((t - 2.3) * 7) * Math.exp(-(t - 2.3) * 1.2) : 1;
+    if (t > 1.8) $('s1d').style.transform = `scale(${pulse})`;
+    rise('s1e', t, 2.0, .35, 30);
+    pop('s1f', t, 2.6, .45);
+    rise('s1g', t, 3.2, .5, 20);
+  }
+
+  // ---- 2 PAGO ----
+  if (scene('s2', t, ...T.s2)) {
+    rise('s2tag', t, 5.1, .4);
+    rise('s2t', t, 5.25, .5);
+    const k1 = eo(pr(t, 6.4, 7.0));
+    set('s2c1', { o: k1, x: (1 - k1) * -300, b: (1 - k1) * 10 });
+    const k2 = eo(pr(t, 9.3, 9.9));
+    set('s2c2', { o: k2, x: (1 - k2) * 300, b: (1 - k2) * 10 });
+    const bar = 25 * eo(pr(t, 7.0, 7.8)) + 75 * eio(pr(t, 10.3, 12.0));
+    $('s2bar').style.width = bar + '%';
+    rise('s2foot', t, 12.1, .5);
+  }
+
+  // ---- 3/4 ANTES → DESPUÉS ----
+  if (scene('s3', t, ...T.s3)) {
+    rise('s3tag', t, 14.05, .4);
+    const outT = eo(pr(t, 18.8, 19.2));
+    set('s3t', { o: (t < 18.8 ? eo(pr(t, 14.2, 14.7)) : 1 - outT), y: (1 - eo(pr(t, 14.2, 14.7))) * 60 - outT * 40 });
+    const inT = eo(pr(t, 19.4, 19.9));
+    set('s4t', { o: inT, y: (1 - inT) * 60 });
+    $('s3tagtxt').className = t < 19.6 ? 'tag o' : 'tag';
+    $('s3tagtxt').lastChild.textContent = t < 19.6 ? 'Antes' : 'Después';
+    // ventana
+    const kw = eo(pr(t, 14.3, 14.9));
+    const shrink = eio(pr(t, 22.0, 22.8));
+    const shake = (t > 15.2 && t < 19) ? Math.sin(t * 50) * 3 * (Math.sin(t * 3) > .7 ? 1 : 0) : 0;
+    set('win', { o: kw, y: (1 - kw) * 120 - shrink * 80, s: lerp(.92, 1, kw) * lerp(1, .74, shrink), x: shake });
+    $('win').style.transformOrigin = '50% 0%';
+    $('marq').style.transform = `translateX(${-((t * 260) % 900)}px)`;
+    // barrido
+    const sc = eio(pr(t, 19.0, 21.0));
+    $('neww').style.clipPath = `inset(0 0 ${100 - sc * 100}% 0)`;
+    $('scanline').style.top = (sc * 1040 - 4) + 'px';
+    $('scanline').style.opacity = (t > 19.0 && t < 21.1) ? 1 : 0;
+    // tachones
+    ['x1', 'x2', 'x3'].forEach((id, i) => {
+      const a = 16.0 + i * .55;
+      pop(id, t, a, .35);
+      if (t > 18.9) { const k = pr(t, 18.9, 19.2); set(id, { o: 1 - k, s: 1 - k * .4 }); }
+    });
+    $('x1').style.rotate = '-4deg'; $('x2').style.rotate = '3deg'; $('x3').style.rotate = '-2deg';
+    // chips de funciones
+    ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7'].forEach((id, i) => {
+      const a = 22.6 + i * .45;
+      pop(id, t, a, .45);
+      if (t > a + .45) set(id, { o: 1, y: Math.sin((t - a) * 2 + i) * 6 });
+    });
+  }
+
+  // ---- 5 PROYECTOS REALES ----
+  if (scene('s5', t, ...T.s5, .2, .3)) {
+    rise('s5tag', t, 28.05, .35);
+    slam('s5a', t, 28.15, .4);
+    slam('s5b', t, 28.45, .4);
+    rise('s5c', t, 28.9, .45);
+  }
+
+  // ---- 6 COSMOS CUTE ----
+  if (scene('s6', t, ...T.s6)) {
+    rise('s6tag', t, 31.05, .4);
+    rise('s6t', t, 31.15, .45);
+    rise('s6sub', t, 31.35, .45);
+    const kp = eo(pr(t, 31.2, 31.9));
+    set('ph1', { o: kp, y: (1 - kp) * 300, r: (1 - kp) * -8 });
+    screens(t, ['c0', 'c2', 'cc', 'c5'], 31.6, 3.4);
+    [...$('f6').children].forEach((el, i) => {
+      const a = 32.6 + i * 1.6;
+      const k = eo(pr(t, a, a + .45));
+      set(el, { o: k, x: (1 - k) * 120, b: (1 - k) * 8 });
+      el.style.borderColor = (t > a && t < a + 1.6) ? 'rgba(244,114,182,.7)' : 'rgba(255,255,255,.10)';
+      el.style.background = (t > a && t < a + 1.6) ? 'rgba(244,114,182,.10)' : 'rgba(255,255,255,.05)';
+    });
+    rise('s6foot', t, 33, .5, 20);
+  }
+
+  // ---- 7 VISARKA ----
+  if (scene('s7', t, ...T.s7)) {
+    rise('s7tag', t, 45.55, .4);
+    rise('s7t', t, 45.65, .45);
+    rise('s7sub', t, 45.85, .45);
+    const kp = eo(pr(t, 45.7, 46.4));
+    set('ph2', { o: kp, y: (1 - kp) * 300, r: (1 - kp) * 8 });
+    screens(t, ['v0', 'v1', 'v4', 'v5'], 46.1, 3.6);
+    [...$('f7').children].forEach((el, i) => {
+      const a = 47.0 + i * 1.75;
+      const k = eo(pr(t, a, a + .45));
+      set(el, { o: k, x: (1 - k) * -120, b: (1 - k) * 8 });
+      el.style.borderColor = (t > a && t < a + 1.75) ? 'rgba(96,165,250,.7)' : 'rgba(255,255,255,.10)';
+      el.style.background = (t > a && t < a + 1.75) ? 'rgba(59,130,246,.10)' : 'rgba(255,255,255,.05)';
+    });
+    rise('s7foot', t, 47.5, .5, 20);
+  }
+
+  // ---- 8 COTIZACIÓN ----
+  if (scene('s8', t, ...T.s8)) {
+    rise('s8tag', t, 60.55, .4);
+    rise('s8t', t, 60.7, .5);
+    const k1 = eo(pr(t, 61.0, 61.6));
+    set('s8c1', { o: k1, x: (1 - k1) * -300 });
+    rise('s8o', t, 63.0, .4, 20);
+    const k2 = eo(pr(t, 63.3, 63.9));
+    set('s8c2', { o: k2, x: (1 - k2) * 300 });
+    const kd = eo(pr(t, 65.4, 66.0));
+    set('s8doc', { o: kd, y: (1 - kd) * 200, r: (1 - kd) * 6 });
+    [...document.querySelectorAll('#s8doc .ln')].forEach((ln, i) => { ln.style.transformOrigin = '0 50%'; ln.style.transform = `scaleX(${eo(pr(t, 66.0 + i * .25, 66.4 + i * .25))})`; });
+    pop('s8ok', t, 67.0, .4);
+  }
+
+  // ---- 9 CIERRE ----
+  if (scene('s9', t, ...T.s9, .3, .6)) {
+    slam('s9a', t, 68.6, .45);
+    rise('s9b', t, 69.4, .4, 30);
+    slam('s9c', t, 69.6, .5, 1.5);
+    rise('s9d', t, 70.3, .45);
+    rise('s9e', t, 71.8, .5);
+    pop('s9f', t, 74.2, .5);
+    if (t > 74.7) $('s9btn').style.transform = `scale(${1 + .045 * Math.sin((t - 74.7) * 5)})`;
+    $('s9btn').style.boxShadow = `0 20px ${60 + 30 * Math.sin(t * 5)}px -10px rgba(225,112,47,.7)`;
+    rise('s9g', t, 75.3, .5, 30);
+    rise('s9h', t, 75.8, .5, 20);
+  }
+}
+
+window.render = render;
+window.DUR = DUR;
+// vista previa en navegador: ?play
+if (location.search.includes('play')) {
+  const start = performance.now();
+  (function loop() { render(((performance.now() - start) / 1000) % DUR); requestAnimationFrame(loop); })();
+} else {
+  const m = location.search.match(/t=([\d.]+)/);
+  render(m ? parseFloat(m[1]) : 0);
+}
+</script>
+</body>
+</html>
