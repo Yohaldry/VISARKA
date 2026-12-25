@@ -40,6 +40,7 @@ const redondear = (v) => {
 
 // Base ponderada de las últimas quincenas con ingresos (la más reciente pesa más).
 const PESOS = [0.5, 0.3, 0.2];
+const DESCANSOS_HABITUALES = 2;
 
 const metaPara = (idx, totales) => {
   const previas = [];
@@ -56,7 +57,7 @@ const metaPara = (idx, totales) => {
     const resto = previas.slice(1).reduce((a, b) => a + b, 0) / (previas.length - 1);
     factor = previas[0] >= resto ? 1.3 : 1.2;
   }
-  return { base, factor, meta: redondear(base * factor) };
+  return { base, factor, ultima: previas[0], meta: redondear(base * factor) };
 };
 
 const dosDig = (n) => String(n).padStart(2, '0');
@@ -92,11 +93,23 @@ export function analizarMetas(ingresos, porcentaje = 0, hoy = new Date(), descan
   const libres = descansosDe(descansos, idxHoy) || [];
   const diasTrabajo = Math.max(1, actual.dias - libres.length);
   // La meta se ajusta a los días que de verdad se trabajan (comparado con lo que se trabajó antes).
-  const ratioDe = (i) => { const l = descansosDe(descansos, i); const q = datosQuincena(i); return l ? Math.max(1, q.dias - l.length) / q.dias : 1; };
+  // Si una quincena anterior no tiene descansos marcados se asumen los habituales (2 días), para no
+  // castigar al que sí los marca como si antes hubiera trabajado todos los días.
+  const ratioDe = (i) => { const l = descansosDe(descansos, i); const q = datosQuincena(i); return Math.max(1, q.dias - (l ? l.length : DESCANSOS_HABITUALES)) / q.dias; };
   const previasR = []; for (let i = idxHoy - 1; i >= idxHoy - 3; i--) previasR.push(ratioDe(i));
   const ratioPrev = previasR.reduce((a, b) => a + b, 0) / previasR.length;
-  const ajuste = (diasTrabajo / actual.dias) / (ratioPrev || 1);
-  const calc = calcBase ? { ...calcBase, meta: redondear(calcBase.meta * Math.min(1.25, ajuste)) } : null;
+  // Si en esta quincena aún no marcó descansos, también se asumen los habituales.
+  const definidoHoy = Array.isArray(descansos?.[idxHoy]);
+  const diasAjuste = definidoHoy ? diasTrabajo : Math.max(1, actual.dias - DESCANSOS_HABITUALES);
+  const ajuste = (diasAjuste / actual.dias) / (ratioPrev || 1);
+  // La meta nunca queda por debajo de lo que ganó en su última quincena con ingresos.
+  const calc = calcBase ? (() => {
+    const ajustada = redondear(calcBase.meta * Math.min(1.25, ajuste));
+    // Con muchos más descansos de lo normal, el piso también baja en proporción.
+    const piso = redondear((calcBase.ultima || 0) * (ajuste < 0.85 ? ajuste : 1));
+    const meta = Math.max(ajustada, piso);
+    return { ...calcBase, meta, porDescanso: ajustada < calcBase.meta && meta < calcBase.meta, porPiso: piso > ajustada };
+  })() : null;
 
   const historial = [];
   for (let i = idxHoy - 1; i >= idxHoy - 6; i--) {
@@ -137,7 +150,10 @@ export function analizarMetas(ingresos, porcentaje = 0, hoy = new Date(), descan
     ganado,
     meta: calc.meta,
     base: calc.base,
-    aumento: Math.round((calc.factor - 1) * 100),
+    aumento: Math.round((calc.meta / Math.max(1, calc.base) - 1) * 100),
+    ultimaQuincena: calc.ultima,
+    ajustePorDescanso: !!calc.porDescanso,
+    pisoUltima: !!calc.porPiso,
     progreso,
     esperado,
     adelantado: ganado >= esperado,

@@ -15,7 +15,9 @@ export default function ModalMetaAutomatica({ m, onCerrar, quien = 'tu', onEdita
           {m.listo ? (
             <>
               <p className="text-3xl font-black mt-1 tabular-nums">{f(m.meta)}</p>
-              <p className="text-xs text-sky-50 mt-0.5">+{m.aumento}% sobre tu promedio reciente de {f(m.base)}</p>
+              <p className="text-xs text-sky-50 mt-0.5">{m.aumento >= 0 ? '+' : ''}{m.aumento}% sobre tu promedio reciente de {f(m.base)}</p>
+              {m.pisoUltima ? <p className="text-[11px] text-sky-100/90 mt-0.5">Nunca menos que tu última quincena ({f(m.ultimaQuincena)})</p>
+                : m.ajustePorDescanso ? <p className="text-[11px] text-sky-100/90 mt-0.5">Ajustada a tus {m.descanso?.diasTrabajo} días de trabajo</p> : null}
               <div className="mt-4 relative h-3 rounded-full bg-white/25 overflow-hidden">
                 <div className="h-full rounded-full bg-gradient-to-r from-white to-emerald-200 transition-[width] duration-700" style={{ width: `${m.progreso}%` }} />
               </div>
