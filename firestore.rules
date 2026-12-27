@@ -899,6 +899,11 @@ service cloud.firestore {
       allow read: if conSesion();
       allow write: if esAdmin();
     }
+    // Videos tutoriales por sección de cada panel: los lee cualquier cuenta con sesión, los carga el admin.
+    match /tutoriales/{panel} {
+      allow read: if conSesion();
+      allow write: if esAdmin() && panel in ['establecimientos', 'profesionales'];
+    }
     // Quién vio cada anuncio: cada cuenta escribe solo su propia visualización; las lee el admin.
     match /anuncios/{id}/vistas/{uid} {
       allow read: if esAdmin();

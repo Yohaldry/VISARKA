@@ -27,6 +27,8 @@ import { useDatosBarberia, useSesionBarberia } from './useDatosBarberia';
 import ResumenBarberia from './ResumenBarberia';
 import { paisDe } from '../components/ubicacion/moneda';
 import { CapaNivel, InsigniaNivel, InsigniaVerificado, useNivel } from '../components/niveles/Niveles';
+import BotonTutorial from '../components/tutoriales/BotonTutorial';
+import { useTutoriales } from '../components/tutoriales/tutoriales';
 import { metricasDe } from '../components/niveles/niveles';
 import AgendaBarberia from './AgendaBarberia';
 import { DetalleCita, ModalCita } from './CitasBarberia';
@@ -232,6 +234,8 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
   const textoSalir = admin ? 'Volver al admin' : 'Cerrar sesión';
   const IconoSalir = admin ? ArrowLeft : LogOut;
 
+  // Videos tutoriales por sección (antes de cualquier return: es un hook).
+  const tutoriales = useTutoriales(dbPanel, 'establecimientos');
   if (sesion.cargando || (uid && datos.cargando)) {
     return <Pantalla><Loader2 size={30} className="animate-spin text-blue-600" /></Pantalla>;
   }
@@ -294,6 +298,7 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
 
   const contenido = (
     <Suspense fallback={<div className="space-y-3"><div className="vk-esqueleto h-10 w-48 rounded-xl" /><div className="vk-esqueleto h-64 rounded-3xl" /></div>}>
+      {tutoriales[seccion]?.url && <div className="flex justify-end mb-2"><BotonTutorial panel="establecimientos" seccion={seccion} nombreSeccion={actual?.corto || actual?.texto || 'esta sección'} tutoriales={tutoriales} /></div>}
       {seccion === 'resumen' && <ResumenBarberia {...props} estadoNivel={estadoNivel} moneda={monedaEst} onCita={abrirCita} onNueva={abrirNueva} ir={setSeccion} permisos={restringido ? permisosDe(restringido) : null} />}
       {seccion === 'agenda' && <AgendaBarberia {...props} clientes={clientes} onCita={abrirCita} onNueva={abrirNueva} />}
       {seccion === 'clientes' && <ClientesBarberia {...props} clientes={clientes} onNueva={abrirNueva} limite={gratis ? LIMITES_GRATIS.clientes : null} />}

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { LayoutDashboard, Megaphone, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff, BadgeCheck, Wallet, Server, Building2, Trash2 } from 'lucide-react';
+import { LayoutDashboard, PlayCircle, Megaphone, Scissors, Store, Users, ShoppingBag, Crown, Truck, LogOut, Loader2, AlertTriangle, ArrowLeftRight, Gift, MoreHorizontal, X, ShieldCheck, ShieldOff, BadgeCheck, Wallet, Server, Building2, Trash2 } from 'lucide-react';
 import { auth } from '../components/firebase';
 import { actividadCuentas, cuentasParaDepurar, depurarCuenta, useDatosAdmin } from './datosAdmin';
 import ResumenAdmin from './ResumenAdmin';
@@ -23,6 +23,7 @@ const OficinaSocios = lazy(() => import('../equipo/OficinaSocios'));
 const FinanzasVisarka = lazy(() => import('./visarka/FinanzasVisarka'));
 const ServiciosVisarka = lazy(() => import('./visarka/ServiciosVisarka'));
 const AnunciosAdmin = lazy(() => import('./AnunciosAdmin'));
+const TutorialesAdmin = lazy(() => import('./TutorialesAdmin'));
 const LOGO = 'https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png';
 
 const SECCIONES = [
@@ -36,6 +37,7 @@ const SECCIONES = [
   { id: 'referidos', txt: 'Referidos', Icono: Gift },
   { id: 'equipo', txt: 'Equipo VISARKA', corto: 'Equipo', Icono: BadgeCheck },
   { id: 'anuncios', txt: 'Anuncios', Icono: Megaphone },
+  { id: 'tutoriales', txt: 'Tutoriales', Icono: PlayCircle },
   { id: 'marketplace', txt: 'Marketplace', Icono: ShoppingBag },
   { id: 'socios', txt: 'Oficina Socios', corto: 'Socios', Icono: Building2 },
 ];
@@ -213,6 +215,7 @@ export default function AdminVisarka({ usuario }) {
             {seccion === 'referidos' && <ReferidosAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'equipo' && <EquipoAdmin datos={datos} onAviso={mostrarAviso} />}
             {seccion === 'anuncios' && <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><AnunciosAdmin onAviso={mostrarAviso} /></Suspense>}
+            {seccion === 'tutoriales' && <Suspense fallback={<div className="vk-esqueleto h-96 rounded-3xl" />}><TutorialesAdmin onAviso={mostrarAviso} /></Suspense>}
           </div>
         )}
       </main>
