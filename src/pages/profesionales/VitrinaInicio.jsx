@@ -3,7 +3,7 @@ import FiltroCategorias from '../../clientes/FiltroCategorias';
 import { categoriaDe, deCategoria } from '../../barberias/categorias';
 import { Bike, MapPin, Store } from 'lucide-react';
 import { hoyISO, horarioDia, sumarDias, deISO } from '../../barberias/utilBarberia';
-import { agendaEnLinea, proActivo } from '../../barberias/membresia';
+import { agendaEnLinea, domiciliosHabilitados } from '../../barberias/membresia';
 import { filtrarPorCiudad, obtenerMiUbicacion } from '../../components/ubicacion/miCiudad';
 
 /*
@@ -53,7 +53,7 @@ export function useVitrina() {
       });
       const todos = (pros?.docs || []).map((d) => ({ id: d.id, ...d.data() }));
       const barberos = todos
-        .filter((p) => perfilBarberoCompleto(p) && proActivo(p) && proximo[p.id])
+        .filter((p) => perfilBarberoCompleto(p) && domiciliosHabilitados(p) && proximo[p.id])
         .map((p) => ({ ...p, proximo: proximo[p.id] }));
       const barberias = (ests?.docs || []).map((d) => ({ id: d.id, ...d.data() }))
         .filter((e) => perfilBarberiaCompleto(e, contarVinculados(todos, e.id)) && agendaEnLinea(e))

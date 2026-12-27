@@ -17,8 +17,9 @@ import { accesoCliente } from '../../clientes/pasarRol';
 import ConfirmarSalida from '../../clientes/ConfirmarSalida';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
-import { esGratis, LIMITES_GRATIS, estadoBarbero } from '../../barberias/membresia';
-import { VistaPro, ModalPro, BloqueoPro } from './MembresiaBarbero';
+import { esGratis, LIMITES_GRATIS, estadoBarbero, domiciliosHabilitados } from '../../barberias/membresia';
+import CheckAzulPro from '../../components/verificacion/CheckAzulPro';
+import { VistaPro, ModalPro, BloqueoDomicilios } from './MembresiaBarbero';
 import { auth, db } from '../../components/firebase';
 import CuentaInhabilitada from '../../components/CuentaInhabilitada';
 import { useMarcarActividad } from '../../components/actividad';
@@ -213,7 +214,10 @@ export default function PanelProfesionales() {
   fijarPais(barberData?.pais);
   // VISARKA Pro: sin él solo se usan Finanzas y los servicios internos.
   const estadoPro = estadoBarbero(barberData || {});
-  const pro = estadoPro.activa;
+  // Solo la asesoría visagista es de pago. Lo demás es gratis; los domicilios piden el check azul.
+  const visagismo = estadoPro.activa;
+  const pro = true;
+  const domiciliosOk = domiciliosHabilitados(barberData);
   useMarcarActividad(db, 'profesionales', barberData);
   useEffect(() => { if (barberData && !pro) setPestanaActiva((t) => (t === 'externos' ? 'internos' : t)); }, [barberData, pro]);
   
@@ -831,8 +835,8 @@ export default function PanelProfesionales() {
                     className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left flex items-center gap-3 cursor-pointer bg-gradient-to-r from-amber-50 to-yellow-50 ring-1 ring-amber-200 mb-1">
                     <span className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-900 flex items-center justify-center shrink-0"><Crown className="w-[18px] h-[18px]" /></span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-extrabold text-slate-900">{pro ? 'VISARKA Pro' : 'Activar Pro'}</span>
-                      <span className="block text-[11px] text-slate-500 font-medium">{pro ? `Activo · ${estadoPro.dias} día${estadoPro.dias === 1 ? '' : 's'}` : 'Domicilios, externos y visagismo'}</span>
+                      <span className="block text-sm font-extrabold text-slate-900">{visagismo ? 'VISARKA Pro' : 'Activar Pro'}</span>
+                      <span className="block text-[11px] text-slate-500 font-medium">{visagismo ? `Activo · ${estadoPro.dias} día${estadoPro.dias === 1 ? '' : 's'}` : 'Asesoría visagista'}</span>
                     </span>
                   </button>
                   {[
@@ -898,7 +902,7 @@ export default function PanelProfesionales() {
                     type="button"
                     onClick={() => {
                       setMenuHamburguesaAbierto(false);
-                      if (pro) setAsesoriaAbierta(true); else setModalPro('La asesoría visagista');
+                      if (visagismo) setAsesoriaAbierta(true); else setModalPro('La asesoría visagista');
                     }}
                     className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-slate-50 flex items-center gap-3 cursor-pointer"
                   >
@@ -1456,7 +1460,7 @@ export default function PanelProfesionales() {
         {activeTab === 'inicio' && (
           <InicioProfesional
             barbero={barberData} nombre={nombre} foto={foto} ciudad={ciudad} especialidad={especialidad}
-            pro={pro} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio} miEstablecimiento={miEstablecimiento}
+            pro={visagismo} domiciliosOk={domiciliosOk} diasPro={estadoPro?.dias || 0} calificacion={calificacionPerfil} resumen={resumenInicio} miEstablecimiento={miEstablecimiento}
             pendientesDomicilio={pendientesDomicilio} modalidad={barberData?.modalidadTrabajo || ''} jefe={jefe} embajador={embajador} miId={authUser?.uid}
             estadoNivel={estadoNivel}
             onAviso={(m) => { setSuccessMsg(m); setTimeout(() => setSuccessMsg(''), 3500); }}
@@ -1469,8 +1473,8 @@ export default function PanelProfesionales() {
         {/* Finanzas y Agenda quedan montadas para que Inicio tenga el resumen al día. */}
         {authUser ? (
           <div hidden={activeTab !== 'facturacion'}>
-            <WalletConAgenda uid={authUser.uid} barbero={barberData} pro={pro} onPro={setModalPro} onVerPro={() => setVerPro(true)} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio} sinPestanas>
-              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={pro} onVerPro={() => setVerPro(true)} modalidad={barberData?.modalidadTrabajo || ''} onResumen={setResumenInicio}/>
+            <WalletConAgenda uid={authUser.uid} barbero={barberData} pro={domiciliosOk} onPro={() => { setPestanaFin('agenda'); setSubAgenda('domicilios'); }} onVerPro={() => setVerPro(true)} pestana={pestanaFin} sub={subAgenda} onPestana={setPestanaFin} onSub={setSubAgenda} pendientes={pendientesDomicilio} sinPestanas>
+              <Wallet setPestanaActiva={setPestanaActiva} setActiveTab={setActiveTab} pro={visagismo} onVerPro={() => setVerPro(true)} modalidad={barberData?.modalidadTrabajo || ''} onResumen={setResumenInicio}/>
             </WalletConAgenda>
           </div>
         ) : activeTab === 'facturacion' && (
@@ -1479,8 +1483,14 @@ export default function PanelProfesionales() {
 
         {/* Domicilios queda montado aunque se vea otra pestaña, para avisar de solicitudes nuevas. */}
         <div className={activeTab === 'facturacion' && pestanaFin === 'agenda' && subAgenda === 'domicilios' ? 'mt-3' : 'hidden'}>
-          {pro ? <><ProducidoDomicilio /><CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} /></>
-            : <BloqueoPro Icono={Bike} titulo="Recibe clientes a domicilio" texto="Publica tus horas libres, aparece en VISARKA y recibe solicitudes de servicio a domicilio." onIr={() => setVerPro(true)} />}
+          {domiciliosOk ? <><ProducidoDomicilio /><CalendarioProfesionales onPendientesChange={setPendientesDomicilio} onIrAAgenda={irAAgenda} /></>
+            : barberData && (
+              <BloqueoDomicilios onIrInicio={() => irSeccion('inicio')}>
+                <CheckAzulPro uid={authUser?.uid} perfil={barberData} verif={resumenInicio?.verif} abiertoInicial
+                  onIr={(x) => irSeccion(x === 'facturacion' ? 'finanzas' : x)} onEditarPerfil={() => irSeccion('perfil')}
+                  onAviso={(m) => { setSuccessMsg(m); setTimeout(() => setSuccessMsg(''), 3500); }} />
+              </BloqueoDomicilios>
+            )}
         </div>
 
         {activeTab === 'estadisticas' && (
@@ -1497,9 +1507,9 @@ export default function PanelProfesionales() {
               return (
                 <p className={`text-xs font-semibold rounded-2xl px-3.5 py-2.5 ${faltan.length ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'}`}>
                   {faltan.length
-                    ? `Para salir en la página principal de VISARKA completa: ${faltan.join(', ')}. También necesitas VISARKA Pro y horas libres para domicilio.`
-                    : pro ? '✓ Perfil completo. Sales en la página principal mientras tengas horas libres para domicilio en tu agenda.'
-                      : '✓ Perfil completo. Activa VISARKA Pro para salir en la página principal y recibir domicilios.'}
+                    ? `Para salir en la página principal de VISARKA completa: ${faltan.join(', ')}. También necesitas el check azul y horas libres para domicilio.`
+                    : domiciliosOk ? '✓ Perfil completo. Sales en la página principal mientras tengas horas libres para domicilio en tu agenda.'
+                      : '✓ Perfil completo. Consigue el check azul para salir en la página principal y recibir domicilios.'}
                 </p>
               );
             })()}
@@ -1552,7 +1562,7 @@ export default function PanelProfesionales() {
                   <p className="text-xs text-slate-600">Compártelo y tus clientes agendan contigo directo.</p>
                 </div>
               </div>
-              {!pro && <button type="button" onClick={() => setVerPro(true)} className="mt-3 w-full text-left text-xs font-bold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl px-3 py-2 cursor-pointer">🔒 Tu link de reservas funciona con VISARKA Pro. Toca para activarlo.</button>}
+              {!domiciliosOk && <button type="button" onClick={() => { setActiveTab('facturacion'); setPestanaFin('agenda'); setSubAgenda('domicilios'); }} className="mt-3 w-full text-left text-xs font-bold text-sky-800 bg-sky-50 ring-1 ring-sky-200 rounded-2xl px-3 py-2 cursor-pointer">🔒 Tu link de reservas a domicilio se activa con el check azul (es gratis). Toca para ver qué te falta.</button>}
               <div className="flex items-center gap-2 bg-white ring-1 ring-sky-200 rounded-2xl p-1.5 pl-3 mt-3">
                 <input type="text" readOnly value={linkReserva} aria-label="Link de reservas" className="w-full bg-transparent text-xs text-slate-700 outline-none truncate" />
                 <button onClick={() => { navigator.clipboard.writeText(linkReserva); setSuccessMsg('¡Enlace copiado al portapapeles!'); setTimeout(() => setSuccessMsg(''), 3000); }} className="vk-presion bg-vk text-white px-3 py-2 rounded-xl cursor-pointer shrink-0 text-xs font-bold flex items-center gap-1.5"><Copy className="w-3.5 h-3.5" /> Copiar</button>

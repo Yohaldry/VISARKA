@@ -26,9 +26,48 @@ export function ModalPro({ que, onIr, onCerrar }) {
       pie={<Boton className="w-full py-3" onClick={onIr}><Crown size={16} /> Activar Pro · {usd(PLAN_PRO.usd)} al mes</Boton>}>
       <div className="text-center space-y-3">
         <span className="w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-900 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/30"><Crown size={28} /></span>
-        <p className="text-sm text-slate-600">Con tu cuenta gratis usas Finanzas y tus servicios internos. Con Pro activas los domicilios, tu link de reservas, los servicios externos y la asesoría visagista.</p>
+        <p className="text-sm text-slate-600">Todo el panel de VISARKA es gratis. Solo la asesoría visagista con escáner facial es parte de Pro.</p>
       </div>
     </Modal>
+  );
+}
+
+// Domicilios inhabilitados: son gratis, pero solo con el check azul. Explica el porqué y qué hacer.
+export function BloqueoDomicilios({ children, onIrInicio }) {
+  return (
+    <div className="space-y-3">
+      <div className="vk-aparecer rounded-[1.75rem] bg-[#0a1124] text-white p-5 relative overflow-hidden">
+        <span className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-gradient-to-br from-blue-600/50 to-cyan-400/30 blur-2xl" />
+        <span className="absolute -left-10 -bottom-12 w-40 h-40 rounded-full bg-gradient-to-br from-fuchsia-600/30 to-orange-400/20 blur-2xl" />
+        <div className="relative flex items-start gap-3">
+          <span className="relative w-12 h-12 rounded-2xl bg-white/10 text-cyan-300 flex items-center justify-center shrink-0">
+            <Bike size={22} /><span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-slate-700 ring-2 ring-[#0a1124] flex items-center justify-center"><Lock size={10} /></span>
+          </span>
+          <div className="min-w-0">
+            <p className="text-[10.5px] font-black uppercase tracking-[0.18em] text-cyan-300">Domicilios inhabilitados</p>
+            <p className="font-black text-lg leading-tight mt-0.5">Verifica tu perfil para recibir domicilios</p>
+          </div>
+        </div>
+        <p className="relative text-sm text-white/75 mt-3">
+          Los domicilios en VISARKA son <b className="text-white">gratis</b>, pero solo para perfiles con el <b className="text-sky-300">check azul</b>.
+          Así los clientes saben que quien llega a su casa es un profesional real, con datos y experiencia comprobados.
+        </p>
+        <div className="relative mt-3 rounded-2xl bg-white/5 ring-1 ring-white/10 p-3">
+          <p className="text-[11px] font-black uppercase tracking-wider text-white/60">Qué tienes que hacer</p>
+          <ol className="mt-1.5 space-y-1 text-[13px] text-white/85">
+            <li><b className="text-white">1.</b> Cumple los requisitos del check azul (abajo te mostramos cuáles te faltan).</li>
+            <li><b className="text-white">2.</b> Al completarlos, tu check azul se activa solo.</li>
+            <li><b className="text-white">3.</b> Tus domicilios se habilitan y apareces para los clientes cercanos.</li>
+          </ol>
+        </div>
+      </div>
+      {children}
+      {onIrInicio && (
+        <button type="button" onClick={onIrInicio} className="vk-presion w-full text-sm font-bold text-blue-700 bg-blue-50 ring-1 ring-blue-200 rounded-2xl px-4 py-3 cursor-pointer">
+          Ver mis requisitos en Inicio
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -68,8 +107,8 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso, onIrPerfil }) {
           <h2 className="relative text-2xl font-black mt-0.5">{estado.activa ? 'VISARKA Pro activo' : 'Pasa a VISARKA Pro'}</h2>
           <p className="relative text-sm text-white/70 mt-1">
             {estado.activa ? `Vigente hasta el ${fechaLarga(estado.vence)} (${estado.dias} día${estado.dias === 1 ? '' : 's'}).`
-              : estado.vencida ? `Tu Pro venció el ${fechaLarga(estado.vence)}. Renueva para volver a recibir domicilios.`
-                : 'Recibe clientes a domicilio y usa todas las herramientas por menos de lo que cuesta un corte.'}
+              : estado.vencida ? `Tu Pro venció el ${fechaLarga(estado.vence)}. Renueva para volver a usar la asesoría visagista.`
+                : 'Asesora a tus clientes con escáner facial y ficha técnica por menos de lo que cuesta un corte.'}
           </p>
           {pendiente && <p className="relative mt-4 rounded-2xl bg-white/10 ring-1 ring-white/15 p-3 text-sm flex items-center gap-2"><Clock3 size={18} className="text-cyan-300 shrink-0" /> Tu pago está en revisión. Te avisamos aquí cuando se apruebe.</p>}
         </section>
@@ -99,9 +138,9 @@ export function VistaPro({ uid, barbero, onCerrar, onAviso, onIrPerfil }) {
           <div className="rounded-3xl bg-white ring-1 ring-slate-200 p-4">
             <p className="font-black text-slate-900 text-sm">Gratis para siempre</p>
             <ul className="mt-2 grid grid-cols-2 gap-2 text-xs font-bold text-slate-700">
-              <li className="flex items-center gap-1.5"><Wallet size={14} className="text-emerald-600" /> Finanzas</li>
-              <li className="flex items-center gap-1.5"><Tag size={14} className="text-emerald-600" /> Servicios internos</li>
-              <li className="flex items-center gap-1.5 text-slate-400"><Bike size={14} /> Domicilios · Pro</li>
+              <li className="flex items-center gap-1.5"><Wallet size={14} className="text-emerald-600" /> Finanzas y agenda</li>
+              <li className="flex items-center gap-1.5"><Tag size={14} className="text-emerald-600" /> Servicios y combos</li>
+              <li className="flex items-center gap-1.5"><Bike size={14} className="text-emerald-600" /> Domicilios · con check azul</li>
               <li className="flex items-center gap-1.5 text-slate-400"><ScanFace size={14} /> Visagismo · Pro</li>
             </ul>
           </div>

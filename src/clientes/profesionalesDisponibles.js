@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { filtrarPorCiudad, useMiUbicacion } from '../components/ubicacion/miCiudad';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { dbCliente as db } from '../components/firebase';
-import { proActivo } from '../barberias/membresia';
+import { domiciliosHabilitados } from '../barberias/membresia';
 
 export const normalizarTexto = (t = '') => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
@@ -47,8 +47,8 @@ export function useProfesionalesPublicos() {
     };
     const u1 = onSnapshot(collection(db, 'profesionales'), (s) => {
       // Los profesionales inhabilitados por VISARKA no se muestran a los clientes.
-      // Solo barberos con VISARKA Pro activo atienden domicilios.
-      perfiles = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !p.inhabilitado && proActivo(p));
+      // Solo profesionales con el check azul atienden domicilios (gratis).
+      perfiles = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => domiciliosHabilitados(p));
       combinar();
     }, () => setEstado({ todos: [], activos: [] }));
     const u2 = onSnapshot(collection(db, 'profesionalesactivos'), (s) => {

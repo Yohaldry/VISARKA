@@ -27,13 +27,13 @@ function useReferidos(uid, email) {
   Tarjeta «Tu check azul» del profesional: muestra los 9 requisitos y, cuando se cumplen todos,
   pide al servidor que revise y ponga el check (el servidor vuelve a comprobar cada requisito).
 */
-export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil, onAviso }) {
+export default function CheckAzulPro({ uid, perfil, verif, onIr, onEditarPerfil, onAviso, abiertoInicial = false }) {
   const usuario = auth.currentUser;
   const referidos = useReferidos(uid, usuario?.email);
   const certs = useMisCertificados(uid);
   const [certAbierto, setCertAbierto] = useState(false);
   const [, refrescar] = useState(0);
-  const [abierto, setAbierto] = useState(false);
+  const [abierto, setAbierto] = useState(abiertoInicial);
   const [celular, setCelular] = useState(false);
   const [pagos, setPagos] = useState(false);
   const [revisando, setRevisando] = useState(false);

@@ -55,7 +55,7 @@ function Dato({ valor, etiqueta, cargando, onClick }) {
 }
 
 export default function InicioProfesional({
-  barbero, nombre, foto, ciudad, pro, diasPro, calificacion, resumen,
+  barbero, nombre, foto, ciudad, pro, domiciliosOk = true, diasPro, calificacion, resumen,
   pendientesDomicilio = 0, modalidad = '', jefe, embajador, miId, miEstablecimiento = null, estadoNivel = null, onAviso,
   onIr, onEditarPerfil, onVerPro, onVerCliente,
 }) {
@@ -72,7 +72,7 @@ export default function InicioProfesional({
 
   const detalle = {
     finanzas: cargando ? null : moneda(resumen.quincena.ganancia),
-    domicilios: !pro ? 'Con Pro'
+    domicilios: !domiciliosOk ? 'Con check azul'
       : pendientesDomicilio > 0 ? `${pendientesDomicilio} esperando`
         : cargando ? null : `${resumen.domicilios.servicios} en quincena`,
     agenda: cargando ? null : `${resumen.hoy.servicios} hoy`,
@@ -169,8 +169,8 @@ export default function InicioProfesional({
       <section aria-label="Tus secciones" className="grid grid-cols-3 gap-2">
         {orden.map((id, i) => {
           const s = SECCIONES[id];
-          const bloqueado = id === 'domicilios' && !pro;
-          const aviso = id === 'domicilios' && pro && pendientesDomicilio > 0;
+          const bloqueado = id === 'domicilios' && !domiciliosOk;
+          const aviso = id === 'domicilios' && domiciliosOk && pendientesDomicilio > 0;
           return (
             <button key={id} type="button" onClick={() => onIr(id)}
               className="vk-aparecer vk-presion relative bg-white ring-1 ring-slate-200/80 rounded-2xl px-1.5 pt-3 pb-2.5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col items-center text-center min-w-0"

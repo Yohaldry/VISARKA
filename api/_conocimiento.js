@@ -29,7 +29,7 @@ PROFESIONALES (barberos/estilistas) — /panelprofesionales
 - Servicios: lista de servicios internos (gratis, ilimitados) con precio y duración; se pueden eliminar varios a la vez.
 - Perfil: datos, foto de perfil (obligatoria), país/ciudad/moneda, certificados.
 - Menú: Clientes, Ranking (top por facturación de los últimos 30 días), Comunidad, Referidos.
-- VISARKA Pro: US$5 al mes. Incluye servicios a domicilio y horas libres, aparecer en VISARKA con link de reservas, servicios externos y asesoría visagista con escáner facial. Para aparecer a domicilio el perfil debe estar completo (con foto) y tener horas disponibles.
+- Profesionales: por ahora todo el panel es gratis (finanzas, agenda, servicios, combos, clientes, link de reservas, ranking). Los servicios a domicilio también son gratis, pero solo para perfiles con el check azul de VISARKA (correo y celular verificados, método de pago, actividad, foto, perfil completo, clientes, certificado aprobado y un referido); sin el check azul los domicilios quedan inhabilitados y el panel muestra qué falta. Lo único de pago es VISARKA Pro (US$5 al mes): la asesoría visagista con escáner facial. Para aparecer a domicilio además debe tener horas libres para domicilio en su agenda.
 - Si está vinculado a un establecimiento, sus horarios los define el establecimiento y no puede ofrecer a domicilio las horas asignadas allí.
 
 ESTABLECIMIENTOS — /panelestablecimientos

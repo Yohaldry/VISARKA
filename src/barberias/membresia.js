@@ -34,8 +34,8 @@ export const PLANES = {
 // Membresía del barbero independiente (sus campos membresia* en profesionales).
 export const PLAN_PRO = {
   id: 'pro', nombre: 'Pro', usd: 5,
-  lema: 'Todo VISARKA para el barbero',
-  incluye: ['Servicios a domicilio y tus horas libres', 'Aparecer en VISARKA y tu link de reservas', 'Servicios externos', 'Asesoría visagista con escáner facial', 'Tus clientes y citas propias en la agenda'],
+  lema: 'Asesoría visagista profesional',
+  incluye: ['Asesoría visagista con escáner facial', 'Malla facial, perfil, cabello y piel', 'Ficha técnica para tu cliente', 'Recomendaciones de corte y barba'],
 };
 PLANES.pro = PLAN_PRO;
 const NIVEL = { gratis: 0, agenda: 1, total: 2 };
@@ -95,6 +95,10 @@ export function estadoBarbero(p = {}, ahora = Date.now()) {
   return { activa, plan: activa ? 'pro' : 'gratis', vencida: Boolean(p.membresiaPlan === 'pro' && vence && !activa), vence, dias, porVencer: activa && dias <= 5, pagos: p.membresiaPagos || 0 };
 }
 export const proActivo = (p) => estadoBarbero(p).activa;
+// Por ahora todo el panel del profesional es gratis; solo la asesoría visagista es de pago (Pro).
+export const visagismoActivo = (p) => estadoBarbero(p).activa;
+// Domicilios gratis, pero solo para perfiles con el check azul de VISARKA.
+export const domiciliosHabilitados = (p) => Boolean(p?.verificado) && !p?.inhabilitado;
 
 // ───────── Límites del plan Gratis ─────────
 const NO_CUENTAN = ['cancelada', 'cancelado', 'rechazada', 'bloqueado'];

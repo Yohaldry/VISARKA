@@ -8,7 +8,7 @@ import { LOGO_VISARKA, useClienteSesion, nombreCompleto } from '../../clientes/c
 import ModalAccesoCliente from '../../clientes/ModalAccesoCliente';
 import FlujoReserva from '../../clientes/FlujoReserva';
 import { iniciales } from '../../clientes/profesionalesInfo';
-import { proActivo } from '../../barberias/membresia';
+import { domiciliosHabilitados } from '../../barberias/membresia';
 
 export default function BarberBookingView() {
   const { barberoId } = useParams();
@@ -28,8 +28,8 @@ export default function BarberBookingView() {
     const subs = [
       onSnapshot(doc(db, 'profesionales', barberoId), (s) => {
         if (!s.exists()) { if (!s.metadata.fromCache) setNoExiste(true); return; }
-        // El link de reservas funciona con VISARKA Pro.
-        if (s.data().inhabilitado || !proActivo(s.data())) { setNoExiste(true); return; }
+        // El link de reservas (a domicilio) funciona para perfiles con el check azul.
+        if (!domiciliosHabilitados(s.data())) { setNoExiste(true); return; }
         setProf({ id: s.id, ...s.data() });
       }, () => setNoExiste(true)),
       onSnapshot(query(collection(db, 'calificaciones'), where('barberoId', '==', barberoId)), (s) => {
