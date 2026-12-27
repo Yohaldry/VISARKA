@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Scissors, Package, Plus, Minus, Star, Flame, Clock, Search, X, Sparkles, BadgePercent } from 'lucide-react';
+import { Scissors, Package, Plus, Minus, Star, Flame, Clock, Search, X, Sparkles, BadgePercent, Check, Gift } from 'lucide-react';
 import { fmtCOP } from './servicios';
 import { ordenarCatalogo } from './popularidad';
 
@@ -122,10 +122,106 @@ function TarjetaCombo({ c, q, onCambiar, n }) {
   );
 }
 
+// Combos que contienen 2 o más de los servicios elegidos (incluido el que se acaba de agregar).
+// Primero los que cubren exactamente lo elegido; luego los de mayor descuento.
+export function combosSugeridos(combos = [], cantidades = {}, recienAgregado) {
+  return combos
+    .filter((c) => !c.bloqueado && !(cantidades[c.id] > 0))
+    .map((c) => {
+      const ids = [...new Set((c.unidades || []).map((u) => String(u.id)))];
+      const cubiertos = ids.filter((id) => cantidades[id] > 0);
+      const falta = (c.unidades || []).filter((u) => !(cantidades[String(u.id)] > 0));
+      return { c, cubiertos, falta };
+    })
+    .filter((x) => x.cubiertos.length >= 2 && x.cubiertos.includes(String(recienAgregado)))
+    .sort((a, b) => a.falta.length - b.falta.length || (b.c.pct || 0) - (a.c.pct || 0));
+}
+
+// Aviso al elegir servicios que vienen en un combo: con uno, «Entendido» lo aplica; con varios, elige cuál.
+function ModalComboSugerido({ sugeridos, onAplicar, onCerrar }) {
+  const [sel, setSel] = useState(0);
+  const varios = sugeridos.length > 1;
+  const x = sugeridos[sel] || sugeridos[0];
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Combo disponible">
+      <button type="button" aria-label="Cerrar" onClick={onCerrar} className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm vk-aparecer cursor-default" />
+      <div className="vk-aparecer relative w-full sm:max-w-md bg-white rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
+        <div className="relative overflow-hidden px-5 pt-6 pb-5 text-white" style={{ background: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 40%, #db2777 85%, #f97316 120%)' }}>
+          <span className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent vk-nivel-brillo" />
+          <span className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
+          <span className="vk-pop relative w-14 h-14 rounded-2xl bg-white/15 ring-1 ring-white/30 flex items-center justify-center shadow-lg"><Gift size={28} /></span>
+          <p className="relative mt-3 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">¡Te sale más económico!</p>
+          <p className="relative mt-1 text-xl font-black leading-tight">
+            {varios ? `Hay ${sugeridos.length} combos con estos servicios` : `Estos servicios vienen en el combo «${x.c.nombre}»`}
+          </p>
+          <p className="relative mt-1.5 text-sm text-white/85">
+            {varios ? 'Aprovecha mejor tu cita: elige el combo que prefieras y pagas menos.' : 'Te lo dejamos seleccionado para que pagues menos.'}
+          </p>
+        </div>
+        <div className="p-4 space-y-2 overflow-y-auto">
+          {sugeridos.map((it, n) => {
+            const activo = n === sel;
+            const Fila = varios ? 'button' : 'div';
+            return (
+              <Fila key={it.c.id} {...(varios ? { type: 'button', onClick: () => setSel(n), role: 'radio', 'aria-checked': activo } : {})}
+                style={{ animationDelay: `${n * 70}ms` }}
+                className={`vk-aparecer w-full text-left rounded-2xl p-3 flex items-start gap-3 transition ${varios ? 'vk-presion cursor-pointer' : ''} ${activo ? 'bg-fuchsia-50 ring-2 ring-fuchsia-500' : 'bg-slate-50 ring-1 ring-slate-200'}`}>
+                {varios && <span className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${activo ? 'bg-fuchsia-600 text-white' : 'ring-2 ring-slate-300'}`}>{activo && <Check size={12} strokeWidth={3} />}</span>}
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    {it.c.pct > 0 && <span className="shrink-0 rounded-full bg-gradient-to-r from-fuchsia-600 to-orange-500 text-white px-1.5 py-0.5 text-[10.5px] font-black flex items-center gap-0.5"><BadgePercent size={11} /> {it.c.pct}%</span>}
+                    <span className="block font-black text-slate-900 truncate">{it.c.nombre}</span>
+                  </span>
+                  <span className="block text-xs text-slate-600 mt-1 leading-snug">{it.c.unidades.map((u) => u.nombre).join(' + ')}</span>
+                  {it.falta.length > 0 && <span className="block text-[11px] font-bold text-fuchsia-700 mt-1">Incluye además: {[...new Set(it.falta.map((u) => u.nombre))].join(', ')}</span>}
+                </span>
+                <span className="shrink-0 text-right leading-none">
+                  <span className="block text-[10.5px] text-slate-400 line-through tabular-nums">{fmtCOP(it.c.regular)}</span>
+                  <span className="block text-base font-black text-slate-900 tabular-nums mt-0.5">{fmtCOP(it.c.precio)}</span>
+                  {it.c.ahorro > 0 && <span className="block text-[10.5px] font-black text-emerald-600 mt-1">Ahorras {fmtCOP(it.c.ahorro)}</span>}
+                </span>
+              </Fila>
+            );
+          })}
+        </div>
+        <div className="p-4 pt-0 space-y-2" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+          <button type="button" onClick={() => onAplicar(x)} autoFocus
+            className="vk-presion w-full h-12 rounded-2xl text-white font-black flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-fuchsia-500/30"
+            style={{ background: 'linear-gradient(90deg, #7c3aed, #db2777, #f97316)' }}>
+            <Check size={18} strokeWidth={3} /> {varios ? 'Elegir este combo' : 'Entendido'}
+          </button>
+          <button type="button" onClick={onCerrar} className="w-full text-xs font-bold text-slate-500 py-1.5 cursor-pointer">Prefiero los servicios por separado</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 // Catálogo de servicios: recomendados primero (marcados por el dueño o los más pedidos),
 // los que tienen foto en tarjetas grandes y el resto en filas.
-export default function SelectorServicios({ servicios, combos = [], cantidades, onCambiar, conteo = {} }) {
+export default function SelectorServicios({ servicios, combos = [], cantidades, onCambiar: cambiarBase, conteo = {} }) {
   const [verPaquetes, setVerPaquetes] = useState(false);
+  const [sugeridos, setSugeridos] = useState(null);
+  const [descartados, setDescartados] = useState(() => new Set());
+  // Al agregar un servicio que, con otro ya elegido, forma parte de un combo: avisa y ofrece el combo.
+  const onCambiar = (id, d) => {
+    cambiarBase(id, d);
+    if (d <= 0 || String(id).startsWith('combo:') || combos.some((c) => c.id === id)) return;
+    const despues = { ...cantidades, [id]: (cantidades[id] || 0) + d };
+    const lista = combosSugeridos(combos, despues, id);
+    const firma = lista.map((x) => x.c.id).sort().join('|');
+    if (lista.length && !descartados.has(firma)) setSugeridos({ lista, firma });
+  };
+  const aplicarCombo = (x) => {
+    // Quita los servicios sueltos que el combo ya trae y agrega el combo.
+    const veces = {};
+    (x.c.unidades || []).forEach((u) => { veces[String(u.id)] = (veces[String(u.id)] || 0) + 1; });
+    x.cubiertos.forEach((sid) => cambiarBase(sid, -Math.min(cantidades[sid] || 0, veces[sid] || 1)));
+    cambiarBase(x.c.id, 1);
+    setSugeridos(null);
+  };
+  const cerrarSugerencia = () => { if (sugeridos) setDescartados((s) => new Set(s).add(sugeridos.firma)); setSugeridos(null); };
   const [buscar, setBuscar] = useState('');
   const hayPaquetes = (servicios || []).some((s) => s.paquete);
   const ordenados = useMemo(() => ordenarCatalogo(servicios || [], conteo), [servicios, conteo]);
@@ -193,6 +289,7 @@ export default function SelectorServicios({ servicios, combos = [], cantidades, 
           )}
         </div>
       )}
+      {sugeridos && <ModalComboSugerido key={sugeridos.firma} sugeridos={sugeridos.lista} onAplicar={aplicarCombo} onCerrar={cerrarSugerencia} />}
       <p className="text-[11px] text-slate-500 mt-3 text-center">¿Son varias personas? Usa <b>+</b> para pedir el mismo servicio varias veces.</p>
     </div>
   );

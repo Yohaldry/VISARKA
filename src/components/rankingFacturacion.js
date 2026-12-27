@@ -49,6 +49,29 @@ export function unificarBarberos({ profesionales = [], citas = [], wallet = [] }
   };
 }
 
+// Propinas y comisiones por productos que registra el profesional: no van en el total de su quincena,
+// pero sí le suman para subir en el ranking. Se leen por fechaHora (ISO) desde la fecha indicada.
+export const COLECCIONES_EXTRA = ['propinas', 'comisiones'];
+export const consultaExtra = (col, desde) => query(collection(db, col), where('fechaHora', '>=', desde));
+export const extraDeDoc = (col) => (d) => {
+  const x = d.data();
+  const monto = col === 'propinas' ? Number(x.monto ?? x.valor ?? x.total) : Number(x.gananciaComision ?? x.montoComision ?? x.monto);
+  return { tipo: col, barberoId: x.barberoId || x.barberId || '', fecha: String(x.fecha || x.fechaHora || '').slice(0, 10), monto: Number.isFinite(monto) ? monto : 0 };
+};
+// Suma por profesional (y por tipo) dentro del rango.
+function extrasPorBarbero(extras = [], rango) {
+  const [desde, hasta] = rango || [];
+  const m = new Map();
+  extras.forEach((e) => {
+    if (!e?.barberoId || !(e.monto > 0)) return;
+    if (desde && (e.fecha < desde || e.fecha > hasta)) return;
+    const a = m.get(e.barberoId) || { propinas: 0, comisiones: 0 };
+    a[e.tipo === 'propinas' ? 'propinas' : 'comisiones'] += e.monto;
+    m.set(e.barberoId, a);
+  });
+  return m;
+}
+
 // Filas por barbero ordenadas de mayor a menor facturación.
 // El nivel guardado solo se actualiza cuando el profesional abre su panel. Para que el ranking
 // nunca muestre un nivel por debajo de lo que él mismo ve (servicios y facturación del periodo),
@@ -61,24 +84,38 @@ function conNivelMinimo(perfil, servicios, facturado) {
   return { ...perfil, nivel: { n: calc.nivel.n, id: calc.nivel.id, nombre: calc.nivel.nombre, puntos: calc.puntos } };
 }
 
-export function calcularRanking({ profesionales = [], citas = [], wallet = [] }, rango = rangoUltimosDias()) {
+export function calcularRanking({ profesionales = [], citas = [], wallet = [], extras = [] }, rango = rangoUltimosDias()) {
   const u = unificarBarberos({ profesionales, citas, wallet });
   const r = calcularFinanzas({ citas: u.citas, registros: u.registros, gastos: [], equipo: profesionales, rango });
+  const ext = extrasPorBarbero(extras, rango);
+  const idsConFila = new Set(r.barberos.map((b) => b.barbero.id));
+  // Quien solo tiene propinas o comisiones en el periodo también entra.
+  profesionales.forEach((p) => { if (ext.has(p.id) && !idsConFila.has(p.id)) r.barberos.push({ barbero: p, servicios: 0, bruto: 0, comision: 0, propinas: 0 }); });
   // Las cuentas inhabilitadas (por el admin o en pausa por inactividad) no entran al ranking.
   const filas = r.barberos
-    .filter((b) => b.bruto > 0 && !b.barbero.inhabilitado)
+    .map((b) => {
+      const e = ext.get(b.barbero.id) || { propinas: 0, comisiones: 0 };
+      // Propinas: las registradas por el profesional y las de citas finalizadas por el establecimiento.
+      const propinas = e.propinas + (Number(b.propinas) || 0);
+      return { ...b, propinasTotal: propinas, comisionesProductos: e.comisiones, totalRanking: b.bruto + propinas + e.comisiones };
+    })
+    .filter((b) => b.totalRanking > 0 && !b.barbero.inhabilitado)
     .map((b) => ({
       id: b.barbero.id,
       perfil: b.barbero,
       nombre: String(b.barbero.id).startsWith('nombre:') ? String(b.barbero.id).slice(7).replace(/\b\w/g, (l) => l.toUpperCase())
         : [b.barbero.nombre, b.barbero.apellido].filter(Boolean).join(' ') || 'Barbero',
       foto: b.barbero.foto || b.barbero.fotoPerfil || '',
-      facturado: b.bruto,
+      // Lo que cuenta para el puesto: servicios + propinas + comisiones por productos.
+      facturado: b.totalRanking,
+      bruto: b.bruto,
+      propinas: b.propinasTotal,
+      comisiones: b.comisionesProductos,
       servicios: b.servicios,
       ganancia: b.comision,
       ticket: b.servicios ? Math.round(b.bruto / b.servicios) : 0,
     }))
-    .map((f) => ({ ...f, perfil: conNivelMinimo(f.perfil, f.servicios, f.facturado) }))
+    .map((f) => ({ ...f, perfil: conNivelMinimo(f.perfil, f.servicios, f.bruto) }))
     .sort((a, b) => b.facturado - a.facturado || b.servicios - a.servicios);
   const total = filas.reduce((a, f) => a + f.facturado, 0);
   filas.forEach((f) => { f.participacion = total ? Math.round((f.facturado / total) * 1000) / 10 : 0; });
@@ -91,6 +128,7 @@ export function useRankingFacturacion(activo = true) {
   const [wallet, setWallet] = useState(null);
   const [citas, setCitas] = useState(null);
   const [profesionales, setProfesionales] = useState(null);
+  const [extras, setExtras] = useState({});
   // Cuáles llegaron confirmadas por el servidor (no la copia guardada en el teléfono, que puede
   // estar incompleta) y sin error. Solo con las tres se compara el puesto para el ascenso.
   const [confirmados, setConfirmados] = useState({});
@@ -104,12 +142,14 @@ export function useRankingFacturacion(activo = true) {
       oir('wallet', query(collection(db, 'wallet'), where('fecha', '>=', desde), where('fecha', '<=', `${hasta}`)), setWallet, (d) => d.data()),
       oir('citas', query(collection(db, 'citas'), where('fecha', '>=', desde), where('fecha', '<=', `${hasta}`)), setCitas, (d) => d.data()),
       oir('profesionales', collection(db, 'profesionales'), setProfesionales, (d) => ({ id: d.id, ...d.data() })),
+      ...COLECCIONES_EXTRA.map((col) => oir(col, consultaExtra(col, desde), (lista) => setExtras((x) => ({ ...x, [col]: lista })), extraDeDoc(col))),
     ];
     return () => subs.forEach((x) => x());
   }, [activo, rango]);
-  const listo = wallet && citas && profesionales;
-  const delServidor = Boolean(listo && confirmados.wallet && confirmados.citas && confirmados.profesionales);
-  const datos = useMemo(() => (listo ? calcularRanking({ profesionales, citas, wallet }, rango) : null), [listo, profesionales, citas, wallet, rango]);
+  const extrasListos = COLECCIONES_EXTRA.every((col) => extras[col]);
+  const listo = wallet && citas && profesionales && extrasListos;
+  const delServidor = Boolean(listo && confirmados.wallet && confirmados.citas && confirmados.profesionales && COLECCIONES_EXTRA.every((col) => confirmados[col]));
+  const datos = useMemo(() => (listo ? calcularRanking({ profesionales, citas, wallet, extras: COLECCIONES_EXTRA.flatMap((col) => extras[col]) }, rango) : null), [listo, profesionales, citas, wallet, extras, rango]);
   return { cargando: !listo, delServidor, ...(datos || { filas: [], total: 0, servicios: 0, rango }) };
 }
 

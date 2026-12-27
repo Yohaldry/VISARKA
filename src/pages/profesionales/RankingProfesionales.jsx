@@ -6,7 +6,7 @@ import { nombreProfesional, fotoProfesional, iniciales } from '../../clientes/pr
 import UbicacionRanking from '../../components/UbicacionRanking';
 import { NivelRanking, NombreRanking } from '../../components/niveles/Niveles';
 import { LOGO_VISARKA } from '../../clientes/cuentaCliente';
-import { calcularRanking, filtrarRanking, rangoUltimosDias, DIAS_RANKING, useEsAdmin } from '../../components/rankingFacturacion';
+import { calcularRanking, filtrarRanking, rangoUltimosDias, DIAS_RANKING, useEsAdmin, COLECCIONES_EXTRA, consultaExtra, extraDeDoc } from '../../components/rankingFacturacion';
 import { fmtDinero, useTasasUSD } from '../../components/ubicacion/moneda';
 
 // Facturación de los últimos 30 días contra los 30 días anteriores, por profesional.
@@ -23,6 +23,7 @@ function useRankingMensual(miId) {
   const [wallet, setWallet] = useState(null);
   const [citas, setCitas] = useState(null);
   const [profesionales, setProfesionales] = useState(null);
+  const [extras, setExtras] = useState({});
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -31,12 +32,13 @@ function useRankingMensual(miId) {
     const u1 = onSnapshot(query(collection(db, 'wallet'), where('fecha', '>=', desde)), (s) => setWallet(s.docs.map((d) => d.data())), (e) => { fallo(e); setWallet([]); });
     const u2 = onSnapshot(query(collection(db, 'citas'), where('fecha', '>=', desde)), (s) => setCitas(s.docs.map((d) => d.data())), (e) => { fallo(e); setCitas([]); });
     const u3 = onSnapshot(collection(db, 'profesionales'), (s) => setProfesionales(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { fallo(e); setProfesionales([]); });
-    return () => { u1(); u2(); u3(); };
+    const ux = COLECCIONES_EXTRA.map((col) => onSnapshot(consultaExtra(col, desde), (s) => setExtras((x) => ({ ...x, [col]: s.docs.map(extraDeDoc(col)) })), (e) => { console.error('Ranking extras:', e); setExtras((x) => ({ ...x, [col]: [] })); }));
+    return () => { u1(); u2(); u3(); ux.forEach((u) => u()); };
   }, [rangos]);
 
   const datos = useMemo(() => {
-    if (!wallet || !citas || !profesionales) return null;
-    const base = { profesionales, citas, wallet };
+    if (!wallet || !citas || !profesionales || !COLECCIONES_EXTRA.every((col) => extras[col])) return null;
+    const base = { profesionales, citas, wallet, extras: COLECCIONES_EXTRA.flatMap((col) => extras[col]) };
     const pais = profesionales.find((p) => p.id === miId)?.pais;
     const act = filtrarRanking(calcularRanking(base, rangos.actual), { alcance: 'mundo', pais, tasas });
     const ant = filtrarRanking(calcularRanking(base, rangos.anterior), { alcance: 'mundo', pais, tasas });
@@ -48,7 +50,7 @@ function useRankingMensual(miId) {
       return { ...f, actual: f.facturado, anterior, cambio: anterior > 0 ? ((f.facturado - anterior) / anterior) * 100 : null };
     });
     return { lista, perfiles, total: act.total, servicios: act.servicios, moneda: act.moneda };
-  }, [wallet, citas, profesionales, rangos, miId, tasas]);
+  }, [wallet, citas, profesionales, extras, rangos, miId, tasas]);
 
   return { lista: datos?.lista ?? null, perfiles: datos?.perfiles ?? {}, total: datos?.total || 0, servicios: datos?.servicios || 0, moneda: datos?.moneda, nombreMes: `Últimos ${DIAS_RANKING} días`, error };
 }
