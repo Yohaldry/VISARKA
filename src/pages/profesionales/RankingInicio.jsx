@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useVerMontos, BotonVerMontos, MONTO_OCULTO } from '../../components/MontosRanking';
 import { NivelRanking, NombreRanking } from '../../components/niveles/Niveles';
 import { ChevronRight, Trophy, Crown } from 'lucide-react';
 import { useRankingFacturacion, filtrarRanking, DIAS_RANKING, useEsAdmin } from '../../components/rankingFacturacion';
@@ -26,6 +27,7 @@ export default function RankingInicio({ miId, barbero, ciudad, onVerTodo }) {
   useEffect(() => { if (!vinculado && alcance === 'establecimiento') setAlcance('ciudad'); }, [vinculado, alcance]);
   const base = useRankingFacturacion();
   const esAdmin = useEsAdmin();
+  const [verMontos, alternarMontos] = useVerMontos();
   const tasas = useTasasUSD(alcance === 'mundo');
   const pais = barbero?.pais || '';
   const miCiudad = ciudad || barbero?.ciudad || '';
@@ -66,7 +68,7 @@ export default function RankingInicio({ miId, barbero, ciudad, onVerTodo }) {
           <Bandera pais={f.perfil?.pais} className="w-3 h-2" />
           <span className="truncate">{f.perfil?.ciudad || paisDe(f.perfil?.pais).id}</span>
         </span>
-        {esAdmin && <span className="block mt-0.5 text-[9px] font-black text-emerald-700 tabular-nums truncate">{dineroCorto(f.facturado, r.moneda)}</span>}
+        {esAdmin && <span className="block mt-0.5 text-[9px] font-black text-emerald-700 tabular-nums truncate">{verMontos ? dineroCorto(f.facturado, r.moneda) : MONTO_OCULTO}</span>}
       </li>
     );
   };
@@ -81,6 +83,7 @@ export default function RankingInicio({ miId, barbero, ciudad, onVerTodo }) {
             <span className="block text-[10px] font-bold text-slate-400">Últimos {DIAS_RANKING} días{miPuesto ? <> · <span className="text-blue-600">vas #{miPuesto}</span></> : ''}</span>
           </span>
         </div>
+        {esAdmin && <BotonVerMontos ver={verMontos} onAlternar={alternarMontos} className="ml-auto" />}
         <button type="button" onClick={onVerTodo} className="vk-presion shrink-0 inline-flex items-center gap-0.5 text-[11px] font-extrabold text-blue-700 bg-blue-50 rounded-full pl-2.5 pr-1.5 py-1 cursor-pointer">
           Ver todo <ChevronRight size={13} />
         </button>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useVerMontos, BotonVerMontos, MONTO_OCULTO } from '../components/MontosRanking';
 import { NivelRanking, NombreRanking } from '../components/niveles/Niveles';
 import { ChevronDown, Trophy } from 'lucide-react';
 import { useRankingFacturacion, filtrarRanking, DIAS_RANKING, useEsAdmin } from '../components/rankingFacturacion';
@@ -15,6 +16,7 @@ export default function RankingResumen({ establecimiento, equipo, ocultarMontos 
   const [todos, setTodos] = useState(false);
   const base = useRankingFacturacion();
   const esAdmin = useEsAdmin();
+  const [verMontos, alternarMontos] = useVerMontos();
   const tasas = useTasasUSD(alcance === 'mundo');
   const idsEquipo = useMemo(() => new Set((equipo || []).map((b) => b.id)), [equipo]);
   const r = useMemo(() => filtrarRanking(base, {
@@ -30,6 +32,7 @@ export default function RankingResumen({ establecimiento, equipo, ocultarMontos 
           <p className="text-[11px] font-extrabold uppercase tracking-widest text-amber-600 flex items-center gap-1.5"><Trophy size={13} /> Ranking · {DIAS_RANKING} días</p>
           <h3 className="text-base font-black text-slate-900 truncate">Top de {lugar}</h3>
         </div>
+        {esAdmin && !ocultarMontos && <BotonVerMontos ver={verMontos} onAlternar={alternarMontos} className="self-start" />}
         <FiltroAlcanceRanking valor={alcance} onCambiar={(v) => { setAlcance(v); setTodos(false); }} opciones={['establecimiento', 'ciudad', 'pais', 'mundo']} className="w-full sm:w-auto sm:min-w-[19rem]" />
       </div>
 
@@ -55,7 +58,7 @@ export default function RankingResumen({ establecimiento, equipo, ocultarMontos 
                 </span>
                 {(propio || esAdmin) && !ocultarMontos ? (
                   <span className="text-right shrink-0">
-                    <span className="block text-sm font-black text-slate-900 tabular-nums" title={fmtDinero(f.facturado, r.moneda)}>{dineroCorto(f.facturado, r.moneda)}</span>
+                    <span className="block text-sm font-black text-slate-900 tabular-nums" title={propio || verMontos ? fmtDinero(f.facturado, r.moneda) : ''}>{propio || verMontos ? dineroCorto(f.facturado, r.moneda) : MONTO_OCULTO}</span>
                     <span className="block text-[9px] font-bold text-slate-400">{f.participacion}%{f.convertido ? ` · desde ${f.monedaOrigen}` : ''}</span>
                   </span>
                 ) : (

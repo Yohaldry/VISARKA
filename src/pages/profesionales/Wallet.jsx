@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useVerMontos, BotonVerMontos, MONTO_OCULTO } from '../../components/MontosRanking';
 import { NivelRanking, NombreRanking } from '../../components/niveles/Niveles';
 import { useRankingFacturacion, useEsAdmin, DIAS_RANKING, filtrarRanking } from '../../components/rankingFacturacion';
 import UbicacionRanking from '../../components/UbicacionRanking';
@@ -1477,6 +1478,8 @@ useEffect(() => {
   // Ranking de facturación de los últimos 30 días (el mismo cálculo del panel de admin).
   const rankingTodo = useRankingFacturacion();
   const esDueno = useEsAdmin();
+  const [verMontos, alternarMontos] = useVerMontos();
+  const ocultable = (txt) => (verMontos ? txt : MONTO_OCULTO);
   const ascensoRanking = useAscensoRanking({ uid: auth.currentUser?.uid, perfil: barberData, rankingTodo });
   // Por defecto el ranking es de la ciudad del profesional; también por país o mundial (convertido a su moneda).
   const [alcanceRanking, setAlcanceRanking] = useState('ciudad');
@@ -2705,6 +2708,7 @@ useEffect(() => {
       <div className="mb-3 relative z-10">
         <div className="flex items-center justify-between mb-1.5 px-1">
           <h2 className="text-sm font-black text-slate-900 min-w-0 truncate">Top · {textoAlcance} <span className="font-semibold text-slate-400 text-xs">· {DIAS_RANKING} días</span></h2>
+          {esDueno && <BotonVerMontos ver={verMontos} onAlternar={alternarMontos} className="ml-auto mr-1.5" />}
           <button
             type="button"
             onClick={() => setModalTop4VerMasOpen(true)}
@@ -2762,7 +2766,7 @@ useEffect(() => {
                   <UbicacionRanking perfil={b.perfil} claro={idx === 0} className="justify-center" />
                   <NivelRanking perfil={b.perfil} className="mt-0.5 !text-[8px] !px-1 max-w-full" />
                   {esDueno ? (
-                    <span className={`text-[10px] font-black leading-tight tabular-nums ${idx === 0 ? 'text-white' : 'text-blue-700'}`}>{dineroCorto(b.facturado, ranking.moneda)}</span>
+                    <span className={`text-[10px] font-black leading-tight tabular-nums ${idx === 0 ? 'text-white' : 'text-blue-700'}`}>{ocultable(dineroCorto(b.facturado, ranking.moneda))}</span>
                   ) : null}
                   <span className={`text-[9px] font-bold leading-none ${idx === 0 ? 'text-white' : 'text-slate-400'}`}>{idx + 1}.º{esDueno ? ` · ${b.servicios} serv.` : ''}</span>
                 </div>
@@ -2784,7 +2788,8 @@ useEffect(() => {
                 <h3 className="text-sm font-black text-blue-950 uppercase">
                   Facturación por Profesional
                 </h3>
-                {esDueno && <p className="text-[11px] font-bold text-slate-600 mt-0.5 tabular-nums">Total {fmtRanking(ranking.total)} · {ranking.servicios} servicios</p>}
+                {esDueno && <p className="text-[11px] font-bold text-slate-600 mt-0.5 tabular-nums">Total {ocultable(fmtRanking(ranking.total))} · {ranking.servicios} servicios</p>}
+                {esDueno && <BotonVerMontos ver={verMontos} onAlternar={alternarMontos} className="mt-1.5" />}
               </div>
               <button
                 type="button"
@@ -2811,12 +2816,12 @@ useEffect(() => {
                         {esDueno && <span className="block text-[11px] font-semibold text-slate-500 truncate">{prof.servicios} servicio{prof.servicios === 1 ? '' : 's'}</span>}
                         <UbicacionRanking perfil={prof.perfil} />
                       </span>
-                      {esDueno && <span className="text-sm font-black text-slate-900 tabular-nums shrink-0 text-right">{fmtRanking(prof.facturado)}{prof.convertido && <span className="block text-[9px] font-bold text-slate-400">desde {prof.monedaOrigen}</span>}</span>}
+                      {esDueno && <span className="text-sm font-black text-slate-900 tabular-nums shrink-0 text-right">{ocultable(fmtRanking(prof.facturado))}{prof.convertido && <span className="block text-[9px] font-bold text-slate-400">desde {prof.monedaOrigen}</span>}</span>}
                     </div>
                     {esDueno && (
                       <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
-                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ganancia</span><span className="block text-[11px] font-black text-emerald-700 tabular-nums">{fmtRanking(prof.ganancia)}</span></span>
-                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ticket</span><span className="block text-[11px] font-black text-slate-800 tabular-nums">{fmtRanking(prof.ticket)}</span></span>
+                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ganancia</span><span className="block text-[11px] font-black text-emerald-700 tabular-nums">{ocultable(fmtRanking(prof.ganancia))}</span></span>
+                        <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Ticket</span><span className="block text-[11px] font-black text-slate-800 tabular-nums">{ocultable(fmtRanking(prof.ticket))}</span></span>
                         <span className="rounded-xl bg-white ring-1 ring-sky-100 px-1.5 py-1"><span className="block text-[9px] font-bold uppercase text-slate-400">Del total</span><span className="block text-[11px] font-black text-blue-700 tabular-nums">{prof.participacion}%</span></span>
                       </div>
                     )}
