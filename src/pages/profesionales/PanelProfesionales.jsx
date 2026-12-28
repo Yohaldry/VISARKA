@@ -13,7 +13,7 @@ import MetodosPagoPro from '../../components/verificacion/MetodosPagoPro';
 import VerificarCelular from '../../components/verificacion/VerificarCelular';
 import { metodoDe } from '../../barberias/metodosPago';
 import { onAuthStateChanged } from 'firebase/auth';
-import { accesoCliente } from '../../clientes/pasarRol';
+import { accesoCliente, cerrarTodo } from '../../clientes/pasarRol';
 import ConfirmarSalida from '../../clientes/ConfirmarSalida';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
@@ -82,6 +82,7 @@ export default function PanelProfesionales() {
   const [correoOk, setCorreoOk] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [perfilCargando, setPerfilCargando] = useState(!auth.currentUser);
+  const [sinPanelPro, setSinPanelPro] = useState(false);
   const [activeTab, setActiveTab] = useState('inicio');
   const [resumenInicio, setResumenInicio] = useState(null);
   const [metodosPro, setMetodosPro] = useState(false);
@@ -359,6 +360,7 @@ export default function PanelProfesionales() {
     let unsubBloqueos = () => {};
     let controlEscuchas = null;
     let perfilListo = null;
+    let esperaPanel = null;
 
     const unsubAuth = onAuthStateChanged(auth, async (userAuth) => {
       if (userAuth) {
@@ -368,6 +370,8 @@ export default function PanelProfesionales() {
         // 1. Escuchar datos de perfil del profesional
         unsubFirestoreStatus = onSnapshot(doc(db, 'profesionales', currentUserId), async (docSnap) => {
           if (docSnap.exists()) {
+            if (esperaPanel) { clearTimeout(esperaPanel); esperaPanel = null; }
+            setSinPanelPro(false);
             const d = docSnap.data();
             perfilListo = !d.inhabilitado;
             if (controlEscuchas) controlEscuchas(perfilListo);
@@ -409,10 +413,14 @@ export default function PanelProfesionales() {
               }
             }
           } else {
-            // Sin perfil de barbero aprobado: vuelve a su cuenta de cliente (allí ve su solicitud).
+            // Sin perfil de profesional: nunca se manda al panel de cliente. Si se acaba de
+            // registrar, el perfil puede tardar unos segundos en crearse: se espera y el panel
+            // abre solo cuando llega; si no llega, se muestra qué hacer.
             setCorreoPerfil(userAuth.email || '');
-            // Solo con la respuesta del servidor: sin conexión la caché podría decir "no existe".
-            if (!docSnap.metadata.fromCache) { window.location.href = '/cliente?cuentas=1'; return; }
+            if (!docSnap.metadata.fromCache) {
+              if (!esperaPanel) esperaPanel = setTimeout(() => setSinPanelPro(true), 9000);
+              return;
+            }
           }
           setPerfilCargando(false);
         });
@@ -512,6 +520,7 @@ export default function PanelProfesionales() {
     });
 
     return () => { 
+      if (esperaPanel) clearTimeout(esperaPanel);
       unsubAuth(); 
       unsubFirestoreStatus();
       unsubServicios();
@@ -651,6 +660,7 @@ export default function PanelProfesionales() {
   // Nivel VISARKA: se calcula con todo el historial y se guarda en el perfil.
   const estadoNivel = useNivel({ tipo: 'profesional', id: authUser?.uid, perfil: barberData, metricas: resumenInicio?.nivel || null, moneda: resumenInicio?.moneda || 'COP', coleccion: 'profesionales' });
 
+  if (sinPanelPro) return <SinPanelProfesional correo={correoPerfil} />;
   if (barberData?.inhabilitado) return <CuentaInhabilitada tipo="cuenta" motivo={barberData.motivoInhabilitado} coleccion="profesionales" id={barberData.id} porInactividad={!!barberData.inhabilitadoPorInactividad} />;
 
   return (
@@ -2153,6 +2163,29 @@ export default function PanelProfesionales() {
           </div>
         );
       })()}
+    </div>
+  );
+}
+// La cuenta tiene sesión pero no tiene panel de profesional: se dice qué hacer (nunca se abre otro panel).
+function SinPanelProfesional({ correo }) {
+  const [saliendo, setSaliendo] = useState(false);
+  const salir = async (destino) => {
+    setSaliendo(true);
+    try { await cerrarTodo(); } catch { /* sigue */ }
+    window.location.href = destino;
+  };
+  return (
+    <div className="min-h-dvh grid place-items-center px-4 py-10 bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/70">
+      <div className="w-full max-w-md rounded-[2rem] bg-white ring-1 ring-slate-200 shadow-[0_30px_70px_-35px_rgba(15,23,42,.45)] p-6 text-center">
+        <span className="mx-auto w-14 h-14 rounded-2xl bg-white ring-1 ring-slate-200 shadow-md grid place-items-center"><img src="https://res.cloudinary.com/dtkirmtfq/image/upload/v1791241981/Visarka/mxmsobksbvrii384mlja.png" alt="VISARKA" className="w-9 h-9 object-contain" /></span>
+        <h1 className="mt-4 text-xl font-black text-slate-900">Esta cuenta aún no tiene panel de profesional</h1>
+        <p className="mt-1.5 text-sm text-slate-500">{correo ? <>Entraste con <b className="text-slate-700 break-all">{correo}</b>. </> : null}Créalo en un momento desde el acceso de profesionales o entra con otra cuenta.</p>
+        <div className="mt-5 grid gap-2.5">
+          <a href="/acceso/profesional" className="vk-presion h-12 rounded-2xl bg-vk text-white font-black text-sm grid place-items-center shadow-lg shadow-sky-500/25">Crear mi panel de profesional</a>
+          <button type="button" disabled={saliendo} onClick={() => window.location.reload()} className="vk-presion h-12 rounded-2xl bg-slate-100 text-slate-800 font-black text-sm cursor-pointer">Volver a intentar</button>
+          <button type="button" disabled={saliendo} onClick={() => salir('/acceso')} className="vk-presion h-11 rounded-2xl text-sm font-bold text-rose-600 cursor-pointer disabled:opacity-60">{saliendo ? 'Cerrando…' : 'Cerrar sesión'}</button>
+        </div>
+      </div>
     </div>
   );
 }

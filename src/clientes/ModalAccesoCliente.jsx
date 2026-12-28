@@ -6,7 +6,7 @@ import ElegirPais from '../components/ubicacion/ElegirPais';
 import { correoBienvenida } from '../components/correos';
 import {
   LOGO_VISARKA, PERFIL_VACIO, camposFaltantes, camposFaltantesDe, normalizarTelefono,
-  buscarClientePorTelefono, iniciarSesionCliente, registrarCliente, guardarPerfilCliente, mensajeErrorAuth,
+  buscarClientePorTelefono, iniciarSesionCliente, registrarCliente, activarPanelCliente, guardarPerfilCliente, mensajeErrorAuth,
   recuperarContrasena, correoValido,
 } from './cuentaCliente';
 
@@ -88,7 +88,7 @@ function Contenido({ onCerrar, onListo, onModo, enLinea = false, modoInicial = '
     e.preventDefault();
     if (!password) return setError('Escribe tu contraseña.');
     ejecutar(async () => {
-      await iniciarSesionCliente(encontrado.acceso, password);
+      { const c = await iniciarSesionCliente(encontrado.acceso, password); await activarPanelCliente(c.user.uid).catch(() => {}); }
       onListo?.();
     });
   };
@@ -97,7 +97,7 @@ function Contenido({ onCerrar, onListo, onModo, enLinea = false, modoInicial = '
     e.preventDefault();
     if (!datos.email || !password) return setError('Escribe tu correo y contraseña.');
     ejecutar(async () => {
-      await iniciarSesionCliente(datos.email, password);
+      { const c = await iniciarSesionCliente(datos.email, password); await activarPanelCliente(c.user.uid).catch(() => {}); }
       onListo?.();
     });
   };

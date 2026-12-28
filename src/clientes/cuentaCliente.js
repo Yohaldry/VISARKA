@@ -141,10 +141,13 @@ export const guardarPerfilCliente = async (uid, perfil) => {
   return limpio;
 };
 
-export const registrarCliente = async ({ password, pais = '', ...perfil }) => {
+// rolOrigen: el panel por el que se registró. Solo quien se registra como cliente abre el
+// panel de cliente; un profesional o establecimiento nuevo no lo tiene hasta que lo active.
+export const registrarCliente = async ({ password, pais = '', rolOrigen = 'cliente', ...perfil }) => {
   const cred = await createUserWithEmailAndPassword(auth, perfil.email.trim(), password);
   const datosPais = pais ? { pais: paisDe(pais).id, moneda: paisDe(pais).moneda, paisVerificadoEn: serverTimestamp() } : {};
-  await setDoc(doc(db, 'clientes', cred.user.uid), { creadoEn: serverTimestamp(), ...datosPais }, { merge: true });
+  const marca = rolOrigen === 'cliente' ? { panelCliente: true } : { origenRol: rolOrigen };
+  await setDoc(doc(db, 'clientes', cred.user.uid), { creadoEn: serverTimestamp(), ...datosPais, ...marca }, { merge: true });
   return guardarPerfilCliente(cred.user.uid, perfil);
 };
 
@@ -152,6 +155,11 @@ export const iniciarSesionCliente = (email, password) =>
   signInWithEmailAndPassword(auth, email.trim(), password);
 
 export const cerrarSesionCliente = () => signOut(auth);
+
+// Marca la cuenta como cliente: solo cuando la persona entra o se registra por el acceso de clientes.
+export const activarPanelCliente = (uid) => setDoc(doc(db, 'clientes', uid), { panelCliente: true }, { merge: true });
+
+export { esCuentaCliente } from './sesionRecordada';
 
 export const mensajeErrorAuth = (err) => {
   const c = err?.code || '';

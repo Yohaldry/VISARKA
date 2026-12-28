@@ -7,7 +7,7 @@ import {
   Wallet, Users, LineChart, UserRound, Package, ShoppingBag, Store, ScanFace, Clock,
   BarChart3, CalendarCheck, Boxes, Menu, X,
 } from 'lucide-react';
-import { clienteRecordado, olvidarCliente } from '../../clientes/sesionRecordada';
+import { clienteRecordado, esCuentaCliente, olvidarCliente } from '../../clientes/sesionRecordada';
 import TarjetaProducto from '../../marketplace/TarjetaProducto';
 import PortadaVisarka, { SeccionVacantes } from './PortadaVisarka';
 
@@ -88,8 +88,16 @@ function useSesion() {
       cerrar = a.onAuthStateChanged(authCliente, async (u) => {
         if (!u) { olvidarCliente(); setSesion({ tipo: 'ninguna' }); return; }
         try {
+          // Solo una cuenta de cliente va directo a su panel; un profesional o establecimiento
+          // con sesión ve la página principal y entra por el icono (que muestra los 3 paneles).
           const cli = await fs.getDoc(fs.doc(dbCliente, 'clientes', u.uid));
-          if (cli.exists()) { setSesion({ tipo: 'cliente' }); return; }
+          const d = cli.exists() ? cli.data() : null;
+          let otroPanel = false;
+          if (d && !d.panelCliente && !d.origenRol) {
+            const [p, e] = await Promise.all(['profesionales', 'establecimientos'].map((c) => fs.getDoc(fs.doc(dbCliente, c, u.uid)).catch(() => null)));
+            otroPanel = !!(p?.exists() || e?.exists());
+          }
+          if (esCuentaCliente(d, otroPanel)) { setSesion({ tipo: 'cliente' }); return; }
         } catch { /* sin permisos o sin red */ }
         olvidarCliente();
         setSesion({ tipo: 'ninguna' });
@@ -126,12 +134,12 @@ export default function HomePrincipal() {
             {enlaces.map(([h, t]) => <a key={h} href={h} className="px-3.5 py-1.5 rounded-full text-sm font-bold text-slate-600 hover:bg-white hover:text-slate-900">{t}</a>)}
           </nav>
           <div className="flex items-center gap-2">
-            {sesion.tipo === 'ninguna' && <a href={accesoCliente()} className="hidden sm:inline-flex text-sm font-bold text-slate-600 hover:text-slate-900 px-3 py-2">Iniciar sesión</a>}
+            {sesion.tipo !== 'cliente' && <a href="/acceso" className="hidden sm:inline-flex text-sm font-bold text-slate-600 hover:text-slate-900 px-3 py-2">Iniciar sesión</a>}
             <button
               type="button"
-              onClick={() => ir(accesoCliente())}
-              aria-label="Iniciar sesión como cliente"
-              title="Iniciar sesión como cliente"
+              onClick={() => ir('/acceso')}
+              aria-label="Iniciar sesión"
+              title="Iniciar sesión"
               className="vk-presion relative w-11 h-11 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/20 cursor-pointer"
             >
               <UserRound size={20} />
@@ -144,7 +152,7 @@ export default function HomePrincipal() {
         {menu && (
           <div className="md:hidden vk-aparecer border-t border-slate-200/70 bg-white px-4 py-3 grid gap-1">
             {enlaces.map(([h, t]) => <a key={h} href={h} onClick={() => setMenu(false)} className="px-3 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50">{t}</a>)}
-            {sesion.tipo === 'ninguna' && <a href={accesoCliente()} className="px-3 py-2.5 rounded-xl text-sm font-bold text-blue-700 bg-blue-50">Iniciar sesión</a>}
+            {sesion.tipo !== 'cliente' && <a href="/acceso" className="px-3 py-2.5 rounded-xl text-sm font-bold text-blue-700 bg-blue-50">Iniciar sesión</a>}
           </div>
         )}
       </header>

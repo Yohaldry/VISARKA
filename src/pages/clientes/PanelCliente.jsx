@@ -5,7 +5,7 @@ import {
   Home, CalendarClock, UserRound, Zap, CalendarDays, Star, LogOut, MapPin, ChevronRight,
   AlertTriangle, Loader2, CheckCircle2, X, Clock, Scissors, Navigation, ScanFace, Plus, ShoppingBag, Package,
 } from 'lucide-react';
-import { accesoCliente, entrarAlRol, irARegistroMx, rolPorId } from '../../clientes/pasarRol';
+import { accesoCliente, cerrarTodo, entrarAlRol, irARegistroMx, rolPorId } from '../../clientes/pasarRol';
 import { abrirPerfilRol, estadoCuentas } from '../../clientes/solicitudesRol';
 import SolicitudRol from '../../clientes/SolicitudRol';
 import ConfirmarPanel from '../../clientes/ConfirmarPanel';
@@ -13,7 +13,7 @@ import { vincularDueno } from '../../barberias/duenoBarbero';
 import { dbCliente as db } from '../../components/firebase';
 import UbicacionObligatoria, { faltaUbicacion } from '../../components/ubicacion/UbicacionObligatoria';
 import {
-  LOGO_VISARKA, PERFIL_VACIO, useClienteSesion, perfilCompleto, camposFaltantes, porcentajePerfil,
+  LOGO_VISARKA, PERFIL_VACIO, activarPanelCliente, esCuentaCliente, useClienteSesion, perfilCompleto, camposFaltantes, porcentajePerfil,
   guardarPerfilCliente, nombreCompleto, buscarClientePorTelefono, normalizarTelefono,
 } from '../../clientes/cuentaCliente';
 import FormularioDatosCliente from '../../clientes/FormularioDatosCliente';
@@ -321,12 +321,18 @@ export default function PanelCliente() {
     navigate(`/profesionalesactivos?modo=${modo}`);
   };
 
+  // Solo abre el panel de cliente a quien entró como cliente (no a un profesional o
+  // establecimiento que nunca entró aquí). Mientras se sabe, se espera sin mostrar datos vacíos.
+  const otroPanel = !!cuentas && ['barbero', 'establecimiento'].some((r) => (cuentas[r]?.estado || 'ninguna') !== 'ninguna');
+  const esCliente = esCuentaCliente(perfil, otroPanel);
+  const sabiendoCliente = !!usuario && (cargando || (!perfil?.panelCliente && !cuentas));
+
   // La sesión queda guardada en este dispositivo hasta que el cliente la cierre.
   useEffect(() => {
     if (cargando) return;
-    if (usuario && perfil) recordarCliente(usuario.uid);
-    else if (!usuario) olvidarCliente();
-  }, [usuario, perfil, cargando]);
+    if (usuario && esCliente) recordarCliente(usuario.uid);
+    else olvidarCliente();
+  }, [usuario, esCliente, cargando]);
 
   // Si llegó desde un banner del inicio ("Solicitar servicio ya"), tras entrar se abre el pedido.
   const pedirPendiente = params.get('pedir');
@@ -456,6 +462,9 @@ export default function PanelCliente() {
     if (volver) q.set('volver', volver);
     return <Navigate to={`/acceso/cliente${q.toString() ? `?${q}` : ''}`} replace />;
   }
+
+  if (sabiendoCliente) return <CargandoCuenta />;
+  if (usuario && !esCliente) return <SinPanelCliente usuario={usuario} cuentas={cuentas} />;
 
   const nombre = perfil?.nombre || usuario?.email?.split('@')[0] || '';
   const navItems = [
@@ -749,6 +758,62 @@ export default function PanelCliente() {
         onCerrar={() => navigate('/')}
         onListo={() => {}}
       />
+    </div>
+  );
+}
+
+function CargandoCuenta() {
+  return (
+    <div className="min-h-dvh grid place-items-center bg-gradient-to-b from-slate-50 to-sky-50/60">
+      <div className="flex flex-col items-center gap-3 text-slate-500">
+        <span className="w-14 h-14 rounded-2xl bg-white shadow-lg shadow-sky-500/10 ring-1 ring-slate-200 grid place-items-center"><img src={LOGO_VISARKA} alt="VISARKA" className="w-9 h-9 object-contain animate-pulse" /></span>
+        <p className="text-sm font-bold">Cargando tu cuenta…</p>
+      </div>
+    </div>
+  );
+}
+
+// Cuenta con sesión que no es de cliente: no se abre el panel vacío; se le ofrece ir a su panel.
+function SinPanelCliente({ usuario, cuentas }) {
+  const navigate = useNavigate();
+  const [ocupado, setOcupado] = useState('');
+  const paneles = [['barbero', 'Ir a mi panel de profesional'], ['establecimiento', 'Ir a mi panel de establecimiento']]
+    .filter(([r]) => cuentas?.[r]?.estado === 'aprobado');
+  const ir = async (rol) => {
+    setOcupado(rol);
+    try { navigate(await entrarAlRol(rol), { replace: true }); } catch { setOcupado(''); }
+  };
+  const activar = async () => {
+    setOcupado('cliente');
+    try { await activarPanelCliente(usuario.uid); } catch { setOcupado(''); }
+  };
+  const salir = async () => {
+    setOcupado('salir');
+    try { await cerrarTodo(); } catch { /* sigue */ }
+    window.location.href = '/acceso';
+  };
+  return (
+    <div className="min-h-dvh grid place-items-center px-4 py-10 bg-gradient-to-b from-slate-50 via-slate-50 to-sky-50/70">
+      <div className="w-full max-w-md rounded-[2rem] bg-white ring-1 ring-slate-200 shadow-[0_30px_70px_-35px_rgba(15,23,42,.45)] p-6 text-center">
+        <span className="mx-auto w-14 h-14 rounded-2xl bg-white ring-1 ring-slate-200 shadow-md grid place-items-center"><img src={LOGO_VISARKA} alt="VISARKA" className="w-9 h-9 object-contain" /></span>
+        <h1 className="mt-4 text-xl font-black text-slate-900">Esta cuenta no tiene panel de cliente</h1>
+        <p className="mt-1.5 text-sm text-slate-500">Entraste con <b className="text-slate-700 break-all">{usuario.email}</b>. Elige a dónde quieres ir.</p>
+        <div className="mt-5 grid gap-2.5">
+          {paneles.map(([rol, texto], n) => (
+            <button key={rol} type="button" disabled={!!ocupado} onClick={() => ir(rol)}
+              className={`vk-presion h-12 rounded-2xl font-black text-sm cursor-pointer disabled:opacity-60 ${n === 0 ? 'bg-vk text-white shadow-lg shadow-sky-500/25' : 'bg-slate-900 text-white'}`}>
+              {ocupado === rol ? 'Abriendo…' : texto}
+            </button>
+          ))}
+          <button type="button" disabled={!!ocupado} onClick={activar}
+            className={`vk-presion h-12 rounded-2xl font-black text-sm cursor-pointer disabled:opacity-60 ${paneles.length ? 'bg-slate-100 text-slate-800' : 'bg-vk text-white shadow-lg shadow-sky-500/25'}`}>
+            {ocupado === 'cliente' ? 'Activando…' : 'Activar mi cuenta de cliente'}
+          </button>
+          <button type="button" disabled={!!ocupado} onClick={salir} className="vk-presion h-11 rounded-2xl text-sm font-bold text-rose-600 cursor-pointer">
+            {ocupado === 'salir' ? 'Cerrando…' : 'Cerrar sesión'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

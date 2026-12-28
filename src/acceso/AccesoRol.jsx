@@ -9,7 +9,7 @@ import FondoAcceso from './FondoAcceso';
 import { TEMAS_ACCESO } from './temasAcceso';
 import { auth, authCliente, dbCliente } from '../components/firebase';
 import {
-  LOGO_VISARKA, correoValido, iniciarSesionCliente, mensajeErrorAuth, normalizarTelefono, recuperarContrasena, registrarCliente,
+  LOGO_VISARKA, activarPanelCliente, correoValido, iniciarSesionCliente, mensajeErrorAuth, normalizarTelefono, recuperarContrasena, registrarCliente,
 } from '../clientes/cuentaCliente';
 import { abrirPerfilRol } from '../clientes/solicitudesRol';
 import { cerrarTodo, continuarConCuentaCliente } from '../clientes/pasarRol';
@@ -73,6 +73,7 @@ function Pantalla({ t }) {
   // Ya con la cuenta abierta: entra al panel del rol (o pide crearlo si aún no lo tiene).
   const entrarAlPanel = async (usuario, perfil = null) => {
     if (t.rol === 'cliente') {
+      await activarPanelCliente(usuario.uid);
       const volver = params.get('volver') || '';
       return terminar(perfil ? '¡Cuenta creada!' : '¡Bienvenido!', volver.startsWith('/cliente') ? volver : '/cliente');
     }
@@ -135,7 +136,7 @@ function Pantalla({ t }) {
           if (!embajador) { setCargando(false); return fallar('Ese código de embajador no existe o ya no está activo.', { codigo: 'Revisa el código o déjalo vacío.' }); }
         }
         const perfil = { nombre: f.nombre.trim(), apellido: f.apellido.trim(), telefono: f.telefono, email: f.email.trim(), pais: f.pais };
-        await registrarCliente({ ...perfil, password: f.password, pais: f.pais });
+        await registrarCliente({ ...perfil, password: f.password, pais: f.pais, rolOrigen: t.rol });
         const r = await entrarAlPanel(authCliente.currentUser, { ...perfil, nombreNegocio: f.nombreNegocio.trim(), embajador });
         if (r !== null) correoBienvenida({ email: perfil.email, nombre: perfil.nombre, rol: t.rol, negocio: esNegocio ? f.nombreNegocio.trim() : '' });
       } else {
