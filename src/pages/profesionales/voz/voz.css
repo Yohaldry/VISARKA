@@ -74,11 +74,27 @@
 .vz-punto-on { background: #06b6d4; opacity: 1; box-shadow: 0 0 0 0 rgba(6, 182, 212, .6); animation: vz-latido 1.8s ease-out infinite; }
 @keyframes vz-latido { 0% { box-shadow: 0 0 0 0 rgba(6, 182, 212, .6); } 100% { box-shadow: 0 0 0 10px rgba(6, 182, 212, 0); } }
 
-/* Brillo de borde estilo VISARKA cuando hay voz cerca (está atento). */
-.vz-borde { position: fixed; left: 0; right: 0; bottom: 0; height: 5px; z-index: 58; pointer-events: none; opacity: 0;
-  background: linear-gradient(90deg, #22d3ee, #3b82f6, #a855f7, #ec4899, #22d3ee); background-size: 200% 100%;
-  filter: blur(2px); transition: opacity .35s ease; animation: vz-corre 2.2s linear infinite; }
-.vz-borde::after { content: ''; position: absolute; inset: -18px 0 0; background: inherit; filter: blur(16px); opacity: .7; }
-.vz-borde-on { opacity: 1; }
+/* Marco de luz VISARKA alrededor de toda la pantalla (estilo asistente): aparece cuando hay voz cerca. */
+@property --vz-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.vz-marco { position: fixed; inset: 0; z-index: 58; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+.vz-marco i, .vz-marco b { position: absolute; inset: 0; border-radius: clamp(0px, 6vw, 46px);
+  background: conic-gradient(from var(--vz-ang), #22d3ee, #3b82f6, #8b5cf6, #ec4899, #f59e0b, #22d3ee);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: vz-gira-marco 3s linear infinite; }
+.vz-marco i { padding: 7px; filter: blur(3px); }
+.vz-marco b { padding: 34px; filter: blur(26px); opacity: .85; }
+.vz-marco-on { opacity: 1; }
+.vz-marco-on i { animation: vz-gira-marco 3s linear infinite, vz-respira-marco 1.4s ease-in-out infinite; }
+.vz-marco-capa { z-index: 0; }
+.vz-marco-capa b { display: none; }
+.vz-marco-capa i { padding: 9px; filter: blur(5px); }
+.vz-marco-capa::after { content: ''; position: absolute; inset: 0; border-radius: clamp(0px, 6vw, 46px);
+  box-shadow: inset 0 0 70px 10px rgba(56, 189, 248, .35), inset 0 0 140px 20px rgba(168, 85, 247, .22); }
+.vz-marco-listo::after { box-shadow: inset 0 0 80px 14px rgba(16, 185, 129, .4); }
+.vz-marco-calma i, .vz-marco-calma b { animation-duration: 1.2s; }
+.vz-marco-listo i, .vz-marco-listo b { background: conic-gradient(from var(--vz-ang), #34d399, #10b981, #22d3ee, #34d399); }
+@keyframes vz-gira-marco { to { --vz-ang: 360deg; } }
+@keyframes vz-respira-marco { 0%, 100% { padding: 6px; } 50% { padding: 11px; } }
 @keyframes vz-corre { to { background-position: 200% 0; } }
 @keyframes vz-expande { from { clip-path: circle(0% at 50% 100%); opacity: .4; } to { clip-path: circle(150% at 50% 100%); opacity: 1; } }

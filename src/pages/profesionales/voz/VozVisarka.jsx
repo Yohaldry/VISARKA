@@ -9,7 +9,8 @@ import './voz.css';
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 export const vozDisponible = Boolean(Reconocedor);
 const CLAVE_HEY = 'vk-hey-visarka';
-const SILENCIO_MS = 1700;
+const SILENCIO_MS = 1000; // pausa al hablar para dar por terminado el dictado
+const SILENCIO_FINAL_MS = 450; // si el teléfono ya cerró la frase
 
 const pesos = (n) => `$${Math.round(Number(n) || 0).toLocaleString('es-CO')}`;
 const hora12 = (h) => {
@@ -90,6 +91,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const desde = useRef(0); // primer resultado que cuenta en el modo actual
   const ultimos = useRef([]); // textos de la sesión de escucha actual
   const arrancando = useRef(0);
+  const iaRef = useRef(null); // respuesta de la IA que llega mientras se asigna
 
   // Apaga el micrófono del todo (al apagar Hey VISARKA, ocultar la app o salir).
   const detener = useCallback(() => {
@@ -114,9 +116,20 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   // ---------- Procesar lo dictado ----------
   const procesar = useCallback(async (frase) => {
     cambiarModo('pausa');
-    setFase('entendiendo');
     const { servicios: sv, clientes: cl } = ctxRef.current;
-    const d = await entenderDictado(frase, { servicios: sv, clientes: cl });
+    // Vía rápida: si lo dictado ya trae cliente y valor, se asigna de inmediato
+    // y la IA afina los datos mientras corre la animación.
+    const rapido = entenderLocal(frase, { servicios: sv });
+    const ia = entenderDictado(frase, { servicios: sv, clientes: cl });
+    if (rapido.cliente && rapido.total) {
+      iaRef.current = { promesa: ia, desde: Date.now() };
+      setDatos({ ...rapido, servicio: rapido.servicio || 'Servicio general', fecha: rapido.fecha || fechaISO(new Date()) });
+      setFase('asignando');
+      return;
+    }
+    iaRef.current = null;
+    setFase('entendiendo');
+    const d = await ia;
     if (!d.entendido) {
       setAviso('No entendí un registro. Prueba: «Hey VISARKA, registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde».');
       setFase('error');
@@ -236,12 +249,13 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
         setTexto(frase);
         setNivel((n) => (n + 1) % 1000);
         clearTimeout(silencio.current);
+        const cerrada = Boolean(e.results[e.results.length - 1]?.isFinal);
         silencio.current = setTimeout(() => {
           const final = (dictado.current || '').trim();
           if (!final) return;
           if (modo.current === 'respuesta') completarRespuesta(final);
           else if (modo.current === 'dictado') procesar(final);
-        }, SILENCIO_MS);
+        }, cerrada ? SILENCIO_FINAL_MS : SILENCIO_MS);
       }
     };
     r.onerror = (e) => {
@@ -351,7 +365,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   useEffect(() => {
     if (fase !== 'asignando') return undefined;
     setProgreso(0);
-    const t0 = performance.now(); const dur = 2600;
+    const t0 = performance.now(); const dur = 1300;
     let id;
     const paso = (t) => {
       const p = Math.min(100, Math.round(((t - t0) / dur) * 100));
@@ -366,6 +380,24 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     if (fase !== 'guardando' || !datos) return;
     const user = auth.currentUser;
     if (!user) { setAviso('Tu sesión se cerró. Entra de nuevo.'); setFase('error'); return; }
+    const pendienteIa = iaRef.current;
+    if (pendienteIa) {
+      // Se espera a la IA como máximo 2,5 s desde que se terminó de hablar; luego se guarda.
+      iaRef.current = null;
+      const tope = Math.max(0, 2500 - (Date.now() - pendienteIa.desde));
+      Promise.race([pendienteIa.promesa, new Promise((r) => setTimeout(() => r(null), tope))]).then((ia) => {
+        const mejor = ia && ia.entendido && ia.fuente === 'ia' ? {
+          ...datos,
+          cliente: ia.cliente || datos.cliente,
+          servicio: ia.servicio || datos.servicio,
+          total: Number(ia.total) > 0 ? Number(ia.total) : datos.total,
+          fecha: ia.fecha || datos.fecha,
+          hora: ia.hora || datos.hora,
+        } : { ...datos };
+        setDatos(mejor);
+      });
+      return;
+    }
     const { porcentaje: pct, servicios: sv } = ctxRef.current;
     const porc = Number(pct) > 0 ? Number(pct) : 35;
     const deCatalogo = sv.find((s) => normalizar(s.nombre) === normalizar(datos.servicio));
@@ -421,7 +453,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   return (
     <>
       {hey && fase === 'cerrado' && oyendo && (
-        <span aria-hidden className={`vz-borde ${vozCerca ? 'vz-borde-on' : ''}`} />
+        <span aria-hidden className={`vz-marco ${vozCerca ? 'vz-marco-on' : ''}`}><i /><b /></span>
       )}
       {diagActivo.current && (
         <div className="fixed z-[95] left-2 right-2 top-2 rounded-2xl bg-slate-950/90 text-[11px] font-mono text-emerald-200 p-2.5 max-h-56 overflow-auto pointer-events-none">
@@ -437,6 +469,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       {fase !== 'cerrado' && createPortal(
         <div className="vz-capa fixed inset-0 z-[90] flex flex-col items-center justify-between text-white px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]" role="dialog" aria-label="Registro por voz">
           <div className="vz-fondo" aria-hidden />
+          <span aria-hidden className={`vz-marco vz-marco-on vz-marco-capa ${fase === 'escuchando' || fase === 'preguntando' ? '' : 'vz-marco-calma'} ${fase === 'listo' ? 'vz-marco-listo' : ''}`}><i /><b /></span>
           <div className="relative w-full max-w-md flex items-center justify-between">
             <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-black ring-1 bg-cyan-400/15 ring-cyan-300/40 text-cyan-100">
               <span className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse" /> Hey VISARKA
@@ -477,6 +510,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
             {(fase === 'asignando' || fase === 'guardando' || fase === 'listo') && datos && (
               <div className="vz-tarjeta vz-sube">
+                {texto && <p className="text-[13px] font-semibold text-cyan-100/85 italic leading-snug mb-3 line-clamp-2">«{texto}»</p>}
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-sm font-black">{fase === 'listo' ? '¡Guardado en tus Finanzas!' : 'Asignando el registro…'}</p>
                   <p className="text-2xl font-black tabular-nums vz-porc">{fase === 'asignando' ? progreso : 100}%</p>
