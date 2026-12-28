@@ -83,7 +83,8 @@ const vibrar = (p) => { try { navigator.vibrate?.(p); } catch { /* */ } };
 export default function VozVisarka({ servicios = [], porcentaje = 35, clientes = [], oculto = false }) {
   const [fase, setFase] = useState('cerrado'); // cerrado | escuchando | entendiendo | preguntando | asignando | guardando | listo | error
   // Escucha siempre por defecto; solo se apaga si el profesional lo apaga en el menú.
-  const [hey, setHey] = useState(() => { try { return localStorage.getItem(CLAVE_HEY) !== '0'; } catch { return true; } });
+  // Ya no escucha siempre: el micrófono se abre al tocar el botón del asistente.
+  const [hey, setHey] = useState(false);
   const [esperandoHey, setEsperandoHey] = useState(false);
   const [texto, setTexto] = useState('');
   const [datos, setDatos] = useState(null);
@@ -108,6 +109,8 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const pendiente = useRef(null);
   const faseRef = useRef(fase);
   faseRef.current = fase;
+  const textoRef = useRef('');
+  textoRef.current = texto;
   const ctxRef = useRef({ servicios, porcentaje, clientes });
   ctxRef.current = { servicios, porcentaje, clientes };
   const heyRef = useRef(hey);
@@ -151,7 +154,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const hablar = useCallback((texto, luego) => {
     const frase = paraVoz(texto);
     // En iPhone, cualquier sonido de la página apaga el micrófono: Visa responde en pantalla.
-    if (!vozRef.current || !SINTESIS || !frase || ES_IPHONE) { luego?.(); return; }
+    if (!vozRef.current || !SINTESIS || !frase || ES_IPHONE) { if (luego) setTimeout(luego, 80); return; }
     modo.current = 'pausa';
     clearTimeout(silencio.current);
     let hecho = false;
@@ -211,7 +214,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     const listoLocal = listoProducido || (rapido.tipo !== 'producido' && rapido.cliente && rapido.total);
     const d = ia && ia.entendido && ia.accion !== 'eliminar' && ia.accion !== 'editar' ? ia : (listoLocal ? { ...rapido, entendido: true } : (ia || { ...rapido, entendido: false }));
     if (!d.entendido) {
-      setAviso('No entendí un registro. Prueba: «Ey Visa, registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde» o «Ey Visa, el producido del día fue 350 mil en 6 servicios».');
+      setAviso('No entendí un registro. Prueba: «registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde», «el producido del día fue 350 mil en 6 servicios», «edita el servicio de Pedro» o «elimina los servicios de hoy».');
       setFase('error');
       return;
     }
@@ -618,7 +621,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
         modo.current = m === 'hey' ? 'apagado' : m;
         try {
           if (conToque) {
-            if (ES_IPHONE && NAVEGADOR) setAvisoMic(`En iPhone, ${NAVEGADOR} no deja que las páginas usen la voz. Abre visarka.com en Safari para usar «Ey Visa».`);
+            if (ES_IPHONE && NAVEGADOR) setAvisoMic(`En iPhone, ${NAVEGADOR} no deja que las páginas usen la voz. Abre visarka.com en Safari para registrar por voz.`);
             else setAvisoMic(e.error === 'service-not-allowed'
               ? 'Activa el dictado del teléfono: Ajustes › General › Teclado › Activar Dictado. Luego toca la pantalla.'
               : 'El micrófono está bloqueado para visarka.com. En Safari toca «aA» › Configuración del sitio web › Micrófono › Permitir, y luego toca la pantalla.');
@@ -637,6 +640,12 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       anotar('el teléfono cerró la escucha');
       vivo.current = false; setOyendo(false);
       rec.current = null;
+      // El teléfono cerró porque se dejó de hablar: lo oído se procesa ya (al reabrir se perdería).
+      if (['dictado', 'respuesta', 'confirmar', 'elegir', 'revisar'].includes(modo.current) && (dictado.current || '').trim()) {
+        clearTimeout(silencio.current); silencio.current = null;
+        anotar('procesa al cerrar');
+        dispararRef.current();
+      }
       const m = modo.current;
       if (m === 'apagado') return;
       // Se intenta reabrir; si el teléfono no deja, el próximo toque la reabre.
@@ -673,7 +682,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   // Encender o apagar desde el menú del panel.
   useEffect(() => {
     const cambio = (e) => {
-      const v = Boolean(e.detail?.activo);
+      const v = false; void e;
       setHey(v);
       try { localStorage.setItem(CLAVE_HEY, v ? '1' : '0'); sessionStorage.removeItem('vk-hey-sin-permiso'); } catch { /* */ }
       if (!v) detener(); else if (faseRef.current === 'cerrado') escuchar('hey');
@@ -688,6 +697,14 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     return () => document.removeEventListener('visibilitychange', vis);
   }, [detener, escuchar]);
 
+  // El botón flotante del asistente abre la escucha (es un toque: el iPhone deja abrir el micrófono).
+  const abrirRef = useRef(() => {});
+  useEffect(() => {
+    window.__vozVisaLista = Boolean(Reconocedor);
+    const abrir = () => abrirRef.current();
+    window.addEventListener('vk-abrir-voz', abrir);
+    return () => { window.__vozVisaLista = false; window.removeEventListener('vk-abrir-voz', abrir); };
+  }, []);
   const abrirDictado = () => {
     setTexto(''); setDatos(null); setAviso(''); fijarPregunta(''); setGuardadoId(''); setProgreso(0);
     setFase('escuchando');
@@ -702,9 +719,10 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     if (heyRef.current) escuchar('hey'); else detener();
   };
   cerrarRef.current = cerrar;
+  abrirRef.current = () => { if (faseRef.current === 'cerrado' || faseRef.current === 'listo' || faseRef.current === 'gestionado' || faseRef.current === 'error') abrirDictado(); else cerrar(); };
   // Lo dicho se procesa apenas se deja de hablar.
   dispararRef.current = () => {
-    const final = (dictado.current || '').trim();
+    const final = (dictado.current || (faseRef.current === 'escuchando' ? despuesDeActivacion(textoRef.current) ?? textoRef.current : '') || '').trim();
     if (!final) return;
     const m = modo.current;
     if (m === 'respuesta') completarRespuesta(final);
@@ -728,7 +746,13 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   useEffect(() => {
     if (fase !== 'escuchando' && fase !== 'preguntando' && fase !== 'confirmar' && fase !== 'revisar') return undefined;
     const id = setInterval(() => {
-      const m = modo.current;
+      let m = modo.current;
+      // Respaldo: hay texto en pantalla pero la escucha se reabrió y lo perdió.
+      if (fase === 'escuchando' && !(dictado.current || '').trim() && (textoRef.current || '').trim() && m !== 'pausa' && Date.now() - ultimoCrece.current > 1800) {
+        modo.current = 'dictado'; m = 'dictado';
+        dispararRef.current();
+        return;
+      }
       if (!['dictado', 'respuesta', 'confirmar', 'elegir', 'revisar'].includes(m) || !(dictado.current || '').trim()) return;
       if (Date.now() - ultimoCrece.current > (m === 'dictado' ? SILENCIO_MS + 500 : 1000)) {
         clearTimeout(silencio.current); silencio.current = null;
@@ -969,7 +993,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
           <span aria-hidden className={`vz-aurora vz-aurora-on vz-aurora-capa ${escuchando ? '' : 'vz-aurora-calma'} ${fase === 'listo' || fase === 'gestionado' ? 'vz-aurora-listo' : ''} ${gestion?.accion === 'eliminar' && fase !== 'gestionado' ? 'vz-aurora-borra' : ''}`}><i /><i /><i /><i /></span>
           <div className="relative w-full max-w-md flex items-center justify-between">
             <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-black ring-1 bg-cyan-400/15 ring-cyan-300/40 text-cyan-100">
-              <span className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse" /> Ey Visa
+              <span className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse" /> Visa
             </span>
             <button type="button" onClick={cerrar} aria-label="Cerrar" className="vk-presion w-10 h-10 rounded-full bg-white/10 ring-1 ring-white/20 grid place-items-center cursor-pointer"><X size={18} /></button>
           </div>

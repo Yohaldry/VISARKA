@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Send, Sparkles, X, RotateCcw } from 'lucide-react';
+import { ArrowUpRight, Send, Sparkles, X, RotateCcw, Mic } from 'lucide-react';
 import { irA } from './irA.js';
 import './asistente.css';
 
@@ -180,13 +180,17 @@ export default function AsistenteVisarka() {
       {/* Botón flotante */}
       <button
         type="button"
-        onClick={() => setAbierto((a) => !a)}
-        aria-label={abierto ? 'Cerrar asistente' : 'Abrir asistente VISARKA'}
+        onClick={() => {
+          // En el panel profesional el botón abre la voz de Visa para registrar, editar o eliminar.
+          if (aLaIzquierda && !abierto && window.__vozVisaLista) { window.dispatchEvent(new Event('vk-abrir-voz')); return; }
+          setAbierto((a) => !a);
+        }}
+        aria-label={abierto ? 'Cerrar asistente' : (aLaIzquierda ? 'Hablar con Visa: registrar, editar o eliminar' : 'Abrir asistente VISARKA')}
         className={`ark-orbe fixed z-[61] ${aLaIzquierda ? 'left-4 sm:left-5' : 'right-4 sm:right-5'} bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 w-14 h-14 rounded-full ${abierto ? 'ark-orbe-activo' : ''}`}
       >
         <span className="ark-orbe-anillo" />
         <span className="ark-orbe-centro">
-          {abierto ? <X size={22} /> : <Sparkles size={22} />}
+          {abierto ? <X size={22} /> : (aLaIzquierda ? <Mic size={22} /> : <Sparkles size={22} />)}
         </span>
       </button>
     </>
