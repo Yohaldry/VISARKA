@@ -105,3 +105,41 @@ export function buscarRegistros(registros, objetivo, accion, hoy = fechaISO(new 
   else if (!cliente && !producido && accion === 'eliminar') lista = lista.filter((r) => String(r.fecha || '').slice(0, 10) === hoy);
   return lista.sort(orden);
 }
+
+// «El primero», «el de las 10», «el de 30 mil», «Pedro Ruiz»: cuál de la lista.
+const ORDINALES = [
+  [/\b(primer[oa]?|uno|una|1)\b/, 0], [/\b(segund[oa]|dos|2)\b/, 1], [/\b(tercer[oa]?|tres|3)\b/, 2],
+  [/\b(cuart[oa]|cuatro|4)\b/, 3], [/\b(quint[oa]|cinco|5)\b/, 4], [/\b(sext[oa]|seis|6)\b/, 5],
+];
+export function escogerDeLista(frase, lista, ahora = new Date()) {
+  if (!lista?.length) return -1;
+  const n = normalizar(frase);
+  if (/\b(ultimo|ultima)\b/.test(n)) return lista.length - 1;
+  // Por nombre (solo si los nombres son distintos).
+  const palabras = n.replace(/[^a-z0-9ñ\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !NO_NOMBRE.has(w));
+  const puntos = lista.map((r) => {
+    const g = normalizar(r.cliente || '').split(/\s+/);
+    return palabras.filter((w) => g.some((x) => cerca(w, x))).length;
+  });
+  const max = Math.max(...puntos);
+  if (max > 0 && puntos.filter((p) => p === max).length === 1) return puntos.indexOf(max);
+  // Por hora.
+  if (/\b(a las|las|hora|manana|tarde|noche|\d{1,2}:\d{2})\b/.test(n)) {
+    const h = leerHora(/\blas?\s+/.test(n) ? `a ${n.replace(/^.*?\b(las?)\s+/, '$1 ')}` : `a las ${n}`, ahora);
+    if (h) {
+      const i = lista.findIndex((r) => r.hora === h);
+      if (i >= 0) return i;
+      const hh = h.slice(0, 2);
+      const j = lista.filter((r) => String(r.hora || '').slice(0, 2) === hh);
+      if (j.length === 1) return lista.indexOf(j[0]);
+    }
+  }
+  // Por valor.
+  if (/\b(mil|pesos|lucas|\d{2,3}[.,]?\d{3})\b/.test(n)) {
+    const v = leerValor(frase);
+    if (v) { const i = lista.filter((r) => Number(r.total) === v); if (i.length === 1) return lista.indexOf(i[0]); }
+  }
+  // Por posición.
+  for (const [re, i] of ORDINALES) if (re.test(n) && i < lista.length) return i;
+  return -1;
+}
