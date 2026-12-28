@@ -8,6 +8,8 @@ import './voz.css';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 export const vozDisponible = Boolean(Reconocedor);
+// En iPhone/iPad cualquier sonido de la página corta la grabación del micrófono.
+const ES_IPHONE = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 const CLAVE_HEY = 'vk-hey-visarka';
 const SILENCIO_MS = 1000; // pausa al hablar para dar por terminado el dictado
 const SILENCIO_FINAL_MS = 450; // si el teléfono ya cerró la frase
@@ -67,6 +69,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const vivo = useRef(false); // el micrófono está escuchando de verdad
   const idioma = useRef('es-CO');
   const [oyendo, setOyendo] = useState(false);
+  const [sinVoz, setSinVoz] = useState(false); // abierta la escucha pero no llega nada
   const modo = useRef('apagado'); // apagado | hey | dictado | respuesta
   const silencio = useRef(null);
   const dictado = useRef('');
@@ -142,7 +145,6 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       setTexto('');
       setPregunta(!base.cliente ? (d.pregunta && /client/i.test(d.pregunta) ? d.pregunta : '¿A qué cliente se lo registro?') : (d.pregunta || '¿Cuánto cobraste?'));
       setFase('preguntando');
-      tono([660]);
       escuchar('respuesta');
       return;
     }
@@ -173,15 +175,15 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     setTexto(resto || '');
     setDatos(null); setAviso(''); setPregunta(''); setGuardadoId(''); setProgreso(0);
     setFase('escuchando');
-    tono([523, 784]); vibrar([15, 30, 15]);
+    vibrar([15, 30, 15]); // sin sonido: en iPhone un sonido corta el micrófono
     anotar('¡ACTIVADO!');
   }, [anotar]);
 
   // ---------- Reconocimiento de voz: una sola sesión que se mantiene abierta ----------
-  const escuchar = useCallback((nuevoModo) => {
+  const escuchar = useCallback((nuevoModo, forzar = false) => {
     if (!Reconocedor) return;
     // Si ya está escuchando (o arrancando), solo se cambia el modo.
-    if (rec.current && (vivo.current || Date.now() - arrancando.current < 2500)) { cambiarModo(nuevoModo); return; }
+    if (!forzar && rec.current && (vivo.current || Date.now() - arrancando.current < 2500)) { cambiarModo(nuevoModo); return; }
     const viejo = rec.current;
     rec.current = null;
     try { viejo?.abort(); } catch { /* */ }
@@ -338,7 +340,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const abrirDictado = () => {
     setTexto(''); setDatos(null); setAviso(''); setPregunta(''); setGuardadoId(''); setProgreso(0);
     setFase('escuchando');
-    tono([523, 784]); vibrar(20);
+    vibrar(20);
     escuchar('dictado');
   };
   const cerrar = () => {
@@ -352,6 +354,14 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     clearTimeout(silencio.current);
     if (modo.current === 'respuesta') completarRespuesta(frase); else procesar(frase);
   };
+
+  // Si al abrir la escucha no llega nada en 4 s, se avisa (y un toque la reabre).
+  useEffect(() => {
+    setSinVoz(false);
+    if ((fase !== 'escuchando' && fase !== 'preguntando') || texto) return undefined;
+    const t = setTimeout(() => { setSinVoz(true); anotar('sin voz en 4 s'); }, 4000);
+    return () => clearTimeout(t);
+  }, [fase, texto, anotar]);
 
   // ---------- Asignar (animación con porcentaje) y guardar ----------
   useEffect(() => {
@@ -411,7 +421,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       createdAt: new Date().toISOString(),
     };
     addDoc(collection(db, 'wallet'), item)
-      .then((ref) => { setGuardadoId(ref.id); setFase('listo'); tono([659, 880, 1175], 0.1); vibrar([20, 40, 20]); })
+      .then((ref) => { setGuardadoId(ref.id); setFase('listo'); if (!ES_IPHONE) tono([659, 880, 1175], 0.1); vibrar([20, 40, 20]); })
       .catch(() => { setAviso('No se pudo guardar. Revisa tu conexión e intenta de nuevo.'); setFase('error'); });
   }, [fase, datos]);
 
@@ -494,6 +504,12 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
                 <p className={`text-xl sm:text-2xl font-bold leading-snug min-h-[4.5rem] ${texto ? 'text-white' : 'text-white/45'}`}>
                   {texto || (fase === 'preguntando' ? 'Responde en voz alta…' : 'Ej.: «Registra a Pedro Gómez un corte VIP de 77 mil a las 4 de la tarde»')}
                 </p>
+                {sinVoz && !texto && fase !== 'entendiendo' && (
+                  <button type="button" onClick={() => { setSinVoz(false); escuchar(fase === 'preguntando' ? 'respuesta' : 'dictado', true); }}
+                    className="vk-presion mt-4 h-12 px-6 rounded-2xl bg-white text-slate-900 font-black text-sm inline-flex items-center gap-2 cursor-pointer">
+                    <Mic size={16} /> No te oigo · toca y habla
+                  </button>
+                )}
                 {fase !== 'entendiendo' && texto && (
                   <button type="button" onClick={terminarYa} className="vk-presion mt-5 h-12 px-6 rounded-2xl bg-white text-slate-900 font-black text-sm cursor-pointer">Listo, registrar</button>
                 )}
