@@ -243,12 +243,17 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
           if (frase == null) frase = nuevo;
         } else frase = nuevo;
         frase = frase.trim();
+        // El iPhone repite el mismo texto mientras hay silencio: solo cuenta como «sigue hablando» si cambió.
+        const comparable = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+        const cambio = comparable(frase) !== comparable(dictado.current);
         if (frase) dictado.current = frase;
+        if (!frase) return;
+        if (!cambio && silencio.current && !cerrada) return;
         setTexto(frase);
         setNivel((n) => (n + 1) % 1000);
         clearTimeout(silencio.current);
-        if (!frase) return;
         silencio.current = setTimeout(() => {
+          silencio.current = null;
           const final = (dictado.current || '').trim();
           if (!final) return;
           if (modo.current === 'respuesta') completarRespuesta(final);

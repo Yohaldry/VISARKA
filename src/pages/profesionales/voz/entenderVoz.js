@@ -144,7 +144,7 @@ const capital = (t) => t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.sl
 
 export function leerCliente(texto) {
   const limpio = String(texto).replace(/[.,;]/g, ' ');
-  const m = /(?:registra(?:r|le)?|anota(?:r|le)?|apunta(?:r|le)?|agrega(?:r|le)?|guarda(?:r|le)?)?\s*(?:a|al cliente|a la clienta|cliente|para)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ]+(?:\s+(?!un\b|una\b|el\b|la\b|servicio\b|corte\b|de\b|por\b|a\b|con\b|que\b|hoy\b)[A-Za-zÁÉÍÓÚÑáéíóúñ]+){0,2})/i.exec(limpio);
+  const m = /(?:registrad[ao]|registra(?:r|le)?|anota(?:r|le)?|apunta(?:r|le)?|agrega(?:r|le)?|guarda(?:r|le)?)?\s*(?:a|al cliente|a la clienta|cliente|para)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ]+(?:\s+(?!un\b|una\b|el\b|la\b|servicio\b|corte\b|de\b|por\b|a\b|con\b|que\b|hoy\b|en\b|y\b|del\b|para\b|mil\b)[A-Za-zÁÉÍÓÚÑáéíóúñ]+){0,2})/i.exec(limpio);
   if (!m) return null;
   const nombre = m[1].trim();
   if (/^(las?|los|un|una|el|servicio)$/i.test(nombre)) return null;
