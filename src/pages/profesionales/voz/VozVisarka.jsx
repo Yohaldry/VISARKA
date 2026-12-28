@@ -63,6 +63,9 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
   const rec = useRef(null);
   const reinicios = useRef([]);
+  const vivo = useRef(false); // el micrófono está escuchando de verdad
+  const idioma = useRef('es-CO');
+  const [oyendo, setOyendo] = useState(false);
   const modo = useRef('apagado'); // apagado | hey | dictado | respuesta
   const silencio = useRef(null);
   const dictado = useRef('');
@@ -77,6 +80,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const detener = useCallback(() => {
     clearTimeout(silencio.current);
     modo.current = 'apagado';
+    vivo.current = false; setOyendo(false);
     try { rec.current?.abort(); } catch { /* */ }
     rec.current = null;
     setEsperandoHey(false);
@@ -128,7 +132,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     if (!Reconocedor) return;
     try { rec.current?.abort(); } catch { /* */ }
     const r = new Reconocedor();
-    r.lang = 'es-CO';
+    r.lang = idioma.current;
     r.continuous = true;
     r.interimResults = true;
     r.maxAlternatives = 1;
@@ -137,7 +141,13 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     rec.current = r;
     setEsperandoHey(nuevoModo === 'hey');
 
+    // ¿Se pidió con un toque? Sin toque, el teléfono niega aunque el permiso esté dado.
+    const conToque = Boolean(navigator.userActivation?.isActive);
+    const marcarVivo = () => { if (rec.current === r) { vivo.current = true; setOyendo(true); } };
+    r.onstart = marcarVivo;
+    r.onaudiostart = marcarVivo;
     r.onresult = (e) => {
+      marcarVivo();
       let todo = '';
       for (let i = 0; i < e.results.length; i++) todo += `${e.results[i][0].transcript} `;
       todo = todo.trim();
@@ -167,13 +177,25 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       }
     };
     r.onerror = (e) => {
+      if (e.error === 'language-not-supported' && idioma.current !== 'es-ES') {
+        idioma.current = 'es-ES';
+        const m = modo.current;
+        setTimeout(() => escuchar(m), 100);
+        return;
+      }
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         const enEspera = modo.current === 'hey';
+        // El teléfono no deja abrir el micrófono sin un toque: se espera el próximo toque.
         modo.current = 'apagado';
-        rec.current = null;
+        if (rec.current === r) rec.current = null;
+        vivo.current = false; setOyendo(false);
         setEsperandoHey(false);
-        // Sin permiso del micrófono: no se insiste en esta visita.
-        try { sessionStorage.setItem('vk-hey-sin-permiso', '1'); } catch { /* */ }
+        // Solo si el permiso está negado de verdad se deja de insistir.
+        try {
+          navigator.permissions?.query({ name: 'microphone' }).then((st) => {
+            if (conToque && st.state === 'denied') sessionStorage.setItem('vk-hey-sin-permiso', '1');
+          }).catch(() => {});
+        } catch { /* */ }
         if (!enEspera) {
           setAviso('Permite el micrófono para VISARKA en tu navegador y vuelve a intentarlo.');
           setFase('error');
@@ -183,6 +205,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     r.onend = () => {
       // El navegador corta la escucha tras un silencio: se reanuda mientras siga activa.
       if (rec.current !== r) return;
+      vivo.current = false; setOyendo(false);
       const m = modo.current;
       if (m === 'hey' || ((m === 'dictado' || m === 'respuesta') && !dictado.current && faseRef.current !== 'cerrado')) {
         const ahora = Date.now();
@@ -192,7 +215,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       }
     };
     try { r.start(); } catch { /* ya estaba escuchando */ }
-  }, [procesar, completarRespuesta]);
+  }, [procesar, completarRespuesta]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Modo «Hey VISARKA»: escucha en espera mientras no haya otra cosa en pantalla.
   useEffect(() => {
@@ -204,13 +227,15 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   // El teléfono solo deja abrir el micrófono tras un toque: se arranca con el primer toque en el panel.
   useEffect(() => {
     if (!hey || oculto || !Reconocedor) return undefined;
+    // Cada toque reactiva la escucha si el teléfono la cortó (iPhone la corta seguido).
     const arrancar = () => {
       try { if (sessionStorage.getItem('vk-hey-sin-permiso')) return; } catch { /* */ }
-      if (heyRef.current && modo.current === 'apagado' && faseRef.current === 'cerrado') escuchar('hey');
+      if (!heyRef.current || faseRef.current !== 'cerrado' || vivo.current) return;
+      if (modo.current === 'apagado' || modo.current === 'hey') escuchar('hey');
     };
-    window.addEventListener('pointerdown', arrancar, true);
-    window.addEventListener('keydown', arrancar, true);
-    return () => { window.removeEventListener('pointerdown', arrancar, true); window.removeEventListener('keydown', arrancar, true); };
+    const eventos = ['pointerdown', 'touchend', 'click', 'keydown'];
+    eventos.forEach((ev) => window.addEventListener(ev, arrancar, true));
+    return () => eventos.forEach((ev) => window.removeEventListener(ev, arrancar, true));
   }, [hey, oculto, escuchar]);
   // Encender o apagar desde el menú del panel.
   useEffect(() => {
@@ -321,6 +346,10 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
   return (
     <>
+      {hey && fase === 'cerrado' && (
+        <span aria-hidden title={oyendo ? 'Hey VISARKA te escucha' : 'Toca la pantalla para que Hey VISARKA escuche'}
+          className={`vz-punto fixed z-[59] right-2 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] md:bottom-3 ${oyendo ? 'vz-punto-on' : ''}`} />
+      )}
 
       {fase !== 'cerrado' && createPortal(
         <div className="vz-capa fixed inset-0 z-[90] flex flex-col items-center justify-between text-white px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]" role="dialog" aria-label="Registro por voz">

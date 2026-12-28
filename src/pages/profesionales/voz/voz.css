@@ -68,3 +68,8 @@
 @keyframes vz-sube { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes vz-aparece { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .vz-giro, .vz-onda, .vz-barras i, .vz-boton-anillo { animation: none !important; } }
+
+/* Puntito discreto: azul latiendo = escuchando; gris = toca la pantalla para activar. */
+.vz-punto { width: 8px; height: 8px; border-radius: 9999px; background: #94a3b8; opacity: .7; pointer-events: none; }
+.vz-punto-on { background: #06b6d4; opacity: 1; box-shadow: 0 0 0 0 rgba(6, 182, 212, .6); animation: vz-latido 1.8s ease-out infinite; }
+@keyframes vz-latido { 0% { box-shadow: 0 0 0 0 rgba(6, 182, 212, .6); } 100% { box-shadow: 0 0 0 10px rgba(6, 182, 212, 0); } }

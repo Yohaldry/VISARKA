@@ -2,15 +2,42 @@
 
 export const normalizar = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-// La palabra «VISARKA» como la escribe el dictado: visarka, bisarca, vi sarka, visarca, vizarka…
-const ACTIVACION = /(?:(?:hey|hei|ey|ei|oye|ok|okey|okay)\s*,?\s*)?[vb]\s?i\s?[sz]\s?a+\s?r\s?[kcq]u?\s?a\b/;
+// «VISARKA» como lo escribe el dictado del teléfono: visarka, bisarca, vi sarka, bisagra, Vizcarra…
+// Se compara por cómo suena (v=b, z=s, c/qu=k…) y se toleran 1 o 2 letras distintas.
+const sonido = (t) => normalizar(t).replace(/[^a-z]/g, '')
+  .replace(/qu/g, 'k').replace(/c([ei])/g, 's$1').replace(/c/g, 'k').replace(/q/g, 'k')
+  .replace(/v/g, 'b').replace(/[zx]/g, 's').replace(/h/g, '').replace(/w/g, 'b').replace(/(.)\1+/g, '$1');
+const OBJETIVO = 'bisarka';
+const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'oye', 'oy', 'ok', 'okey', 'okay', 'hola', 'ay', 'hay', 'e', 'he', 'eh', 'jey', 'ei']);
+
+function distancia(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
 
 // Devuelve lo dicho después de «Hey VISARKA», o null si no se dijo.
 export function despuesDeActivacion(texto) {
-  const n = normalizar(texto);
-  const m = ACTIVACION.exec(n);
-  if (!m) return null;
-  return String(texto).slice(m.index + m[0].length).replace(/^[\s,.:;!¡¿?]+/, '');
+  const original = String(texto || '');
+  const palabras = [...original.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ t: m[0], ini: m.index, fin: m.index + m[0].length }));
+  for (let i = 0; i < palabras.length; i++) {
+    for (let largo = 1; largo <= 3 && i + largo <= palabras.length; largo++) {
+      const trozo = palabras.slice(i, i + largo);
+      const s = sonido(trozo.map((x) => x.t).join(''));
+      if (s.length < 5 || s.length > 10 || s[0] !== 'b' || !/^bi?s/.test(s)) continue;
+      const conSaludo = i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t));
+      if (distancia(s, OBJETIVO) <= (conSaludo ? (s.length >= 8 ? 3 : 2) : 1)) {
+        return original.slice(trozo[trozo.length - 1].fin).replace(/^[\s,.:;!¡¿?]+/, '');
+      }
+    }
+  }
+  return null;
 }
 
 const pad = (n) => String(n).padStart(2, '0');
