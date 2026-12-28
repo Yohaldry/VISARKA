@@ -47,7 +47,7 @@ export function leerCambios(texto, ahora = new Date()) {
   const serv = /\bservicio\s+(?:a|por|era|es)\s+(?:un|una)?\s*([a-zñ ]+?)(?:\s+(?:y|de|por|a las|con)\b|$)/.exec(n)
     || /\bno era\s+[a-zñ ]+?,?\s+(?:era|es)\s+(?:un|una)?\s*([a-zñ ]+?)(?:\s+(?:y|de|por|a las|con)\b|$)/.exec(n);
   if (serv) c.servicio = capital(serv[1].trim());
-  const nom = /\bnombre\s+(?:a|por|es)\s+([a-zñ]+(?:\s+[a-zñ]+)?)/.exec(n);
+  const nom = /\b(?:nombre|cliente|clienta)\s+(?:a|por|es|era|se llama)\s+([a-zñ]+(?:\s+[a-zñ]+)?)/.exec(n) || /\bno era\s+[a-zñ]+(?:\s+[a-zñ]+)?,?\s+(?:era|es)\s+([a-zñ]+(?:\s+[a-zñ]+)?)\s*$/.exec(n);
   if (nom) c.cliente = capital(nom[1]);
   const cant = leerCantidad(texto);
   if (cant) c.cantidad = cant;

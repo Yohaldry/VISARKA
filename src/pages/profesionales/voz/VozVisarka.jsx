@@ -87,6 +87,8 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const [esperandoHey, setEsperandoHey] = useState(false);
   const [texto, setTexto] = useState('');
   const [datos, setDatos] = useState(null);
+  const datosRef = useRef(null);
+  datosRef.current = datos;
   const [pregunta, setPregunta] = useState('');
   const [aviso, setAviso] = useState('');
   const [avisoMic, setAvisoMic] = useState(''); // por qué no se puede escuchar (se muestra al tocar)
@@ -134,6 +136,8 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const elegirVozRef = useRef(() => {});
   const elegirRef = useRef(() => {});
   const dispararRef = useRef(() => {});
+  const revisarRef = useRef(() => {});
+  const responderRevisionRef = useRef(() => {});
   const hablarYEscucharRef = useRef(() => {});
   const preguntaRef = useRef('');
   const maxPal = useRef(0);
@@ -146,7 +150,8 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   // Visa habla; mientras habla no se toma en cuenta lo que oye el micrófono.
   const hablar = useCallback((texto, luego) => {
     const frase = paraVoz(texto);
-    if (!vozRef.current || !SINTESIS || !frase) { luego?.(); return; }
+    // En iPhone, cualquier sonido de la página apaga el micrófono: Visa responde en pantalla.
+    if (!vozRef.current || !SINTESIS || !frase || ES_IPHONE) { luego?.(); return; }
     modo.current = 'pausa';
     clearTimeout(silencio.current);
     let hecho = false;
@@ -197,21 +202,14 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     const { servicios: sv, clientes: cl } = ctxRef.current;
     const gl = entenderGestionLocal(frase);
     if (gl) { gestionarRef.current(frase, gl); return; }
-    // Vía rápida: si lo dictado ya trae cliente y valor, se asigna de inmediato
-    // y la IA afina los datos mientras corre la animación.
+    // La IA entiende lo dicho (con respaldo local si tarda o no hay conexión); luego Visa confirma.
     const rapido = entenderLocal(frase, { servicios: sv });
-    const ia = entenderDictado(frase, { servicios: sv, clientes: cl });
-    const listoProducido = rapido.tipo === 'producido' && rapido.total && rapido.cantidad;
-    if (listoProducido || (rapido.tipo !== 'producido' && rapido.cliente && rapido.total)) {
-      iaRef.current = { promesa: ia, desde: Date.now() };
-      setDatos(listoProducido ? { ...rapido, fecha: rapido.fecha || fechaISO(new Date()) }
-        : { ...rapido, servicio: rapido.servicio || 'Servicio general', fecha: rapido.fecha || fechaISO(new Date()) });
-      setFase('asignando');
-      return;
-    }
     iaRef.current = null;
     setFase('entendiendo');
-    const d = await ia;
+    const ia = await Promise.race([entenderDictado(frase, { servicios: sv, clientes: cl }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
+    const listoProducido = rapido.tipo === 'producido' && rapido.total && rapido.cantidad;
+    const listoLocal = listoProducido || (rapido.tipo !== 'producido' && rapido.cliente && rapido.total);
+    const d = ia && ia.entendido && ia.accion !== 'eliminar' && ia.accion !== 'editar' ? ia : (listoLocal ? { ...rapido, entendido: true } : (ia || { ...rapido, entendido: false }));
     if (!d.entendido) {
       setAviso('No entendí un registro. Prueba: «Ey Visa, registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde» o «Ey Visa, el producido del día fue 350 mil en 6 servicios».');
       setFase('error');
@@ -228,8 +226,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
         hablarYEscucharRef.current('respuesta');
         return;
       }
-      setDatos(base);
-      setFase('asignando');
+      revisarRef.current(base);
       return;
     }
     const base = { ...d, servicio: d.servicio || 'Servicio general', fecha: d.fecha || fechaISO(new Date()) };
@@ -242,8 +239,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       hablarYEscucharRef.current('respuesta');
       return;
     }
-    setDatos(base);
-    setFase('asignando');
+    revisarRef.current(base);
   }, [cambiarModo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const completarRespuesta = useCallback((frase) => {
@@ -269,8 +265,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       cambiarModo('pausa');
       if (!base.total || !base.cantidad) { pendiente.current = base; return procesar(`producido del dia ${base.total ? `${base.total} pesos` : ''} ${base.cantidad ? `${base.cantidad} servicios` : ''} ${frase}`); }
       pendiente.current = null;
-      setDatos(base);
-      setFase('asignando');
+      revisarRef.current(base);
       return undefined;
     }
     if (!base.cliente) {
@@ -282,8 +277,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     cambiarModo('pausa');
     if (!base.cliente || !base.total) { pendiente.current = base; return procesar(`${Object.values(base).join(' ')} ${frase}`); }
     pendiente.current = null;
-    setDatos(base);
-    setFase('asignando');
+    revisarRef.current(base);
     return undefined;
   }, [cambiarModo, procesar]);
 
@@ -451,6 +445,66 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     fijarPregunta('No me quedó claro cuál. Dime «el primero», «el segundo», la hora o el valor, o tócalo.');
     hablarYEscucharRef.current('elegir');
   };
+  // Revisión: Visa muestra lo que entendió y pregunta si lo guarda o se cambia algo.
+  revisarRef.current = (base, otraVez = false) => {
+    pendiente.current = null;
+    setDatos(base);
+    setTexto('');
+    const resumen = base.tipo === 'producido'
+      ? `Producido ${base.fecha === fechaISO(new Date()) ? 'de hoy' : `del ${fechaBonita(base.fecha).toLowerCase()}`}: ${dineroHablado(base.total)} en ${base.cantidad} ${Number(base.cantidad) === 1 ? 'servicio' : 'servicios'}.`
+      : `${base.cliente}, ${base.servicio && base.servicio !== 'Servicio general' ? `${base.servicio}, ` : ''}${dineroHablado(base.total)}${base.hora ? `, a ${horaHablada(base.hora)}` : ''}.`;
+    fijarPregunta(otraVez ? '¿Así está bien? Di «sí» para guardar o qué más cambio.' : '¿Lo guardo o quieres cambiar algo?');
+    setFase('revisar');
+    hablar(`${resumen} ${otraVez ? '¿Así está bien?' : '¿Lo guardo o quieres cambiar algo?'}`, () => { if (faseRef.current === 'revisar') escuchar('revisar'); });
+  };
+  const aplicarABorrador = (base, c) => {
+    const nuevo = { ...base };
+    if (c.cliente && nuevo.tipo !== 'producido') nuevo.cliente = c.cliente;
+    if (c.servicio && nuevo.tipo !== 'producido') nuevo.servicio = c.servicio;
+    if (c.total) nuevo.total = Number(c.total);
+    if (c.fecha) nuevo.fecha = c.fecha;
+    if (c.hora && nuevo.tipo !== 'producido') nuevo.hora = c.hora;
+    if (c.cantidad && nuevo.tipo === 'producido') nuevo.cantidad = Number(c.cantidad);
+    return nuevo;
+  };
+  responderRevisionRef.current = (frase) => {
+    const base = datosRef.current;
+    if (!base) return;
+    cambiarModo('pausa');
+    const n = normalizar(frase);
+    if (/\b(cancela\w*|olvidalo|dejalo|mejor no|no lo guardes|borralo|nada)\b/.test(n)) { cerrarRef.current(); return; }
+    const local = leerCambios(frase);
+    const tieneCambio = Object.keys(local).length > 0 || /\b(cambi\w*|corrig\w*|pon\w*|no era|era|es|mejor|modific\w*|el cliente|la hora|el valor|el precio|el servicio|la fecha)\b/.test(n);
+    const dijoSi = /\b(si|dale|guarda\w*|guardalo|registra\w*|listo|correcto|perfecto|ok|okey|eso|confirm\w*|de una|hazlo|claro|exacto|asi esta bien|esta bien|bien)\b/.test(n);
+    if (dijoSi && !Object.keys(local).length && !/\b(cambi\w*|corrig\w*|no era)\b/.test(n)) { setFase('asignando'); return; }
+    if (/^\s*no\s*$/.test(n)) {
+      setTexto('');
+      fijarPregunta('¿Qué quieres cambiar? Por ejemplo: «el valor a 60 mil» o «la hora a las 5».');
+      hablar('¿Qué quieres cambiar?', () => { if (faseRef.current === 'revisar') escuchar('revisar'); });
+      return;
+    }
+    if (!tieneCambio) {
+      setTexto('');
+      fijarPregunta('No te entendí. Di «sí» para guardar, o qué cambio: «el valor a 60 mil», «el cliente es Luis».');
+      hablar('No te entendí. ¿Lo guardo o qué cambio?', () => { if (faseRef.current === 'revisar') escuchar('revisar'); });
+      return;
+    }
+    // La IA interpreta el cambio pedido sobre el borrador.
+    setFase('entendiendo');
+    const { servicios: sv, clientes: cl } = ctxRef.current;
+    const quien = base.tipo === 'producido' ? 'el producido del día' : `el registro de ${base.cliente}`;
+    Promise.race([entenderDictado(`edita ${quien}: ${frase}`, { servicios: sv, clientes: cl }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 3500))])
+      .then((ia) => {
+        const cambios = { ...local, ...(ia && ia.fuente === 'ia' && ia.accion === 'editar' ? ia.cambios : {}) };
+        if (!Object.keys(cambios).length) {
+          setDatos(base); setFase('revisar'); setTexto('');
+          fijarPregunta('No entendí qué cambiar. Dime, por ejemplo: «el valor a 60 mil», o «sí» para guardar.');
+          hablar('No entendí qué cambiar. ¿Me lo dices de otra forma?', () => { if (faseRef.current === 'revisar') escuchar('revisar'); });
+          return;
+        }
+        revisarRef.current(aplicarABorrador(base, cambios), true);
+      });
+  };
   hablarYEscucharRef.current = (m) => hablar(preguntaRef.current, () => { if (faseRef.current !== 'cerrado') escuchar(m); });
   const cerrarRef = useRef(() => {});
 
@@ -493,7 +547,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     r.onspeechend = () => {
       if (!esta()) return;
       anotar('dejó de hablar');
-      if (!['dictado', 'respuesta', 'confirmar', 'elegir'].includes(modo.current) || !(dictado.current || '').trim()) return;
+      if (!['dictado', 'respuesta', 'confirmar', 'elegir', 'revisar'].includes(modo.current) || !(dictado.current || '').trim()) return;
       clearTimeout(silencio.current);
       silencio.current = setTimeout(() => { silencio.current = null; dispararRef.current(); }, 300);
     };
@@ -525,7 +579,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
         }
         activar(resto.trim());
       }
-      if (modo.current === 'dictado' || modo.current === 'respuesta' || modo.current === 'confirmar' || modo.current === 'elegir') {
+      if (['dictado', 'respuesta', 'confirmar', 'elegir', 'revisar'].includes(modo.current)) {
         let frase;
         if (modo.current === 'dictado') {
           frase = despuesDeActivacion(nuevo);
@@ -656,6 +710,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     if (m === 'respuesta') completarRespuesta(final);
     else if (m === 'confirmar') decidirRef.current(final);
     else if (m === 'elegir') elegirVozRef.current(final);
+    else if (m === 'revisar') responderRevisionRef.current(final);
     else if (m === 'dictado') procesar(final);
   };
   const terminarYa = () => {
@@ -664,16 +719,17 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     clearTimeout(silencio.current);
     if (modo.current === 'confirmar') decidirRef.current(frase);
     else if (modo.current === 'elegir') elegirVozRef.current(frase);
+    else if (modo.current === 'revisar') responderRevisionRef.current(frase);
     else if (modo.current === 'respuesta') completarRespuesta(frase); else procesar(frase);
   };
 
   // Vigía: si el teléfono sigue mandando el mismo texto (iPhone), se da por terminado
   // cuando no llegan palabras nuevas.
   useEffect(() => {
-    if (fase !== 'escuchando' && fase !== 'preguntando' && fase !== 'confirmar') return undefined;
+    if (fase !== 'escuchando' && fase !== 'preguntando' && fase !== 'confirmar' && fase !== 'revisar') return undefined;
     const id = setInterval(() => {
       const m = modo.current;
-      if (!['dictado', 'respuesta', 'confirmar', 'elegir'].includes(m) || !(dictado.current || '').trim()) return;
+      if (!['dictado', 'respuesta', 'confirmar', 'elegir', 'revisar'].includes(m) || !(dictado.current || '').trim()) return;
       if (Date.now() - ultimoCrece.current > (m === 'dictado' ? SILENCIO_MS + 500 : 1000)) {
         clearTimeout(silencio.current); silencio.current = null;
         dispararRef.current();
@@ -699,7 +755,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   // Si al abrir la escucha no llega nada en 4 s, se avisa (y un toque la reabre).
   useEffect(() => {
     setSinVoz(false);
-    if ((fase !== 'escuchando' && fase !== 'preguntando' && fase !== 'confirmar') || texto) return undefined;
+    if ((fase !== 'escuchando' && fase !== 'preguntando' && fase !== 'confirmar' && fase !== 'revisar') || texto) return undefined;
     const t = setTimeout(() => { setSinVoz(true); anotar('sin voz en 4 s'); }, 4000);
     return () => clearTimeout(t);
   }, [fase, texto, anotar]);
@@ -874,7 +930,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     { Icono: Clock, et: 'Hora', v: datos.hora ? hora12(datos.hora) : 'Ahora' },
     { Icono: Percent, et: `Tu ganancia (${porc}%)`, v: pesos((Number(datos.total) * porc) / 100) },
   ] : [];
-  const escuchando = fase === 'escuchando' || fase === 'preguntando' || fase === 'confirmar';
+  const escuchando = fase === 'escuchando' || fase === 'preguntando' || fase === 'confirmar' || fase === 'revisar';
   const pocos = (r) => `${r.esProducidoDia ? `${r.cantidadServicios || ''} serv.` : (r.servicio || '')}`.trim();
 
   return (
@@ -931,7 +987,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
               {(fase === 'listo' || fase === 'gestionado') && <span className="vz-estallido" aria-hidden>{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--a': `${i * 30}deg` }} />)}</span>}
             </div>
             <p className="mt-7 text-[11px] font-black tracking-[0.35em] text-cyan-200/90">
-              {hablando ? 'VISA TE RESPONDE' : fase === 'escuchando' ? 'TE ESCUCHO' : fase === 'preguntando' ? 'UN DATO MÁS' : fase === 'buscando' ? 'BUSCANDO' : fase === 'confirmar' ? '¿CONFIRMAS?' : fase === 'gestionando' ? (gestion?.accion === 'eliminar' ? 'ELIMINANDO' : 'EDITANDO') : fase === 'gestionado' ? (gestion?.accion === 'eliminar' ? 'ELIMINADO' : 'EDITADO') : fase === 'entendiendo' ? 'ENTENDIENDO' : fase === 'asignando' ? 'ASIGNANDO' : fase === 'guardando' ? 'GUARDANDO' : fase === 'listo' ? 'REGISTRADO' : 'UPS'}
+              {hablando ? 'VISA TE RESPONDE' : fase === 'revisar' ? '¿LO GUARDO?' : fase === 'escuchando' ? 'TE ESCUCHO' : fase === 'preguntando' ? 'UN DATO MÁS' : fase === 'buscando' ? 'BUSCANDO' : fase === 'confirmar' ? '¿CONFIRMAS?' : fase === 'gestionando' ? (gestion?.accion === 'eliminar' ? 'ELIMINANDO' : 'EDITANDO') : fase === 'gestionado' ? (gestion?.accion === 'eliminar' ? 'ELIMINADO' : 'EDITADO') : fase === 'entendiendo' ? 'ENTENDIENDO' : fase === 'asignando' ? 'ASIGNANDO' : fase === 'guardando' ? 'GUARDANDO' : fase === 'listo' ? 'REGISTRADO' : 'UPS'}
             </p>
           </div>
 
@@ -955,16 +1011,18 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
               </div>
             )}
 
-            {(fase === 'asignando' || fase === 'guardando' || fase === 'listo') && datos && (
+            {(fase === 'revisar' || fase === 'asignando' || fase === 'guardando' || fase === 'listo') && datos && (
               <div className="vz-tarjeta vz-sube">
-                {texto && <p className="text-[13px] font-semibold text-cyan-100/85 italic leading-snug mb-3 line-clamp-2">«{texto}»</p>}
+                {texto && fase !== 'revisar' && <p className="text-[13px] font-semibold text-cyan-100/85 italic leading-snug mb-3 line-clamp-2">«{texto}»</p>}
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-sm font-black">{fase === 'listo' ? '¡Guardado en tus Finanzas!' : 'Asignando el registro…'}</p>
-                  <p className="text-2xl font-black tabular-nums vz-porc">{fase === 'asignando' ? progreso : 100}%</p>
+                  <p className="text-sm font-black">{fase === 'listo' ? '¡Guardado en tus Finanzas!' : fase === 'revisar' ? 'Esto entendí:' : 'Asignando el registro…'}</p>
+                  {fase !== 'revisar' && <p className="text-2xl font-black tabular-nums vz-porc">{fase === 'asignando' ? progreso : 100}%</p>}
                 </div>
-                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
-                  <div className="h-full rounded-full vz-barra" style={{ width: `${fase === 'asignando' ? progreso : 100}%` }} />
-                </div>
+                {fase !== 'revisar' && (
+                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
+                    <div className="h-full rounded-full vz-barra" style={{ width: `${fase === 'asignando' ? progreso : 100}%` }} />
+                  </div>
+                )}
                 <ul className="space-y-1.5">
                   {filas.map(({ Icono, et, v }, i) => {
                     const lista = fase !== 'asignando' || progreso >= ((i + 1) / filas.length) * 92;
@@ -978,8 +1036,19 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
                     );
                   })}
                 </ul>
+                {fase === 'revisar' && (
+                  <div className="mt-3 text-center">
+                    <p className="text-[13px] font-bold text-cyan-100">{pregunta}</p>
+                    {texto && <p className="mt-1 text-sm font-black text-white">«{texto}»</p>}
+                  </div>
+                )}
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  {fase === 'listo' ? (
+                  {fase === 'revisar' ? (
+                    <>
+                      <button type="button" onClick={cerrar} className="vk-presion h-11 rounded-2xl bg-white/10 ring-1 ring-white/20 text-sm font-black cursor-pointer">Cancelar</button>
+                      <button type="button" onClick={() => { cambiarModo('pausa'); setFase('asignando'); }} className="vk-presion h-11 rounded-2xl bg-white text-slate-900 text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"><Check size={15} /> Sí, guardar</button>
+                    </>
+                  ) : fase === 'listo' ? (
                     <>
                       <button type="button" onClick={deshacer} className="vk-presion h-11 rounded-2xl bg-white/10 ring-1 ring-white/20 text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"><Undo2 size={15} /> Deshacer</button>
                       <button type="button" onClick={abrirDictado} className="vk-presion h-11 rounded-2xl bg-white text-slate-900 text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"><Mic size={15} /> Otro registro</button>

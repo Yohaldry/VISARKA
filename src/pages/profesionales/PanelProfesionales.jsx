@@ -45,6 +45,8 @@ function InterruptorHeyVisarka() {
 function InterruptorVozVisa() {
   const [activo, setActivo] = useState(() => { try { return localStorage.getItem('vk-voz-visa') !== '0'; } catch { return true; } });
   if (typeof window === 'undefined' || !window.speechSynthesis || !(window.SpeechRecognition || window.webkitSpeechRecognition)) return null;
+  // En iPhone la voz apaga el micrófono: Visa responde en pantalla.
+  if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return null;
   const cambiar = () => {
     const v = !activo;
     setActivo(v);
