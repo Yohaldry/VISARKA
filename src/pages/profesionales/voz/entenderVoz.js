@@ -10,7 +10,7 @@ const sonido = (t) => normalizar(t).replace(/[^a-z]/g, '')
 const OBJETIVO = 'bisarka';
 const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'oye', 'oy', 'ok', 'okey', 'okay', 'hola', 'ay', 'ai', 'hay', 'e', 'he', 'eh', 'jey', 'je', 'a', 'ah', 'ahi', 'y']);
 // Palabras con las que empieza una orden: «Ey Visa, registra…» aunque el teléfono escriba mal el «Ey».
-const ORDEN = /^(registr|anot|apunt|agreg|guard|pon|ponle|ponme|mete|suma|cobr|hic|hice|le hice|corte|barba)/;
+const ORDEN = /^(producid|hoy|ayer|fueron|registr|anot|apunt|agreg|guard|pon|ponle|ponme|mete|suma|cobr|hic|hice|le hice|corte|barba)/;
 
 function distancia(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -173,13 +173,36 @@ export function leerServicio(texto, servicios = []) {
   return libre ? { nombre: capital(libre[1].trim()), precio: 0, duracion: 0 } : null;
 }
 
+// ¿Habla del producido de todo el día y no de un servicio suelto?
+const PRODUCIDO = /\b(producido|produccion|produje|lo del dia|total del dia|el dia de hoy fue|cierre del dia|cerre (?:el dia|caja)|registra(?:r)? el dia|hice hoy|hoy hice|ayer hice|me hice|facture|turnos?)\b/;
+const CANTIDAD = /\b(\d{1,3}|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veinticinco|treinta)\s+(?:servicios?|turnos?|cortes?|clientes?|personas?|motilad[ao]s?|cabezas?|trabajos?)\b/;
+export function leerCantidad(texto) {
+  const m = CANTIDAD.exec(normalizar(texto));
+  if (!m) return null;
+  const v = /\d/.test(m[1]) ? Number(m[1]) : UNIDADES[m[1]];
+  return v > 0 ? v : null;
+}
+export function esProducido(texto) {
+  const n = normalizar(texto);
+  if (PRODUCIDO.test(n)) return true;
+  const c = leerCantidad(texto);
+  return Boolean(c && c > 1); // «fueron 6 servicios» es un día, no un servicio
+}
+
 // Lectura local (sin red): sirve de respaldo si la IA no responde.
 export function entenderLocal(texto, { servicios = [], ahora = new Date() } = {}) {
+  if (esProducido(texto)) {
+    // El valor no puede ser la cantidad («6 turnos»): leerValor solo toma cifras de dinero.
+    const total = leerValor(normalizar(texto).replace(CANTIDAD, ' '));
+    return { entendido: true, tipo: 'producido', cantidad: leerCantidad(texto), cliente: null, servicio: null, total, fecha: leerFecha(texto, ahora), hora: null };
+  }
   const serv = leerServicio(texto, servicios);
   const total = leerValor(texto) || serv?.precio || null;
   const cliente = leerCliente(texto);
   return {
     entendido: Boolean(cliente || total || serv),
+    tipo: 'servicio',
+    cantidad: null,
     cliente,
     servicio: serv?.nombre || null,
     total,
@@ -206,9 +229,21 @@ export async function entenderDictado(texto, { servicios = [], clientes = [], ah
     if (!r.ok) throw new Error(String(r.status));
     const ia = await r.json();
     if (typeof ia?.entendido !== 'boolean') throw new Error('respuesta');
+    const tipo = ia.tipo === 'producido' || ia.tipo === 'servicio' ? ia.tipo : local.tipo;
+    if (tipo === 'producido') {
+      return {
+        entendido: ia.entendido, tipo, cliente: null, servicio: null, hora: null,
+        cantidad: Number(ia.cantidad) > 0 ? Number(ia.cantidad) : (local.tipo === 'producido' ? local.cantidad : null),
+        total: Number(ia.total) > 0 ? Number(ia.total) : local.total,
+        fecha: /^\d{4}-\d{2}-\d{2}$/.test(ia.fecha || '') ? ia.fecha : local.fecha,
+        pregunta: ia.pregunta || null, fuente: 'ia',
+      };
+    }
     return {
       entendido: ia.entendido,
-      cliente: ia.cliente || local.cliente,
+      tipo: 'servicio',
+      cantidad: null,
+      cliente: ia.cliente || (local.tipo === 'servicio' ? local.cliente : null),
       servicio: ia.servicio || local.servicio,
       total: Number(ia.total) > 0 ? Number(ia.total) : local.total,
       fecha: /^\d{4}-\d{2}-\d{2}$/.test(ia.fecha || '') ? ia.fecha : local.fecha,

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { addDoc, collection, deleteDoc, doc } from 'firebase/firestore';
 import { Mic, X, Check, Undo2, RotateCcw, User, Scissors, Wallet, CalendarDays, Clock, Percent } from 'lucide-react';
 import { db, auth } from '../../../components/firebase';
-import { despuesDeActivacion, entenderDictado, entenderLocal, fechaISO, leerValor, leerCliente, normalizar } from './entenderVoz';
+import { despuesDeActivacion, entenderDictado, entenderLocal, fechaISO, leerValor, leerCantidad, leerCliente, normalizar } from './entenderVoz';
 import './voz.css';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
@@ -128,9 +128,11 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     // y la IA afina los datos mientras corre la animación.
     const rapido = entenderLocal(frase, { servicios: sv });
     const ia = entenderDictado(frase, { servicios: sv, clientes: cl });
-    if (rapido.cliente && rapido.total) {
+    const listoProducido = rapido.tipo === 'producido' && rapido.total && rapido.cantidad;
+    if (listoProducido || (rapido.tipo !== 'producido' && rapido.cliente && rapido.total)) {
       iaRef.current = { promesa: ia, desde: Date.now() };
-      setDatos({ ...rapido, servicio: rapido.servicio || 'Servicio general', fecha: rapido.fecha || fechaISO(new Date()) });
+      setDatos(listoProducido ? { ...rapido, fecha: rapido.fecha || fechaISO(new Date()) }
+        : { ...rapido, servicio: rapido.servicio || 'Servicio general', fecha: rapido.fecha || fechaISO(new Date()) });
       setFase('asignando');
       return;
     }
@@ -138,8 +140,23 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     setFase('entendiendo');
     const d = await ia;
     if (!d.entendido) {
-      setAviso('No entendí un registro. Prueba: «Ey Visa, registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde».');
+      setAviso('No entendí un registro. Prueba: «Ey Visa, registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde» o «Ey Visa, el producido del día fue 350 mil en 6 servicios».');
       setFase('error');
+      return;
+    }
+    if (d.tipo === 'producido') {
+      const base = { ...d, fecha: d.fecha || fechaISO(new Date()) };
+      if (!base.total || !base.cantidad) {
+        pendiente.current = base;
+        setDatos(base);
+        setTexto('');
+        setPregunta(!base.total ? '¿Cuánto fue el producido del día?' : '¿Cuántos servicios o turnos fueron?');
+        setFase('preguntando');
+        escuchar('respuesta');
+        return;
+      }
+      setDatos(base);
+      setFase('asignando');
       return;
     }
     const base = { ...d, servicio: d.servicio || 'Servicio general', fecha: d.fecha || fechaISO(new Date()) };
@@ -158,6 +175,19 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
   const completarRespuesta = useCallback((frase) => {
     const base = { ...pendiente.current };
+    if (base.tipo === 'producido') {
+      if (!base.total) base.total = leerValor(frase) || leerValor(`${frase} mil`) || null;
+      else if (!base.cantidad) {
+        const n = leerCantidad(frase) || leerCantidad(`${frase} servicios`);
+        if (n) base.cantidad = n;
+      }
+      cambiarModo('pausa');
+      if (!base.total || !base.cantidad) { pendiente.current = base; return procesar(`producido del dia ${base.total ? `${base.total} pesos` : ''} ${base.cantidad ? `${base.cantidad} servicios` : ''} ${frase}`); }
+      pendiente.current = null;
+      setDatos(base);
+      setFase('asignando');
+      return undefined;
+    }
     if (!base.cliente) {
       base.cliente = leerCliente(`a ${frase}`) || frase.trim().replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).slice(0, 50);
     } else if (!base.total) {
@@ -399,7 +429,12 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       iaRef.current = null;
       const tope = Math.max(0, 2500 - (Date.now() - pendienteIa.desde));
       Promise.race([pendienteIa.promesa, new Promise((r) => setTimeout(() => r(null), tope))]).then((ia) => {
-        const mejor = ia && ia.entendido && ia.fuente === 'ia' ? {
+        const mejor = ia && ia.entendido && ia.fuente === 'ia' && datos.tipo === 'producido' ? {
+          ...datos,
+          total: ia.tipo === 'producido' && Number(ia.total) > 0 ? Number(ia.total) : datos.total,
+          cantidad: ia.tipo === 'producido' && Number(ia.cantidad) > 0 ? Number(ia.cantidad) : datos.cantidad,
+          fecha: ia.fecha || datos.fecha,
+        } : ia && ia.entendido && ia.fuente === 'ia' && ia.tipo !== 'producido' ? {
           ...datos,
           cliente: ia.cliente || datos.cliente,
           servicio: ia.servicio || datos.servicio,
@@ -413,8 +448,24 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     }
     const { porcentaje: pct, servicios: sv } = ctxRef.current;
     const porc = Number(pct) > 0 ? Number(pct) : 35;
-    const deCatalogo = sv.find((s) => normalizar(s.nombre) === normalizar(datos.servicio));
-    const item = {
+    const deCatalogo = sv.find((s) => normalizar(s.nombre) === normalizar(datos.servicio || ''));
+    const cant = Number(datos.cantidad) || 1;
+    const item = datos.tipo === 'producido' ? {
+      barberId: user.uid,
+      barberEmail: user.email || '',
+      cliente: 'Producido del día',
+      servicio: `Producido total del día · ${cant} ${cant === 1 ? 'servicio' : 'servicios'}`,
+      total: Number(datos.total),
+      ganancias: Math.round((Number(datos.total) * porc) / 100),
+      porcentaje: true,
+      porcentajeValor: porc,
+      cantidadServicios: cant,
+      esProducidoDia: true,
+      fecha: datos.fecha,
+      hora: new Date().toTimeString().slice(0, 5),
+      registradoPorVoz: true,
+      createdAt: new Date().toISOString(),
+    } : {
       barberId: user.uid,
       barberEmail: user.email || '',
       cliente: datos.cliente,
@@ -453,7 +504,13 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   if (!Reconocedor || oculto) return null;
 
   const porc = Number(porcentaje) > 0 ? Number(porcentaje) : 35;
-  const filas = datos ? [
+  const filas = datos && datos.tipo === 'producido' ? [
+    { Icono: Wallet, et: 'Registro', v: 'Producido' },
+    { Icono: Scissors, et: 'Servicios', v: datos.cantidad ? `${datos.cantidad} ${datos.cantidad === 1 ? 'servicio' : 'servicios'}` : null },
+    { Icono: Wallet, et: 'Total del día', v: datos.total ? pesos(datos.total) : null },
+    { Icono: CalendarDays, et: 'Fecha', v: fechaBonita(datos.fecha) },
+    { Icono: Percent, et: `Tu ganancia (${porc}%)`, v: datos.total ? pesos((Number(datos.total) * porc) / 100) : null },
+  ] : datos ? [
     { Icono: User, et: 'Cliente', v: datos.cliente },
     { Icono: Scissors, et: 'Servicio', v: datos.servicio },
     { Icono: Wallet, et: 'Valor', v: pesos(datos.total) },

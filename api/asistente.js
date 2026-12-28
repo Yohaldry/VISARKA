@@ -86,26 +86,30 @@ export default async function handler(req, res) {
 const ESQUEMA_VOZ = {
   type: 'object',
   properties: {
-    entendido: { type: 'boolean', description: 'true si la frase pide registrar un servicio.' },
+    entendido: { type: 'boolean', description: 'true si la frase pide registrar un servicio o el producido del día.' },
+    tipo: { type: 'string', enum: ['servicio', 'producido'], description: '«producido»: el total de todo el día (varios servicios/turnos juntos). «servicio»: un servicio de un cliente.' },
+    cantidad: { type: ['integer', 'null'], description: 'Solo producido: cuántos servicios/turnos/cortes/clientes fueron. null si no lo dijo.' },
     cliente: { type: ['string', 'null'], description: 'Nombre y apellido del cliente con mayúscula inicial, o null si no lo dijo.' },
     servicio: { type: ['string', 'null'], description: 'Nombre EXACTO del catálogo si coincide; si no, lo que dijo; null si no dijo servicio.' },
     total: { type: ['integer', 'null'], description: 'Valor cobrado en pesos, sin decimales. null si no lo dijo y el servicio no está en el catálogo.' },
     fecha: { type: ['string', 'null'], description: 'YYYY-MM-DD.' },
     hora: { type: ['string', 'null'], description: 'HH:MM en 24 horas, o null si no dijo hora.' },
-    pregunta: { type: ['string', 'null'], description: 'Si falta el cliente o el valor: una pregunta muy corta para pedirlo. Si no falta nada: null.' },
+    pregunta: { type: ['string', 'null'], description: 'Servicio: si falta el cliente o el valor. Producido: si falta el total o la cantidad. Una pregunta muy corta para pedirlo; si no falta nada, null.' },
   },
-  required: ['entendido', 'cliente', 'servicio', 'total', 'fecha', 'hora', 'pregunta'],
+  required: ['entendido', 'tipo', 'cantidad', 'cliente', 'servicio', 'total', 'fecha', 'hora', 'pregunta'],
   additionalProperties: false,
 };
 
-const REGLAS_VOZ = `Eres el oído de VISARKA. Un profesional de belleza (barbero, estilista) dicta por voz un servicio que hizo, para registrarlo en sus finanzas. La transcripción viene del reconocimiento de voz del teléfono: puede traer errores de palabras, números escritos con letras, puntos o comas de miles, o sin puntuación.
+const REGLAS_VOZ = `Eres el oído de VISARKA. Un profesional de belleza (barbero, estilista) dicta por voz un servicio que hizo, o el producido total de su día, para registrarlo en sus finanzas. La transcripción viene del reconocimiento de voz del teléfono: puede traer errores de palabras, números escritos con letras, puntos o comas de miles, o sin puntuación.
 Devuelve SOLO los datos pedidos en el esquema.
 - Valores en pesos colombianos: "77 mil", "setenta y siete mil", "77.000", "77,000", "77 lucas", "77 barras" = 77000. "100 mil" = 100000. "un palo" = 1000000. "25 mil 500" = 25500.
 - Horas: "4 de la tarde" = 16:00, "4 y media de la tarde" = 16:30, "8 de la mañana" = 08:00, "mediodía" = 12:00, "8 de la noche" = 20:00, "ahorita"/"ahora" = la hora actual. Sin "mañana/tarde/noche", una hora de 1 a 7 es de la tarde y de 8 a 11 es de la mañana.
 - Fechas relativas a hoy: "hoy", "ayer", "antier", "el lunes" (el más reciente ya pasado o hoy). "mañana" como día = hoy + 1. Si no dice fecha, es hoy.
 - Servicio: compáralo con el catálogo del profesional (ignora mayúsculas, tildes y errores del dictado; "vip" = "VIP"). Si coincide, usa el nombre exacto del catálogo y, si no dijo valor, el precio del catálogo. Varios servicios: únelos con " + " y suma los precios si no dijo el total.
 - Cliente: la persona atendida ("a Pedro Gómez", "registra a Pedro", "cliente Pedro"). Corrige mayúsculas. Si se parece a un cliente conocido de la lista, usa ese nombre escrito como en la lista. Nunca inventes un cliente.
-- Si la frase no pide registrar un servicio, entendido = false.`;
+- Producido del día: si habla del total de su día o de varios servicios juntos ("el producido del día fue 350 mil", "hoy hice 420 mil en 6 turnos", "registra el día: 5 servicios, 280 mil", "cerré el día con…", "lo de ayer fue…"), tipo = "producido", total = el dinero de todo el día, cantidad = el número de servicios/turnos/cortes/clientes, cliente = null, servicio = null, hora = null. La fecha es la del día que nombra (hoy si no dice).
+- Un servicio de una persona es tipo = "servicio" y cantidad = null.
+- Si la frase no pide registrar ni un servicio ni el producido del día, entendido = false.`;
 
 async function registroVoz(cuerpo, res) {
   const texto = String(cuerpo.texto || '').slice(0, 400).trim();
