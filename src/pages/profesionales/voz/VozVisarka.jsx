@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addDoc, collection, deleteDoc, doc } from 'firebase/firestore';
-import { Mic, MicOff, X, Check, Undo2, RotateCcw, User, Scissors, Wallet, CalendarDays, Clock, Percent } from 'lucide-react';
+import { Mic, X, Check, Undo2, RotateCcw, User, Scissors, Wallet, CalendarDays, Clock, Percent } from 'lucide-react';
 import { db, auth } from '../../../components/firebase';
 import { despuesDeActivacion, entenderDictado, entenderLocal, fechaISO, leerValor, leerCliente, normalizar } from './entenderVoz';
 import './voz.css';
@@ -50,7 +50,8 @@ const vibrar = (p) => { try { navigator.vibrate?.(p); } catch { /* */ } };
 */
 export default function VozVisarka({ servicios = [], porcentaje = 35, clientes = [], oculto = false }) {
   const [fase, setFase] = useState('cerrado'); // cerrado | escuchando | entendiendo | preguntando | asignando | guardando | listo | error
-  const [hey, setHey] = useState(() => { try { return localStorage.getItem(CLAVE_HEY) === '1'; } catch { return false; } });
+  // Escucha siempre por defecto; solo se apaga si el profesional lo apaga en el menú.
+  const [hey, setHey] = useState(() => { try { return localStorage.getItem(CLAVE_HEY) !== '0'; } catch { return true; } });
   const [esperandoHey, setEsperandoHey] = useState(false);
   const [texto, setTexto] = useState('');
   const [datos, setDatos] = useState(null);
@@ -61,6 +62,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const [nivel, setNivel] = useState(0);
 
   const rec = useRef(null);
+  const reinicios = useRef([]);
   const modo = useRef('apagado'); // apagado | hey | dictado | respuesta
   const silencio = useRef(null);
   const dictado = useRef('');
@@ -166,10 +168,16 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     };
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        const enEspera = modo.current === 'hey';
         modo.current = 'apagado';
-        setHey(false); try { localStorage.removeItem(CLAVE_HEY); } catch { /* */ }
-        setAviso('Permite el micrófono para VISARKA en tu navegador y vuelve a intentarlo.');
-        setFase('error');
+        rec.current = null;
+        setEsperandoHey(false);
+        // Sin permiso del micrófono: no se insiste en esta visita.
+        try { sessionStorage.setItem('vk-hey-sin-permiso', '1'); } catch { /* */ }
+        if (!enEspera) {
+          setAviso('Permite el micrófono para VISARKA en tu navegador y vuelve a intentarlo.');
+          setFase('error');
+        }
       }
     };
     r.onend = () => {
@@ -177,7 +185,10 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       if (rec.current !== r) return;
       const m = modo.current;
       if (m === 'hey' || ((m === 'dictado' || m === 'respuesta') && !dictado.current && faseRef.current !== 'cerrado')) {
-        setTimeout(() => { if (rec.current === r && modo.current === m) { try { r.start(); } catch { /* */ } } }, 250);
+        const ahora = Date.now();
+        reinicios.current = reinicios.current.filter((t) => ahora - t < 10000).concat(ahora);
+        const espera = reinicios.current.length > 6 ? 4000 : 250;
+        setTimeout(() => { if (rec.current === r && modo.current === m) { try { r.start(); } catch { /* */ } } }, espera);
       }
     };
     try { r.start(); } catch { /* ya estaba escuchando */ }
@@ -190,6 +201,28 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     return undefined;
   }, [hey, fase, oculto, escuchar, detener]);
   useEffect(() => () => detener(), [detener]);
+  // El teléfono solo deja abrir el micrófono tras un toque: se arranca con el primer toque en el panel.
+  useEffect(() => {
+    if (!hey || oculto || !Reconocedor) return undefined;
+    const arrancar = () => {
+      try { if (sessionStorage.getItem('vk-hey-sin-permiso')) return; } catch { /* */ }
+      if (heyRef.current && modo.current === 'apagado' && faseRef.current === 'cerrado') escuchar('hey');
+    };
+    window.addEventListener('pointerdown', arrancar, true);
+    window.addEventListener('keydown', arrancar, true);
+    return () => { window.removeEventListener('pointerdown', arrancar, true); window.removeEventListener('keydown', arrancar, true); };
+  }, [hey, oculto, escuchar]);
+  // Encender o apagar desde el menú del panel.
+  useEffect(() => {
+    const cambio = (e) => {
+      const v = Boolean(e.detail?.activo);
+      setHey(v);
+      try { localStorage.setItem(CLAVE_HEY, v ? '1' : '0'); sessionStorage.removeItem('vk-hey-sin-permiso'); } catch { /* */ }
+      if (!v) detener(); else if (faseRef.current === 'cerrado') escuchar('hey');
+    };
+    window.addEventListener('vk-hey-visarka', cambio);
+    return () => window.removeEventListener('vk-hey-visarka', cambio);
+  }, [detener, escuchar]);
   // Al ocultar la pestaña se suelta el micrófono; al volver, se retoma.
   useEffect(() => {
     const vis = () => { if (document.hidden) detener(); else if (heyRef.current && faseRef.current === 'cerrado') escuchar('hey'); };
@@ -213,12 +246,6 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     if (!frase) return;
     clearTimeout(silencio.current);
     if (modo.current === 'respuesta') completarRespuesta(frase); else procesar(frase);
-  };
-  const cambiarHey = () => {
-    const v = !hey;
-    setHey(v);
-    try { if (v) localStorage.setItem(CLAVE_HEY, '1'); else localStorage.removeItem(CLAVE_HEY); } catch { /* */ }
-    if (!v) detener();
   };
 
   // ---------- Asignar (animación con porcentaje) y guardar ----------
@@ -294,20 +321,14 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
   return (
     <>
-      <button type="button" onClick={abrirDictado} aria-label="Registrar por voz"
-        className={`vz-boton fixed z-[60] right-4 sm:right-5 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 w-14 h-14 rounded-full cursor-pointer ${esperandoHey ? 'vz-boton-hey' : ''}`}>
-        <span className="vz-boton-anillo" />
-        <span className="vz-boton-centro"><Mic size={22} /></span>
-        {esperandoHey && <span className="vz-boton-etiqueta">Di «Hey VISARKA»</span>}
-      </button>
 
       {fase !== 'cerrado' && createPortal(
         <div className="vz-capa fixed inset-0 z-[90] flex flex-col items-center justify-between text-white px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]" role="dialog" aria-label="Registro por voz">
           <div className="vz-fondo" aria-hidden />
           <div className="relative w-full max-w-md flex items-center justify-between">
-            <button type="button" onClick={cambiarHey} className={`vk-presion inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-black ring-1 cursor-pointer ${hey ? 'bg-cyan-400/20 ring-cyan-300/50 text-cyan-100' : 'bg-white/10 ring-white/20 text-white/80'}`}>
-              {hey ? <Mic size={14} /> : <MicOff size={14} />} «Hey VISARKA» {hey ? 'activado' : 'apagado'}
-            </button>
+            <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-black ring-1 bg-cyan-400/15 ring-cyan-300/40 text-cyan-100">
+              <span className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse" /> Hey VISARKA
+            </span>
             <button type="button" onClick={cerrar} aria-label="Cerrar" className="vk-presion w-10 h-10 rounded-full bg-white/10 ring-1 ring-white/20 grid place-items-center cursor-pointer"><X size={18} /></button>
           </div>
 

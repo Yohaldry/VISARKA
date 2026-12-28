@@ -4,7 +4,7 @@ import { escucharCalificacionesProfesional } from './calificacionesProfesional';
 import { 
   CalendarDays, Sparkles, CheckCircle2, Edit3, RefreshCw, AlertCircle, 
   Plus, Tag, ArrowRight, AlertTriangle, 
-  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, ShieldCheck, Home, Wallet as IconoWallet, XCircle,
+  Loader2, Eye, EyeOff, UserRound, Share2, Copy, Trash2, ChevronDown, Search, X, FileText, Check, Bell, Menu, User, Users, Trophy, ScanFace, Crown, Bike, Store, LogOut, Mic, ShieldCheck, Home, Wallet as IconoWallet, XCircle,
   Landmark,
 } from 'lucide-react';
 import InicioProfesional from './InicioProfesional';
@@ -15,6 +15,32 @@ import { metodoDe } from '../../barberias/metodosPago';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente, cerrarTodo } from '../../clientes/pasarRol';
 const VozVisarka = lazy(() => import('./voz/VozVisarka'));
+
+// Encender o apagar «Hey VISARKA» (la escucha por voz) desde el menú.
+function InterruptorHeyVisarka() {
+  const [activo, setActivo] = useState(() => { try { return localStorage.getItem('vk-hey-visarka') !== '0'; } catch { return true; } });
+  if (typeof window === 'undefined' || !(window.SpeechRecognition || window.webkitSpeechRecognition)) return null;
+  const cambiar = () => {
+    const v = !activo;
+    setActivo(v);
+    window.dispatchEvent(new CustomEvent('vk-hey-visarka', { detail: { activo: v } }));
+  };
+  return (
+    <button type="button" onClick={cambiar} role="switch" aria-checked={activo}
+      className="vk-presion w-full px-3 py-2.5 rounded-2xl text-left hover:bg-cyan-50 flex items-center gap-3 cursor-pointer">
+      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-400 via-blue-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+        <Mic className="w-[18px] h-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-extrabold text-slate-900">«Hey VISARKA»</span>
+        <span className="block text-xs text-slate-500 font-semibold">{activo ? 'Te escucha para registrar servicios por voz' : 'Apagado'}</span>
+      </span>
+      <span className={`w-11 h-6 rounded-full p-0.5 transition shrink-0 ${activo ? 'bg-blue-600' : 'bg-slate-300'}`}>
+        <span className={`block w-5 h-5 rounded-full bg-white shadow transition ${activo ? 'translate-x-5' : ''}`} />
+      </span>
+    </button>
+  );
+}
 import ConfirmarSalida from '../../clientes/ConfirmarSalida';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
@@ -976,6 +1002,8 @@ export default function PanelProfesionales() {
                       </span>
                     </a>
                   )}
+
+                  <InterruptorHeyVisarka />
 
                   <button
                     type="button"
