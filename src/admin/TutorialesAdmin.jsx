@@ -38,7 +38,7 @@ function FilaTutorial({ seccion, tutorial, onAviso, onVer }) {
         <div className="min-w-0 flex-1">
           <p className="font-black text-slate-900 truncate">{seccion.txt}</p>
           <p className={`text-xs font-bold truncate ${tutorial?.url ? 'text-emerald-600' : 'text-slate-400'}`}>
-            {tutorial?.url ? <span className="inline-flex items-center gap-1"><CheckCircle2 size={12} /> {tutorial.titulo || 'Con video'}</span> : 'Sin video · el botón no se muestra'}
+            {tutorial?.url ? <span className="inline-flex items-center gap-1"><CheckCircle2 size={12} /> {tutorial.incluido ? 'Video de VISARKA incluido' : (tutorial.titulo || 'Con video')}</span> : 'Sin video · el botón no se muestra'}
           </p>
         </div>
         {tutorial?.url && !editando && (
@@ -60,7 +60,7 @@ function FilaTutorial({ seccion, tutorial, onAviso, onVer }) {
               {ocupado === 'guardar' ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Guardar
             </button>
             {tutorial?.url && <button type="button" onClick={() => { setUrl(tutorial.url); setTitulo(tutorial.titulo || ''); setEditando(false); }} className="vk-presion h-10 px-4 rounded-xl bg-slate-100 text-slate-700 text-sm font-black cursor-pointer">Cancelar</button>}
-            {tutorial?.url && <button type="button" onClick={quitar} disabled={Boolean(ocupado)} className="vk-presion h-10 px-3 rounded-xl bg-rose-50 text-rose-600 text-sm font-black inline-flex items-center gap-1.5 cursor-pointer ml-auto">
+            {tutorial?.url && !tutorial.incluido && <button type="button" onClick={quitar} disabled={Boolean(ocupado)} className="vk-presion h-10 px-3 rounded-xl bg-rose-50 text-rose-600 text-sm font-black inline-flex items-center gap-1.5 cursor-pointer ml-auto">
               {ocupado === 'quitar' ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />} Quitar
             </button>}
           </div>
