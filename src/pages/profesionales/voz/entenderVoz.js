@@ -22,22 +22,36 @@ function distancia(a, b) {
   return d[a.length][b.length];
 }
 
-// Devuelve lo dicho después de «Hey VISARKA», o null si no se dijo.
-export function despuesDeActivacion(texto) {
+// Busca todas las veces que se dijo «Hey VISARKA» y devuelve la última: { ini, fin } en el texto original.
+export function ultimaActivacion(texto) {
   const original = String(texto || '');
   const palabras = [...original.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ t: m[0], ini: m.index, fin: m.index + m[0].length }));
+  let ultima = null;
   for (let i = 0; i < palabras.length; i++) {
     for (let largo = 1; largo <= 3 && i + largo <= palabras.length; largo++) {
       const trozo = palabras.slice(i, i + largo);
-      const s = sonido(trozo.map((x) => x.t).join(''));
+      let crudo = trozo.map((x) => x.t).join('');
+      // «heyvisarka» o «eyvisarka» pegados.
+      crudo = crudo.replace(/^(hey|hei|ey|ei|oye)(?=[vb])/i, '');
+      const s = sonido(crudo);
       if (s.length < 5 || s.length > 10 || s[0] !== 'b' || !/^bi?s/.test(s)) continue;
-      const conSaludo = i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t));
+      const conSaludo = (i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t))) || crudo.length < trozo.map((x) => x.t).join('').length;
       if (distancia(s, OBJETIVO) <= (conSaludo ? (s.length >= 8 ? 3 : 2) : 1)) {
-        return original.slice(trozo[trozo.length - 1].fin).replace(/^[\s,.:;!¡¿?]+/, '');
+        const ini = conSaludo && i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t)) ? palabras[i - 1].ini : trozo[0].ini;
+        ultima = { ini, fin: trozo[trozo.length - 1].fin };
+        i += largo - 1;
+        break;
       }
     }
   }
-  return null;
+  return ultima;
+}
+
+// Devuelve lo dicho después del último «Hey VISARKA», o null si no se dijo.
+export function despuesDeActivacion(texto) {
+  const m = ultimaActivacion(texto);
+  if (!m) return null;
+  return String(texto).slice(m.fin).replace(/^[\s,.:;!¡¿?]+/, '');
 }
 
 const pad = (n) => String(n).padStart(2, '0');

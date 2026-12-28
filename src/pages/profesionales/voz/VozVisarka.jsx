@@ -88,8 +88,8 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   }, []);
   const [vozCerca, setVozCerca] = useState(false); // alguien habla cerca (brillo de borde)
   const vozT = useRef(null);
-  const desde = useRef(0); // primer resultado que cuenta en el modo actual
-  const ultimos = useRef([]); // textos de la sesión de escucha actual
+  const desde = useRef(0); // desde qué letra del texto oído cuenta el modo actual
+  const todoTexto = useRef(''); // todo lo oído en la sesión de escucha actual
   const arrancando = useRef(0);
   const iaRef = useRef(null); // respuesta de la IA que llega mientras se asigna
 
@@ -108,7 +108,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const cambiarModo = useCallback((m) => {
     clearTimeout(silencio.current);
     modo.current = m;
-    desde.current = ultimos.current.length;
+    desde.current = todoTexto.current.length;
     dictado.current = '';
     setEsperandoHey(m === 'hey');
   }, []);
@@ -191,7 +191,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     r.interimResults = true;
     r.maxAlternatives = 3;
     rec.current = r;
-    ultimos.current = [];
+    todoTexto.current = '';
     cambiarModo(nuevoModo);
     arrancando.current = Date.now();
     const conToque = Boolean(navigator.userActivation?.isActive);
@@ -204,52 +204,44 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     r.onresult = (e) => {
       if (!esta()) return;
       marcarVivo();
-      const textos = []; const alternativas = [];
+      // Todo lo que va oyendo esta sesión, como un solo texto (el iPhone a veces repite la frase en cada parte).
+      const partes = []; const alternativas = [];
       for (let k = 0; k < e.results.length; k++) {
-        textos.push(e.results[k][0].transcript);
-        const alts = [];
-        for (let a = 0; a < e.results[k].length; a++) alts.push(e.results[k][a].transcript);
-        alternativas.push(alts);
+        partes.push(e.results[k][0]?.transcript || '');
+        for (let a = 1; a < e.results[k].length; a++) alternativas.push(e.results[k][a].transcript);
       }
-      // Algunos teléfonos (iPhone) reinician la lista de resultados: se ajusta para no perder lo nuevo.
-      if (desde.current >= textos.length) desde.current = Math.max(0, Math.min(e.resultIndex ?? 0, textos.length - 1));
-      ultimos.current = textos;
-      const propio = textos.slice(desde.current).join(' ').trim();
-      anotar(`oye: «${propio.slice(-70)}»`);
+      const todo = partes.join(' ').replace(/\s+/g, ' ').trim();
+      if (todo.length < desde.current) desde.current = 0; // el teléfono empezó un texto nuevo
+      todoTexto.current = todo;
+      const nuevo = todo.slice(desde.current).trim();
+      anotar(`oye: «${nuevo.slice(-80)}»`);
+      const cerrada = Boolean(e.results[e.results.length - 1]?.isFinal);
 
       if (modo.current === 'hey') {
-        // Brillo de borde: VISARKA está atento a lo que se dice.
-        setVozCerca(true); clearTimeout(vozT.current); vozT.current = setTimeout(() => setVozCerca(false), 1200);
-        // Busca «Hey VISARKA» en cada resultado y en sus alternativas.
-        for (let k = desde.current; k < alternativas.length; k++) {
-          for (const alt of alternativas[k]) {
-            const resto = despuesDeActivacion(alt);
-            if (resto != null) {
-              desde.current = k;
-              const siguiente = textos.slice(k + 1).join(' ');
-              activar(`${resto} ${siguiente}`.trim());
-              dictado.current = `${resto} ${siguiente}`.trim();
-              break;
-            }
-          }
-          if (modo.current !== 'hey') break;
-        }
-        // Lo que ya terminó sin «Hey VISARKA» se descarta.
-        if (modo.current === 'hey') {
-          let k = desde.current;
-          while (k < e.results.length && e.results[k].isFinal) k++;
-          desde.current = k;
+        // Marco de luz: VISARKA está atento a lo que se dice.
+        setVozCerca(true); clearTimeout(vozT.current); vozT.current = setTimeout(() => setVozCerca(false), 1300);
+        let resto = despuesDeActivacion(nuevo);
+        if (resto == null) for (const alt of alternativas) { resto = despuesDeActivacion(alt); if (resto != null) break; }
+        if (resto == null) {
+          // Sin «Hey VISARKA»: lo que ya terminó se descarta para no crecer sin fin.
+          if (cerrada && nuevo.length > 300) desde.current = todo.length;
           return;
         }
+        activar(resto.trim());
       }
       if (modo.current === 'dictado' || modo.current === 'respuesta') {
-        let frase = textos.slice(desde.current).join(' ').trim();
-        if (modo.current === 'dictado') frase = despuesDeActivacion(frase) ?? frase;
+        let frase;
+        if (modo.current === 'dictado') {
+          frase = despuesDeActivacion(nuevo);
+          if (frase == null) for (const alt of alternativas) { frase = despuesDeActivacion(alt); if (frase != null) break; }
+          if (frase == null) frase = nuevo;
+        } else frase = nuevo;
+        frase = frase.trim();
         if (frase) dictado.current = frase;
         setTexto(frase);
         setNivel((n) => (n + 1) % 1000);
         clearTimeout(silencio.current);
-        const cerrada = Boolean(e.results[e.results.length - 1]?.isFinal);
+        if (!frase) return;
         silencio.current = setTimeout(() => {
           const final = (dictado.current || '').trim();
           if (!final) return;

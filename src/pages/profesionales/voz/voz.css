@@ -82,8 +82,10 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   animation: vz-gira-marco 3s linear infinite; }
-.vz-marco i { padding: 7px; filter: blur(3px); }
-.vz-marco b { padding: 34px; filter: blur(26px); opacity: .85; }
+.vz-marco i { padding: 8px; filter: blur(4px); }
+.vz-marco b { display: none; }
+.vz-marco::after { content: ''; position: absolute; inset: 0; border-radius: clamp(0px, 6vw, 46px);
+  box-shadow: inset 0 0 40px 6px rgba(56, 189, 248, .35), inset 0 0 90px 14px rgba(168, 85, 247, .18); }
 .vz-marco-on { opacity: 1; }
 .vz-marco-on i { animation: vz-gira-marco 3s linear infinite, vz-respira-marco 1.4s ease-in-out infinite; }
 .vz-marco-capa { z-index: 0; }
