@@ -8,9 +8,8 @@ const sonido = (t) => normalizar(t).replace(/[^a-z]/g, '')
   .replace(/qu/g, 'k').replace(/c([ei])/g, 's$1').replace(/c/g, 'k').replace(/q/g, 'k')
   .replace(/v/g, 'b').replace(/[zx]/g, 's').replace(/h/g, '').replace(/w/g, 'b').replace(/(.)\1+/g, '$1');
 const OBJETIVO = 'bisarka';
-const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'oye', 'oy', 'ok', 'okey', 'okay', 'hola', 'ay', 'ai', 'hay', 'e', 'he', 'eh', 'jey', 'je', 'a', 'ah', 'ahi', 'y']);
-// Palabras con las que empieza una orden: «Ey Visa, registra…» aunque el teléfono escriba mal el «Ey».
-const ORDEN = /^(elimin|borr|edit|cambi|corrig|modific|ayud|vamos|producid|hoy|ayer|fueron|registr|anot|apunt|agreg|guard|pon|ponle|ponme|mete|suma|cobr|hic|hice|le hice|corte|barba)/;
+// Solo se activa con un saludo delante («Ey Visa», «Hey Visa», «Oye Visa»…).
+const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'eey', 'oye', 'ok', 'okey', 'okay', 'hola', 'e', 'eh', 'he', 'jey']);
 
 function distancia(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -42,7 +41,7 @@ export function ultimaActivacion(texto) {
       const kVisa = trozo.findIndex((x) => distancia(sonido(x.t).replace(/^(e|ei|ey|i)(?=b)/, ''), 'bisa') <= 1);
       if (kVisa >= 0 && kVisa < trozo.length - 1 && !/^(a?r|k)/.test(sonido(trozo.slice(kVisa + 1).map((x) => x.t).join('')))) continue;
       const conSaludo = (i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t))) || crudo.length < trozo.map((x) => x.t).join('').length;
-      if (distancia(s, OBJETIVO) <= (conSaludo ? (s.length >= 8 ? 3 : 2) : 1)) {
+      if (conSaludo && distancia(s, OBJETIVO) <= (s.length >= 8 ? 3 : 2)) {
         const ini = conSaludo && i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t)) ? palabras[i - 1].ini : trozo[0].ini;
         ultima = { ini, fin: trozo[trozo.length - 1].fin };
         i += largo - 1;
@@ -55,19 +54,11 @@ export function ultimaActivacion(texto) {
     const corta = sonido(palabras[i].t);
     const saludoAntes = i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t));
     if ((saludoAntes && corta.length >= 4 && corta.length <= 5 && corta[0] === 'b' && distancia(corta, 'bisa') <= 1)
-      || /^(e|ei|ey|i)bisa$/.test(corta)) { // «heyvisa», «eivisa», «Ibiza» pegados
+      || /^(e|ei|ey|ej)bisa$/.test(corta) || /^(hey|hei|ey|ei)visa$/i.test(palabras[i].t)) { // «heyvisa», «eivisa» pegados
       ultima = { ini: saludoAntes ? palabras[i - 1].ini : palabras[i].ini, fin: palabras[i].fin };
     }
   }
   if (ultima) return ultima;
-  // Respaldo: una palabra que suena a «visa» (avisa, evisa, bisa, visa…) seguida de una orden («registra…»).
-  for (let i = palabras.length - 2; i >= 0; i--) {
-    const sw = sonido(palabras[i].t).replace(/^(e|ei|ey|a|ai|i)(?=b)/, '');
-    if (sw[0] !== 'b' || distancia(sw, 'bisa') > 1) continue;
-    if (!ORDEN.test(normalizar(palabras[i + 1].t))) continue;
-    const ini = i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t)) ? palabras[i - 1].ini : palabras[i].ini;
-    return { ini, fin: palabras[i].fin };
-  }
   return null;
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { addDoc, collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, getDocsFromCache, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
 import { Mic, X, Check, Undo2, RotateCcw, User, Scissors, Wallet, CalendarDays, Clock, Percent, Trash2, PencilLine, ArrowRight } from 'lucide-react';
 import { db, auth } from '../../../components/firebase';
 import { despuesDeActivacion, entenderDictado, entenderLocal, fechaISO, leerValor, leerCantidad, leerCliente, normalizar } from './entenderVoz';
@@ -288,10 +289,26 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
   // ---------- Eliminar y editar registros por voz ----------
   const gestionarRef = useRef(() => {});
+  // Los registros del profesional se mantienen al día (como en el resto del panel), listos para editar o eliminar.
+  const registrosRef = useRef(null);
+  useEffect(() => {
+    let quitar = null;
+    const salir = onAuthStateChanged(auth, (u) => {
+      quitar?.(); quitar = null; registrosRef.current = null;
+      if (!u) return;
+      quitar = onSnapshot(query(collection(db, 'wallet'), where('barberId', '==', u.uid)),
+        (snap) => { registrosRef.current = snap.docs.map((d) => ({ id: d.id, ...d.data() })); },
+        (e) => anotar(`registros: ${e?.code || e?.message}`));
+    });
+    return () => { quitar?.(); salir(); };
+  }, [anotar]);
   const cargarRegistros = async () => {
+    if (registrosRef.current) return registrosRef.current;
     const uid = auth.currentUser?.uid;
-    if (!uid) return [];
-    const snap = await getDocs(query(collection(db, 'wallet'), where('barberId', '==', uid)));
+    if (!uid) throw Object.assign(new Error('sin sesión'), { code: 'sin-sesion' });
+    const q = query(collection(db, 'wallet'), where('barberId', '==', uid));
+    let snap;
+    try { snap = await getDocs(q); } catch (e) { anotar(`getDocs: ${e?.code}`); snap = await getDocsFromCache(q); }
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   };
   const nombreDe = (r) => (r.esProducidoDia ? (r.esProducidoDomicilio ? 'Producido a domicilio' : 'Producido del día') : (r.cliente || 'Cliente'));
@@ -302,9 +319,16 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     const iaP = entenderDictado(frase, { servicios: sv, clientes: cl });
     let regs = [];
     let ia = null;
+    const iaCorta = Promise.race([iaP.catch(() => null), new Promise((r) => setTimeout(() => r(null), 3500))]);
     try {
-      [ia, regs] = await Promise.all([Promise.race([iaP, new Promise((r) => setTimeout(() => r(null), 3500))]), cargarRegistros()]);
-    } catch { setAviso('No pude leer tus registros. Revisa tu conexión.'); setFase('error'); return; }
+      regs = await cargarRegistros();
+    } catch (e) {
+      anotar(`no leyó registros: ${e?.code || e?.message}`);
+      setAviso(e?.code === 'sin-sesion' ? 'Tu sesión se cerró. Entra de nuevo.' : `No pude leer tus registros (${e?.code || 'sin conexión'}). Intenta de nuevo.`);
+      setFase('error');
+      return;
+    }
+    ia = await iaCorta;
     const usaIa = ia && ia.fuente === 'ia' && ia.accion === gl.accion;
     const objetivo = {
       ...gl.objetivo,
@@ -758,6 +782,10 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       registradoPorVoz: true,
       createdAt: new Date().toISOString(),
     };
+    // Si el mismo registro ya se guardó por voz hace un momento, no se duplica.
+    const repetido = (registrosRef.current || []).find((r) => r.registradoPorVoz && r.cliente === item.cliente && Number(r.total) === item.total
+      && r.fecha === item.fecha && (item.esProducidoDia || r.hora === item.hora) && Date.now() - Date.parse(r.createdAt || 0) < 120000);
+    if (repetido) { setGuardadoId(''); setFase('listo'); anotar('ya estaba registrado'); return; }
     addDoc(collection(db, 'wallet'), item)
       .then((ref) => { setGuardadoId(ref.id); setFase('listo'); if (!ES_IPHONE) tono([659, 880, 1175], 0.1); vibrar([20, 40, 20]); })
       .catch(() => { setAviso('No se pudo guardar. Revisa tu conexión e intenta de nuevo.'); setFase('error'); });
