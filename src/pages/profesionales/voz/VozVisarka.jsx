@@ -110,6 +110,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const faseRef = useRef(fase);
   faseRef.current = fase;
   const textoRef = useRef('');
+  const procesando = useRef(false);
   textoRef.current = texto;
   const ctxRef = useRef({ servicios, porcentaje, clientes });
   ctxRef.current = { servicios, porcentaje, clientes };
@@ -721,8 +722,19 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   cerrarRef.current = cerrar;
   abrirRef.current = () => { if (faseRef.current === 'cerrado' || faseRef.current === 'listo' || faseRef.current === 'gestionado' || faseRef.current === 'error') abrirDictado(); else cerrar(); };
   // Lo dicho se procesa apenas se deja de hablar.
+  // Lo dictado en la pantalla de escucha siempre se procesa (sin depender del modo del micrófono).
+  const textoDictado = () => (dictado.current || despuesDeActivacion(textoRef.current) || textoRef.current || '').trim();
+  const procesarSeguro = (frase) => {
+    if (procesando.current) return;
+    procesando.current = true;
+    Promise.resolve().then(() => procesar(frase)).catch((err) => {
+      setAviso(`No pude registrarlo (${err?.message || err}). Toca «Repetir» o regístralo a mano.`);
+      setFase('error');
+    }).finally(() => { procesando.current = false; });
+  };
   dispararRef.current = () => {
-    const final = (dictado.current || (faseRef.current === 'escuchando' ? despuesDeActivacion(textoRef.current) ?? textoRef.current : '') || '').trim();
+    if (faseRef.current === 'escuchando') { const f = textoDictado(); if (f) procesarSeguro(f); return; }
+    const final = (dictado.current || '').trim();
     if (!final) return;
     const m = modo.current;
     if (m === 'respuesta') completarRespuesta(final);
@@ -732,9 +744,10 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     else if (m === 'dictado') procesar(final);
   };
   const terminarYa = () => {
+    clearTimeout(silencio.current);
+    if (faseRef.current === 'escuchando') { const f = textoDictado(); if (f) procesarSeguro(f); return; }
     const frase = (dictado.current || texto).trim();
     if (!frase) return;
-    clearTimeout(silencio.current);
     if (modo.current === 'confirmar') decidirRef.current(frase);
     else if (modo.current === 'elegir') elegirVozRef.current(frase);
     else if (modo.current === 'revisar') responderRevisionRef.current(frase);
@@ -746,11 +759,13 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   useEffect(() => {
     if (fase !== 'escuchando' && fase !== 'preguntando' && fase !== 'confirmar' && fase !== 'revisar') return undefined;
     const id = setInterval(() => {
-      let m = modo.current;
-      // Respaldo: hay texto en pantalla pero la escucha se reabrió y lo perdió.
-      if (fase === 'escuchando' && !(dictado.current || '').trim() && (textoRef.current || '').trim() && m !== 'pausa' && Date.now() - ultimoCrece.current > 1800) {
-        modo.current = 'dictado'; m = 'dictado';
-        dispararRef.current();
+      const m = modo.current;
+      // En la pantalla de escucha: si hay texto y no llegan palabras nuevas, se procesa.
+      if (fase === 'escuchando') {
+        if ((textoRef.current || dictado.current || '').trim() && Date.now() - ultimoCrece.current > SILENCIO_MS + 500) {
+          clearTimeout(silencio.current); silencio.current = null;
+          dispararRef.current();
+        }
         return;
       }
       if (!['dictado', 'respuesta', 'confirmar', 'elegir', 'revisar'].includes(m) || !(dictado.current || '').trim()) return;
