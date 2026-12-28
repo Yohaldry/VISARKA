@@ -9,6 +9,8 @@ import './voz.css';
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 export const vozDisponible = Boolean(Reconocedor);
 // En iPhone/iPad cualquier sonido de la página corta la grabación del micrófono.
+// Navegador del iPhone que no es Safari (Chrome, Firefox, Edge, app de Google…): no deja usar el reconocimiento de voz.
+const NAVEGADOR = typeof navigator === 'undefined' ? '' : (/CriOS/.test(navigator.userAgent) ? 'Chrome' : /FxiOS/.test(navigator.userAgent) ? 'Firefox' : /EdgiOS/.test(navigator.userAgent) ? 'Edge' : /GSA\//.test(navigator.userAgent) ? 'la app de Google' : /OPiOS|OPT\//.test(navigator.userAgent) ? 'Opera' : '');
 const ES_IPHONE = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 const CLAVE_HEY = 'vk-hey-visarka';
 const SILENCIO_MS = 1000; // pausa al hablar para dar por terminado el dictado
@@ -60,6 +62,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const [datos, setDatos] = useState(null);
   const [pregunta, setPregunta] = useState('');
   const [aviso, setAviso] = useState('');
+  const [avisoMic, setAvisoMic] = useState(''); // por qué no se puede escuchar (se muestra al tocar)
   const [progreso, setProgreso] = useState(0);
   const [guardadoId, setGuardadoId] = useState('');
   const [nivel, setNivel] = useState(0);
@@ -199,7 +202,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     const conToque = Boolean(navigator.userActivation?.isActive);
     const esta = () => rec.current === r;
 
-    const marcarVivo = () => { if (esta() && !vivo.current) { vivo.current = true; setOyendo(true); anotar('micrófono abierto'); } };
+    const marcarVivo = () => { if (esta() && !vivo.current) { vivo.current = true; setOyendo(true); setAvisoMic(''); anotar('micrófono abierto'); } };
     r.onstart = marcarVivo;
     r.onaudiostart = marcarVivo;
     r.onspeechstart = () => { if (esta()) anotar('voz detectada'); };
@@ -268,9 +271,12 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
         vivo.current = false; setOyendo(false);
         modo.current = m === 'hey' ? 'apagado' : m;
         try {
-          navigator.permissions?.query({ name: 'microphone' }).then((st) => {
-            if (conToque && st.state === 'denied') sessionStorage.setItem('vk-hey-sin-permiso', '1');
-          }).catch(() => {});
+          if (conToque) {
+            if (ES_IPHONE && NAVEGADOR) setAvisoMic(`En iPhone, ${NAVEGADOR} no deja que las páginas usen la voz. Abre visarka.com en Safari para usar «Ey Visa».`);
+            else setAvisoMic(e.error === 'service-not-allowed'
+              ? 'Activa el dictado del teléfono: Ajustes › General › Teclado › Activar Dictado. Luego toca la pantalla.'
+              : 'El micrófono está bloqueado para visarka.com. En Safari toca «aA» › Configuración del sitio web › Micrófono › Permitir, y luego toca la pantalla.');
+          }
         } catch { /* */ }
         if (m === 'dictado' || m === 'respuesta') {
           setAviso(e.error === 'service-not-allowed'
@@ -296,7 +302,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
         escuchar(m === 'pausa' ? 'pausa' : m);
       }, espera);
     };
-    try { r.start(); anotar(`escuchando (${r.lang})${conToque ? ' con toque' : ''}`); } catch (err) { anotar(`no arrancó: ${err?.message || err}`); }
+    try { r.start(); anotar(`escuchando (${r.lang})${conToque ? ' con toque' : ' sin toque'}`); } catch (err) { anotar(`no arrancó: ${err?.message || err}`); }
   }, [cambiarModo, activar, anotar, procesar, completarRespuesta]);
 
   // Modo «Hey VISARKA»: escucha en espera mientras el panel está abierto.
@@ -310,7 +316,6 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   useEffect(() => {
     if (!hey || oculto || !Reconocedor) return undefined;
     const arrancar = () => {
-      try { if (sessionStorage.getItem('vk-hey-sin-permiso')) return; } catch { /* */ }
       if (!heyRef.current || vivo.current) return;
       if (rec.current && Date.now() - arrancando.current < 2500) return;
       escuchar(faseRef.current === 'cerrado' ? 'hey' : (modo.current === 'apagado' ? 'pausa' : modo.current));
@@ -459,8 +464,15 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       )}
       {diagActivo.current && (
         <div className="fixed z-[95] left-2 right-2 top-2 rounded-2xl bg-slate-950/90 text-[11px] font-mono text-emerald-200 p-2.5 max-h-56 overflow-auto pointer-events-none">
-          <p className="font-bold text-white">VOZ · {Reconocedor ? 'soportado' : 'NO soportado'} · {oyendo ? 'ESCUCHANDO' : 'cerrado'} · modo {modo.current} · {idioma.current}{typeof navigator !== 'undefined' && navigator.standalone ? ' · acceso directo' : ''}</p>
+          <p className="font-bold text-white">VOZ · {Reconocedor ? 'soportado' : 'NO soportado'} · {oyendo ? 'ESCUCHANDO' : 'cerrado'} · modo {modo.current} · {idioma.current}{typeof navigator !== 'undefined' && navigator.standalone ? ' · acceso directo' : ''} · {NAVEGADOR || (ES_IPHONE ? 'Safari' : 'otro')}</p>
           {diag.map((l, k) => <p key={k} className="truncate">{l}</p>)}
+        </div>
+      )}
+      {hey && fase === 'cerrado' && avisoMic && !oyendo && (
+        <div role="status" className="vz-sube fixed z-[60] left-3 right-3 bottom-[calc(10.5rem+env(safe-area-inset-bottom))] md:left-auto md:w-96 rounded-2xl bg-slate-900/95 text-white p-3.5 shadow-2xl flex items-start gap-3">
+          <span className="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-400 via-blue-600 to-violet-600 flex items-center justify-center shrink-0"><Mic size={17} /></span>
+          <p className="text-[13px] font-semibold leading-snug flex-1">{avisoMic}</p>
+          <button type="button" onClick={(ev) => { ev.stopPropagation(); setAvisoMic(''); }} className="text-xs font-black text-cyan-300 px-1 py-1 cursor-pointer">OK</button>
         </div>
       )}
       {hey && fase === 'cerrado' && (
