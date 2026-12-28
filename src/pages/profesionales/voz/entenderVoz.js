@@ -10,7 +10,7 @@ const sonido = (t) => normalizar(t).replace(/[^a-z]/g, '')
 const OBJETIVO = 'bisarka';
 const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'oye', 'oy', 'ok', 'okey', 'okay', 'hola', 'ay', 'ai', 'hay', 'e', 'he', 'eh', 'jey', 'je', 'a', 'ah', 'ahi', 'y']);
 // Palabras con las que empieza una orden: «Ey Visa, registra…» aunque el teléfono escriba mal el «Ey».
-const ORDEN = /^(producid|hoy|ayer|fueron|registr|anot|apunt|agreg|guard|pon|ponle|ponme|mete|suma|cobr|hic|hice|le hice|corte|barba)/;
+const ORDEN = /^(elimin|borr|edit|cambi|corrig|modific|ayud|vamos|producid|hoy|ayer|fueron|registr|anot|apunt|agreg|guard|pon|ponle|ponme|mete|suma|cobr|hic|hice|le hice|corte|barba)/;
 
 function distancia(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -229,6 +229,19 @@ export async function entenderDictado(texto, { servicios = [], clientes = [], ah
     if (!r.ok) throw new Error(String(r.status));
     const ia = await r.json();
     if (typeof ia?.entendido !== 'boolean') throw new Error('respuesta');
+    if (ia.accion === 'eliminar' || ia.accion === 'editar') {
+      const cambios = {};
+      if (ia.nuevo_cliente) cambios.cliente = ia.nuevo_cliente;
+      if (ia.nuevo_servicio) cambios.servicio = ia.nuevo_servicio;
+      if (Number(ia.nuevo_total) > 0) cambios.total = Number(ia.nuevo_total);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ia.nueva_fecha || '')) cambios.fecha = ia.nueva_fecha;
+      if (/^\d{2}:\d{2}$/.test(ia.nueva_hora || '')) cambios.hora = ia.nueva_hora;
+      if (Number(ia.nueva_cantidad) > 0) cambios.cantidad = Number(ia.nueva_cantidad);
+      return {
+        entendido: ia.entendido, accion: ia.accion, fuente: 'ia', cambios,
+        objetivo: { cliente: ia.cliente || null, fecha: /^\d{4}-\d{2}-\d{2}$/.test(ia.fecha || '') ? ia.fecha : null, todos: Boolean(ia.todos), producido: ia.tipo === 'producido' },
+      };
+    }
     const tipo = ia.tipo === 'producido' || ia.tipo === 'servicio' ? ia.tipo : local.tipo;
     if (tipo === 'producido') {
       return {

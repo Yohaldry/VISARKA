@@ -124,3 +124,11 @@
 .vz-aurora-listo i:nth-child(1), .vz-aurora-listo i:nth-child(3) { background: radial-gradient(circle, #34d399 0%, rgba(52,211,153,0) 70%); }
 .vz-aurora-listo i:nth-child(2), .vz-aurora-listo i:nth-child(4) { background: radial-gradient(circle, #22d3ee 0%, rgba(34,211,238,0) 70%); }
 @media (prefers-reduced-motion: reduce) { .vz-aurora i { animation: none !important; } }
+
+/* Eliminar por voz: aurora rosada y filas que se van */
+.vz-aurora-borra i:nth-child(1) { background: radial-gradient(circle, rgba(244, 63, 94, .75), transparent 65%); }
+.vz-aurora-borra i:nth-child(3) { background: radial-gradient(circle, rgba(217, 70, 239, .7), transparent 65%); }
+.vz-barra-borra { background: linear-gradient(90deg, #f43f5e, #d946ef, #8b5cf6) !important; }
+.vz-fila-ida { opacity: .35; transform: translateX(18px) scale(.97); filter: saturate(.3); transition: all .35s ease; }
+.vz-fila-ida span:nth-child(2) { text-decoration: line-through; }
+@media (prefers-reduced-motion: reduce) { .vz-fila-ida { transform: none; } }

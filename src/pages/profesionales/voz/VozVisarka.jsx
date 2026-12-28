@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { addDoc, collection, deleteDoc, doc } from 'firebase/firestore';
-import { Mic, X, Check, Undo2, RotateCcw, User, Scissors, Wallet, CalendarDays, Clock, Percent } from 'lucide-react';
+import { addDoc, collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { Mic, X, Check, Undo2, RotateCcw, User, Scissors, Wallet, CalendarDays, Clock, Percent, Trash2, PencilLine, ArrowRight } from 'lucide-react';
 import { db, auth } from '../../../components/firebase';
 import { despuesDeActivacion, entenderDictado, entenderLocal, fechaISO, leerValor, leerCantidad, leerCliente, normalizar } from './entenderVoz';
+import { entenderGestionLocal, buscarRegistros, leerCambios } from './gestionVoz';
 import './voz.css';
 
 const Reconocedor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
@@ -99,6 +100,11 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const todoTexto = useRef(''); // todo lo oído en la sesión de escucha actual
   const arrancando = useRef(0);
   const iaRef = useRef(null); // respuesta de la IA que llega mientras se asigna
+  // Eliminar / editar por voz.
+  const [gestion, setGestion] = useState(null); // { accion, lista, elegido, cambios, antes, despues, hechos, respaldo }
+  const gestionRef = useRef(null);
+  gestionRef.current = gestion;
+  const decidirRef = useRef(() => {});
 
   // Apaga el micrófono del todo (al apagar Hey VISARKA, ocultar la app o salir).
   const detener = useCallback(() => {
@@ -124,6 +130,8 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const procesar = useCallback(async (frase) => {
     cambiarModo('pausa');
     const { servicios: sv, clientes: cl } = ctxRef.current;
+    const gl = entenderGestionLocal(frase);
+    if (gl) { gestionarRef.current(frase, gl); return; }
     // Vía rápida: si lo dictado ya trae cliente y valor, se asigna de inmediato
     // y la IA afina los datos mientras corre la animación.
     const rapido = entenderLocal(frase, { servicios: sv });
@@ -174,6 +182,18 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   }, [cambiarModo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const completarRespuesta = useCallback((frase) => {
+    if (pendiente.current?.gestion) {
+      pendiente.current = null;
+      cambiarModo('pausa');
+      const g = gestionRef.current;
+      if (!g) return undefined;
+      const local = leerCambios(frase);
+      setFase('buscando');
+      const { servicios: sv, clientes: cl } = ctxRef.current;
+      Promise.race([entenderDictado(`edita el de ${g.elegido.cliente || ''}: ${frase}`, { servicios: sv, clientes: cl }), new Promise((r) => setTimeout(() => r(null), 3500))])
+        .then((ia) => aplicarEdicion({ ...g, cambios: { ...local, ...(ia && ia.fuente === 'ia' && ia.accion === 'editar' ? ia.cambios : {}) } }));
+      return undefined;
+    }
     const base = { ...pendiente.current };
     if (base.tipo === 'producido') {
       if (!base.total) base.total = leerValor(frase) || leerValor(`${frase} mil`) || null;
@@ -201,6 +221,102 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     setFase('asignando');
     return undefined;
   }, [cambiarModo, procesar]);
+
+  // ---------- Eliminar y editar registros por voz ----------
+  const gestionarRef = useRef(() => {});
+  const cargarRegistros = async () => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return [];
+    const snap = await getDocs(query(collection(db, 'wallet'), where('barberId', '==', uid)));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  };
+  const nombreDe = (r) => (r.esProducidoDia ? (r.esProducidoDomicilio ? 'Producido a domicilio' : 'Producido del día') : (r.cliente || 'Cliente'));
+  gestionarRef.current = async (frase, gl) => {
+    setGestion(null); setDatos(null); setPregunta('');
+    setFase('buscando');
+    const { servicios: sv, clientes: cl } = ctxRef.current;
+    const iaP = entenderDictado(frase, { servicios: sv, clientes: cl });
+    let regs = [];
+    let ia = null;
+    try {
+      [ia, regs] = await Promise.all([Promise.race([iaP, new Promise((r) => setTimeout(() => r(null), 3500))]), cargarRegistros()]);
+    } catch { setAviso('No pude leer tus registros. Revisa tu conexión.'); setFase('error'); return; }
+    const usaIa = ia && ia.fuente === 'ia' && ia.accion === gl.accion;
+    const objetivo = {
+      ...gl.objetivo,
+      cliente: (usaIa && ia.objetivo.cliente) || gl.objetivo.cliente,
+      producido: gl.objetivo.producido || (usaIa && ia.objetivo.producido),
+    };
+    const cambios = { ...gl.cambios, ...(usaIa ? ia.cambios : {}) };
+    const lista = buscarRegistros(regs, objetivo, gl.accion);
+    const quien = objetivo.cliente ? ` de ${objetivo.cliente}` : objetivo.producido ? ' de producido' : '';
+    const cuando = objetivo.fecha ? ` ${fechaBonita(objetivo.fecha).toLowerCase()}` : (gl.accion === 'eliminar' && !objetivo.cliente && !objetivo.producido ? ' hoy' : '');
+    if (!lista.length) {
+      setAviso(`No encontré registros${quien}${cuando}.`);
+      setFase('error');
+      return;
+    }
+    if (gl.accion === 'eliminar') {
+      setGestion({ accion: 'eliminar', lista, titulo: `${lista.length} ${lista.length === 1 ? 'registro' : 'registros'}${quien}${cuando}` });
+      setPregunta(`¿Elimino ${lista.length === 1 ? 'este registro' : `estos ${lista.length} registros`}? Di «sí» o «no».`);
+      setTexto('');
+      setFase('confirmar');
+      escuchar('confirmar');
+      return;
+    }
+    // Editar: el más reciente que coincide (se puede tocar otro).
+    const g = { accion: 'editar', lista, elegido: lista[0], cambios };
+    if (!Object.keys(cambios).length) {
+      setGestion(g);
+      pendiente.current = { gestion: true };
+      setPregunta('¿Qué le cambio? Ej.: «el valor a 40 mil», «la hora a las 5», «el servicio a barba».');
+      setTexto('');
+      setFase('preguntando');
+      escuchar('respuesta');
+      return;
+    }
+    aplicarEdicion(g);
+  };
+  const aplicarEdicion = (g) => {
+    const r = g.elegido;
+    const c = g.cambios || {};
+    const despues = { ...r };
+    if (c.cliente && !r.esProducidoDia) despues.cliente = c.cliente;
+    if (c.servicio && !r.esProducidoDia) despues.servicio = c.servicio;
+    if (c.fecha) despues.fecha = c.fecha;
+    if (c.hora) despues.hora = c.hora;
+    if (c.total) {
+      despues.total = Number(c.total);
+      const pv = Number(r.porcentajeValor);
+      const porcR = pv > 0 ? pv : (Number(r.total) > 0 ? (Number(r.ganancias) / Number(r.total)) * 100 : (Number(ctxRef.current.porcentaje) || 35));
+      despues.ganancias = Math.round((despues.total * porcR) / 100);
+    }
+    if (c.cantidad && r.esProducidoDia) {
+      despues.cantidadServicios = c.cantidad;
+      despues.servicio = `${r.esProducidoDomicilio ? 'Producido a domicilio' : 'Producido total del día'} · ${c.cantidad} ${c.cantidad === 1 ? 'servicio' : 'servicios'}`;
+    }
+    const campos = ['cliente', 'servicio', 'total', 'ganancias', 'fecha', 'hora', 'cantidadServicios'].filter((k) => despues[k] !== r[k] && despues[k] !== undefined);
+    if (!campos.length) {
+      pendiente.current = { gestion: true };
+      setGestion(g);
+      setPregunta('No entendí qué cambiar. Dime, por ejemplo: «el valor a 40 mil».');
+      setTexto('');
+      setFase('preguntando');
+      escuchar('respuesta');
+      return;
+    }
+    setGestion({ ...g, antes: r, despues, campos });
+    setFase('gestionando');
+  };
+  const ejecutarEliminacion = () => { setFase('gestionando'); };
+  decidirRef.current = (frase) => {
+    const n = normalizar(frase);
+    if (/\b(no|cancela\w*|espera|detente|para|mejor no|nada)\b/.test(n)) { cerrarRef.current(); return; }
+    if (/\b(si|dale|confirmo|confirma\w*|elimina\w*|borra\w*|hazlo|de una|ok|okey|listo|claro|correcto|adelante|todos)\b/.test(n)) { cambiarModo('pausa'); ejecutarEliminacion(); return; }
+    // No entendió: sigue escuchando.
+    cambiarModo('confirmar'); setTexto('');
+  };
+  const cerrarRef = useRef(() => {});
 
   // ¡Lo llamaron! Reacción inmediata.
   const activar = useCallback((resto) => {
@@ -265,7 +381,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
         }
         activar(resto.trim());
       }
-      if (modo.current === 'dictado' || modo.current === 'respuesta') {
+      if (modo.current === 'dictado' || modo.current === 'respuesta' || modo.current === 'confirmar') {
         let frase;
         if (modo.current === 'dictado') {
           frase = despuesDeActivacion(nuevo);
@@ -287,6 +403,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
           const final = (dictado.current || '').trim();
           if (!final) return;
           if (modo.current === 'respuesta') completarRespuesta(final);
+          else if (modo.current === 'confirmar') decidirRef.current(final);
           else if (modo.current === 'dictado') procesar(final);
         }, cerrada ? SILENCIO_FINAL_MS : SILENCIO_MS);
       }
@@ -386,20 +503,23 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   };
   const cerrar = () => {
     pendiente.current = null;
+    setGestion(null);
     setFase('cerrado');
     if (heyRef.current) escuchar('hey'); else detener();
   };
+  cerrarRef.current = cerrar;
   const terminarYa = () => {
     const frase = (dictado.current || texto).trim();
     if (!frase) return;
     clearTimeout(silencio.current);
-    if (modo.current === 'respuesta') completarRespuesta(frase); else procesar(frase);
+    if (modo.current === 'confirmar') decidirRef.current(frase);
+    else if (modo.current === 'respuesta') completarRespuesta(frase); else procesar(frase);
   };
 
   // Si al abrir la escucha no llega nada en 4 s, se avisa (y un toque la reabre).
   useEffect(() => {
     setSinVoz(false);
-    if ((fase !== 'escuchando' && fase !== 'preguntando') || texto) return undefined;
+    if ((fase !== 'escuchando' && fase !== 'preguntando' && fase !== 'confirmar') || texto) return undefined;
     const t = setTimeout(() => { setSinVoz(true); anotar('sin voz en 4 s'); }, 4000);
     return () => clearTimeout(t);
   }, [fase, texto, anotar]);
@@ -487,6 +607,58 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       .catch(() => { setAviso('No se pudo guardar. Revisa tu conexión e intenta de nuevo.'); setFase('error'); });
   }, [fase, datos]);
 
+  // Eliminar o editar: animación con porcentaje mientras se hace de verdad.
+  useEffect(() => {
+    if (fase !== 'gestionando') return undefined;
+    const g = gestionRef.current;
+    if (!g) return undefined;
+    let vivoEf = true;
+    setProgreso(0);
+    (async () => {
+      try {
+        if (g.accion === 'eliminar') {
+          const respaldo = [];
+          for (let i = 0; i < g.lista.length; i++) {
+            const { id, ...datosR } = g.lista[i];
+            await deleteDoc(doc(db, 'wallet', id));
+            respaldo.push({ id, datos: datosR });
+            if (vivoEf) setProgreso(Math.round(((i + 1) / g.lista.length) * 100));
+          }
+          if (vivoEf) setGestion({ ...g, respaldo, hechos: respaldo.length });
+        } else {
+          const t0 = Date.now();
+          const cambios = Object.fromEntries(g.campos.map((k) => [k, g.despues[k]]));
+          const anim = setInterval(() => vivoEf && setProgreso((p) => Math.min(95, p + 9)), 60);
+          await updateDoc(doc(db, 'wallet', g.antes.id), { ...cambios, editadoPorVoz: true, editadoEn: new Date().toISOString() });
+          await new Promise((r) => setTimeout(r, Math.max(0, 700 - (Date.now() - t0))));
+          clearInterval(anim);
+          if (vivoEf) { setProgreso(100); setGestion({ ...g, hechos: 1 }); }
+        }
+        if (vivoEf) { setFase('gestionado'); vibrar([20, 40, 20]); }
+      } catch {
+        if (vivoEf) { setAviso('No se pudo completar. Revisa tu conexión e intenta de nuevo.'); setFase('error'); }
+      }
+    })();
+    return () => { vivoEf = false; };
+  }, [fase]);
+  useEffect(() => {
+    if (fase !== 'gestionado') return undefined;
+    const t = setTimeout(() => cerrar(), 6500);
+    return () => clearTimeout(t);
+  }, [fase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const deshacerGestion = async () => {
+    const g = gestionRef.current;
+    if (!g) return;
+    try {
+      if (g.accion === 'eliminar') await Promise.all((g.respaldo || []).map((x) => setDoc(doc(db, 'wallet', x.id), x.datos)));
+      else {
+        const { id, ...antes } = g.antes;
+        await updateDoc(doc(db, 'wallet', id), Object.fromEntries(g.campos.map((k) => [k, antes[k] ?? null])));
+      }
+    } catch { /* */ }
+    cerrar();
+  };
+
   // Se cierra solo unos segundos después de guardar.
   useEffect(() => {
     if (fase !== 'listo') return undefined;
@@ -518,7 +690,8 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     { Icono: Clock, et: 'Hora', v: datos.hora ? hora12(datos.hora) : 'Ahora' },
     { Icono: Percent, et: `Tu ganancia (${porc}%)`, v: pesos((Number(datos.total) * porc) / 100) },
   ] : [];
-  const escuchando = fase === 'escuchando' || fase === 'preguntando';
+  const escuchando = fase === 'escuchando' || fase === 'preguntando' || fase === 'confirmar';
+  const pocos = (r) => `${r.esProducidoDia ? `${r.cantidadServicios || ''} serv.` : (r.servicio || '')}`.trim();
 
   return (
     <>
@@ -553,7 +726,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       {fase !== 'cerrado' && createPortal(
         <div className="vz-capa fixed inset-0 z-[90] flex flex-col items-center justify-between text-white px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]" role="dialog" aria-label="Registro por voz">
           <div className="vz-fondo" aria-hidden />
-          <span aria-hidden className={`vz-aurora vz-aurora-on vz-aurora-capa ${fase === 'escuchando' || fase === 'preguntando' ? '' : 'vz-aurora-calma'} ${fase === 'listo' ? 'vz-aurora-listo' : ''}`}><i /><i /><i /><i /></span>
+          <span aria-hidden className={`vz-aurora vz-aurora-on vz-aurora-capa ${escuchando ? '' : 'vz-aurora-calma'} ${fase === 'listo' || fase === 'gestionado' ? 'vz-aurora-listo' : ''} ${gestion?.accion === 'eliminar' && fase !== 'gestionado' ? 'vz-aurora-borra' : ''}`}><i /><i /><i /><i /></span>
           <div className="relative w-full max-w-md flex items-center justify-between">
             <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-black ring-1 bg-cyan-400/15 ring-cyan-300/40 text-cyan-100">
               <span className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse" /> Ey Visa
@@ -563,18 +736,18 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
           {/* Orbe */}
           <div className="relative flex flex-col items-center">
-            <div className={`vz-orbe ${escuchando ? 'vz-orbe-oye' : ''} ${fase === 'entendiendo' ? 'vz-orbe-piensa' : ''} ${fase === 'asignando' || fase === 'guardando' ? 'vz-orbe-asigna' : ''} ${fase === 'listo' ? 'vz-orbe-listo' : ''} ${fase === 'error' ? 'vz-orbe-error' : ''}`}>
+            <div className={`vz-orbe ${escuchando ? 'vz-orbe-oye' : ''} ${fase === 'entendiendo' || fase === 'buscando' ? 'vz-orbe-piensa' : ''} ${fase === 'asignando' || fase === 'guardando' || fase === 'gestionando' ? 'vz-orbe-asigna' : ''} ${fase === 'listo' || fase === 'gestionado' ? 'vz-orbe-listo' : ''} ${fase === 'error' ? 'vz-orbe-error' : ''}`}>
               <span className="vz-onda" /><span className="vz-onda vz-onda-2" /><span className="vz-onda vz-onda-3" />
               <span className="vz-giro" />
               <span className="vz-nucleo">
-                {fase === 'listo' ? <Check size={46} strokeWidth={3} className="vz-check" /> : (
+                {fase === 'listo' || fase === 'gestionado' ? <Check size={46} strokeWidth={3} className="vz-check" /> : (
                   <span className="vz-barras" key={nivel % 2}>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ animationDelay: `${i * 0.09}s` }} />)}</span>
                 )}
               </span>
-              {fase === 'listo' && <span className="vz-estallido" aria-hidden>{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--a': `${i * 30}deg` }} />)}</span>}
+              {(fase === 'listo' || fase === 'gestionado') && <span className="vz-estallido" aria-hidden>{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--a': `${i * 30}deg` }} />)}</span>}
             </div>
             <p className="mt-7 text-[11px] font-black tracking-[0.35em] text-cyan-200/90">
-              {fase === 'escuchando' ? 'TE ESCUCHO' : fase === 'preguntando' ? 'UN DATO MÁS' : fase === 'entendiendo' ? 'ENTENDIENDO' : fase === 'asignando' ? 'ASIGNANDO' : fase === 'guardando' ? 'GUARDANDO' : fase === 'listo' ? 'REGISTRADO' : 'UPS'}
+              {fase === 'escuchando' ? 'TE ESCUCHO' : fase === 'preguntando' ? 'UN DATO MÁS' : fase === 'buscando' ? 'BUSCANDO' : fase === 'confirmar' ? '¿CONFIRMAS?' : fase === 'gestionando' ? (gestion?.accion === 'eliminar' ? 'ELIMINANDO' : 'EDITANDO') : fase === 'gestionado' ? (gestion?.accion === 'eliminar' ? 'ELIMINADO' : 'EDITADO') : fase === 'entendiendo' ? 'ENTENDIENDO' : fase === 'asignando' ? 'ASIGNANDO' : fase === 'guardando' ? 'GUARDANDO' : fase === 'listo' ? 'REGISTRADO' : 'UPS'}
             </p>
           </div>
 
@@ -634,6 +807,118 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
                     </>
                   )}
                 </div>
+              </div>
+            )}
+
+            {fase === 'buscando' && (
+              <div className="text-center vz-sube">
+                {texto && <p className="text-[15px] font-semibold text-cyan-100/85 italic leading-snug mb-3 line-clamp-2">«{texto}»</p>}
+                <p className="text-base font-bold text-white/80">Buscando en tus registros…</p>
+              </div>
+            )}
+
+            {gestion && (fase === 'confirmar' || ((fase === 'gestionando' || fase === 'gestionado') && gestion.accion === 'eliminar')) && (
+              <div className="vz-tarjeta vz-sube">
+                <div className="flex items-center justify-between mb-3 gap-2">
+                  <p className="text-sm font-black inline-flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-full bg-gradient-to-br from-rose-500 to-fuchsia-600 grid place-items-center"><Trash2 size={14} /></span>
+                    {fase === 'gestionado' ? `¡${gestion.hechos} ${gestion.hechos === 1 ? 'registro eliminado' : 'registros eliminados'}!` : `Eliminar ${gestion.titulo}`}
+                  </p>
+                  {fase !== 'confirmar' && <p className="text-2xl font-black tabular-nums vz-porc">{fase === 'gestionado' ? 100 : progreso}%</p>}
+                </div>
+                {fase !== 'confirmar' && (
+                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
+                    <div className="h-full rounded-full vz-barra vz-barra-borra" style={{ width: `${fase === 'gestionado' ? 100 : progreso}%` }} />
+                  </div>
+                )}
+                <ul className="space-y-1.5 max-h-52 overflow-auto pr-0.5">
+                  {gestion.lista.map((r, i) => {
+                    const ido = fase !== 'confirmar' && progreso >= ((i + 1) / gestion.lista.length) * 100;
+                    return (
+                      <li key={r.id} className={`vz-fila vz-fila-lista ${ido ? 'vz-fila-ida' : ''}`}>
+                        <span className="vz-fila-icono"><User size={14} /></span>
+                        <span className="text-sm font-black truncate flex-1">{nombreDe(r)}</span>
+                        <span className="text-[11px] font-bold text-white/55 truncate max-w-[6.5rem]">{pocos(r)}</span>
+                        <span className="text-[12px] font-black tabular-nums">{pesos(r.total)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {fase === 'confirmar' && (
+                  <>
+                    <p className="mt-3 text-center text-[13px] font-bold text-cyan-100">{pregunta}</p>
+                    {texto && <p className="mt-1 text-center text-sm font-black text-white">«{texto}»</p>}
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button type="button" onClick={cerrar} className="vk-presion h-11 rounded-2xl bg-white/10 ring-1 ring-white/20 text-sm font-black cursor-pointer">No, cancelar</button>
+                      <button type="button" onClick={() => { cambiarModo('pausa'); ejecutarEliminacion(); }} className="vk-presion h-11 rounded-2xl bg-gradient-to-r from-rose-500 to-fuchsia-600 text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"><Trash2 size={15} /> Sí, eliminar</button>
+                    </div>
+                  </>
+                )}
+                {fase === 'gestionado' && (
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={deshacerGestion} className="vk-presion h-11 rounded-2xl bg-white/10 ring-1 ring-white/20 text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"><Undo2 size={15} /> Deshacer</button>
+                    <button type="button" onClick={cerrar} className="vk-presion h-11 rounded-2xl bg-white text-slate-900 text-sm font-black cursor-pointer">Listo</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {gestion && gestion.accion === 'editar' && (fase === 'preguntando' || fase === 'gestionando' || fase === 'gestionado') && (
+              <div className="vz-tarjeta vz-sube">
+                <div className="flex items-center justify-between mb-3 gap-2">
+                  <p className="text-sm font-black inline-flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 grid place-items-center"><PencilLine size={14} /></span>
+                    {fase === 'gestionado' ? '¡Registro actualizado!' : fase === 'gestionando' ? 'Editando el registro…' : `Editar a ${nombreDe(gestion.elegido)}`}
+                  </p>
+                  {fase !== 'preguntando' && <p className="text-2xl font-black tabular-nums vz-porc">{fase === 'gestionado' ? 100 : progreso}%</p>}
+                </div>
+                {fase !== 'preguntando' && (
+                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-3">
+                    <div className="h-full rounded-full vz-barra" style={{ width: `${fase === 'gestionado' ? 100 : progreso}%` }} />
+                  </div>
+                )}
+                {fase === 'preguntando' ? (
+                  <>
+                    <p className="text-[12px] font-bold text-white/60 mb-1.5">{gestion.lista.length > 1 ? 'Toca el que quieres editar:' : 'Este es el registro:'}</p>
+                    <ul className="space-y-1.5 max-h-40 overflow-auto">
+                      {gestion.lista.slice(0, 6).map((r) => (
+                        <li key={r.id}>
+                          <button type="button" onClick={() => setGestion({ ...gestion, elegido: r })} className={`vz-fila vz-fila-lista w-full text-left cursor-pointer ${gestion.elegido.id === r.id ? 'ring-2 ring-cyan-300/80' : ''}`}>
+                            <span className="text-sm font-black truncate flex-1">{nombreDe(r)}</span>
+                            <span className="text-[11px] font-bold text-white/55">{fechaBonita(String(r.fecha || '').slice(0, 10))}{r.hora ? ` · ${hora12(r.hora)}` : ''}</span>
+                            <span className="text-[12px] font-black tabular-nums">{pesos(r.total)}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : gestion.antes && (
+                  <ul className="space-y-1.5">
+                    <li className="vz-fila vz-fila-lista"><span className="vz-fila-icono"><User size={14} /></span><span className="text-sm font-black truncate flex-1">{nombreDe(gestion.antes)}</span><span className="text-[11px] font-bold text-white/55">{fechaBonita(String(gestion.antes.fecha || '').slice(0, 10))}</span></li>
+                    {gestion.campos.filter((k) => k !== 'ganancias').map((k) => {
+                      const et = { cliente: 'Cliente', servicio: 'Servicio', total: 'Valor', fecha: 'Fecha', hora: 'Hora', cantidadServicios: 'Servicios' }[k];
+                      const ver = (v) => (k === 'total' ? pesos(v) : k === 'hora' ? hora12(v) : k === 'fecha' ? fechaBonita(String(v).slice(0, 10)) : String(v ?? '—'));
+                      return (
+                        <li key={k} className="vz-fila vz-fila-lista">
+                          <span className="text-[11px] font-bold text-white/60 w-16 shrink-0">{et}</span>
+                          <span className="text-[12px] font-bold text-white/45 line-through truncate">{ver(gestion.antes[k])}</span>
+                          <ArrowRight size={13} className="shrink-0 text-cyan-200" />
+                          <span className="text-sm font-black truncate flex-1 text-right">{ver(gestion.despues[k])}</span>
+                          <span className="vz-ok vz-ok-si"><Check size={12} strokeWidth={3.5} /></span>
+                        </li>
+                      );
+                    })}
+                    {gestion.campos.includes('ganancias') && (
+                      <li className="vz-fila vz-fila-lista"><span className="vz-fila-icono"><Percent size={14} /></span><span className="text-[11px] font-bold text-white/60 flex-1">Tu ganancia</span><span className="text-sm font-black">{pesos(gestion.despues.ganancias)}</span></li>
+                    )}
+                  </ul>
+                )}
+                {fase === 'gestionado' && (
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={deshacerGestion} className="vk-presion h-11 rounded-2xl bg-white/10 ring-1 ring-white/20 text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"><Undo2 size={15} /> Deshacer</button>
+                    <button type="button" onClick={cerrar} className="vk-presion h-11 rounded-2xl bg-white text-slate-900 text-sm font-black cursor-pointer">Listo</button>
+                  </div>
+                )}
               </div>
             )}
 
