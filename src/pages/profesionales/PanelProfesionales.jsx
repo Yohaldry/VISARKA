@@ -14,6 +14,7 @@ import VerificarCelular from '../../components/verificacion/VerificarCelular';
 import { metodoDe } from '../../barberias/metodosPago';
 import { onAuthStateChanged } from 'firebase/auth';
 import { accesoCliente, cerrarTodo } from '../../clientes/pasarRol';
+const VozVisarka = lazy(() => import('./voz/VozVisarka'));
 import ConfirmarSalida from '../../clientes/ConfirmarSalida';
 import { doc, updateDoc, collection, setDoc, onSnapshot, addDoc, deleteDoc, query, where, getDocs, getDoc, writeBatch } from 'firebase/firestore';
 import { limpiarHorasEnBarberia } from '../../barberias/vinculaciones';
@@ -692,6 +693,12 @@ export default function PanelProfesionales() {
         </div>
       )}
       {authUser && !correoOk && faltaVerificarCorreo(authUser) && <VerificarCorreo usuario={authUser} onVerificado={() => setCorreoOk(true)} />}
+      {barberData?.id && !perfilCargando && !barberData.inhabilitado && (
+        <Suspense fallback={null}>
+          <VozVisarka servicios={serviciosFirebase.filter((x) => !x.esDelEstablecimiento && x.activo !== false).map((x) => ({ nombre: x.nombre || x.servicio || '', precio: Number(String(x.precioNum ?? x.precio ?? '').replace(/[^0-9]/g, '')) || 0, duracion: parseInt(x.duracion, 10) || 30 })).filter((x) => x.nombre)}
+            porcentaje={Number(porcentaje) || 35} />
+        </Suspense>
+      )}
       {barberData?.id && !perfilCargando && barberData.foto && faltaUbicacion(barberData) && <UbicacionObligatoria db={db} coleccion="profesionales" id={barberData.id} tipo="profesional" />}
       {barberData?.id && !perfilCargando && barberData.foto && !faltaUbicacion(barberData) && !modalidadValida(barberData.modalidadTrabajo) && <ModalidadObligatoria db={db} id={barberData.id} onGuardada={(m) => { setModalidadTrabajo(m); setBarberData((b) => ({ ...b, modalidadTrabajo: m })); }} />}
       {barberData?.id && !perfilCargando && !barberData.foto && <FotoObligatoria db={db} coleccion="profesionales" id={barberData.id} onGuardada={(f) => setFoto(f)} />}

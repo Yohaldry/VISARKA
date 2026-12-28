@@ -1,0 +1,70 @@
+/* «Hey VISARKA»: botón de micrófono y capa de escucha futurista. */
+.vz-boton { isolation: isolate; }
+.vz-boton-centro { position: absolute; inset: 0; border-radius: 9999px; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(circle at 30% 25%, #67e8f9, #2563eb 55%, #6d28d9); box-shadow: 0 12px 30px -8px rgba(37, 99, 235, .65), inset 0 1px 0 rgba(255,255,255,.35); }
+.vz-boton-anillo { position: absolute; inset: -4px; border-radius: 9999px; background: conic-gradient(from 0deg, #22d3ee, #6366f1, #d946ef, #22d3ee); opacity: .55; filter: blur(5px); z-index: -1; animation: vz-gira 4s linear infinite; }
+.vz-boton-hey .vz-boton-anillo { opacity: .95; animation-duration: 1.6s; }
+.vz-boton-hey .vz-boton-centro::after { content: ''; position: absolute; inset: -6px; border-radius: 9999px; border: 2px solid rgba(34, 211, 238, .6); animation: vz-pulso 1.8s ease-out infinite; }
+.vz-boton-etiqueta { position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 11px; font-weight: 900;
+  color: #0e7490; background: rgba(255,255,255,.92); border-radius: 9999px; padding: 6px 10px; box-shadow: 0 8px 20px -10px rgba(14,116,144,.6); animation: vz-sube .4s ease both; }
+
+.vz-capa { animation: vz-aparece .35s ease both; }
+.vz-fondo { position: absolute; inset: 0; z-index: -1; background:
+  radial-gradient(60% 40% at 50% 38%, rgba(56, 189, 248, .28), transparent 70%),
+  radial-gradient(50% 35% at 20% 90%, rgba(168, 85, 247, .28), transparent 70%),
+  radial-gradient(50% 35% at 85% 10%, rgba(37, 99, 235, .35), transparent 70%),
+  rgba(3, 7, 24, .93); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.vz-fondo::after { content: ''; position: absolute; inset: 0; opacity: .18;
+  background-image: linear-gradient(rgba(125, 211, 252, .25) 1px, transparent 1px), linear-gradient(90deg, rgba(125, 211, 252, .25) 1px, transparent 1px);
+  background-size: 36px 36px; mask-image: radial-gradient(circle at 50% 40%, black, transparent 70%); -webkit-mask-image: radial-gradient(circle at 50% 40%, black, transparent 70%); }
+
+.vz-orbe { position: relative; width: 168px; height: 168px; display: grid; place-items: center; }
+.vz-giro { position: absolute; inset: 6px; border-radius: 9999px; background: conic-gradient(from 0deg, #22d3ee, #3b82f6, #a855f7, #ec4899, #22d3ee);
+  filter: blur(14px); opacity: .85; animation: vz-gira 5s linear infinite; }
+.vz-nucleo { position: relative; width: 120px; height: 120px; border-radius: 9999px; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35), rgba(15, 23, 42, .85) 60%); box-shadow: inset 0 0 30px rgba(56, 189, 248, .45), 0 0 50px rgba(56, 189, 248, .35); }
+.vz-onda { position: absolute; inset: 0; border-radius: 9999px; border: 1.5px solid rgba(103, 232, 249, .55); opacity: 0; }
+.vz-orbe-oye .vz-onda { animation: vz-onda 2.4s ease-out infinite; }
+.vz-orbe-oye .vz-onda-2 { animation-delay: .8s; }
+.vz-orbe-oye .vz-onda-3 { animation-delay: 1.6s; }
+.vz-orbe-oye .vz-giro { animation-duration: 2.6s; }
+.vz-orbe-piensa .vz-giro { animation-duration: .9s; }
+.vz-orbe-piensa .vz-nucleo { animation: vz-respira 1s ease-in-out infinite; }
+.vz-orbe-asigna .vz-giro { animation-duration: 1.4s; background: conic-gradient(from 0deg, #22d3ee, #10b981, #3b82f6, #22d3ee); }
+.vz-orbe-listo .vz-giro { animation: none; background: radial-gradient(circle, #34d399, #10b981 60%, transparent 72%); opacity: 1; }
+.vz-orbe-listo .vz-nucleo { background: radial-gradient(circle at 35% 30%, #6ee7b7, #059669 70%); box-shadow: 0 0 60px rgba(16, 185, 129, .7); animation: vz-pop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.vz-orbe-error .vz-giro { animation-duration: 6s; background: conic-gradient(from 0deg, #f97316, #e11d48, #a855f7, #f97316); }
+
+.vz-barras { display: flex; align-items: center; gap: 5px; height: 40px; }
+.vz-barras i { width: 5px; height: 100%; border-radius: 9999px; background: linear-gradient(#a5f3fc, #60a5fa); transform: scaleY(.25); animation: vz-barra .9s ease-in-out infinite; }
+.vz-orbe-piensa .vz-barras i, .vz-orbe-asigna .vz-barras i { animation-duration: .5s; }
+.vz-orbe-error .vz-barras i { animation: none; transform: scaleY(.2); }
+.vz-check { animation: vz-pop .45s .1s cubic-bezier(.2, 1.6, .4, 1) both; }
+
+.vz-estallido { position: absolute; inset: 0; pointer-events: none; }
+.vz-estallido i { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 9999px; background: #6ee7b7;
+  transform: rotate(var(--a)) translateY(0); animation: vz-chispa .8s ease-out both; }
+.vz-estallido i:nth-child(3n) { background: #67e8f9; }
+.vz-estallido i:nth-child(3n+1) { background: #fde68a; }
+
+.vz-tarjeta { border-radius: 1.75rem; padding: 1.1rem; background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
+  border: 1px solid rgba(255,255,255,.16); box-shadow: 0 30px 60px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.15); backdrop-filter: blur(10px); }
+.vz-barra { background: linear-gradient(90deg, #22d3ee, #3b82f6, #10b981); box-shadow: 0 0 14px rgba(34, 211, 238, .8); transition: width .12s linear; }
+.vz-porc { background: linear-gradient(90deg, #67e8f9, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vz-fila { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border-radius: 1rem; background: rgba(255,255,255,.04); opacity: .45; transition: all .35s ease; }
+.vz-fila-lista { opacity: 1; background: rgba(34, 211, 238, .1); box-shadow: inset 0 0 0 1px rgba(103, 232, 249, .25); }
+.vz-fila-icono { width: 28px; height: 28px; border-radius: .6rem; display: grid; place-items: center; background: rgba(255,255,255,.1); color: #a5f3fc; flex-shrink: 0; }
+.vz-ok { width: 20px; height: 20px; border-radius: 9999px; display: grid; place-items: center; background: rgba(255,255,255,.08); color: transparent; flex-shrink: 0; transition: all .3s ease; }
+.vz-ok-si { background: #10b981; color: #fff; animation: vz-pop .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.vz-sube { animation: vz-sube .45s ease both; }
+
+@keyframes vz-gira { to { transform: rotate(360deg); } }
+@keyframes vz-pulso { from { transform: scale(1); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
+@keyframes vz-onda { from { transform: scale(.75); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes vz-barra { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+@keyframes vz-respira { 0%, 100% { transform: scale(1); } 50% { transform: scale(.94); } }
+@keyframes vz-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes vz-chispa { from { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateY(-120px) scale(.3); opacity: 0; } }
+@keyframes vz-sube { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes vz-aparece { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .vz-giro, .vz-onda, .vz-barras i, .vz-boton-anillo { animation: none !important; } }
