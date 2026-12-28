@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { collection, getDocs, query, where, deleteDoc, doc, setDoc, updateDoc, onSnapshot, addDoc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, deleteDoc, doc, setDoc, updateDoc, onSnapshot, addDoc, getDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../../components/firebase';
 import {
   HORAS, norm, parsePrecioNumero, formatearCOP, ubicarSolicitudEnMapa, fechaLocal, normalizarServicios,
@@ -704,7 +704,12 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   const borrarHorarios = async (ids) => {
     setLoading(true);
     try {
-      for (const i of ids) await deleteDoc(doc(db, 'calendarioprofesionales', i));
+      // En lotes: eliminar todos de un solo golpe es rápido aunque sean cientos.
+      for (let k = 0; k < ids.length; k += 400) {
+        const lote = writeBatch(db);
+        ids.slice(k, k + 400).forEach((i) => lote.delete(doc(db, 'calendarioprofesionales', i)));
+        await lote.commit();
+      }
       setToDelete([]);
       setEditarHoraModal(null);
       mostrarAviso(ids.length > 1 ? `${ids.length} horarios eliminados.` : 'Horario eliminado.');
@@ -1502,6 +1507,20 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
             </select>
             {(filtroFechaGestion || filtroDiaSemana) && <button type="button" onClick={() => { setFiltroFechaGestion(''); setFiltroDiaSemana(''); }} className="text-xs font-bold text-slate-600 cursor-pointer">Limpiar</button>}
           </div>
+          {listaGestion.length > 0 && (() => {
+            const ids = listaGestion.map(i => i.id);
+            const todos = ids.every(i => toDelete.includes(i));
+            return (
+              <button type="button" onClick={() => setToDelete(todos ? toDelete.filter(i => !ids.includes(i)) : [...new Set([...toDelete, ...ids])])}
+                className={`vk-presion w-full flex items-center justify-between gap-3 p-3 rounded-2xl text-sm font-black cursor-pointer transition ${todos ? 'bg-rose-600 text-white shadow-md shadow-rose-500/25' : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'}`}>
+                <span className="flex items-center gap-2.5">
+                  <span className={`w-5 h-5 rounded-md grid place-items-center text-[11px] font-black ${todos ? 'bg-white text-rose-600' : 'bg-white ring-1 ring-rose-300 text-transparent'}`}>✓</span>
+                  {todos ? 'Quitar selección' : 'Seleccionar todos'}
+                </span>
+                <span className={`text-xs font-bold ${todos ? 'text-white/85' : 'text-rose-500'}`}>{ids.length} {ids.length === 1 ? 'horario' : 'horarios'}{filtroFechaGestion || filtroDiaSemana ? ' del filtro' : ''}</span>
+              </button>
+            );
+          })()}
           {listaGestion.length === 0 ? <p className="text-xs text-slate-400 text-center py-8">Sin horarios configurados para este filtro.</p> : (
             <div className="grid grid-cols-2 gap-2">
               {listaGestion.map(item => {
