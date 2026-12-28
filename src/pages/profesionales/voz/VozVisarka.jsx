@@ -134,7 +134,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     setFase('entendiendo');
     const d = await ia;
     if (!d.entendido) {
-      setAviso('No entendí un registro. Prueba: «Hey VISARKA, registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde».');
+      setAviso('No entendí un registro. Prueba: «Ey Visa, registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde».');
       setFase('error');
       return;
     }
@@ -464,7 +464,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
         </div>
       )}
       {hey && fase === 'cerrado' && (
-        <span aria-hidden title={oyendo ? 'Hey VISARKA te escucha' : 'Toca la pantalla para que Hey VISARKA escuche'}
+        <span aria-hidden title={oyendo ? 'Di «Ey Visa»: te escucho' : 'Toca la pantalla para que «Ey Visa» escuche'}
           className={`vz-punto fixed z-[59] right-2 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] md:bottom-3 ${oyendo ? 'vz-punto-on' : ''}`} />
       )}
 
@@ -474,7 +474,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
           <span aria-hidden className={`vz-marco vz-marco-on vz-marco-capa ${fase === 'escuchando' || fase === 'preguntando' ? '' : 'vz-marco-calma'} ${fase === 'listo' ? 'vz-marco-listo' : ''}`}><i /><b /></span>
           <div className="relative w-full max-w-md flex items-center justify-between">
             <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-black ring-1 bg-cyan-400/15 ring-cyan-300/40 text-cyan-100">
-              <span className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse" /> Hey VISARKA
+              <span className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse" /> Ey Visa
             </span>
             <button type="button" onClick={cerrar} aria-label="Cerrar" className="vk-presion w-10 h-10 rounded-full bg-white/10 ring-1 ring-white/20 grid place-items-center cursor-pointer"><X size={18} /></button>
           </div>

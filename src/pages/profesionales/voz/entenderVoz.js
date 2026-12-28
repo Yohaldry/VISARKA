@@ -1,4 +1,4 @@
-// «Hey VISARKA»: detectar la frase de activación y convertir lo dictado en un registro.
+// «Ey Visa» / «Hey VISARKA»: detectar la frase de activación y convertir lo dictado en un registro.
 
 export const normalizar = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -28,6 +28,7 @@ export function ultimaActivacion(texto) {
   const palabras = [...original.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ t: m[0], ini: m.index, fin: m.index + m[0].length }));
   let ultima = null;
   for (let i = 0; i < palabras.length; i++) {
+    let hallado = false;
     for (let largo = 1; largo <= 3 && i + largo <= palabras.length; largo++) {
       const trozo = palabras.slice(i, i + largo);
       let crudo = trozo.map((x) => x.t).join('');
@@ -35,13 +36,25 @@ export function ultimaActivacion(texto) {
       crudo = crudo.replace(/^(hey|hei|ey|ei|oye)(?=[vb])/i, '');
       const s = sonido(crudo);
       if (s.length < 5 || s.length > 10 || s[0] !== 'b' || !/^bi?s/.test(s)) continue;
+      // «Ey visa anota…»: si la primera palabra ya es «visa», lo que sigue solo cuenta si suena a «-rka».
+      const kVisa = trozo.findIndex((x) => distancia(sonido(x.t).replace(/^(e|ei|ey|i)(?=b)/, ''), 'bisa') <= 1);
+      if (kVisa >= 0 && kVisa < trozo.length - 1 && !/^(a?r|k)/.test(sonido(trozo.slice(kVisa + 1).map((x) => x.t).join('')))) continue;
       const conSaludo = (i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t))) || crudo.length < trozo.map((x) => x.t).join('').length;
       if (distancia(s, OBJETIVO) <= (conSaludo ? (s.length >= 8 ? 3 : 2) : 1)) {
         const ini = conSaludo && i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t)) ? palabras[i - 1].ini : trozo[0].ini;
         ultima = { ini, fin: trozo[trozo.length - 1].fin };
         i += largo - 1;
+        hallado = true;
         break;
       }
+    }
+    if (hallado) continue;
+    // Forma corta «Ey Visa»: siempre con saludo delante, para no confundirla con «pagó con visa».
+    const corta = sonido(palabras[i].t);
+    const saludoAntes = i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t));
+    if ((saludoAntes && corta.length >= 4 && corta.length <= 5 && corta[0] === 'b' && distancia(corta, 'bisa') <= 1)
+      || /^(e|ei|ey|i)bisa$/.test(corta)) { // «heyvisa», «eivisa», «Ibiza» pegados
+      ultima = { ini: saludoAntes ? palabras[i - 1].ini : palabras[i].ini, fin: palabras[i].fin };
     }
   }
   return ultima;

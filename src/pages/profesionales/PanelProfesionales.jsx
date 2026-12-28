@@ -32,7 +32,7 @@ function InterruptorHeyVisarka() {
         <Mic className="w-[18px] h-[18px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-extrabold text-slate-900">«Hey VISARKA»</span>
+        <span className="block text-sm font-extrabold text-slate-900">«Ey Visa»</span>
         <span className="block text-xs text-slate-500 font-semibold">{activo ? 'Te escucha para registrar servicios por voz' : 'Apagado'}</span>
       </span>
       <span className={`w-11 h-6 rounded-full p-0.5 transition shrink-0 ${activo ? 'bg-blue-600' : 'bg-slate-300'}`}>
