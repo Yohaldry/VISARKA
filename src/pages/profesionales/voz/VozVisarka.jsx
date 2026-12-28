@@ -92,6 +92,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     const h = new Date().toTimeString().slice(0, 8);
     setDiag((d) => [`${h} ${t}`, ...d].slice(0, 14));
   }, []);
+  const [oido, setOido] = useState(''); // lo último que oyó en espera (subtítulo en vivo)
   const [vozCerca, setVozCerca] = useState(false); // alguien habla cerca (brillo de borde)
   const vozT = useRef(null);
   const desde = useRef(0); // desde qué letra del texto oído cuenta el modo actual
@@ -224,7 +225,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
       if (modo.current === 'hey') {
         // Marco de luz: VISARKA está atento a lo que se dice.
-        setVozCerca(true); clearTimeout(vozT.current); vozT.current = setTimeout(() => setVozCerca(false), 1300);
+        setVozCerca(true); setOido(nuevo.split(' ').slice(-9).join(' ')); clearTimeout(vozT.current); vozT.current = setTimeout(() => { setVozCerca(false); setOido(''); }, 1800);
         let resto = despuesDeActivacion(nuevo);
         if (resto == null) for (const alt of alternativas) { resto = despuesDeActivacion(alt); if (resto != null) break; }
         if (resto == null) {
@@ -460,7 +461,14 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   return (
     <>
       {hey && fase === 'cerrado' && oyendo && (
-        <span aria-hidden className={`vz-marco ${vozCerca ? 'vz-marco-on' : ''}`}><i /><b /></span>
+        <>
+          <span aria-hidden className={`vz-aurora ${vozCerca ? 'vz-aurora-on' : ''}`}><i /><i /><i /><i /></span>
+          {vozCerca && oido && (
+            <p aria-live="polite" className="vz-sube fixed z-[62] left-24 right-4 md:left-6 md:right-6 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] text-center text-[15px] font-bold text-slate-900/80 dark:text-white/85 pointer-events-none truncate">
+              «{oido}» <span className="text-[11px] font-black text-blue-700/70 dark:text-cyan-200/80 uppercase tracking-wider block">Di «Ey Visa» y lo que quieres registrar</span>
+            </p>
+          )}
+        </>
       )}
       {diagActivo.current && (
         <div className="fixed z-[95] left-2 right-2 top-2 rounded-2xl bg-slate-950/90 text-[11px] font-mono text-emerald-200 p-2.5 max-h-56 overflow-auto pointer-events-none">
@@ -483,7 +491,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       {fase !== 'cerrado' && createPortal(
         <div className="vz-capa fixed inset-0 z-[90] flex flex-col items-center justify-between text-white px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]" role="dialog" aria-label="Registro por voz">
           <div className="vz-fondo" aria-hidden />
-          <span aria-hidden className={`vz-marco vz-marco-on vz-marco-capa ${fase === 'escuchando' || fase === 'preguntando' ? '' : 'vz-marco-calma'} ${fase === 'listo' ? 'vz-marco-listo' : ''}`}><i /><b /></span>
+          <span aria-hidden className={`vz-aurora vz-aurora-on vz-aurora-capa ${fase === 'escuchando' || fase === 'preguntando' ? '' : 'vz-aurora-calma'} ${fase === 'listo' ? 'vz-aurora-listo' : ''}`}><i /><i /><i /><i /></span>
           <div className="relative w-full max-w-md flex items-center justify-between">
             <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-black ring-1 bg-cyan-400/15 ring-cyan-300/40 text-cyan-100">
               <span className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse" /> Ey Visa

@@ -8,7 +8,9 @@ const sonido = (t) => normalizar(t).replace(/[^a-z]/g, '')
   .replace(/qu/g, 'k').replace(/c([ei])/g, 's$1').replace(/c/g, 'k').replace(/q/g, 'k')
   .replace(/v/g, 'b').replace(/[zx]/g, 's').replace(/h/g, '').replace(/w/g, 'b').replace(/(.)\1+/g, '$1');
 const OBJETIVO = 'bisarka';
-const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'oye', 'oy', 'ok', 'okey', 'okay', 'hola', 'ay', 'hay', 'e', 'he', 'eh', 'jey', 'ei']);
+const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'oye', 'oy', 'ok', 'okey', 'okay', 'hola', 'ay', 'ai', 'hay', 'e', 'he', 'eh', 'jey', 'je', 'a', 'ah', 'ahi', 'y']);
+// Palabras con las que empieza una orden: «Ey Visa, registra…» aunque el teléfono escriba mal el «Ey».
+const ORDEN = /^(registr|anot|apunt|agreg|guard|pon|ponle|ponme|mete|suma|cobr|hic|hice|le hice|corte|barba)/;
 
 function distancia(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -57,7 +59,16 @@ export function ultimaActivacion(texto) {
       ultima = { ini: saludoAntes ? palabras[i - 1].ini : palabras[i].ini, fin: palabras[i].fin };
     }
   }
-  return ultima;
+  if (ultima) return ultima;
+  // Respaldo: una palabra que suena a «visa» (avisa, evisa, bisa, visa…) seguida de una orden («registra…»).
+  for (let i = palabras.length - 2; i >= 0; i--) {
+    const sw = sonido(palabras[i].t).replace(/^(e|ei|ey|a|ai|i)(?=b)/, '');
+    if (sw[0] !== 'b' || distancia(sw, 'bisa') > 1) continue;
+    if (!ORDEN.test(normalizar(palabras[i + 1].t))) continue;
+    const ini = i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t)) ? palabras[i - 1].ini : palabras[i].ini;
+    return { ini, fin: palabras[i].fin };
+  }
+  return null;
 }
 
 // Devuelve lo dicho después del último «Hey VISARKA», o null si no se dijo.
