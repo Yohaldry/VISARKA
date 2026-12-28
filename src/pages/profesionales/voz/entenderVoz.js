@@ -9,7 +9,10 @@ const sonido = (t) => normalizar(t).replace(/[^a-z]/g, '')
   .replace(/v/g, 'b').replace(/[zx]/g, 's').replace(/h/g, '').replace(/w/g, 'b').replace(/(.)\1+/g, '$1');
 const OBJETIVO = 'bisarka';
 // Solo se activa con un saludo delante («Ey Visa», «Hey Visa», «Oye Visa»…).
-const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'eey', 'oye', 'ok', 'okey', 'okay', 'hola', 'e', 'eh', 'he', 'jey']);
+// (el iPhone escribe el «Ey» de muchas formas: «hey», «ay», «a», «hay», «y»…)
+const SALUDOS = new Set(['hey', 'hei', 'ey', 'ei', 'eey', 'oye', 'oy', 'ok', 'okey', 'okay', 'hola', 'ay', 'ai', 'hay', 'e', 'he', 'eh', 'jey', 'je', 'a', 'ah', 'ahi', 'y']);
+// «le avisa a Pedro», «me avisa»: conversación normal, no es «Ey Visa».
+const CLITICOS = new Set(['le', 'les', 'me', 'te', 'se', 'nos', 'lo', 'la', 'que', 'si', 'no', 'quien', 'el', 'ella', 'usted']);
 
 function distancia(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -54,7 +57,7 @@ export function ultimaActivacion(texto) {
     const corta = sonido(palabras[i].t);
     const saludoAntes = i > 0 && SALUDOS.has(normalizar(palabras[i - 1].t));
     if ((saludoAntes && corta.length >= 4 && corta.length <= 5 && corta[0] === 'b' && distancia(corta, 'bisa') <= 1)
-      || /^(e|ei|ey|ej)bisa$/.test(corta) || /^(hey|hei|ey|ei)visa$/i.test(palabras[i].t)) { // «heyvisa», «eivisa» pegados
+      || (/^(e|ei|ey|ej|i|a|ai|ay)bisa$/.test(corta) && !(i > 0 && CLITICOS.has(normalizar(palabras[i - 1].t))))) { // «heyvisa», «Ibiza», «Avisa» pegados
       ultima = { ini: saludoAntes ? palabras[i - 1].ini : palabras[i].ini, fin: palabras[i].fin };
     }
   }
