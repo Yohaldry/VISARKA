@@ -77,23 +77,48 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
   const heyRef = useRef(hey);
   heyRef.current = hey;
 
+  // Diagnóstico: abre el panel con ?voz=diag para ver qué oye el teléfono.
+  const diagActivo = useRef(typeof window !== 'undefined' && /[?&]voz=diag/.test(window.location.search));
+  const [diag, setDiag] = useState([]);
+  const anotar = useCallback((t) => {
+    if (!diagActivo.current) return;
+    const h = new Date().toTimeString().slice(0, 8);
+    setDiag((d) => [`${h} ${t}`, ...d].slice(0, 14));
+  }, []);
+  const [vozCerca, setVozCerca] = useState(false); // alguien habla cerca (brillo de borde)
+  const vozT = useRef(null);
+  const desde = useRef(0); // primer resultado que cuenta en el modo actual
+  const ultimos = useRef([]); // textos de la sesión de escucha actual
+  const arrancando = useRef(0);
+
+  // Apaga el micrófono del todo (al apagar Hey VISARKA, ocultar la app o salir).
   const detener = useCallback(() => {
     clearTimeout(silencio.current);
     modo.current = 'apagado';
     vivo.current = false; setOyendo(false);
-    try { rec.current?.abort(); } catch { /* */ }
+    const r = rec.current;
     rec.current = null;
+    try { r?.abort(); } catch { /* */ }
     setEsperandoHey(false);
+  }, []);
+
+  // Cambia lo que se hace con lo que se oye, sin cerrar el micrófono (el iPhone no deja reabrirlo sin un toque).
+  const cambiarModo = useCallback((m) => {
+    clearTimeout(silencio.current);
+    modo.current = m;
+    desde.current = ultimos.current.length;
+    dictado.current = '';
+    setEsperandoHey(m === 'hey');
   }, []);
 
   // ---------- Procesar lo dictado ----------
   const procesar = useCallback(async (frase) => {
-    detener();
+    cambiarModo('pausa');
     setFase('entendiendo');
     const { servicios: sv, clientes: cl } = ctxRef.current;
     const d = await entenderDictado(frase, { servicios: sv, clientes: cl });
     if (!d.entendido) {
-      setAviso('No entendí un registro. Prueba: «Registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde».');
+      setAviso('No entendí un registro. Prueba: «Hey VISARKA, registra a Pedro Gómez un corte de 30 mil a las 4 de la tarde».');
       setFase('error');
       return;
     }
@@ -101,6 +126,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     if (!base.cliente || !base.total) {
       pendiente.current = base;
       setDatos(base);
+      setTexto('');
       setPregunta(!base.cliente ? (d.pregunta && /client/i.test(d.pregunta) ? d.pregunta : '¿A qué cliente se lo registro?') : (d.pregunta || '¿Cuánto cobraste?'));
       setFase('preguntando');
       tono([660]);
@@ -109,7 +135,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     }
     setDatos(base);
     setFase('asignando');
-  }, [detener]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cambiarModo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const completarRespuesta = useCallback((frase) => {
     const base = { ...pendiente.current };
@@ -119,121 +145,169 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
       const v = leerValor(frase) || leerValor(`${frase} mil`);
       if (v) base.total = v;
     }
-    detener();
+    cambiarModo('pausa');
     if (!base.cliente || !base.total) { pendiente.current = base; return procesar(`${Object.values(base).join(' ')} ${frase}`); }
     pendiente.current = null;
     setDatos(base);
     setFase('asignando');
     return undefined;
-  }, [detener, procesar]);
+  }, [cambiarModo, procesar]);
 
-  // ---------- Reconocimiento de voz ----------
+  // ¡Lo llamaron! Reacción inmediata.
+  const activar = useCallback((resto) => {
+    modo.current = 'dictado';
+    setEsperandoHey(false);
+    setTexto(resto || '');
+    setDatos(null); setAviso(''); setPregunta(''); setGuardadoId(''); setProgreso(0);
+    setFase('escuchando');
+    tono([523, 784]); vibrar([15, 30, 15]);
+    anotar('¡ACTIVADO!');
+  }, [anotar]);
+
+  // ---------- Reconocimiento de voz: una sola sesión que se mantiene abierta ----------
   const escuchar = useCallback((nuevoModo) => {
     if (!Reconocedor) return;
-    try { rec.current?.abort(); } catch { /* */ }
+    // Si ya está escuchando (o arrancando), solo se cambia el modo.
+    if (rec.current && (vivo.current || Date.now() - arrancando.current < 2500)) { cambiarModo(nuevoModo); return; }
+    const viejo = rec.current;
+    rec.current = null;
+    try { viejo?.abort(); } catch { /* */ }
     const r = new Reconocedor();
     r.lang = idioma.current;
     r.continuous = true;
     r.interimResults = true;
-    r.maxAlternatives = 1;
-    modo.current = nuevoModo;
-    dictado.current = '';
+    r.maxAlternatives = 3;
     rec.current = r;
-    setEsperandoHey(nuevoModo === 'hey');
-
-    // ¿Se pidió con un toque? Sin toque, el teléfono niega aunque el permiso esté dado.
+    ultimos.current = [];
+    cambiarModo(nuevoModo);
+    arrancando.current = Date.now();
     const conToque = Boolean(navigator.userActivation?.isActive);
-    const marcarVivo = () => { if (rec.current === r) { vivo.current = true; setOyendo(true); } };
+    const esta = () => rec.current === r;
+
+    const marcarVivo = () => { if (esta() && !vivo.current) { vivo.current = true; setOyendo(true); anotar('micrófono abierto'); } };
     r.onstart = marcarVivo;
     r.onaudiostart = marcarVivo;
+    r.onspeechstart = () => { if (esta()) anotar('voz detectada'); };
     r.onresult = (e) => {
+      if (!esta()) return;
       marcarVivo();
-      let todo = '';
-      for (let i = 0; i < e.results.length; i++) todo += `${e.results[i][0].transcript} `;
-      todo = todo.trim();
-      setNivel((n) => (n + 1) % 1000);
+      const textos = []; const alternativas = [];
+      for (let k = 0; k < e.results.length; k++) {
+        textos.push(e.results[k][0].transcript);
+        const alts = [];
+        for (let a = 0; a < e.results[k].length; a++) alts.push(e.results[k][a].transcript);
+        alternativas.push(alts);
+      }
+      // Algunos teléfonos (iPhone) reinician la lista de resultados: se ajusta para no perder lo nuevo.
+      if (desde.current >= textos.length) desde.current = Math.max(0, Math.min(e.resultIndex ?? 0, textos.length - 1));
+      ultimos.current = textos;
+      const propio = textos.slice(desde.current).join(' ').trim();
+      anotar(`oye: «${propio.slice(-70)}»`);
+
       if (modo.current === 'hey') {
-        const resto = despuesDeActivacion(todo);
-        if (resto == null) return;
-        // ¡Activado! Desde aquí se escucha el dictado.
-        modo.current = 'dictado';
-        dictado.current = todo;
-        setEsperandoHey(false);
-        setTexto(resto);
-        setFase('escuchando');
-        tono([523, 784]); vibrar(30);
+        // Brillo de borde: VISARKA está atento a lo que se dice.
+        setVozCerca(true); clearTimeout(vozT.current); vozT.current = setTimeout(() => setVozCerca(false), 1200);
+        // Busca «Hey VISARKA» en cada resultado y en sus alternativas.
+        for (let k = desde.current; k < alternativas.length; k++) {
+          for (const alt of alternativas[k]) {
+            const resto = despuesDeActivacion(alt);
+            if (resto != null) {
+              desde.current = k;
+              const siguiente = textos.slice(k + 1).join(' ');
+              activar(`${resto} ${siguiente}`.trim());
+              dictado.current = `${resto} ${siguiente}`.trim();
+              break;
+            }
+          }
+          if (modo.current !== 'hey') break;
+        }
+        // Lo que ya terminó sin «Hey VISARKA» se descarta.
+        if (modo.current === 'hey') {
+          let k = desde.current;
+          while (k < e.results.length && e.results[k].isFinal) k++;
+          desde.current = k;
+          return;
+        }
       }
       if (modo.current === 'dictado' || modo.current === 'respuesta') {
-        const frase = modo.current === 'dictado' ? (despuesDeActivacion(todo) ?? todo) : todo;
-        if (frase.trim()) dictado.current = frase;
+        let frase = textos.slice(desde.current).join(' ').trim();
+        if (modo.current === 'dictado') frase = despuesDeActivacion(frase) ?? frase;
+        if (frase) dictado.current = frase;
         setTexto(frase);
+        setNivel((n) => (n + 1) % 1000);
         clearTimeout(silencio.current);
         silencio.current = setTimeout(() => {
-          const final = frase.trim();
+          const final = (dictado.current || '').trim();
           if (!final) return;
           if (modo.current === 'respuesta') completarRespuesta(final);
-          else procesar(final);
+          else if (modo.current === 'dictado') procesar(final);
         }, SILENCIO_MS);
       }
     };
     r.onerror = (e) => {
+      if (!esta()) return;
+      anotar(`error: ${e.error}`);
       if (e.error === 'language-not-supported' && idioma.current !== 'es-ES') {
         idioma.current = 'es-ES';
+        rec.current = null;
         const m = modo.current;
         setTimeout(() => escuchar(m), 100);
         return;
       }
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        const enEspera = modo.current === 'hey';
-        // El teléfono no deja abrir el micrófono sin un toque: se espera el próximo toque.
-        modo.current = 'apagado';
-        if (rec.current === r) rec.current = null;
+        const m = modo.current;
+        rec.current = null;
         vivo.current = false; setOyendo(false);
-        setEsperandoHey(false);
-        // Solo si el permiso está negado de verdad se deja de insistir.
+        modo.current = m === 'hey' ? 'apagado' : m;
         try {
           navigator.permissions?.query({ name: 'microphone' }).then((st) => {
             if (conToque && st.state === 'denied') sessionStorage.setItem('vk-hey-sin-permiso', '1');
           }).catch(() => {});
         } catch { /* */ }
-        if (!enEspera) {
-          setAviso('Permite el micrófono para VISARKA en tu navegador y vuelve a intentarlo.');
+        if (m === 'dictado' || m === 'respuesta') {
+          setAviso(e.error === 'service-not-allowed'
+            ? 'Activa el dictado del teléfono (Ajustes › General › Teclado › Activar Dictado) y abre VISARKA en Safari.'
+            : 'Permite el micrófono para VISARKA y vuelve a intentarlo.');
           setFase('error');
         }
       }
     };
     r.onend = () => {
-      // El navegador corta la escucha tras un silencio: se reanuda mientras siga activa.
-      if (rec.current !== r) return;
+      if (!esta()) return;
+      anotar('el teléfono cerró la escucha');
       vivo.current = false; setOyendo(false);
+      rec.current = null;
       const m = modo.current;
-      if (m === 'hey' || ((m === 'dictado' || m === 'respuesta') && !dictado.current && faseRef.current !== 'cerrado')) {
-        const ahora = Date.now();
-        reinicios.current = reinicios.current.filter((t) => ahora - t < 10000).concat(ahora);
-        const espera = reinicios.current.length > 6 ? 4000 : 250;
-        setTimeout(() => { if (rec.current === r && modo.current === m) { try { r.start(); } catch { /* */ } } }, espera);
-      }
+      if (m === 'apagado') return;
+      // Se intenta reabrir; si el teléfono no deja, el próximo toque la reabre.
+      const ahora = Date.now();
+      reinicios.current = reinicios.current.filter((t) => ahora - t < 10000).concat(ahora);
+      const espera = reinicios.current.length > 6 ? 4000 : 150;
+      setTimeout(() => {
+        if (rec.current || modo.current === 'apagado' || (m === 'hey' && !heyRef.current)) return;
+        escuchar(m === 'pausa' ? 'pausa' : m);
+      }, espera);
     };
-    try { r.start(); } catch { /* ya estaba escuchando */ }
-  }, [procesar, completarRespuesta]); // eslint-disable-line react-hooks/exhaustive-deps
+    try { r.start(); anotar(`escuchando (${r.lang})${conToque ? ' con toque' : ''}`); } catch (err) { anotar(`no arrancó: ${err?.message || err}`); }
+  }, [cambiarModo, activar, anotar, procesar, completarRespuesta]);
 
-  // Modo «Hey VISARKA»: escucha en espera mientras no haya otra cosa en pantalla.
+  // Modo «Hey VISARKA»: escucha en espera mientras el panel está abierto.
   useEffect(() => {
     if (!hey || oculto || !Reconocedor) { if (modo.current === 'hey') detener(); return undefined; }
-    if (fase === 'cerrado' && modo.current === 'apagado') escuchar('hey');
+    if (fase === 'cerrado' && modo.current !== 'hey') escuchar('hey');
     return undefined;
   }, [hey, fase, oculto, escuchar, detener]);
   useEffect(() => () => detener(), [detener]);
-  // El teléfono solo deja abrir el micrófono tras un toque: se arranca con el primer toque en el panel.
+  // El iPhone solo deja abrir el micrófono con un toque: cada toque lo reabre si está cerrado.
   useEffect(() => {
     if (!hey || oculto || !Reconocedor) return undefined;
-    // Cada toque reactiva la escucha si el teléfono la cortó (iPhone la corta seguido).
     const arrancar = () => {
       try { if (sessionStorage.getItem('vk-hey-sin-permiso')) return; } catch { /* */ }
-      if (!heyRef.current || faseRef.current !== 'cerrado' || vivo.current) return;
-      if (modo.current === 'apagado' || modo.current === 'hey') escuchar('hey');
+      if (!heyRef.current || vivo.current) return;
+      if (rec.current && Date.now() - arrancando.current < 2500) return;
+      escuchar(faseRef.current === 'cerrado' ? 'hey' : (modo.current === 'apagado' ? 'pausa' : modo.current));
     };
-    const eventos = ['pointerdown', 'touchend', 'click', 'keydown'];
+    const eventos = ['touchend', 'click', 'mousedown', 'keydown'];
     eventos.forEach((ev) => window.addEventListener(ev, arrancar, true));
     return () => eventos.forEach((ev) => window.removeEventListener(ev, arrancar, true));
   }, [hey, oculto, escuchar]);
@@ -248,7 +322,7 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     window.addEventListener('vk-hey-visarka', cambio);
     return () => window.removeEventListener('vk-hey-visarka', cambio);
   }, [detener, escuchar]);
-  // Al ocultar la pestaña se suelta el micrófono; al volver, se retoma.
+  // Al ocultar la app se suelta el micrófono; al volver, se retoma.
   useEffect(() => {
     const vis = () => { if (document.hidden) detener(); else if (heyRef.current && faseRef.current === 'cerrado') escuchar('hey'); };
     document.addEventListener('visibilitychange', vis);
@@ -262,12 +336,12 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
     escuchar('dictado');
   };
   const cerrar = () => {
-    detener();
     pendiente.current = null;
     setFase('cerrado');
+    if (heyRef.current) escuchar('hey'); else detener();
   };
   const terminarYa = () => {
-    const frase = texto.trim();
+    const frase = (dictado.current || texto).trim();
     if (!frase) return;
     clearTimeout(silencio.current);
     if (modo.current === 'respuesta') completarRespuesta(frase); else procesar(frase);
@@ -346,6 +420,15 @@ export default function VozVisarka({ servicios = [], porcentaje = 35, clientes =
 
   return (
     <>
+      {hey && fase === 'cerrado' && oyendo && (
+        <span aria-hidden className={`vz-borde ${vozCerca ? 'vz-borde-on' : ''}`} />
+      )}
+      {diagActivo.current && (
+        <div className="fixed z-[95] left-2 right-2 top-2 rounded-2xl bg-slate-950/90 text-[11px] font-mono text-emerald-200 p-2.5 max-h-56 overflow-auto pointer-events-none">
+          <p className="font-bold text-white">VOZ · {Reconocedor ? 'soportado' : 'NO soportado'} · {oyendo ? 'ESCUCHANDO' : 'cerrado'} · modo {modo.current} · {idioma.current}{typeof navigator !== 'undefined' && navigator.standalone ? ' · acceso directo' : ''}</p>
+          {diag.map((l, k) => <p key={k} className="truncate">{l}</p>)}
+        </div>
+      )}
       {hey && fase === 'cerrado' && (
         <span aria-hidden title={oyendo ? 'Hey VISARKA te escucha' : 'Toca la pantalla para que Hey VISARKA escuche'}
           className={`vz-punto fixed z-[59] right-2 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] md:bottom-3 ${oyendo ? 'vz-punto-on' : ''}`} />
