@@ -54,6 +54,11 @@ export const ejemploCelular = (pais) => ({ VE: '412 000 0000', US: '305 000 0000
 let actual = 'COP';
 export const fijarMoneda = (m) => { actual = m || 'COP'; };
 export const moneda = () => actual;
+// Tasa del día (Bs por 1 dólar) que fija el establecimiento en Venezuela; la usa su link de reserva.
+let tasaFija = null;
+export const fijarTasaBs = (t) => { tasaFija = Number(t) > 0 ? Number(t) : null; };
+export const tasaBsFija = () => tasaFija;
+export const fmtBs = (usd, t = tasaFija) => `Bs ${(Number(usd || 0) * t).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function fmtDinero(n, m = actual) {
   const v = Number(n) || 0;

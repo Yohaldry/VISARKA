@@ -26,7 +26,8 @@ import { guardarComprobante } from './pagosCita';
 import { avisarCita } from '../components/correosCitas';
 import { comprimirFoto } from '../clientes/solicitudesRol';
 import { AvisoListaEspera, FormListaEspera } from '../components/espera/ListaEsperaCliente';
-import { fijarMoneda, fijarPais } from '../components/ubicacion/moneda';
+import { fijarMoneda, fijarPais, fijarTasaBs, fmtBs, paisDe, tasaBsFija } from '../components/ubicacion/moneda';
+import Bs from '../components/ubicacion/Bs';
 import { monedaBarberia } from '../components/precios';
 
 /*
@@ -79,6 +80,9 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const hoy = hoyLocal();
   const raiz = useRef(null);
   fijarMoneda(monedaBarberia(est));
+  // Venezuela: precios en dólares con su equivalente en bolívares a la tasa del día del establecimiento.
+  fijarTasaBs(paisDe(est?.pais).conversion ? est?.tasaBs?.valor : null);
+  useEffect(() => () => fijarTasaBs(null), []);
   fijarPais(est?.pais);
   const conteo = usePopularidad(db, estId);
   const reglas = useMemo(() => reglasDe(est), [est]);
@@ -199,7 +203,45 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
     ['Tarde', Sunset, horas.filter((h) => h.min >= 12 * 60 && h.min < 18 * 60)],
     ['Noche', Moon, horas.filter((h) => h.min >= 18 * 60)],
   ].filter(([, , l]) => l.length);
-  const horaSigueLibre = !hora || cargandoHoras || horas.some((h) => h.min === hora.min);
+  // Hora exacta (1:10, 2:13…): se valida contra el turno, el cierre y las citas del día.
+  const durCorta = Math.max(5, Math.min(PASO_MIN, ...servicios.map((x) => Number(x.duracionMin) || PASO_MIN)));
+  const desfaseDia = fecha ? Math.round((desdeFecha(fecha) - desdeFecha(hoy)) / 864e5) * 1440 : 0;
+  const idsLibresA = (m, dur = durCorta) => candidatos.filter((b) => {
+    const t = turnoBarbero(est, b.id, fecha);
+    return t.trabaja && m >= t.inicio && m + dur <= t.fin && libreEntre(ocupadosDe(citasDia.lista, b.id, est?.servicios), m, m + dur);
+  }).map((b) => b.id);
+  const horaValida = (m) => desfaseDia + m >= limiteHoy && idsLibresA(m).length > 0;
+  const motivoHora = (m) => {
+    if (desfaseDia + m < limiteHoy) return 'esa hora ya pasó o está muy cerca';
+    const turnos = candidatos.map((b) => turnoBarbero(est, b.id, fecha)).filter((t) => t.trabaja);
+    if (!turnos.length) return 'ese día no hay atención';
+    const ini = Math.min(...turnos.map((t) => t.inicio));
+    const fin = Math.max(...turnos.map((t) => t.fin));
+    if (m < ini) return `abre a las ${hora12(ini)}`;
+    if (m + durCorta > fin) return `cierra a las ${hora12(fin)}`;
+    return 'ya hay una cita a esa hora';
+  };
+  // Las horas más cercanas (cada 5 min) en que algo sí cabe.
+  const cercanas = (m, prueba, n = 4) => {
+    const base = Math.round(m / 5) * 5;
+    const out = [];
+    for (let d = 0; d <= 300 && out.length < n; d += 5) {
+      for (const x of d === 0 ? [base] : [base - d, base + d]) {
+        if (x >= 0 && x < 1440 && x !== m && out.length < n && desfaseDia + x >= limiteHoy && prueba(x)) out.push(x);
+      }
+    }
+    return out.sort((a, b) => a - b).map((min) => ({ min, texto: hora12(min) }));
+  };
+  const [horaExacta, setHoraExacta] = useState('');
+  const [avisoHora, setAvisoHora] = useState(null);
+  const usarHoraExacta = () => {
+    const [hh, mm] = String(horaExacta || '').split(':').map(Number);
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) { setAvisoHora({ texto: 'Escribe la hora que quieres.', sugerencias: [] }); return; }
+    const m = hh * 60 + mm;
+    if (horaValida(m)) { setAvisoHora(null); setHora({ min: m, texto: hora12(m) }); ir('servicios'); return; }
+    setAvisoHora({ texto: `A las ${hora12(m)} no se puede: ${motivoHora(m)}`, sugerencias: cercanas(m, horaValida) });
+  };
+  const horaSigueLibre = !hora || cargandoHoras || horaValida(hora.min);
 
   // Combos: se eligen como un servicio más; en la cita quedan como sus servicios uno por uno.
   const combos = useMemo(() => combosDe(est).map((c) => ({ ...c, cid: c.id, id: `combo:${c.id}`, duracionMin: c.duracion })), [est]);
@@ -224,14 +266,14 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const cambiarCantidad = (id, d) => setCantidades((c) => ({ ...c, [id]: Math.max(0, Math.min(10, (c[id] || 0) + d)) }));
 
   // Barbero que atiende: el elegido o, con "cualquiera", el primero que tenga todo el tiempo libre.
-  const asignar = (dur, tiem) => {
-    if (!hora) return null;
+  const asignar = (dur, tiem, inicio = hora?.min) => {
+    if (inicio == null) return null;
     const lista = barberoId === CUALQUIERA ? equipo : equipo.filter((b) => b.id === barberoId);
-    const nuevos = rangosNuevos(hora.min, dur, tiem);
+    const nuevos = rangosNuevos(inicio, dur, tiem);
     const conTiempo = lista
       .filter((b) => {
         const t = turnoBarbero(est, b.id, fecha);
-        return t.trabaja && hora.min + dur <= t.fin && !cruzan(ocupadosDe(citasDia.lista, b.id, est?.servicios), nuevos);
+        return t.trabaja && inicio >= t.inicio && inicio + dur <= t.fin && !cruzan(ocupadosDe(citasDia.lista, b.id, est?.servicios), nuevos);
       })
       // Con «cualquiera»: el que tenga menos citas ese día, para repartir el trabajo.
       .sort((a, b) => ocupadosDe(citasDia.lista, a.id, est?.servicios).length - ocupadosDe(citasDia.lista, b.id, est?.servicios).length);
@@ -257,11 +299,12 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const bloquear = (s) => {
     const lista = paraTiempos([...elegidos, { ...s, cantidad: 1 }]);
     const dur = Math.max(PASO_MIN, lista.reduce((a, x) => a + x.duracion * x.cantidad, 0));
-    if (asignar(dur, tiemposDeServicios(lista, est?.servicios || []))) return s;
+    const tiem = tiemposDeServicios(lista, est?.servicios || []);
+    if (asignar(dur, tiem)) return s;
     const motivo = ventana?.cita
-      ? `No encaja en el rango de hora por la siguiente cita (${hora12(ventana.min)})`
-      : `No encaja en el rango de hora: el horario termina a las ${ventana ? hora12(ventana.min) : 'esta hora'}`;
-    return { ...s, bloqueado: motivo };
+      ? `A las ${hora?.texto} no alcanza: hay otra cita a las ${hora12(ventana.min)}`
+      : `A las ${hora?.texto} no alcanza: cierra a las ${ventana ? hora12(ventana.min) : 'esa hora'}`;
+    return { ...s, bloqueado: motivo, sugerencias: cercanas(hora.min, (x) => asignar(dur, tiem, x), 3), onSugerencia: (h) => setHora({ min: h.min, texto: h.texto }) };
   };
   const serviciosVista = !hora ? servicios : servicios.map(bloquear);
   const combosVista = !hora ? combos : combos.map(bloquear);
@@ -482,7 +525,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             <div className="bg-slate-50 rounded-2xl p-3 mt-2 text-left text-sm space-y-1.5">
               <p className="flex items-start gap-2"><Scissors size={14} className="text-blue-600 mt-0.5 shrink-0" /> {citaCreada.servicio}</p>
               <p className="flex items-start gap-2"><MapPin size={14} className="text-blue-600 mt-0.5 shrink-0" /> {[est.direccion, est.barrio, est.ciudad].filter(Boolean).join(' · ')}</p>
-              <p className="flex items-center justify-between font-black text-slate-900 pt-1 border-t border-slate-200"><span>Total</span><span className="tabular-nums">{fmtCOP(citaCreada.precioTotal)}</span></p>
+              <p className="flex items-center justify-between font-black text-slate-900 pt-1 border-t border-slate-200"><span>Total</span><span className="tabular-nums text-right">{fmtCOP(citaCreada.precioTotal)}<Bs n={citaCreada.precioTotal} className="text-slate-500" /></span></p>
             </div>
             {citaCreada.pago?.estado === 'pendiente' && (
               <div className="mt-2 rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-3 text-left">
@@ -628,6 +671,26 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         {paso === 'hora' && (
           <div className="vk-aparecer">
             <p className="text-sm text-slate-600 mb-3"><b className="text-slate-900">{mayus(fechaLarga(fecha))}</b>{fecha === hoy ? ' · desde ahora' : ''}</p>
+            {!cargandoHoras && horas.length > 0 && (
+              <div className="mb-4 rounded-2xl bg-gradient-to-br from-sky-50 to-indigo-50 ring-1 ring-sky-200 p-3">
+                <p className="text-xs font-extrabold text-slate-700 mb-2">¿Quieres otra hora? Escríbela exacta (ej. 1:10 o 2:15)</p>
+                <div className="flex items-center gap-2">
+                  <input type="time" step="60" value={horaExacta} onChange={(e) => { setHoraExacta(e.target.value); setAvisoHora(null); }} aria-label="Hora exacta"
+                    className="flex-1 min-w-0 bg-white ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-xl px-3 py-2.5 text-base font-black text-slate-900 tabular-nums outline-none" />
+                  <button type="button" onClick={usarHoraExacta} disabled={!horaExacta} className="vk-presion shrink-0 px-4 py-2.5 rounded-xl bg-vk text-white text-sm font-extrabold cursor-pointer disabled:opacity-40">Usar esta hora</button>
+                </div>
+                {avisoHora && (
+                  <div className="mt-2 text-[13px] font-semibold text-amber-800">
+                    {avisoHora.texto}
+                    {avisoHora.sugerencias.length > 0 && (
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1.5"><span className="text-slate-700">Prueba a las:</span>
+                        {avisoHora.sugerencias.map((h) => <button key={h.min} type="button" onClick={() => { setAvisoHora(null); setHora(h); ir('servicios'); }} className="vk-presion rounded-full bg-emerald-600 text-white px-2.5 py-1 text-xs font-black tabular-nums cursor-pointer">{h.texto}</button>)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {cargandoHoras ? (
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{Array.from({ length: 8 }, (_, n) => <div key={n} className="vk-esqueleto h-12 rounded-2xl" />)}</div>
             ) : horas.length === 0 ? (
@@ -676,13 +739,21 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
             )}
             <SelectorServicios servicios={serviciosVista} combos={combosVista} cantidades={cantidades} onCambiar={cambiarCantidad} conteo={conteo} />
             {unidades > 0 && horaSigueLibre && !asignado && (
-              <p className="mt-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">Estos servicios toman {duracion} min y no alcanzan a las {hora?.texto}. <button type="button" onClick={() => ir('hora')} className="font-extrabold underline cursor-pointer">Elige otra hora</button></p>
+              <div className="mt-3 text-sm font-semibold text-amber-800 bg-amber-50 ring-1 ring-amber-200 rounded-2xl p-3">
+                Estos servicios toman {duracion} min y no alcanzan a las {hora?.texto}.
+                {(() => { const op = cercanas(hora.min, (x) => asignar(duracion, tiempos, x), 4); return op.length > 0 && (
+                  <span className="mt-2 flex flex-wrap items-center gap-1.5"><span className="text-slate-700">Sí caben a las:</span>
+                    {op.map((h) => <button key={h.min} type="button" onClick={() => setHora({ min: h.min, texto: h.texto })} className="vk-presion rounded-full bg-emerald-600 text-white px-2.5 py-1 text-xs font-black tabular-nums cursor-pointer">{h.texto}</button>)}
+                  </span>
+                ); })()}
+                <button type="button" onClick={() => ir('hora')} className="mt-2 block font-extrabold underline cursor-pointer">Elegir otra hora</button>
+              </div>
             )}
             <div className="h-24" aria-hidden="true" />
             <BarraFija>
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-slate-500 font-semibold">{unidades ? `${unidades} ${unidades === 1 ? 'servicio' : 'servicios'} · ${duracion} min` : 'Elige al menos uno'}</p>
-                <p className="text-xl font-black text-slate-900 tabular-nums">{fmtCOP(total)}</p>
+                <p className="text-xl font-black text-slate-900 tabular-nums leading-tight">{fmtCOP(total)}<Bs n={total} className="text-slate-500" /></p>
               </div>
               <button type="button" disabled={!unidades || !horaSigueLibre || !asignado} onClick={() => ir(cliente ? 'confirmar' : 'telefono')} className="vk-presion px-6 py-3.5 rounded-2xl font-extrabold text-sm flex items-center gap-1.5 cursor-pointer bg-vk text-white shadow-lg shadow-sky-500/30 disabled:bg-none disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
                 Siguiente <ChevronRight size={16} />
@@ -754,7 +825,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
               <p className="flex items-start gap-2 text-slate-800"><UserRound size={15} className="text-blue-600 mt-0.5 shrink-0" />
                 {cliente.tipo === 'nuevo' || cliente.tipo === 'ficha' ? `${datos.nombre} ${datos.apellido}` : cliente.tipo === 'sesion' ? nombreCompleto(cliente.info) : `${cliente.info.nombre || 'Cliente'} ${cliente.info.inicialApellido ? `${cliente.info.inicialApellido}.` : ''}`} · {telVisible()}
               </p>
-              <p className="flex items-center justify-between font-black text-slate-900 pt-1.5 border-t border-slate-200"><span>Total</span><span className="tabular-nums">{fmtCOP(total)}</span></p>
+              <p className="flex items-center justify-between font-black text-slate-900 pt-1.5 border-t border-slate-200"><span>Total</span><span className="tabular-nums text-right">{fmtCOP(total)}<Bs n={total} className="text-slate-500" /></span></p>
             </div>
             <SeccionPago
               est={est} total={total} anticipo={anticipo} obligatorio={obligatorio} porcentaje={reglas.anticipo.porcentaje}
@@ -905,7 +976,7 @@ function SeccionPago({ est, total, anticipo, obligatorio, porcentaje, metodos, m
       </div>
       {monto > 0 && (
         <div className="space-y-2.5">
-          <p className="text-xs font-bold text-slate-600">1. Paga {fmtCOP(monto)} a una de estas cuentas</p>
+          <p className="text-xs font-bold text-slate-600">1. Paga {fmtCOP(monto)}{tasaBsFija() ? ` (${fmtBs(monto)})` : ''} a una de estas cuentas</p>
           <div className="grid gap-2">
             {metodos.map((m, n) => {
               const def = metodoDe(est.pais, m.tipo);

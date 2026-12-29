@@ -14,7 +14,8 @@ import { activarDuenoBarbero } from './duenoBarbero';
 import { sumarDias, ingresosEstablecimiento } from './utilBarberia';
 import { analizarMetas } from '../pages/profesionales/metasAutomaticas';
 import ModalMetaAutomatica from '../components/ModalMetaAutomatica';
-import { fmtDinero } from '../components/ubicacion/moneda';
+import { fmtDinero, paisDe, useTasaBs } from '../components/ubicacion/moneda';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../components/firebase';
 import { useCalificacionEstablecimiento } from './calificacionEstablecimiento';
 
@@ -51,6 +52,9 @@ export default function ResumenBarberia({ uid, establecimiento, equipo, activos,
 
       {/* 1. Ranking de profesionales (por defecto, el equipo) */}
       <RankingResumen establecimiento={establecimiento} equipo={equipo} ocultarMontos={!puede('caja')} />
+
+      {/* Venezuela: tasa del día para mostrar los precios también en bolívares */}
+      {paisDe(establecimiento.pais).conversion && (puede('caja') || puede('ajustes')) && <TasaDelDia uid={uid} establecimiento={establecimiento} onAviso={onAviso} />}
 
       {/* Nivel VISARKA del establecimiento */}
       <BannerNivel calc={estadoNivel?.calc} tipo="establecimiento" moneda={moneda} tasas={estadoNivel?.tasas} cargando={!estadoNivel?.calc} ocultarDinero={!puede('caja')} compacto />
@@ -274,5 +278,45 @@ function MetaEstablecimiento({ citas, registros, equipo, hoy }) {
       </button>
       {abierta && <ModalMetaAutomatica m={m} quien="establecimiento" onCerrar={() => setAbierta(false)} />}
     </>
+  );
+}
+
+// Tasa del dólar en bolívares que el establecimiento fija cada día; su link de reserva muestra $ y Bs.
+function TasaDelDia({ uid, establecimiento, onAviso }) {
+  const hoy = new Date().toLocaleDateString('en-CA');
+  const actual = establecimiento.tasaBs || null;
+  const [valor, setValor] = useState(actual?.valor ? String(actual.valor) : '');
+  const [guardando, setGuardando] = useState(false);
+  const referencia = useTasaBs(true);
+  const vigente = actual?.valor && actual?.fecha === hoy;
+  const guardar = async () => {
+    const v = Number(String(valor).replace(',', '.'));
+    if (!(v > 0)) { onAviso?.('Escribe la tasa: cuántos bolívares vale 1 dólar.'); return; }
+    setGuardando(true);
+    try {
+      await updateDoc(doc(db, 'establecimientos', establecimiento.id || uid), { tasaBs: { valor: v, fecha: hoy, actualizadaEn: serverTimestamp() } });
+      onAviso?.('Tasa del día guardada: tus clientes ya ven los precios en bolívares');
+    } catch (e) { console.error(e); onAviso?.('No se pudo guardar la tasa. Revisa tu conexión.'); }
+    setGuardando(false);
+  };
+  return (
+    <section className={`rounded-3xl p-4 shadow-sm ring-1 ${vigente ? 'bg-gradient-to-br from-emerald-50 to-sky-50 ring-emerald-200' : 'bg-gradient-to-br from-amber-50 to-orange-50 ring-amber-200'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">🇻🇪 Tasa del día</p>
+          <p className="text-lg font-black text-slate-900 tabular-nums">{actual?.valor ? `1 $ = Bs ${Number(actual.valor).toLocaleString('es-VE', { maximumFractionDigits: 2 })}` : 'Sin tasa'}</p>
+          <p className={`text-xs font-bold ${vigente ? 'text-emerald-700' : 'text-amber-800'}`}>{vigente ? 'Actualizada hoy · tus clientes ven $ y Bs' : actual?.valor ? `Es del ${actual.fecha}: actualízala para hoy` : 'Ponla para que tus clientes vean los precios en bolívares'}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <label className="flex-1 min-w-0 flex items-center gap-2 bg-white ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-blue-500 rounded-2xl px-3 py-2.5">
+          <span className="text-sm font-black text-slate-500 shrink-0">Bs</span>
+          <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^0-9.,]/g, ''))} placeholder="Ej. 52,40" aria-label="Bolívares por dólar"
+            className="w-full min-w-0 bg-transparent text-base font-black text-slate-900 tabular-nums outline-none placeholder:text-slate-300" />
+        </label>
+        <button type="button" onClick={guardar} disabled={guardando} className="vk-presion shrink-0 px-4 py-3 rounded-2xl bg-vk text-white text-sm font-extrabold cursor-pointer disabled:opacity-50">{guardando ? 'Guardando…' : 'Guardar'}</button>
+      </div>
+      {referencia && <p className="mt-2 text-[11px] font-semibold text-slate-500">Referencia de internet: Bs {Number(referencia).toLocaleString('es-VE', { maximumFractionDigits: 2 })} por dólar</p>}
+    </section>
   );
 }
