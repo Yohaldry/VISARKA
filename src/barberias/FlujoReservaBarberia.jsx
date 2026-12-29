@@ -208,7 +208,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
   const desfaseDia = fecha ? Math.round((desdeFecha(fecha) - desdeFecha(hoy)) / 864e5) * 1440 : 0;
   const idsLibresA = (m, dur = durCorta) => candidatos.filter((b) => {
     const t = turnoBarbero(est, b.id, fecha);
-    return t.trabaja && m >= t.inicio && m + dur <= t.fin && libreEntre(ocupadosDe(citasDia.lista, b.id, est?.servicios), m, m + dur);
+    // Basta con empezar antes del cierre: el servicio puede terminar después.
+    return t.trabaja && m >= t.inicio && m < t.fin && m + dur <= 1440 && libreEntre(ocupadosDe(citasDia.lista, b.id, est?.servicios), m, m + dur);
   }).map((b) => b.id);
   const horaValida = (m) => desfaseDia + m >= limiteHoy && idsLibresA(m).length > 0;
   const motivoHora = (m) => {
@@ -218,7 +219,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
     const ini = Math.min(...turnos.map((t) => t.inicio));
     const fin = Math.max(...turnos.map((t) => t.fin));
     if (m < ini) return `abre a las ${hora12(ini)}`;
-    if (m + durCorta > fin) return `cierra a las ${hora12(fin)}`;
+    if (m >= fin) return `cierra a las ${hora12(fin)}`;
     return 'ya hay una cita a esa hora';
   };
   // Las horas más cercanas (cada 5 min) en que algo sí cabe.
@@ -273,7 +274,8 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
     const conTiempo = lista
       .filter((b) => {
         const t = turnoBarbero(est, b.id, fecha);
-        return t.trabaja && inicio >= t.inicio && inicio + dur <= t.fin && !cruzan(ocupadosDe(citasDia.lista, b.id, est?.servicios), nuevos);
+        // Se puede agendar si empieza antes del cierre, aunque termine después (sin cruzarse con otra cita).
+        return t.trabaja && inicio >= t.inicio && inicio < t.fin && inicio + dur <= 1440 && !cruzan(ocupadosDe(citasDia.lista, b.id, est?.servicios), nuevos);
       })
       // Con «cualquiera»: el que tenga menos citas ese día, para repartir el trabajo.
       .sort((a, b) => ocupadosDe(citasDia.lista, a.id, est?.servicios).length - ocupadosDe(citasDia.lista, b.id, est?.servicios).length);
@@ -290,7 +292,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
       const t = turnoBarbero(est, b.id, fecha);
       if (!t.trabaja) return;
       const siguiente = ocupadosDe(citasDia.lista, b.id, est?.servicios).map(([a]) => a).filter((a) => a >= hora.min).sort((x, y) => x - y)[0];
-      const fin = siguiente != null && siguiente < t.fin ? { min: siguiente, cita: true } : { min: t.fin, cita: false };
+      const fin = siguiente != null ? { min: siguiente, cita: true } : { min: 1440, cita: false };
       if (!mejor || fin.min > mejor.min) mejor = fin;
     });
     return mejor;
