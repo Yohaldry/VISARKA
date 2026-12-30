@@ -60,6 +60,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
   const [editarHoraModal, setEditarHoraModal] = useState(null);
   const [nuevaHoraEdit, setNuevaHoraEdit] = useState('');
   const [editandoServicios, setEditandoServicios] = useState(false);
+  const [datosEdit, setDatosEdit] = useState(null);
+  const [guardandoDatos, setGuardandoDatos] = useState(false);
   const [serviciosDisponibles, setServiciosDisponibles] = useState([]);
   const [serviciosSeleccionadosCita, setServiciosSeleccionadosCita] = useState([]);
   const [filtroDiaSemana, setFiltroDiaSemana] = useState('');
@@ -600,6 +602,48 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     } catch { mostrarAviso('Error al actualizar el horario.', 'error'); }
   };
 
+  // Editar todos los datos del cliente y la dirección de la cita.
+  const abrirEditarDatos = (c) => setDatosEdit({
+    nombre: nombreCliente(c) || '',
+    telefono: c.telefono || telefonoCliente(c) || '',
+    email: c.email || c.clienteEmail || c.correo || '',
+    direccion: c.direccion || '',
+    torreApto: c.torreApto || '',
+    referencia: c.referencia || '',
+    parqueaderoMoto: Boolean(c.parqueaderoMoto),
+  });
+  const handleGuardarDatosCita = async (e) => {
+    e.preventDefault();
+    if (!citaModal || !datosEdit) return;
+    const d = Object.fromEntries(Object.entries(datosEdit).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
+    if (!d.nombre) return mostrarAviso('Escribe el nombre del cliente.', 'error');
+    if (esDomicilio(citaModal) && !d.direccion) return mostrarAviso('Escribe la dirección.', 'error');
+    setGuardandoDatos(true);
+    try {
+      const cambios = {
+        nombreCliente: d.nombre, clienteNombre: d.nombre,
+        telefono: d.telefono, clienteTelefono: d.telefono,
+        email: d.email, clienteEmail: d.email,
+        direccion: d.direccion, torreApto: d.torreApto, referencia: d.referencia,
+        parqueaderoMoto: d.parqueaderoMoto, parqueadero: d.parqueaderoMoto ? 'si' : 'no',
+        // Lo escrito aquí manda sobre los datos guardados del cliente.
+        direccionRegistrada: false,
+      };
+      await updateDoc(doc(db, 'citas', citaModal.id), cambios);
+      if (citaModal.solicitudId) {
+        try { await updateDoc(doc(db, 'serviciosenlinea', citaModal.solicitudId), { direccion: d.direccion, torreApto: d.torreApto, referencia: d.referencia, parqueaderoMoto: d.parqueaderoMoto }); } catch { /* la solicitud pudo eliminarse */ }
+      }
+      setCitaModal((prev) => ({ ...prev, ...cambios }));
+      setDatosEdit(null);
+      mostrarAviso('Datos de la cita actualizados.');
+    } catch (err) {
+      console.error(err);
+      mostrarAviso('No se pudieron guardar los datos.', 'error');
+    } finally {
+      setGuardandoDatos(false);
+    }
+  };
+
   const handleGuardarFechaHoraCita = async (e) => {
     e.preventDefault();
     if (!citaModal || !fechaCitaEdit || !horaCitaEdit) return mostrarAviso('Selecciona fecha y hora.', 'error');
@@ -767,6 +811,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
     setCitaModal(null);
     setEditandoServicios(false);
     setEditandoFechaHora(false);
+    setDatosEdit(null);
     setConfirmarFinalizar(false);
   };
 
@@ -1385,7 +1430,7 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
       <HojaInferior abierta ancho="max-w-lg" onCerrar={cerrarDrawerCita}
         titulo={nombreCliente(citaModal)}
         subtitulo={`${citaModal.fecha || ''} · ${citaModal.hora || ''} · ${fin ? 'Finalizada' : estadoDe(citaModal)}`}
-        pie={!editandoServicios && !confirmarFinalizar && !editandoFechaHora && !soloLectura ? (
+        pie={!editandoServicios && !confirmarFinalizar && !editandoFechaHora && !datosEdit && !soloLectura ? (
           <div className="space-y-2">
             <DeslizarParaConfirmar texto="Desliza para finalizar" color="slate" onConfirmar={() => setConfirmarFinalizar(true)} />
             <button type="button" onClick={() => handleDeleteCita(citaModal.id, citaModal.fecha, citaModal.hora)} className="w-full py-3 rounded-2xl text-rose-600 hover:bg-rose-50 text-sm font-bold cursor-pointer">Eliminar cita</button>
@@ -1425,6 +1470,45 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
             </form>
           )}
 
+          {datosEdit ? (
+            <form onSubmit={handleGuardarDatosCita} className="ring-1 ring-sky-200 bg-sky-50/40 p-4 rounded-2xl space-y-3">
+              <p className="text-xs font-black text-slate-700 uppercase">Editar datos de la cita</p>
+              {[
+                ['nombre', 'Nombre del cliente', 'text'],
+                ['telefono', 'Teléfono', 'tel'],
+                ['email', 'Correo', 'email'],
+                ['direccion', 'Dirección', 'text'],
+                ['torreApto', 'Torre / Apto', 'text'],
+                ['referencia', 'Referencia', 'text'],
+              ].map(([k, etiqueta, tipo]) => (
+                <label key={k} className="block text-xs font-bold text-slate-500">{etiqueta}
+                  <input type={tipo} value={datosEdit[k]} onChange={(e) => setDatosEdit((p) => ({ ...p, [k]: e.target.value }))}
+                    inputMode={tipo === 'tel' ? 'tel' : undefined}
+                    className="mt-1 w-full bg-white ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 outline-none rounded-xl px-3 py-2.5 text-base text-slate-900" />
+                </label>
+              ))}
+              <div className="flex items-center justify-between gap-3 bg-white ring-1 ring-slate-200 rounded-xl px-3 py-2.5">
+                <span className="text-sm font-bold text-slate-700">Parqueadero para moto</span>
+                <div className="flex gap-1">
+                  {[['Sí', true], ['No', false]].map(([t, v]) => (
+                    <button key={t} type="button" onClick={() => setDatosEdit((p) => ({ ...p, parqueaderoMoto: v }))}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer ${datosEdit.parqueaderoMoto === v ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>{t}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setDatosEdit(null)} className="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancelar</button>
+                <button type="submit" disabled={guardandoDatos} className="py-2.5 rounded-xl bg-vk vk-presion shadow-md shadow-sky-500/25 text-white font-bold cursor-pointer disabled:opacity-50">{guardandoDatos ? 'Guardando…' : 'Guardar cambios'}</button>
+              </div>
+            </form>
+          ) : (
+          <div className="space-y-2">
+          {!soloLectura && (
+            <div className="flex justify-between items-center">
+              <p className="text-xs font-bold text-slate-500 uppercase">Datos del cliente</p>
+              <button type="button" onClick={() => abrirEditarDatos(citaModal)} className="text-xs font-bold text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Editar datos</button>
+            </div>
+          )}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
             {[
               ['Teléfono', telefonoVisible(citaModal)],
@@ -1440,6 +1524,8 @@ export default function Calendarioprofesionales({ barberoId: propId, onPendiente
               </div>
             ))}
           </dl>
+          </div>
+          )}
 
           {!editandoServicios && !confirmarFinalizar && (
             <div className="space-y-2">
