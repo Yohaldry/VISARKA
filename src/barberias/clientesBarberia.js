@@ -6,6 +6,7 @@ import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { deleteDoc, setDoc, updateDoc } from '../components/escrituraLocal';
 import { db } from '../components/firebase';
 import { telefonoLocal } from '../components/ubicacion/moneda';
+import { claveTelefono } from '../clientes/claveCliente';
 
 export const COL_CLIENTES = 'clientesBarberia';
 
@@ -107,4 +108,6 @@ export const datosClienteEnCita = (c) => ({
   cliente: nombreCompleto(c),
   clienteTelefonoOculto: ocultarTelefono(c.telefono),
   clienteEmailOculto: ocultarCorreo(c.email),
+  // Para que el servicio aparezca en el panel del cliente (sin mostrar su celular).
+  clienteClave: claveTelefono(c.telefono),
 });

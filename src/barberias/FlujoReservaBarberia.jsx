@@ -28,6 +28,7 @@ import { comprimirFoto } from '../clientes/solicitudesRol';
 import { AvisoListaEspera, FormListaEspera } from '../components/espera/ListaEsperaCliente';
 import { fijarMoneda, fijarPais, fijarTasaBs, fmtBs, paisDe, tasaBsFija } from '../components/ubicacion/moneda';
 import Bs from '../components/ubicacion/Bs';
+import { claveTelefono } from '../clientes/claveCliente';
 import { monedaBarberia } from '../components/precios';
 
 /*
@@ -458,7 +459,7 @@ export default function FlujoReservaBarberia({ est, estId, equipo, sesion }) {
         createdAt: new Date().toISOString(),
         creadoEn: serverTimestamp(),
       };
-      const ref = await addDoc(collection(db, 'citas'), cita);
+      const ref = await addDoc(collection(db, 'citas'), { ...cita, clienteClave: claveTelefono(cita.clienteTelefono) });
       avisarCita({ ...cita, id: ref.id }, montoPagar > 0 ? 'pendiente' : 'nueva', { negocio: est });
       if (cliente.tipo === 'nuevo' || cliente.tipo === 'ficha') {
         guardarFichaCliente(db, { negocioId: estId, tipo: 'establecimiento', telefono: cita.clienteTelefono, nombre: datos.nombre, apellido: datos.apellido, email: datos.email }).catch((e) => console.warn('ficha', e));

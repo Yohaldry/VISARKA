@@ -72,6 +72,31 @@ async function puedePedirEnlace(uid, cita) {
   return Boolean(adm && adm.establecimientoId === cita.establecimientoId && adm.activo !== false);
 }
 
+// Igual que src/clientes/claveCliente.js: une la cita con el celular del cliente sin guardarlo a la vista.
+const cyrb53 = (texto, semilla = 0) => {
+  let h1 = 0xdeadbeef ^ semilla;
+  let h2 = 0x41c6ce57 ^ semilla;
+  for (let i = 0; i < texto.length; i += 1) {
+    const ch = texto.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+};
+const digitos = (t) => String(t || '').replace(/\D/g, '').slice(-10);
+const claveTelefono = (t) => { const d = digitos(t); return d.length >= 7 ? `t${cyrb53(`visarka-cliente:${d}`).toString(36)}` : ''; };
+
+// Desde el panel del cliente: la cita es suya si está a su nombre o lleva su celular.
+async function esDelCliente(uid, cita) {
+  if ([cita.clienteId, cita.clienteUid].includes(uid)) return true;
+  const perfil = await leer(`clientes/${uid}`);
+  const tel = digitos(perfil?.telefono);
+  if (tel.length < 7) return false;
+  return digitos(cita.clienteTelefono || cita.telefono) === tel || (cita.clienteClave && cita.clienteClave === claveTelefono(tel));
+}
+
 const idCalificacion = (citaId, cita) => (ID_OK.test(String(cita?.solicitudId || '')) ? cita.solicitudId : citaId);
 
 export default async function handler(req, res) {
@@ -135,9 +160,18 @@ export default async function handler(req, res) {
       return res.status(200).json({ url: `${SITIO}/calificar/${citaId}?t=${firmar(citaId)}` });
     }
 
-    if (body.accion === 'calificar') {
+    if (body.accion === 'calificar' || body.accion === 'calificarCliente') {
       const id = String(body.id || '');
-      if (!(await enlaceValido(id, String(body.t || ''), String(body.k || '')))) return res.status(403).json({ error: 'Enlace no válido' });
+      let uidCliente = '';
+      if (body.accion === 'calificarCliente') {
+        const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+        if (!ID_OK.test(id) || !token) return res.status(400).json({ error: 'Datos no válidos' });
+        let uid;
+        try { uid = (await getAuth(appAdmin()).verifyIdToken(token)).uid; } catch { return res.status(401).json({ error: 'Sesión no válida' }); }
+        const propia = await leerCita(id, false);
+        if (!propia || !(await esDelCliente(uid, propia))) return res.status(403).json({ error: 'Este servicio no es tuyo' });
+        uidCliente = uid;
+      } else if (!(await enlaceValido(id, String(body.t || ''), String(body.k || '')))) return res.status(403).json({ error: 'Enlace no válido' });
       const estrellas = nota(body.estrellas);
       const estrellasEst = nota(body.estrellasEst);
       if (!estrellas && !estrellasEst) return res.status(400).json({ error: 'Elige de 1 a 5 estrellas' });
@@ -146,8 +180,8 @@ export default async function handler(req, res) {
       const profId = cita.barberoId || cita.profesionalId || '';
       const idCal = idCalificacion(id, cita);
       const comun = {
-        citaId: id, clienteId: cita.clienteId || cita.clienteUid || '', clienteNombre: limpiar(cita.clienteNombre || cita.nombreCliente),
-        servicio: serviciosDe(cita), origen: 'correo', creadoEn: marcaServidor,
+        citaId: id, clienteId: cita.clienteId || cita.clienteUid || uidCliente, clienteNombre: limpiar(cita.clienteNombre || cita.nombreCliente),
+        servicio: serviciosDe(cita), origen: uidCliente ? 'panel' : 'correo', creadoEn: marcaServidor,
       };
       const [yaP, yaE] = await Promise.all([
         leer(`calificaciones/${idCal}`),

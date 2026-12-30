@@ -5,7 +5,7 @@ import { fijarDuenoActividad } from '../components/registroActividad/registro';
 import { useNotificacionesEstablecimiento } from '../components/registroActividad/notificaciones';
 import CampanaNotificaciones from '../components/registroActividad/CampanaNotificaciones';
 import AnuncioNovedad from '../components/anuncios/AnuncioNovedad';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { useGuardarPopularidad } from '../clientes/popularidad';
 import VistaMembresia, { BannerMembresia, ModalBloqueo, AlertaVencida, ModalLimite, SeccionBloqueada } from './Membresia';
 import { estadoMembresia, planDeSeccion, planPermite, usePagosBarberia, useCitasPerdidas, citasDelDia, avisarLimite, LIMITES_GRATIS } from './membresia';
@@ -43,6 +43,7 @@ import { BloqueoMetodosPago, AvisoMetodosPago } from './BloqueoMetodosPago';
 import EstadoConexion from '../components/EstadoConexion';
 import UbicacionObligatoria, { faltaUbicacion } from '../components/ubicacion/UbicacionObligatoria';
 import { sincronizarFichas } from '../clientes/fichasReserva';
+import { claveTelefono } from '../clientes/claveCliente';
 import { useRolEquipo } from '../equipo/equipoVisarka';
 import EtiquetaJefe from '../equipo/EtiquetaJefe';
 import EtiquetaEmbajador from '../equipo/EtiquetaEmbajador';
@@ -184,6 +185,16 @@ function PanelSedeActiva({ sesion, uid, duenoUid, sucursales, onCambiarSede, adm
   const clientes = useClientesBarberia(uid);
   // Fichas para que el link de reservas reconozca a los clientes guardados por su celular.
   useEffect(() => { if (!admin && clientes?.length) sincronizarFichas(dbPanel, uid, 'establecimiento', clientes); }, [admin, clientes, uid]);
+  // Citas guardadas antes de la clave del cliente: se la pone para que el servicio
+  // aparezca en el historial de su panel (una sola vez por cita).
+  useEffect(() => {
+    if (admin || !clientes?.length || !citasPropias.length) return;
+    const porId = new Map(clientes.map((c) => [c.id, c]));
+    citasPropias.filter((c) => c.clienteBarberiaId && !c.clienteClave).slice(0, 60).forEach((c) => {
+      const clave = claveTelefono(porId.get(c.clienteBarberiaId)?.telefono);
+      if (clave) updateDoc(doc(dbPanel, 'citas', c.id), { clienteClave: clave }).catch(() => {});
+    });
+  }, [admin, clientes, citasPropias]);
   const [seccionPedida, setSeccionEstado] = useState(() => (admin ? 'resumen' : leerSeccion()));
   const [pestanaCaja, setPestanaCaja] = useState(() => PESTANA_CAJA[new URLSearchParams(window.location.search).get('s')] || 'arqueo');
   const seccion = secciones.some((x) => x.id === seccionPedida) ? seccionPedida : 'resumen';

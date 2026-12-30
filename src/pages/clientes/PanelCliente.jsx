@@ -24,6 +24,12 @@ import { recordarCliente, olvidarCliente } from '../../clientes/sesionRecordada'
 import { escucharMarketplace } from '../../marketplace/datosMarketplace';
 import TarjetaProducto from '../../marketplace/TarjetaProducto';
 import BarberiasCercanas from '../../clientes/BarberiasCercanas';
+import { claveTelefono } from '../../clientes/claveCliente';
+import {
+  DetalleServicio, ResumenHistorial, dinero, faltaCalificar, logoEst, montoDe, nombreEst, useEstablecimientosInfo,
+} from '../../clientes/historialCliente';
+
+const nombreProfDe = (p, item) => (p ? nombreProfesional(p) : (item?.profesionalNombre || item?.barberoNombre || 'Profesional VISARKA'));
 
 const MisAsesorias = lazy(() => import('../../visagismo/MisAsesorias'));
 
@@ -110,17 +116,35 @@ const Estrellas = ({ valor = 0, tam = 16, onElegir }) => (
   </div>
 );
 
-function ModalCalificar({ item, profesional, perfil, uid, onCerrar }) {
+function ModalCalificar({ item, profesional, est, perfil, uid, usuario, onCerrar }) {
+  const yaProf = Boolean(item.calificacion);
+  const conEst = Boolean(item.establecimientoId) && !item.calificacionEstablecimiento;
   const [estrellas, setEstrellas] = useState(0);
   const [comentario, setComentario] = useState('');
+  const [estrellasEst, setEstrellasEst] = useState(0);
+  const [comentarioEst, setComentarioEst] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const barberoId = item.barberoId || item.profesionalId;
 
   const enviar = async () => {
-    if (!estrellas) return setError('Elige de 1 a 5 estrellas.');
+    if (!yaProf && !estrellas) return setError('Elige de 1 a 5 estrellas para tu profesional.');
+    if (conEst && !estrellasEst) return setError('Elige de 1 a 5 estrellas para el establecimiento.');
     setGuardando(true);
     try {
+      if (item.establecimientoId && item.tipo === 'cita') {
+        // Citas de establecimientos: las guarda el servidor (comprueba que el servicio es tuyo).
+        const token = await usuario.getIdToken();
+        const r = await fetch('/api/calificar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ accion: 'calificarCliente', id: item.id, estrellas: yaProf ? 0 : estrellas, comentario, estrellasEst: conEst ? estrellasEst : 0, comentarioEst }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok && r.status !== 409) throw new Error(j.error || 'No se pudo guardar');
+        onCerrar(true);
+        return;
+      }
       await setDoc(doc(db, 'calificaciones', item.id), {
         barberoId, clienteId: uid, clienteNombre: nombreCompleto(perfil), citaId: item.id,
         estrellas, comentario: comentario.trim(), servicio: textoServicios(item), creadoEn: serverTimestamp(),
@@ -138,14 +162,28 @@ function ModalCalificar({ item, profesional, perfil, uid, onCerrar }) {
   const textos = ['', 'Muy malo', 'Malo', 'Bueno', 'Muy bueno', '¡Excelente!'];
   return (
     <div className="vk-capa fixed inset-0 z-[80] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onCerrar()}>
-      <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-5 text-center">
+      <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-5 text-center max-h-[92vh] overflow-y-auto">
         <div className="flex justify-end"><button type="button" onClick={() => onCerrar()} aria-label="Cerrar" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"><X size={16} /></button></div>
-        <Avatar foto={fotoProfesional(profesional)} nombre={nombreProfesional(profesional || { nombre: item.profesionalNombre })} tam="w-20 h-20 text-2xl" anillo />
-        <h3 className="text-lg font-black text-slate-900 mt-3">¿Cómo te atendió {nombreProfesional(profesional || { nombre: item.profesionalNombre }).split(' ')[0]}?</h3>
-        <p className="text-xs text-slate-500">{textoServicios(item)}</p>
-        <div className="flex justify-center mt-4"><Estrellas valor={estrellas} tam={34} onElegir={setEstrellas} /></div>
-        <p className="text-sm font-bold text-amber-600 h-5 mt-1">{textos[estrellas]}</p>
-        <textarea rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} maxLength={280} placeholder="Cuéntanos lo que más te gustó (opcional)" className="w-full mt-3 bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-2xl px-3.5 py-2.5 text-sm outline-none resize-none" />
+        {!yaProf && (
+          <>
+            <Avatar foto={fotoProfesional(profesional)} nombre={nombreProfDe(profesional, item)} tam="w-20 h-20 text-2xl" anillo />
+            <h3 className="text-lg font-black text-slate-900 mt-3">¿Cómo te atendió {nombreProfDe(profesional, item).split(' ')[0]}?</h3>
+            <p className="text-xs text-slate-500">{textoServicios(item)}</p>
+            <div className="flex justify-center mt-4"><Estrellas valor={estrellas} tam={34} onElegir={setEstrellas} /></div>
+            <p className="text-sm font-bold text-amber-600 h-5 mt-1">{textos[estrellas]}</p>
+            <textarea rows={2} value={comentario} onChange={(e) => setComentario(e.target.value)} maxLength={280} placeholder="Cuéntanos lo que más te gustó (opcional)" className="w-full mt-2 bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-2xl px-3.5 py-2.5 text-base outline-none resize-none" />
+          </>
+        )}
+        {conEst && (
+          <div className={yaProf ? '' : 'mt-4 pt-4 border-t border-slate-100'}>
+            <Avatar foto={logoEst(est)} nombre={nombreEst(item, est) || 'Establecimiento'} tam={yaProf ? 'w-20 h-20 text-2xl' : 'w-12 h-12 text-base'} anillo />
+            <h3 className="text-base font-black text-slate-900 mt-2">¿Y cómo te fue en {nombreEst(item, est) || 'el establecimiento'}?</h3>
+            <p className="text-xs text-slate-500">Atención, lugar, limpieza y ambiente</p>
+            <div className="flex justify-center mt-3"><Estrellas valor={estrellasEst} tam={30} onElegir={setEstrellasEst} /></div>
+            <p className="text-sm font-bold text-amber-600 h-5 mt-1">{textos[estrellasEst]}</p>
+            <textarea rows={2} value={comentarioEst} onChange={(e) => setComentarioEst(e.target.value)} maxLength={280} placeholder="¿Algo que quieras contarle al establecimiento? (opcional)" className="w-full mt-2 bg-slate-50 ring-1 ring-slate-200 focus:ring-2 focus:ring-blue-500 rounded-2xl px-3.5 py-2.5 text-base outline-none resize-none" />
+          </div>
+        )}
         {error && <p className="text-sm text-rose-600 font-semibold mt-2">{error}</p>}
         <button type="button" onClick={enviar} disabled={guardando} className="vk-presion w-full mt-3 bg-vk text-white font-extrabold text-sm py-3.5 rounded-2xl shadow-lg shadow-sky-500/25 disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2">
           {guardando && <Loader2 size={16} className="animate-spin" />} Enviar calificación
@@ -161,8 +199,9 @@ const Avatar = ({ foto, nombre, tam = 'w-12 h-12 text-base', anillo = false }) =
   </span>
 );
 
-function TarjetaServicio({ item, profesional, onCalificar, retraso = 0 }) {
-  const nombre = profesional ? nombreProfesional(profesional) : (item.profesionalNombre || (item.tipo === 'solicitud' ? 'Buscando profesional…' : 'Profesional VISARKA'));
+function TarjetaServicio({ item, profesional, est, onCalificar, onAbrir, retraso = 0 }) {
+  const nombre = profesional ? nombreProfesional(profesional) : (item.profesionalNombre || item.barberoNombre || (item.tipo === 'solicitud' ? 'Buscando profesional…' : 'Profesional VISARKA'));
+  const lugar = nombreEst(item, est);
   const estado = String(item.estado || '').toLowerCase();
   const etapa = String(item.etapa || '').toLowerCase();
   const finalizado = ['finalizada', 'completada'].includes(estado) || etapa === 'finalizada';
@@ -178,7 +217,7 @@ function TarjetaServicio({ item, profesional, onCalificar, retraso = 0 }) {
           : ['Confirmada', 'bg-sky-50 text-sky-700'];
 
   return (
-    <div className="vk-aparecer bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 shadow-sm" style={{ animationDelay: `${retraso}ms` }}>
+    <div role="button" tabIndex={0} onClick={() => onAbrir?.(item)} onKeyDown={(e) => e.key === 'Enter' && onAbrir?.(item)} className="vk-aparecer vk-presion bg-white ring-1 ring-slate-200/80 rounded-3xl p-4 shadow-sm cursor-pointer text-left" style={{ animationDelay: `${retraso}ms` }}>
       <div className="flex items-center gap-3">
         {buscando ? (
           <span className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><Loader2 size={20} className="animate-spin" /></span>
@@ -187,6 +226,7 @@ function TarjetaServicio({ item, profesional, onCalificar, retraso = 0 }) {
         )}
         <div className="flex-1 min-w-0">
           <p className="font-extrabold text-slate-900 truncate">{nombre}</p>
+          {lugar && <p className="text-[11px] font-bold text-indigo-600 truncate">📍 {lugar}</p>}
           <p className="text-xs text-slate-500 truncate">{textoServicios(item)}</p>
         </div>
         <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${chip[1]}`}>{chip[0]}</span>
@@ -197,7 +237,7 @@ function TarjetaServicio({ item, profesional, onCalificar, retraso = 0 }) {
           <span className="flex items-center gap-1.5"><CalendarDays size={13} className="text-blue-600" /> {item.fecha ? fechaBonita(item.fecha) : 'Lo antes posible'}</span>
         )}
         {item.hora && <span className="flex items-center gap-1.5"><Clock size={13} className="text-blue-600" /> {item.hora}</span>}
-        {item.precioTotal && <span className="flex items-center gap-1.5 font-bold text-slate-800"><Scissors size={13} className="text-blue-600" /> {item.precioTotal}</span>}
+        {montoDe(item) > 0 && <span className="flex items-center gap-1.5 font-bold text-slate-800"><Scissors size={13} className="text-blue-600" /> {dinero(montoDe(item) + (finalizado ? Number(item.propina) || 0 : 0), item, est)}</span>}
       </div>
 
       {enCurso && (
@@ -215,14 +255,14 @@ function TarjetaServicio({ item, profesional, onCalificar, retraso = 0 }) {
 
       {finalizado && (
         <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-          {item.calificacion ? (
+          {!faltaCalificar(item) ? (
             <>
-              <Estrellas valor={item.calificacion} tam={15} />
+              <Estrellas valor={item.calificacion || item.calificacionEstablecimiento} tam={15} />
               <span className="text-xs text-slate-500 truncate">{item.comentarioCalificacion ? `“${item.comentarioCalificacion}”` : 'Gracias por calificar'}</span>
             </>
           ) : (
-            <button type="button" onClick={() => onCalificar(item)} className="vk-presion w-full bg-amber-50 hover:bg-amber-100 text-amber-800 font-extrabold text-sm py-2.5 rounded-2xl cursor-pointer flex items-center justify-center gap-1.5">
-              <Star size={15} className="fill-amber-400 text-amber-400" /> Calificar a tu profesional
+            <button type="button" onClick={(e) => { e.stopPropagation(); onCalificar(item); }} className="vk-presion w-full bg-amber-50 hover:bg-amber-100 text-amber-800 font-extrabold text-sm py-2.5 rounded-2xl cursor-pointer flex items-center justify-center gap-1.5">
+              <Star size={15} className="fill-amber-400 text-amber-400" /> {item.establecimientoId ? 'Calificar profesional y establecimiento' : 'Calificar a tu profesional'}
             </button>
           )}
         </div>
@@ -281,6 +321,9 @@ export default function PanelCliente() {
     ];
     if (telefonoPerfil.length >= 10) {
       subs.push(escuchar('citas', 'clienteTelefono', telefonoPerfil, 'citas'));
+      // Citas que el establecimiento le agendó desde su panel (sin su celular a la vista).
+      const clave = claveTelefono(telefonoPerfil);
+      if (clave) subs.push(escuchar('citas', 'clienteClave', clave, 'citas'));
       subs.push(escuchar('serviciosenlinea', 'clienteTelefono', telefonoPerfil, 'solicitudes'));
     }
     return () => subs.forEach((u) => u());
@@ -288,6 +331,9 @@ export default function PanelCliente() {
 
   const grupos = useMemo(() => clasificar(citas, solicitudes), [citas, solicitudes]);
   const profesionales = useProfesionales([...citas, ...solicitudes].map((x) => x.barberoId || x.profesionalId));
+  const establecimientos = useEstablecimientosInfo(citas.map((x) => x.establecimientoId));
+  const [detalle, setDetalle] = useState(null);
+  const detalleItem = detalle ? [...grupos.curso, ...grupos.pendientes, ...grupos.historial].find((x) => x.id === detalle) || null : null;
   const completo = perfilCompleto(perfil);
   const faltan = camposFaltantes(perfil || PERFIL_VACIO);
 
@@ -572,14 +618,14 @@ export default function PanelCliente() {
               ) : (
                 <div className="space-y-3">
                   {[...grupos.curso, ...grupos.pendientes].slice(0, 2).map((x, i) => (
-                    <TarjetaServicio key={x.id} item={x} profesional={profesionales[x.barberoId || x.profesionalId]} onCalificar={setCalificando} retraso={i * 50} />
+                    <TarjetaServicio key={x.id} item={x} profesional={profesionales[x.barberoId || x.profesionalId]} est={establecimientos[x.establecimientoId]} onAbrir={(it) => setDetalle(it.id)} onCalificar={setCalificando} retraso={i * 50} />
                   ))}
                 </div>
               )}
             </section>
 
 
-            {grupos.historial.some((x) => !x.calificacion && (String(x.estado).toLowerCase() === 'finalizada' || x.etapa === 'finalizada')) && (
+            {grupos.historial.some(faltaCalificar) && (
               <button type="button" onClick={() => { setTab('servicios'); setGrupo('historial'); }} className="vk-presion w-full bg-white ring-1 ring-amber-200 rounded-3xl p-4 flex items-center gap-3 text-left cursor-pointer">
                 <span className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center shrink-0"><Star size={18} className="fill-amber-400 text-amber-400" /></span>
                 <span className="flex-1 min-w-0">
@@ -602,6 +648,9 @@ export default function PanelCliente() {
                 </button>
               ))}
             </div>
+            {grupo === 'historial' && !cargandoServicios && (
+              <ResumenHistorial historial={grupos.historial} profesionales={profesionales} establecimientos={establecimientos} nombreProf={nombreProfDe} onCalificar={setCalificando} />
+            )}
             {cargandoServicios ? (
               <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="vk-esqueleto h-28 rounded-3xl" />)}</div>
             ) : grupos[grupo].length === 0 ? (
@@ -613,7 +662,7 @@ export default function PanelCliente() {
             ) : (
               <div className="space-y-3">
                 {grupos[grupo].map((x, i) => (
-                  <TarjetaServicio key={x.id} item={x} profesional={profesionales[x.barberoId || x.profesionalId]} onCalificar={setCalificando} retraso={Math.min(i, 6) * 40} />
+                  <TarjetaServicio key={x.id} item={x} profesional={profesionales[x.barberoId || x.profesionalId]} est={establecimientos[x.establecimientoId]} onAbrir={(it) => setDetalle(it.id)} onCalificar={setCalificando} retraso={Math.min(i, 6) * 40} />
                 ))}
               </div>
             )}
@@ -745,9 +794,23 @@ export default function PanelCliente() {
         <ModalCalificar
           item={calificando}
           profesional={profesionales[calificando.barberoId || calificando.profesionalId]}
+          est={establecimientos[calificando.establecimientoId]}
           perfil={perfil}
           uid={usuario.uid}
+          usuario={usuario}
           onCerrar={(ok) => { setCalificando(null); if (ok) mostrarAviso('¡Gracias por calificar!'); }}
+        />
+      )}
+
+      {detalleItem && !calificando && (
+        <DetalleServicio
+          item={detalleItem}
+          profesional={profesionales[detalleItem.barberoId || detalleItem.profesionalId]}
+          est={establecimientos[detalleItem.establecimientoId]}
+          nombreProf={nombreProfDe}
+          fotoProf={fotoProfesional}
+          onCalificar={setCalificando}
+          onCerrar={() => setDetalle(null)}
         />
       )}
 
